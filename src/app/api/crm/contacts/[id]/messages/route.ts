@@ -1,0 +1,29 @@
+import { api, body } from "@/lib/api";
+import { prisma } from "@/lib/db";
+import { deliver } from "@/lib/attendant";
+import { stageFor } from "@/lib/crm";
+
+export const dynamic = "force-dynamic";
+
+export const GET = api(async (_req, ctx) => {
+  const { id } = await ctx.params;
+  const contact = await prisma.contact.findUnique({ where: { id } });
+  if (!contact) throw new Error("Contato não encontrado.");
+  const messages = await prisma.chatMessage.findMany({ where: { contactId: id }, orderBy: { createdAt: "asc" }, take: 300 });
+  if (contact.unread) await prisma.contact.update({ where: { id }, data: { unread: 0 } });
+  return { contact, messages };
+}, { module: "crm" });
+
+// Atendente envia mensagem: a IA é pausada automaticamente para este contato
+export const POST = api(async (req, ctx) => {
+  const { id } = await ctx.params;
+  const { text } = await body<{ text: string }>(req);
+  if (!text?.trim()) throw new Error("Mensagem vazia.");
+  const c = await prisma.contact.findUnique({ where: { id } });
+  if (!c) throw new Error("Contato não encontrado.");
+  if (c.channel === "manual") throw new Error("Este lead não tem WhatsApp/Instagram vinculado.");
+  const to = c.channel === "whatsapp" ? c.phone || c.externalId : c.externalId;
+  if (!c.aiPaused) await prisma.contact.update({ where: { id }, data: { aiPaused: true, stageId: (await stageFor("human")).id } });
+  await deliver(c.channel as "whatsapp" | "instagram", to, c.id, text.trim(), { author: "human" });
+  return { ok: true };
+}, { module: "crm" });

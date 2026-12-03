@@ -1,26 +1,32 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Megaphone, Wallet, Mail, CalendarDays, Settings, LogOut, Cpu, CheckCircle2, AudioLines, Users } from "lucide-react";
+import { LayoutDashboard, Wallet, Mail, CalendarDays, Settings, LogOut, CheckCircle2, AudioLines, Users, KanbanSquare, MessageCircle, BrainCircuit } from "lucide-react";
 import { cn } from "@/lib/format";
 import type { AppContext } from "@/lib/auth";
+import { SidebarBrand } from "./Brand";
 
-type Item = { href: string; label: string; icon: React.ElementType; module?: string; superAdmin?: boolean };
+type Item = { href: string; label: string; icon: React.ElementType; module?: string; anyModule?: string[]; superAdmin?: boolean };
 
 const NAV: Item[] = [
   { href: "/", label: "Centro de Comando", icon: LayoutDashboard },
   { href: "/aprovacoes", label: "Para Aprovar", icon: CheckCircle2 },
-  { href: "/marketing", label: "Tráfego & Instagram", icon: Megaphone, module: "trafego" },
+  { href: "/crm", label: "CRM Kanban", icon: KanbanSquare, module: "crm" },
+  { href: "/whatsapp", label: "Conexão WhatsApp", icon: MessageCircle, module: "whatsapp" },
+  { href: "/treinamento", label: "Treinamento & Comando IA", icon: BrainCircuit, anyModule: ["whatsapp", "instagram"] },
+  { href: "/agenda", label: "Agenda", icon: CalendarDays, module: "agenda" },
   { href: "/financeiro", label: "Financeiro", icon: Wallet, module: "financeiro" },
   { href: "/emails", label: "E-mails", icon: Mail, module: "emails" },
-  { href: "/agenda", label: "Agenda", icon: CalendarDays, module: "agenda" },
   { href: "/voz", label: "Voz & Áudio IA", icon: AudioLines, module: "voz" },
   { href: "/configuracoes", label: "Configurações", icon: Settings },
   { href: "/admin/clientes", label: "Gerenciar Clientes", icon: Users, superAdmin: true },
 ];
 
 function visible(app: AppContext) {
-  return NAV.filter((i) => (!i.module || app.modules.includes(i.module as AppContext["modules"][number])) && (!i.superAdmin || (app.isSuperAdmin && !app.impersonating)));
+  const has = (m: string) => app.modules.includes(m as AppContext["modules"][number]);
+  return NAV.filter((i) =>
+    (!i.module || has(i.module)) && (!i.anyModule || i.anyModule.some(has)) && (!i.superAdmin || (app.isSuperAdmin && !app.impersonating))
+  );
 }
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
@@ -33,16 +39,8 @@ export function Sidebar({ app }: { app: AppContext }) {
   }
   return (
     <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-line bg-panel/70 backdrop-blur max-md:hidden">
-      <div className="flex items-center gap-2.5 border-b border-line px-5 py-4">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-accent/40 bg-accent/10">
-          <Cpu className="h-4 w-4 text-accent" />
-        </div>
-        <div className="min-w-0">
-          <div className="text-xs font-bold tracking-[0.18em]">COMANDO IA</div>
-          <div className="flex items-center gap-1 truncate text-[10px] text-muted">
-            <span className="pulse-dot h-1.5 w-1.5 shrink-0 rounded-full bg-ok" /> {app.orgName}
-          </div>
-        </div>
+      <div className="border-b border-line px-5 py-4">
+        <SidebarBrand app={app} />
       </div>
       <nav className="flex-1 space-y-1 overflow-y-auto p-3">
         {visible(app).map(({ href, label, icon: Icon, superAdmin }) => (

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { Cpu, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
+import { DrbLogo } from "@/components/Brand";
 import { Button, Input, Label } from "@/components/ui";
 
 export default function LoginPage() {
@@ -22,14 +23,12 @@ export default function LoginPage() {
 
   return (
     <main className="grid-bg flex min-h-screen items-center justify-center p-4">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl border border-line bg-panel/90 p-8 shadow-[0_0_60px_rgba(34,211,238,0.08)] backdrop-blur">
+      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl border border-line bg-panel/90 p-8 shadow-[0_0_60px_rgba(34,229,143,0.08)] backdrop-blur">
         <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-accent/40 bg-accent/10">
-            <Cpu className="h-6 w-6 text-accent" />
-          </div>
-          <h1 className="text-lg font-semibold tracking-wide">CENTRO DE COMANDO IA</h1>
+          <DrbLogo className="mb-4 h-16" />
+          <h1 className="text-sm font-semibold tracking-[0.2em] text-muted">CENTRO DE COMANDO IA</h1>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
-            <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-ok" /> Acesso restrito
+            <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-accent" /> Acesso restrito
           </p>
         </div>
         <div className="space-y-4">

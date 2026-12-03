@@ -1,25 +1,41 @@
 import { api, body } from "@/lib/api";
 import { getPublicSettings, saveSettings, SETTINGS, GROUPS, appUrl, GLOBAL_OAUTH } from "@/lib/settings";
 import { redirectUri } from "@/lib/oauth";
+import type { AppContext } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
+const isSA = (app: AppContext) => app.isSuperAdmin && !app.impersonating;
+
+function visibleGroups(app: AppContext, page?: string) {
+  return GROUPS.filter((g) => {
+    if (g.page === "interno") return false;
+    if (page ? g.page !== page : g.page) return false;
+    if (g.superAdminOnly) return isSA(app);
+    return !g.module || app.modules.includes(g.module);
+  });
+}
+
 export const GET = api(async (req, _ctx, app) => {
   const base = appUrl(req);
-  const groups = GROUPS.filter((g) => !g.module || app.modules.includes(g.module));
+  const page = new URL(req.url).searchParams.get("page") ?? undefined;
+  const groups = visibleGroups(app, page);
   const msEnv = Boolean(GLOBAL_OAUTH.microsoft().clientId && GLOBAL_OAUTH.microsoft().clientSecret);
   const defs = SETTINGS.filter((d) => groups.some((g) => g.id === d.group)).map((d) =>
     msEnv && ["MS_CLIENT_ID", "MS_CLIENT_SECRET", "MS_TENANT"].includes(d.key) ? { ...d, hidden: true } : d
   );
+  const pub = await getPublicSettings();
+  const values = Object.fromEntries(Object.entries(pub.values).filter(([k]) => defs.some((d) => d.key === k)));
   return {
     groups,
     defs,
-    values: await getPublicSettings(),
+    values,
+    globalAllowed: pub.globalAllowed,
     oauth: {
       googleReady: Boolean(GLOBAL_OAUTH.google().clientId && GLOBAL_OAUTH.google().clientSecret),
       microsoftEnv: msEnv,
     },
-    isSuperAdmin: app.isSuperAdmin && !app.impersonating,
+    isSuperAdmin: isSA(app),
     urls: {
       asaasWebhook: `${base}/api/webhooks/asaas?org=${app.orgId}`,
       instagramWebhook: `${base}/api/webhooks/instagram?org=${app.orgId}`,
@@ -29,11 +45,21 @@ export const GET = api(async (req, _ctx, app) => {
   };
 });
 
-export const POST = api(async (req) => {
+export const POST = api(async (req, _ctx, app) => {
   const { values } = await body<{ values: Record<string, string> }>(req);
-  // Tokens OAuth não podem ser gravados manualmente pelo navegador
-  const blocked = ["GOOGLE_REFRESH_TOKEN", "GOOGLE_ACCOUNT_EMAIL", "MS_REFRESH_TOKEN", "MS_ACCOUNT_EMAIL"];
-  const clean = Object.fromEntries(Object.entries(values ?? {}).filter(([k]) => !blocked.includes(k)));
+  // Só aceita campos de grupos que este usuário pode ver (bloqueia tokens OAuth, dados internos e Evolution para clientes)
+  const allowed = new Set(
+    SETTINGS.filter((d) => !d.hidden || ["MS_CLIENT_ID", "MS_CLIENT_SECRET", "MS_TENANT"].includes(d.key))
+      .filter((d) => {
+        const g = GROUPS.find((x) => x.id === d.group);
+        if (!g || g.page === "interno") return false;
+        if (g.superAdminOnly) return isSA(app);
+        return !g.module || app.modules.includes(g.module);
+      })
+      .map((d) => d.key)
+  );
+  const clean = Object.fromEntries(Object.entries(values ?? {}).filter(([k]) => allowed.has(k)));
   await saveSettings(clean);
-  return { ok: true, values: await getPublicSettings() };
+  const pub = await getPublicSettings();
+  return { ok: true, values: pub.values, globalAllowed: pub.globalAllowed };
 });

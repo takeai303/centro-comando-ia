@@ -40,7 +40,7 @@ export function useApi<T>(url: string | null) {
 
 export function Card({ title, icon, actions, children, className }: { title?: ReactNode; icon?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-xl border border-line bg-panel/80 backdrop-blur shadow-[0_0_0_1px_rgba(34,211,238,0.02)]", className)}>
+    <section className={cn("rounded-xl border border-line bg-panel/80 backdrop-blur shadow-[0_0_0_1px_rgba(34,229,143,0.02)]", className)}>
       {(title || actions) && (
         <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
           <h2 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-ink">
@@ -183,7 +183,7 @@ export function BarChart({ data, series, height = 180, format }: { data: { label
       <div className="relative" style={{ height }}>
         <svg viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" className="h-full w-full">
           {[0.25, 0.5, 0.75, 1].map((g) => (
-            <line key={g} x1="0" x2="100" y1={height - g * (height - 10)} y2={height - g * (height - 10)} stroke="#1c2540" strokeWidth="0.3" />
+            <line key={g} x1="0" x2="100" y1={height - g * (height - 10)} y2={height - g * (height - 10)} stroke="#2e2152" strokeWidth="0.3" />
           ))}
           {data.map((d, i) =>
             series.map((s, j) => {

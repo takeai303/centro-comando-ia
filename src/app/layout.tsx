@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Centro de Comando IA",
+  title: "Centro de Comando IA · DRB Global Tech",
   description: "Tráfego pago, financeiro, e-mails e agenda operados por IA",
 };
 

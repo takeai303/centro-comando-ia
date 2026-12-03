@@ -151,3 +151,33 @@ export async function testProvider(provider: Provider) {
   const out = await generateText({ provider, prompt: "Responda apenas com a palavra OK.", temperature: 0 });
   return out.trim().slice(0, 60);
 }
+
+// Transcrição de áudio (mensagens de voz dos pacientes / comandos de voz)
+export async function transcribeAudio(base64: string, mimeType = "audio/ogg"): Promise<string> {
+  const cfg = await getConfig();
+  const bytes = Buffer.from(base64, "base64");
+  if (cfg.OPENAI_API_KEY) {
+    const form = new FormData();
+    const ext = mimeType.includes("webm") ? "webm" : mimeType.includes("mp4") || mimeType.includes("m4a") ? "m4a" : mimeType.includes("mpeg") || mimeType.includes("mp3") ? "mp3" : "ogg";
+    form.append("file", new Blob([new Uint8Array(bytes)], { type: mimeType }), `audio.${ext}`);
+    form.append("model", "gpt-4o-mini-transcribe");
+    form.append("language", "pt");
+    const data = await fetchJSON("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}` }, body: form }, "Transcrição");
+    return String(data.text ?? "").trim();
+  }
+  if (cfg.GEMINI_API_KEY) {
+    const model = cfg.GEMINI_TEXT_MODEL || "gemini-2.5-flash";
+    const data = await fetchJSON(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      {
+        method: "POST",
+        headers: { "x-goog-api-key": cfg.GEMINI_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: "Transcreva exatamente este áudio em português. Responda só com a transcrição." }, { inlineData: { mimeType: mimeType.split(";")[0], data: base64 } }] }] }),
+      },
+      "Transcrição Gemini"
+    );
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return (data.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("").trim();
+  }
+  throw new Error("Transcrição de áudio: configure uma chave OpenAI ou Gemini.");
+}

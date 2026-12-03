@@ -24,8 +24,12 @@ export function api(handler: Handler, opts: { module?: ModuleId; superAdmin?: bo
       if (result instanceof Response) return result;
       return NextResponse.json(result ?? { ok: true });
     } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
+      let message = e instanceof Error ? e.message : String(e);
       console.error("[api]", message);
+      if ((e as { code?: string })?.code === "P2025" || /required but not found|No record was found/i.test(message)) {
+        return NextResponse.json({ error: "Registro não encontrado." }, { status: 404 });
+      }
+      if (message.includes("Invalid `prisma.")) message = "Erro ao acessar o banco de dados.";
       return NextResponse.json({ error: message }, { status: e instanceof HttpError ? e.status : 400 });
     }
   };

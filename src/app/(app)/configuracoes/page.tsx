@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Save, PlugZap, Copy, KeyRound, CheckCircle2, Link2, ShieldCheck, Eye, EyeOff, CalendarDays, Unplug, RefreshCw, AudioLines, AlertTriangle, Mail } from "lucide-react";
+import { Save, PlugZap, Copy, KeyRound, CheckCircle2, Link2, ShieldCheck, Eye, EyeOff, CalendarDays, Unplug, RefreshCw, AudioLines, AlertTriangle, Mail, ImageIcon } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, ErrorBox, Input, Label, Loading, Select, Textarea, useApi, useToast } from "@/components/ui";
 import { useSession } from "@/components/SessionProvider";
+import { LogoUpload } from "@/components/LogoUpload";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Toast = (t: string, tone?: "ok" | "bad") => void;
@@ -11,12 +12,13 @@ type Toast = (t: string, tone?: "ok" | "bad") => void;
 const TESTS: Record<string, { id: string; label: string }[]> = {
   ai: [{ id: "openai", label: "Testar OpenAI" }, { id: "gemini", label: "Testar Gemini" }],
   asaas: [{ id: "asaas", label: "Testar Asaas" }],
-  meta: [{ id: "meta", label: "Testar Meta Ads" }],
+  instagram: [{ id: "instagram", label: "Testar Instagram" }],
+  evolution: [{ id: "evolution", label: "Testar Evolution API" }],
   email: [{ id: "gmail", label: "Testar Gmail" }, { id: "outlook", label: "Testar Outlook" }],
   calendar: [{ id: "calendar", label: "Testar Google Calendar" }],
 };
 const PRIMARY: Record<string, string[]> = {
-  ai: ["OPENAI_API_KEY", "GEMINI_API_KEY"], asaas: ["ASAAS_API_KEY"], meta: ["META_ACCESS_TOKEN"],
+  ai: ["OPENAI_API_KEY", "GEMINI_API_KEY"], asaas: ["ASAAS_API_KEY"], instagram: ["META_ACCESS_TOKEN"], evolution: ["EVOLUTION_API_KEY"],
   email: ["GMAIL_APP_PASSWORD", "MS_REFRESH_TOKEN"], calendar: ["GOOGLE_REFRESH_TOKEN"], voice: ["ELEVENLABS_API_KEY"],
 };
 
@@ -48,6 +50,38 @@ function SecretInput({ value, onChange, placeholder, isSet, savedMask }: { value
   );
 }
 
+function BrandCard({ toast }: { toast: Toast }) {
+  const session = useSession();
+  const [logo, setLogo] = useState<string | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!session.hasLogo) { setLogo(null); return; }
+    fetch(`/api/org/logo/${session.orgId}?v=${session.logoVersion}`).then(async (r) => {
+      if (!r.ok) return setLogo(null);
+      const b = await r.blob();
+      const fr = new FileReader();
+      fr.onload = () => setLogo(String(fr.result));
+      fr.readAsDataURL(b);
+    });
+  }, [session]);
+  async function save(v: string | null) {
+    setLogo(v);
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/org/logo/${session.orgId}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ logo: v }) });
+      if (!res.ok) throw new Error((await res.json()).error);
+      toast(v ? "Logo atualizada. Recarregando…" : "Logo removida.");
+      setTimeout(() => window.location.reload(), 800);
+    } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(false); }
+  }
+  return (
+    <Card title="Minha marca" icon={<ImageIcon className="h-4 w-4" />} actions={busy ? <Loading label="Salvando" /> : null}>
+      <p className="mb-3 text-xs text-muted">A logo aparece no topo do menu lateral do seu painel. Use PNG com fundo transparente para o melhor resultado.</p>
+      {logo === undefined ? <Loading /> : <LogoUpload value={logo} onChange={save} />}
+    </Card>
+  );
+}
+
 function StatusBadge({ ok }: { ok: boolean | null }) {
   if (ok === null) return null;
   return ok ? <Badge tone="ok">conectado</Badge> : <Badge>pendente</Badge>;
@@ -62,7 +96,7 @@ function Field({ d, form, setForm, values }: any) {
   const set = (x: string) => setForm({ ...form, [d.key]: x });
   return (
     <div className={d.type === "textarea" ? "md:col-span-2" : ""}>
-      <Label>{d.label} {values[d.key]?.set && d.type === "password" && <CheckCircle2 className="ml-1 inline h-3 w-3 text-ok" />}</Label>
+      <Label>{d.label} {values[d.key]?.global ? <span className="ml-1 rounded border border-accent/40 px-1 text-[9px] normal-case text-accent">usando chave global</span> : values[d.key]?.set && d.type === "password" && <CheckCircle2 className="ml-1 inline h-3 w-3 text-ok" />}</Label>
       {d.type === "select" ? (
         <Select value={v} onChange={(e) => set(e.target.value)}>{d.options.map((o: any) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>
       ) : d.type === "textarea" ? (
@@ -130,7 +164,7 @@ function OAuthStatus({ connected, email, provider, onDisconnected, toast, label 
   );
 }
 
-function GenericGroup({ group, defs, values, urls, toast, onSaved }: any) {
+function GenericGroup({ group, defs, values, urls, toast, onSaved, globalAllowed }: any) {
   const visible = defs.filter((d: any) => !d.hidden);
   const [form, setForm] = useGroupForm(defs, values);
   const { busy, result, save, test } = useSaveAndTest(defs, form, setForm, onSaved, toast);
@@ -140,7 +174,8 @@ function GenericGroup({ group, defs, values, urls, toast, onSaved }: any) {
       <p className="mb-4 text-xs text-muted">{group.description}</p>
       <div className="grid gap-3 md:grid-cols-2">{visible.map((d: any) => <Field key={d.key} d={d} form={form} setForm={setForm} values={values} />)}</div>
       {group.id === "asaas" && <div className="mt-4"><CopyField label="URL do webhook (Asaas > Integrações > Webhooks)" value={urls.asaasWebhook} toast={toast} /></div>}
-      {group.id === "meta" && <div className="mt-4"><CopyField label="Callback URL do webhook (App Meta > Webhooks > Instagram)" value={urls.instagramWebhook} toast={toast} /></div>}
+      {group.id === "instagram" && <div className="mt-4"><CopyField label="Callback URL do webhook (App Meta > Webhooks > Instagram > messages)" value={urls.instagramWebhook} toast={toast} /></div>}
+      {group.id === "ai" && globalAllowed && <p className="mt-3 rounded-lg border border-accent/30 bg-accent/5 p-2.5 text-xs text-accent">Chaves globais liberadas: campos vazios usam automaticamente as chaves do administrador da plataforma.</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button onClick={save} loading={busy === "save"}><Save className="h-4 w-4" /> Salvar</Button>
         {(TESTS[group.id] ?? []).map((t) => <Button key={t.id} variant="ghost" onClick={() => test(t.id)} loading={busy === t.id}><PlugZap className="h-4 w-4" /> {t.label}</Button>)}
@@ -282,7 +317,7 @@ export default function Page() {
     if (sp.toString()) window.history.replaceState(null, "", "/configuracoes" + (sp.get("gerr") ? "#calendar" : sp.get("merr") ? "#email" : ""));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const onSaved = (values: any) => setData({ ...data, values });
+  const onSaved = (values: any) => setData({ ...data, values: { ...data.values, ...values } });
   return (
     <>
       {node}
@@ -290,9 +325,10 @@ export default function Page() {
       {loading ? <Loading /> : error ? <ErrorBox error={error} /> : (
         <div className="grid gap-4 xl:grid-cols-2">
           {!session.impersonating && <div className="xl:col-span-2"><Account toast={toast} /></div>}
+          {!session.isMasterOrg && <div className="xl:col-span-2"><BrandCard toast={toast} /></div>}
           {data.groups.map((g: any) => {
             const defs = data.defs.filter((d: any) => d.group === g.id);
-            const common = { group: g, defs, values: data.values, urls: data.urls, oauth: data.oauth, isSuperAdmin: data.isSuperAdmin, toast, onSaved, reload };
+            const common = { group: g, defs, values: data.values, urls: data.urls, oauth: data.oauth, isSuperAdmin: data.isSuperAdmin, globalAllowed: data.globalAllowed, toast, onSaved, reload };
             if (g.id === "calendar") return <CalendarGroup key={g.id} {...common} oauthError={errs.gerr} />;
             if (g.id === "email") return <EmailGroup key={g.id} {...common} oauthError={errs.merr} />;
             if (g.id === "voice") return <VoiceGroup key={g.id} {...common} />;

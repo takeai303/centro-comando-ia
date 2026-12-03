@@ -76,6 +76,16 @@ Painel SaaS em **Next.js 15 (App Router) + TypeScript + Tailwind CSS 4 + Prisma 
 
 ---
 
+## Atendimento com IA para clínicas (WhatsApp, Instagram, CRM)
+
+- **WhatsApp (Evolution API centralizada):** o Super Admin preenche só uma vez, em Configurações → *WhatsApp – Evolution API (global)*, a URL do servidor e a Global API Key. Cada clínica abre **Conexão WhatsApp** e clica em **Gerar QR Code**. O sistema cria a instância `drb_<organizationId>` e configura o webhook (`/api/webhooks/whatsapp?org=...&secret=...`) sozinho.
+- **Instagram Direct:** token e Instagram Business ID em Configurações → Instagram Direct. Callback do webhook: `/api/webhooks/instagram?org=<id>`, campo `messages`.
+- **Treinamento & Comando da IA:** prompt da clínica, modelo (GPT ou Gemini), liga/desliga e áudio humanizado (ElevenLabs).
+- **CRM Kanban:** cada conversa vira um card (Novo Lead → Em Atendimento IA → Agendado → Transferido p/ Humano → Concluído). A IA agenda nos horários livres do Google Calendar conectado e move o card. Quando um atendente responde (pelo painel ou pelo celular da clínica) ou clica em **Assumir Conversa**, a IA pausa para aquele contato.
+- **Chaves híbridas:** com a permissão *Usar Chaves Globais do Admin*, os campos vazios de OpenAI, Gemini e ElevenLabs da clínica usam as chaves da Matriz.
+- **Secretário Executivo:** barra "Pergunte ao Secretário" (Ctrl+K) com microfone. Pesquisa na web (OpenAI web_search ou Gemini Google Search), consulta agenda, CRM e financeiro e responde em voz (ElevenLabs ou a voz do navegador). Com **Alertas por Voz** ligado, ele anuncia novos leads e agendamentos.
+- **Marca:** logo DRB Global Tech em `public/brand/`. Cada cliente pode ter a própria logo, enviada por ele em Configurações → Minha marca ou pelo Super Admin em Gerenciar Clientes.
+
 ## Multi-tenant: como funciona
 
 - `Organization` = cliente. A organização `org_matriz` (isMaster) é a do Super Admin. Todos os dados anteriores à migração foram para ela.

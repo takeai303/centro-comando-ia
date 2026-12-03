@@ -1,6 +1,6 @@
 import { prisma } from "./db";
 import { decrypt, encrypt, mask } from "./crypto";
-import { currentOrgId, type ModuleId } from "./context";
+import { currentOrgId, withOrg, type ModuleId } from "./context";
 
 export type SettingDef = {
   key: string;
@@ -14,14 +14,26 @@ export type SettingDef = {
   hidden?: boolean; // salvo por organização, mas não aparece como campo (ex.: tokens OAuth)
 };
 
-export const GROUPS: { id: string; title: string; description: string; module?: ModuleId }[] = [
-  { id: "business", title: "Seu negócio", description: "Contexto usado pelos agentes de IA para escrever copies, e-mails e respostas." },
-  { id: "ai", title: "Motor de IA (OpenAI + Gemini)", description: "Chaves e escolha de qual IA gera textos/estratégias e qual gera imagens." },
+export type GroupDef = {
+  id: string;
+  title: string;
+  description: string;
+  module?: ModuleId;
+  superAdminOnly?: boolean; // só o Super Admin vê e edita (ex.: Evolution API)
+  page?: "treinamento" | "interno"; // grupos que não aparecem na tela de Configurações
+};
+
+export const GROUPS: GroupDef[] = [
+  { id: "evolution", title: "WhatsApp – Evolution API (global)", description: "Servidor Evolution API usado por TODAS as clínicas. Os clientes nunca veem estes dados: eles só clicam em 'Gerar QR Code'.", superAdminOnly: true },
+  { id: "business", title: "Seu negócio", description: "Nome e contexto usados pela IA em respostas, e-mails e no Secretário." },
+  { id: "ai", title: "Configurações de IA (OpenAI + Gemini)", description: "Use suas próprias chaves ou, se liberado pelo administrador, as chaves globais da plataforma." },
   { id: "asaas", title: "Asaas (Financeiro)", description: "Chave da API v3 e ambiente. O webhook atualiza as cobranças automaticamente.", module: "financeiro" },
-  { id: "meta", title: "Meta Ads + Instagram", description: "Token de acesso (System User), conta de anúncios, página e Instagram Business.", module: "trafego" },
+  { id: "instagram", title: "Instagram Direct", description: "Conecte o Direct para a IA responder pacientes, agendar e vender automaticamente.", module: "instagram" },
   { id: "email", title: "E-mail (Gmail + Outlook)", description: "Gmail via IMAP/SMTP com senha de app. Outlook via conta Microsoft.", module: "emails" },
   { id: "calendar", title: "Google Calendar", description: "Conecte sua agenda do Google com um clique.", module: "agenda" },
   { id: "voice", title: "ElevenLabs (Voz & Áudio IA)", description: "Transforme respostas da IA em áudio com a sua voz/locutor preferido.", module: "voz" },
+  { id: "agent", title: "Treinamento & Comando da IA", description: "Instruções do atendimento automático.", page: "treinamento" },
+  { id: "internal", title: "Interno", description: "", page: "interno" },
 ];
 
 const AI_PROVIDERS = [
@@ -34,10 +46,13 @@ export const SETTINGS: SettingDef[] = [
   { key: "BUSINESS_DESCRIPTION", label: "O que você vende / público / tom de voz", group: "business", type: "textarea", placeholder: "Ex.: Consultoria de marketing para clínicas. Tom profissional e próximo." },
   { key: "TIMEZONE", label: "Fuso horário", group: "business", default: "America/Sao_Paulo" },
 
+  { key: "EVOLUTION_API_URL", label: "URL do servidor Evolution API", group: "evolution", placeholder: "https://evolution.seudominio.com" },
+  { key: "EVOLUTION_API_KEY", label: "Global API Key (AUTHENTICATION_API_KEY)", group: "evolution", type: "password" },
+
   { key: "OPENAI_API_KEY", label: "OpenAI API Key", group: "ai", type: "password", placeholder: "sk-..." },
   { key: "GEMINI_API_KEY", label: "Google Gemini API Key", group: "ai", type: "password", placeholder: "AIza..." },
   { key: "AI_TEXT_PROVIDER", label: "IA para textos, estratégias e análises", group: "ai", type: "select", options: AI_PROVIDERS, default: "openai" },
-  { key: "AI_IMAGE_PROVIDER", label: "IA para imagens dos anúncios", group: "ai", type: "select", options: AI_PROVIDERS, default: "openai" },
+  { key: "AI_IMAGE_PROVIDER", label: "IA para imagens", group: "ai", type: "select", options: AI_PROVIDERS, default: "openai" },
   { key: "OPENAI_TEXT_MODEL", label: "Modelo de texto OpenAI", group: "ai", default: "gpt-4o" },
   { key: "OPENAI_IMAGE_MODEL", label: "Modelo de imagem OpenAI", group: "ai", default: "gpt-image-1" },
   { key: "GEMINI_TEXT_MODEL", label: "Modelo de texto Gemini", group: "ai", default: "gemini-2.5-flash", help: "Ex.: gemini-2.5-pro, gemini-2.5-flash, gemini-2.0-flash" },
@@ -47,14 +62,11 @@ export const SETTINGS: SettingDef[] = [
   { key: "ASAAS_ENV", label: "Ambiente", group: "asaas", type: "select", default: "sandbox", options: [ { value: "sandbox", label: "Sandbox (testes)" }, { value: "production", label: "Produção" } ] },
   { key: "ASAAS_WEBHOOK_TOKEN", label: "Token do webhook (authToken)", group: "asaas", type: "password", help: "Invente um token e cole o mesmo valor no campo 'Token de autenticação' do webhook no Asaas." },
 
-  { key: "META_ACCESS_TOKEN", label: "Meta Access Token", group: "meta", type: "password", help: "Token de System User com ads_management, ads_read, pages_manage_metadata, instagram_manage_messages, instagram_manage_comments." },
-  { key: "META_AD_ACCOUNT_ID", label: "Ad Account ID", group: "meta", placeholder: "act_1234567890" },
-  { key: "META_PAGE_ID", label: "Facebook Page ID", group: "meta", help: "Página usada como identidade dos anúncios." },
-  { key: "INSTAGRAM_BUSINESS_ID", label: "Instagram Business ID", group: "meta" },
-  { key: "META_APP_SECRET", label: "App Secret (valida assinatura do webhook)", group: "meta", type: "password" },
-  { key: "META_WEBHOOK_VERIFY_TOKEN", label: "Verify Token do webhook do Instagram", group: "meta", type: "password", help: "Invente um texto e cole o mesmo valor no painel do app da Meta." },
-  { key: "INSTAGRAM_AUTO_REPLY", label: "Respostas do Instagram com IA", group: "meta", type: "select", default: "approval", options: [ { value: "approval", label: "Gerar e mandar para 'Para Aprovar'" }, { value: "auto", label: "Responder automaticamente" }, { value: "off", label: "Desligado" } ] },
-  { key: "META_API_VERSION", label: "Versão da Graph API", group: "meta", default: "v23.0" },
+  { key: "META_ACCESS_TOKEN", label: "Token de acesso do Instagram", group: "instagram", type: "password", help: "Token da Página/Instagram com instagram_basic, instagram_manage_messages e pages_messaging (Meta for Developers)." },
+  { key: "INSTAGRAM_BUSINESS_ID", label: "Instagram Business ID", group: "instagram" },
+  { key: "META_APP_SECRET", label: "App Secret (valida o webhook)", group: "instagram", type: "password" },
+  { key: "META_WEBHOOK_VERIFY_TOKEN", label: "Verify Token do webhook", group: "instagram", type: "password", help: "Invente um texto e cole o mesmo valor no painel do app da Meta." },
+  { key: "META_API_VERSION", label: "Versão da Graph API", group: "instagram", default: "v23.0" },
 
   { key: "EMAIL_DEFAULT_ACCOUNT", label: "Conta padrão para envios automáticos", group: "email", type: "select", default: "gmail", options: [ { value: "gmail", label: "Gmail" }, { value: "outlook", label: "Outlook" } ] },
   { key: "GMAIL_USER", label: "Gmail – endereço", group: "email", placeholder: "voce@gmail.com" },
@@ -84,6 +96,25 @@ export const SETTINGS: SettingDef[] = [
   },
 ];
 
+// Treinamento & Comando da IA (atendimento automático no WhatsApp/Instagram)
+SETTINGS.push(
+  { key: "AGENT_ENABLED", label: "IA respondendo pacientes", group: "agent", type: "select", default: "on", options: [ { value: "on", label: "Ativada" }, { value: "off", label: "Desativada" } ] },
+  { key: "AGENT_NAME", label: "Nome da assistente", group: "agent", default: "Assistente" },
+  { key: "AGENT_PROMPT", label: "Instruções do atendimento", group: "agent", type: "textarea" },
+  { key: "AGENT_MODEL", label: "Modelo", group: "agent", type: "select", default: "openai", options: [ { value: "openai", label: "ChatGPT (OpenAI)" }, { value: "gemini", label: "Google Gemini" } ] },
+  { key: "AGENT_AUDIO_REPLY", label: "Responder pacientes com Áudio Humanizado (ElevenLabs)", group: "agent", type: "select", default: "off", options: [ { value: "off", label: "Desligado (só texto)" }, { value: "on", label: "Ligado (texto + áudio no WhatsApp)" } ] },
+  { key: "AGENT_SLOT_MINUTES", label: "Duração padrão da consulta (min)", group: "agent", default: "60" },
+  { key: "AGENT_WORK_START", label: "Início do expediente (hora)", group: "agent", default: "8" },
+  { key: "AGENT_WORK_END", label: "Fim do expediente (hora)", group: "agent", default: "18" },
+  { key: "WA_INSTANCE", label: "Instância WhatsApp", group: "internal", hidden: true },
+  { key: "WA_WEBHOOK_SECRET", label: "Segredo do webhook WhatsApp", group: "internal", type: "password", hidden: true },
+  { key: "VOICE_ALERTS", label: "Alertas por voz", group: "internal", default: "off", hidden: true },
+);
+
+// Chaves que a clínica pode herdar do Super Admin (permissão "Usar Chaves Globais do Admin")
+export const GLOBAL_KEY_FALLBACK = ["OPENAI_API_KEY", "GEMINI_API_KEY", "ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID"];
+export const MASTER_ORG = "org_matriz";
+
 // Credenciais globais (do Super Admin), definidas nas variáveis de ambiente da Netlify
 export const GLOBAL_OAUTH = {
   google: () => ({ clientId: process.env.GOOGLE_CLIENT_ID ?? "", clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "" }),
@@ -95,18 +126,52 @@ export const isSecretKey = (k: string) => SECRET_KEYS.has(k);
 
 export type Config = Record<string, string>;
 
-// Configurações da organização do contexto atual (isolado por organizationId + RLS)
-export async function getConfig(): Promise<Config> {
-  const rows = await prisma.setting.findMany({ where: { organizationId: currentOrgId() } });
-  const cfg: Config = {};
-  for (const def of SETTINGS) cfg[def.key] = def.default ?? "";
+async function readOrgSettings(orgId: string) {
+  const rows = await prisma.setting.findMany({ where: { organizationId: orgId } });
+  const out: Config = {};
   for (const r of rows) {
     try {
-      cfg[r.key] = r.secret ? decrypt(r.value) : r.value;
+      out[r.key] = r.secret ? decrypt(r.value) : r.value;
     } catch {
-      cfg[r.key] = "";
+      out[r.key] = "";
     }
   }
+  return out;
+}
+
+async function masterOrgIdCached() {
+  const org = await prisma.organization.findFirst({ where: { isMaster: true }, select: { id: true } });
+  return org?.id ?? MASTER_ORG;
+}
+
+// Configurações do Super Admin (Evolution API, chaves globais)
+export async function getMasterConfig(): Promise<Config> {
+  const id = await masterOrgIdCached();
+  return withOrg(id, () => readOrgSettings(id));
+}
+
+// Configurações da organização do contexto atual (isolado por organizationId + RLS).
+// Se o cliente tiver a permissão "global_keys", chaves vazias são preenchidas com as do Super Admin.
+export async function getConfig(): Promise<Config> {
+  const orgId = currentOrgId();
+  const cfg: Config = {};
+  for (const def of SETTINGS) cfg[def.key] = def.default ?? "";
+  Object.assign(cfg, await readOrgSettings(orgId));
+  const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { isMaster: true, modules: true } });
+  const allowGlobal = !org?.isMaster && Array.isArray(org?.modules) && (org!.modules as string[]).includes("global_keys");
+  const used: string[] = [];
+  if (allowGlobal && GLOBAL_KEY_FALLBACK.some((k) => !cfg[k])) {
+    const master = await getMasterConfig();
+    for (const k of GLOBAL_KEY_FALLBACK) {
+      if (!cfg[k] && master[k]) {
+        cfg[k] = master[k];
+        used.push(k);
+      }
+    }
+    if (used.includes("ELEVENLABS_VOICE_ID") && master.ELEVENLABS_MODEL) cfg.ELEVENLABS_MODEL = cfg.ELEVENLABS_MODEL || master.ELEVENLABS_MODEL;
+  }
+  cfg.__GLOBAL_USED = used.join(",");
+  cfg.__GLOBAL_ALLOWED = allowGlobal ? "1" : "";
   return cfg;
 }
 
@@ -125,12 +190,15 @@ export function requireKeys(cfg: Config, keys: string[], modulo: string) {
 // Valores mascarados para exibir no painel (nunca devolve o segredo completo ao navegador)
 export async function getPublicSettings() {
   const cfg = await getConfig();
-  const out: Record<string, { value: string; set: boolean }> = {};
+  const own = await readOrgSettings(currentOrgId());
+  const usedGlobal = (cfg.__GLOBAL_USED || "").split(",").filter(Boolean);
+  const out: Record<string, { value: string; set: boolean; global?: boolean }> = {};
   for (const def of SETTINGS) {
-    const v = cfg[def.key] ?? "";
-    out[def.key] = { value: def.type === "password" ? mask(v) : v, set: Boolean(v) };
+    const isGlobal = usedGlobal.includes(def.key);
+    const v = isGlobal ? "" : own[def.key] ?? cfg[def.key] ?? "";
+    out[def.key] = { value: def.type === "password" ? mask(v) : v, set: Boolean(v) || isGlobal, ...(isGlobal ? { global: true } : {}) };
   }
-  return out;
+  return { values: out, globalAllowed: Boolean(cfg.__GLOBAL_ALLOWED) };
 }
 
 export async function saveSettings(values: Record<string, string | null | undefined>) {

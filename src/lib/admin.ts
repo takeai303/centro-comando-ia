@@ -10,7 +10,16 @@ export type ClientInput = {
   password?: string;
   status?: "ACTIVE" | "BLOCKED";
   modules?: ModuleId[];
+  logo?: string | null; // data URL
 };
+
+function validLogo(logo?: string | null) {
+  if (logo === undefined) return undefined;
+  if (!logo) return null;
+  if (!/^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,/.test(logo)) throw new HttpError(400, "Logo: envie PNG, JPG, WEBP ou SVG.");
+  if (logo.length > 700_000) throw new HttpError(400, "Logo muito grande (máx. ~500 KB).");
+  return logo;
+}
 
 const cleanModules = (m?: string[]) => (m ?? ALL_MODULES).filter((x): x is ModuleId => ALL_MODULES.includes(x as ModuleId));
 
@@ -28,6 +37,8 @@ export async function listClients() {
     status: o.status,
     modules: cleanModules(o.modules as string[]),
     users: o.users.length,
+    hasLogo: Boolean(o.logo),
+    logoVersion: o.updatedAt.getTime().toString(36),
     createdAt: o.createdAt,
   }));
 }
@@ -44,6 +55,7 @@ export async function createClient(input: ClientInput) {
       contactName: input.name.trim(),
       status: input.status === "BLOCKED" ? "BLOCKED" : "ACTIVE",
       modules: cleanModules(input.modules),
+      logo: validLogo(input.logo) ?? null,
       users: { create: { email, name: input.name.trim(), role: "cliente", passwordHash: await bcrypt.hash(input.password, 10) } },
     },
   });
@@ -68,6 +80,7 @@ export async function updateClient(id: string, input: ClientInput) {
       ...(input.name !== undefined ? { contactName: input.name.trim() } : {}),
       ...(input.status ? { status: input.status === "BLOCKED" ? "BLOCKED" : "ACTIVE" } : {}),
       ...(input.modules ? { modules: cleanModules(input.modules) } : {}),
+      ...(input.logo !== undefined ? { logo: validLogo(input.logo) } : {}),
     },
   });
   if (user) {

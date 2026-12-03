@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Wallet, Megaphone, CalendarDays, Mail, CheckCircle2, Activity, RefreshCw } from "lucide-react";
+import { Wallet, KanbanSquare, CalendarDays, Mail, CheckCircle2, Activity, RefreshCw } from "lucide-react";
 import { Card, Stat, Loading, ErrorBox, Empty, Badge, BarChart, useApi, Button } from "@/components/ui";
 import { ApprovalQueue } from "@/components/ApprovalQueue";
 import { PageHeader } from "@/components/PageHeader";
@@ -22,22 +22,6 @@ function FinanceWidget() {
             <Stat label="Vencidas" value={brl(data.overdueTotal)} sub={`${data.overdueCount} cobranças`} tone="bad" />
           </div>
           <BarChart data={data.cashflow} height={110} format={brl} series={[{ key: "received", name: "Recebido", color: "#34d399" }, { key: "expected", name: "A receber", color: "#fbbf24" }]} />
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function AdsWidget() {
-  const { data, error, loading } = useApi<any>("/api/marketing/insights?preset=last_7d");
-  return (
-    <Card title="Meta Ads – 7 dias" icon={<Megaphone className="h-4 w-4" />} actions={<Link href="/marketing" className="text-xs text-accent hover:underline">abrir</Link>}>
-      {loading ? <Loading /> : error ? <ErrorBox error={error} /> : (
-        <div className="grid grid-cols-2 gap-2">
-          <Stat label="Investido" value={brl(data.totals.spend)} tone="accent" />
-          <Stat label="ROAS" value={`${num(data.totals.roas)}x`} tone={data.totals.roas >= 2 ? "ok" : data.totals.roas >= 1 ? "warn" : "bad"} />
-          <Stat label="CPA" value={brl(data.totals.cpa)} sub={`${num(data.totals.conversions, 0)} conversões`} />
-          <Stat label="CTR" value={`${num(data.totals.ctr)}%`} sub={`${num(data.totals.clicks, 0)} cliques`} />
         </div>
       )}
     </Card>
@@ -85,6 +69,35 @@ function EmailWidget() {
   );
 }
 
+function CrmWidget() {
+  const { data, error, loading } = useApi<any>("/api/crm/board");
+  return (
+    <Card title="CRM – Atendimento" icon={<KanbanSquare className="h-4 w-4" />} actions={<Link href="/crm" className="text-xs text-accent hover:underline">abrir</Link>}>
+      {loading ? <Loading /> : error ? <ErrorBox error={error} /> : (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            {data.stages.slice(0, 4).map((s: any) => (
+              <div key={s.id} className="rounded-lg border border-line bg-panel-2/60 p-2.5">
+                <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-muted"><span className="h-2 w-2 rounded-full" style={{ background: s.color }} />{s.name}</div>
+                <div className="mt-1 font-mono text-xl font-semibold">{data.contacts.filter((c: any) => c.stageId === s.id).length}</div>
+              </div>
+            ))}
+          </div>
+          <ul className="space-y-1.5">
+            {data.contacts.slice(0, 4).map((c: any) => (
+              <li key={c.id} className="flex items-center gap-2 rounded-md border border-line bg-panel-2/40 px-2 py-1.5 text-xs">
+                <span className="truncate font-medium">{c.name || c.phone}</span>
+                <span className="truncate text-muted">{c.procedure}</span>
+                {c.unread > 0 && <span className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-bold text-bg">{c.unread}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function ActivityWidget() {
   const { data, loading } = useApi<any[]>("/api/activity");
   return (
@@ -110,15 +123,15 @@ export default function Dashboard() {
     <>
       <PageHeader
         title={session.isSuperAdmin && !session.impersonating ? "Centro de Comando" : `Centro de Comando · ${session.orgName}`}
-        subtitle="Visão geral de finanças, anúncios, agenda, e-mails e ações da IA aguardando você."
+        subtitle="Visão geral do atendimento, agenda, finanças, e-mails e ações da IA aguardando você."
         actions={<Button variant="ghost" onClick={() => window.location.reload()}><RefreshCw className="h-4 w-4" /> Atualizar</Button>}
       />
       <div className="grid gap-4 xl:grid-cols-[1fr_1.15fr_1fr]">
         <div className="space-y-4">
+          {has("crm") && <CrmWidget />}
           {has("financeiro") && <FinanceWidget />}
-          {has("trafego") && <AdsWidget />}
         </div>
-        <Card title="Ações da IA – Para Aprovar" icon={<CheckCircle2 className="h-4 w-4" />} className="border-accent/30 shadow-[0_0_40px_rgba(34,211,238,0.06)]" actions={<Link href="/aprovacoes" className="text-xs text-accent hover:underline">ver tudo</Link>}>
+        <Card title="Ações da IA – Para Aprovar" icon={<CheckCircle2 className="h-4 w-4" />} className="border-accent/30 shadow-[0_0_40px_rgba(34,229,143,0.06)]" actions={<Link href="/aprovacoes" className="text-xs text-accent hover:underline">ver tudo</Link>}>
           <ApprovalQueue compact />
         </Card>
         <div className="space-y-4">

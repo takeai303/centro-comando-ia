@@ -1,0 +1,350 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { KanbanSquare, Plus, Settings2, Tags, Search, Phone, CalendarClock, Bot, UserRound, Send, Trash2, ArrowUp, ArrowDown, X, RefreshCw, Hand, Instagram, MessageCircle, Mic } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
+import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Textarea, useToast } from "@/components/ui";
+import { cn, dateTimeBR } from "@/lib/format";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Stage = { id: string; name: string; color: string; position: number; systemKey: string | null };
+type Tag = { id: string; name: string; color: string };
+type Contact = {
+  id: string; name: string; phone: string; channel: "whatsapp" | "instagram" | "manual"; stageId: string | null; procedure: string;
+  appointmentAt: string | null; tags: string[]; aiPaused: boolean; notes: string; unread: number; lastMessageAt: string | null; lastMessagePreview: string; createdAt: string;
+};
+type Board = { stages: Stage[]; contacts: Contact[]; tags: Tag[] };
+type Toast = (t: string, tone?: "ok" | "bad") => void;
+
+function ChannelIcon({ c }: { c: Contact["channel"] }) {
+  if (c === "whatsapp") return <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />;
+  if (c === "instagram") return <Instagram className="h-3.5 w-3.5 text-[#E1306C]" />;
+  return <UserRound className="h-3.5 w-3.5 text-muted" />;
+}
+const channelName = (c: string) => (c === "whatsapp" ? "WhatsApp" : c === "instagram" ? "Instagram" : "Manual");
+
+function TagChip({ name, tags, onRemove }: { name: string; tags: Tag[]; onRemove?: () => void }) {
+  const color = tags.find((t) => t.name === name)?.color ?? "#8b5cf6";
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium" style={{ background: color + "26", color, border: `1px solid ${color}55` }}>
+      {name}
+      {onRemove && <button onClick={onRemove} className="opacity-70 hover:opacity-100"><X className="h-2.5 w-2.5" /></button>}
+    </span>
+  );
+}
+
+function CardItem({ c, tags, onOpen, onDragStart }: { c: Contact; tags: Tag[]; onOpen: () => void; onDragStart: (e: React.DragEvent) => void }) {
+  return (
+    <div draggable onDragStart={onDragStart} onClick={onOpen}
+      className="cursor-grab rounded-lg border border-line bg-panel-2/80 p-2.5 shadow-sm transition hover:border-accent/50 active:cursor-grabbing">
+      <div className="flex items-center gap-1.5">
+        <ChannelIcon c={c.channel} />
+        <span className="truncate text-sm font-medium">{c.name || c.phone || "Sem nome"}</span>
+        {c.unread > 0 && <span className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-bold text-bg">{c.unread}</span>}
+      </div>
+      {c.phone && <div className="mt-1 flex items-center gap-1 font-mono text-[11px] text-muted"><Phone className="h-3 w-3" /> {c.phone}</div>}
+      {c.procedure && <div className="mt-1 truncate text-xs text-ink/80">🦷 {c.procedure}</div>}
+      {c.appointmentAt && <div className="mt-1 flex items-center gap-1 text-[11px] text-[#38bdf8]"><CalendarClock className="h-3 w-3" /> {dateTimeBR(c.appointmentAt)}</div>}
+      {c.lastMessagePreview && <div className="mt-1 line-clamp-2 text-[11px] text-muted">{c.lastMessagePreview}</div>}
+      <div className="mt-1.5 flex flex-wrap items-center gap-1">
+        {c.aiPaused && <Badge tone="warn">humano</Badge>}
+        {c.tags.map((t) => <TagChip key={t} name={t} tags={tags} />)}
+      </div>
+    </div>
+  );
+}
+
+function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; board: Board; onClose: () => void; onChanged: () => void; toast: Toast }) {
+  const [data, setData] = useState<{ contact: Contact; messages: any[] } | null>(null);
+  const [form, setForm] = useState<any>(null);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [newTag, setNewTag] = useState("");
+  const endRef = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(async (initial = false) => {
+    try {
+      const d = await apiFetch<any>(`/api/crm/contacts/${id}/messages`);
+      setData(d);
+      if (initial) setForm({ ...d.contact, appointmentAt: d.contact.appointmentAt ? toLocal(d.contact.appointmentAt) : "" });
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    }
+  }, [id, toast]);
+  useEffect(() => { load(true); const t = setInterval(() => load(false), 5000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [data?.messages.length]);
+
+  async function patch(body: any, msg?: string) {
+    setBusy(body.action ?? "save");
+    try {
+      const c = await apiFetch<Contact>(`/api/crm/contacts/${id}`, { method: "PATCH", json: body });
+      setForm((f: any) => ({ ...f, ...c, appointmentAt: c.appointmentAt ? toLocal(c.appointmentAt) : "" }));
+      if (msg) toast(msg);
+      onChanged();
+      load(false);
+    } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(null); }
+  }
+  async function send() {
+    if (!text.trim()) return;
+    setBusy("send");
+    try {
+      await apiFetch(`/api/crm/contacts/${id}/messages`, { method: "POST", json: { text } });
+      setText("");
+      setForm((f: any) => ({ ...f, aiPaused: true }));
+      onChanged();
+      load(false);
+    } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(null); }
+  }
+  async function remove() {
+    if (!confirm("Excluir este lead e toda a conversa?")) return;
+    await apiFetch(`/api/crm/contacts/${id}`, { method: "DELETE" });
+    toast("Lead excluído.");
+    onChanged();
+    onClose();
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm" onClick={onClose}>
+      <div className="flex h-full w-full max-w-3xl flex-col border-l border-line bg-panel shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        {!form || !data ? <div className="p-6"><Loading /></div> : (
+          <>
+            <div className="flex items-center gap-2 border-b border-line px-5 py-3">
+              <ChannelIcon c={form.channel} />
+              <h3 className="truncate font-semibold">{form.name || form.phone || "Lead"}</h3>
+              <Badge>{channelName(form.channel)}</Badge>
+              {form.aiPaused ? <Badge tone="warn">Atendimento humano</Badge> : <Badge tone="ok">IA atendendo</Badge>}
+              <button onClick={onClose} className="ml-auto text-muted hover:text-ink"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="grid min-h-0 flex-1 md:grid-cols-[1fr_270px]">
+              <div className="flex min-h-0 flex-col border-line md:border-r">
+                <div className="flex-1 space-y-2 overflow-y-auto p-4">
+                  {!data.messages.length && <Empty>Sem mensagens ainda.</Empty>}
+                  {data.messages.map((m) => (
+                    <div key={m.id} className={cn("flex", m.direction === "out" ? "justify-end" : "justify-start")}>
+                      <div className={cn("max-w-[80%] rounded-2xl px-3 py-2 text-sm",
+                        m.direction === "in" ? "rounded-bl-sm bg-panel-2" : m.author === "ai" ? "rounded-br-sm bg-accent/15 text-ink" : "rounded-br-sm bg-accent-2/25 text-ink")}>
+                        <div className="mb-0.5 flex items-center gap-1 text-[10px] uppercase tracking-wide text-muted">
+                          {m.author === "ai" ? <Bot className="h-3 w-3" /> : m.author === "human" ? <Hand className="h-3 w-3" /> : <UserRound className="h-3 w-3" />}
+                          {m.author === "ai" ? "IA" : m.author === "human" ? "Atendente" : "Paciente"} {m.type === "audio" && <Mic className="h-3 w-3" />}
+                          <span className="normal-case">· {dateTimeBR(m.createdAt)}</span>
+                        </div>
+                        <div className="whitespace-pre-wrap">{m.text}</div>
+                      </div>
+                    </div>
+                  ))}
+                  <div ref={endRef} />
+                </div>
+                <div className="border-t border-line p-3">
+                  <div className="mb-2 flex flex-wrap gap-2">
+                    {form.aiPaused
+                      ? <Button size="sm" variant="success" onClick={() => patch({ action: "release" }, "Conversa devolvida para a IA.")} loading={busy === "release"}><Bot className="h-3.5 w-3.5" /> Devolver para a IA</Button>
+                      : <Button size="sm" variant="primary" onClick={() => patch({ action: "takeover" }, "Você assumiu a conversa. A IA foi pausada para este contato.")} loading={busy === "takeover"}><Hand className="h-3.5 w-3.5" /> Transferir para Humano / Assumir Conversa</Button>}
+                  </div>
+                  {form.channel !== "manual" ? (
+                    <div className="flex gap-2">
+                      <Textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Escreva como atendente (a IA será pausada para este contato)…" className="min-h-0"
+                        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} />
+                      <Button onClick={send} loading={busy === "send"} disabled={!text.trim()}><Send className="h-4 w-4" /></Button>
+                    </div>
+                  ) : <p className="text-xs text-muted">Lead manual: sem canal de conversa vinculado.</p>}
+                </div>
+              </div>
+              <div className="space-y-3 overflow-y-auto p-4">
+                <div><Label>Nome</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+                <div><Label>Telefone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
+                <div><Label>Procedimento</Label><Input value={form.procedure} onChange={(e) => setForm({ ...form, procedure: e.target.value })} /></div>
+                <div><Label>Agendamento</Label><Input type="datetime-local" value={form.appointmentAt} onChange={(e) => setForm({ ...form, appointmentAt: e.target.value })} /></div>
+                <div><Label>Coluna</Label>
+                  <Select value={form.stageId ?? ""} onChange={(e) => setForm({ ...form, stageId: e.target.value })}>
+                    {board.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </Select>
+                </div>
+                <div>
+                  <Label>Etiquetas</Label>
+                  <div className="mb-1.5 flex flex-wrap gap-1">{form.tags.map((t: string) => <TagChip key={t} name={t} tags={board.tags} onRemove={() => setForm({ ...form, tags: form.tags.filter((x: string) => x !== t) })} />)}</div>
+                  <div className="flex gap-1">
+                    <Input list="crm-tags" value={newTag} onChange={(e) => setNewTag(e.target.value)} placeholder="Adicionar…" className="py-1 text-xs"
+                      onKeyDown={(e) => { if (e.key === "Enter" && newTag.trim()) { setForm({ ...form, tags: [...new Set([...form.tags, newTag.trim()])] }); setNewTag(""); } }} />
+                    <datalist id="crm-tags">{board.tags.map((t) => <option key={t.id} value={t.name} />)}</datalist>
+                  </div>
+                </div>
+                <div><Label>Observações</Label><Textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
+                <Button className="w-full" loading={busy === "save"} onClick={() => patch({
+                  name: form.name, phone: form.phone, procedure: form.procedure, notes: form.notes, stageId: form.stageId, tags: form.tags,
+                  appointmentAt: form.appointmentAt ? new Date(form.appointmentAt).toISOString() : null,
+                }, "Lead atualizado.")}>Salvar</Button>
+                <Button className="w-full" variant="danger" size="sm" onClick={remove}><Trash2 className="h-3.5 w-3.5" /> Excluir lead</Button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const toLocal = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+
+function StagesModal({ board, onClose, onChanged, toast }: { board: Board; onClose: () => void; onChanged: () => void; toast: Toast }) {
+  const [list, setList] = useState(board.stages.map((s) => ({ ...s })));
+  const [name, setName] = useState("");
+  const [color, setColor] = useState("#8b5cf6");
+  async function run(fn: () => Promise<unknown>, msg: string) {
+    try { await fn(); toast(msg); onChanged(); } catch (e) { toast((e as Error).message, "bad"); }
+  }
+  const move = async (i: number, d: number) => {
+    const next = [...list];
+    const [x] = next.splice(i, 1);
+    next.splice(i + d, 0, x);
+    setList(next);
+    await run(() => apiFetch("/api/crm/stages", { method: "POST", json: { order: next.map((s) => s.id) } }), "Ordem atualizada.");
+  };
+  return (
+    <Modal open onClose={onClose} title="Personalizar colunas">
+      <div className="space-y-2">
+        {list.map((s, i) => (
+          <div key={s.id} className="flex items-center gap-2">
+            <input type="color" value={s.color} onChange={(e) => setList(list.map((x) => x.id === s.id ? { ...x, color: e.target.value } : x))} className="h-8 w-8 cursor-pointer rounded border border-line bg-transparent" />
+            <Input value={s.name} onChange={(e) => setList(list.map((x) => x.id === s.id ? { ...x, name: e.target.value } : x))} className="py-1.5" />
+            <Button size="sm" variant="ghost" onClick={() => run(() => apiFetch(`/api/crm/stages/${s.id}`, { method: "PATCH", json: { name: s.name, color: s.color } }), "Coluna salva.")}>Salvar</Button>
+            <Button size="sm" variant="ghost" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp className="h-3.5 w-3.5" /></Button>
+            <Button size="sm" variant="ghost" disabled={i === list.length - 1} onClick={() => move(i, 1)}><ArrowDown className="h-3.5 w-3.5" /></Button>
+            <Button size="sm" variant="danger" onClick={() => confirm(`Excluir a coluna "${s.name}"? Os cards vão para outra coluna.`) && run(async () => { await apiFetch(`/api/crm/stages/${s.id}`, { method: "DELETE" }); setList(list.filter((x) => x.id !== s.id)); }, "Coluna excluída.")}><Trash2 className="h-3.5 w-3.5" /></Button>
+          </div>
+        ))}
+        <p className="text-[11px] text-muted">As colunas padrão (Novo Lead, Em Atendimento IA, Agendado, Transferido p/ Humano, Concluído) continuam ligadas às automações da IA mesmo se você renomeá-las.</p>
+      </div>
+      <div className="mt-4 flex items-end gap-2 border-t border-line pt-4">
+        <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-9 w-9 cursor-pointer rounded border border-line bg-transparent" />
+        <div className="flex-1"><Label>Nova coluna</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Retorno" /></div>
+        <Button disabled={!name.trim()} onClick={() => run(async () => { const s = await apiFetch<Stage>("/api/crm/stages", { method: "POST", json: { name, color } }); setList([...list, s]); setName(""); }, "Coluna criada.")}><Plus className="h-4 w-4" /> Adicionar</Button>
+      </div>
+    </Modal>
+  );
+}
+
+function TagsModal({ board, onClose, onChanged, toast }: { board: Board; onClose: () => void; onChanged: () => void; toast: Toast }) {
+  const [name, setName] = useState("");
+  const [color, setColor] = useState("#22e58f");
+  const run = async (fn: () => Promise<unknown>, msg: string) => { try { await fn(); toast(msg); onChanged(); } catch (e) { toast((e as Error).message, "bad"); } };
+  return (
+    <Modal open onClose={onClose} title="Etiquetas">
+      <div className="space-y-2">
+        {!board.tags.length && <Empty>Nenhuma etiqueta ainda. A IA cria etiquetas automaticamente durante as conversas.</Empty>}
+        {board.tags.map((t) => (
+          <div key={t.id} className="flex items-center gap-2">
+            <input type="color" defaultValue={t.color} onBlur={(e) => e.target.value !== t.color && run(() => apiFetch("/api/crm/tags", { method: "POST", json: { name: t.name, color: e.target.value } }), "Cor atualizada.")} className="h-8 w-8 cursor-pointer rounded border border-line bg-transparent" />
+            <TagChip name={t.name} tags={board.tags} />
+            <Button size="sm" variant="danger" className="ml-auto" onClick={() => run(() => apiFetch(`/api/crm/tags/${t.id}`, { method: "DELETE" }), "Etiqueta removida.")}><Trash2 className="h-3.5 w-3.5" /></Button>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 flex items-end gap-2 border-t border-line pt-4">
+        <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-9 w-9 cursor-pointer rounded border border-line bg-transparent" />
+        <div className="flex-1"><Label>Nova etiqueta</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Convênio" /></div>
+        <Button disabled={!name.trim()} onClick={() => run(async () => { await apiFetch("/api/crm/tags", { method: "POST", json: { name, color } }); setName(""); }, "Etiqueta criada.")}><Plus className="h-4 w-4" /> Criar</Button>
+      </div>
+    </Modal>
+  );
+}
+
+function NewLeadModal({ board, onClose, onChanged, toast }: { board: Board; onClose: () => void; onChanged: () => void; toast: Toast }) {
+  const [f, setF] = useState({ name: "", phone: "", procedure: "", stageId: board.stages[0]?.id ?? "" });
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal open onClose={onClose} title="Novo lead">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div><Label>Nome</Label><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+        <div><Label hint="(com DDD, ex.: 5511999998888)">WhatsApp</Label><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
+        <div><Label>Procedimento</Label><Input value={f.procedure} onChange={(e) => setF({ ...f, procedure: e.target.value })} /></div>
+        <div><Label>Coluna</Label><Select value={f.stageId} onChange={(e) => setF({ ...f, stageId: e.target.value })}>{board.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></div>
+      </div>
+      <Button className="mt-4" loading={busy} disabled={!f.name.trim()} onClick={async () => {
+        setBusy(true);
+        try { await apiFetch("/api/crm/contacts", { method: "POST", json: f }); toast("Lead criado."); onChanged(); onClose(); }
+        catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(false); }
+      }}><Plus className="h-4 w-4" /> Criar lead</Button>
+    </Modal>
+  );
+}
+
+export default function Page() {
+  const [filters, setFilters] = useState({ q: "", tag: "", stage: "", channel: "", dateField: "created", from: "", to: "" });
+  const [board, setBoard] = useState<Board | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [modal, setModal] = useState<"stages" | "tags" | "new" | null>(null);
+  const [dragOver, setDragOver] = useState<string | null>(null);
+  const { toast, node } = useToast();
+
+  const query = useMemo(() => new URLSearchParams(Object.entries(filters).filter(([k, v]) => v && !(k === "dateField" && !filters.from && !filters.to)) as [string, string][]).toString(), [filters]);
+  const load = useCallback(async () => {
+    try { setBoard(await apiFetch<Board>(`/api/crm/board?${query}`)); setError(null); }
+    catch (e) { setError((e as Error).message); }
+  }, [query]);
+  useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [load]);
+
+  async function drop(stageId: string, e: React.DragEvent) {
+    e.preventDefault();
+    setDragOver(null);
+    const id = e.dataTransfer.getData("text/contact");
+    if (!id || !board) return;
+    const c = board.contacts.find((x) => x.id === id);
+    if (!c || c.stageId === stageId) return;
+    setBoard({ ...board, contacts: board.contacts.map((x) => (x.id === id ? { ...x, stageId } : x)) });
+    try { await apiFetch(`/api/crm/contacts/${id}`, { method: "PATCH", json: { stageId } }); }
+    catch (er) { toast((er as Error).message, "bad"); load(); }
+  }
+
+  const visibleStages = board ? (filters.stage ? board.stages.filter((s) => s.id === filters.stage) : board.stages) : [];
+  return (
+    <>
+      {node}
+      <PageHeader title="CRM Kanban" subtitle="Leads do WhatsApp e Instagram entram e se movem sozinhos conforme a IA atende e agenda. Arraste os cards para mudar de coluna."
+        actions={<>
+          <Button variant="ghost" onClick={() => setModal("tags")}><Tags className="h-4 w-4" /> Etiquetas</Button>
+          <Button variant="ghost" onClick={() => setModal("stages")}><Settings2 className="h-4 w-4" /> Colunas</Button>
+          <Button onClick={() => setModal("new")} disabled={!board}><Plus className="h-4 w-4" /> Novo lead</Button>
+        </>} />
+      <Card className="mb-4">
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="relative min-w-48 flex-1"><Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" /><Input value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} placeholder="Buscar nome, telefone, procedimento" className="pl-8" /></div>
+          <div><Label>Etiqueta</Label><Select value={filters.tag} onChange={(e) => setFilters({ ...filters, tag: e.target.value })} className="py-1.5"><option value="">Todas</option>{board?.tags.map((t) => <option key={t.id}>{t.name}</option>)}</Select></div>
+          <div><Label>Status</Label><Select value={filters.stage} onChange={(e) => setFilters({ ...filters, stage: e.target.value })} className="py-1.5"><option value="">Todas as colunas</option>{board?.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></div>
+          <div><Label>Canal</Label><Select value={filters.channel} onChange={(e) => setFilters({ ...filters, channel: e.target.value })} className="py-1.5"><option value="">Todos</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="manual">Manual</option></Select></div>
+          <div><Label>Data de</Label><Select value={filters.dateField} onChange={(e) => setFilters({ ...filters, dateField: e.target.value })} className="py-1.5"><option value="created">Entrada</option><option value="appointment">Agendamento</option></Select></div>
+          <div><Label>De</Label><Input type="date" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} className="py-1.5" /></div>
+          <div><Label>Até</Label><Input type="date" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} className="py-1.5" /></div>
+          <Button variant="ghost" onClick={() => setFilters({ q: "", tag: "", stage: "", channel: "", dateField: "created", from: "", to: "" })}>Limpar</Button>
+          <Button variant="ghost" onClick={load} title="Atualizar"><RefreshCw className="h-4 w-4" /></Button>
+        </div>
+      </Card>
+      {error ? <ErrorBox error={error} /> : !board ? <Loading /> : (
+        <div className="flex gap-3 overflow-x-auto pb-4">
+          {visibleStages.map((s) => {
+            const cards = board.contacts.filter((c) => c.stageId === s.id || (!c.stageId && s.position === 0));
+            return (
+              <div key={s.id} onDragOver={(e) => { e.preventDefault(); setDragOver(s.id); }} onDragLeave={() => setDragOver(null)} onDrop={(e) => drop(s.id, e)}
+                className={cn("flex w-72 shrink-0 flex-col rounded-xl border bg-panel/70 transition", dragOver === s.id ? "border-accent/60 bg-accent/5" : "border-line")}>
+                <div className="flex items-center gap-2 border-b border-line px-3 py-2.5" style={{ boxShadow: `inset 0 3px 0 ${s.color}` }}>
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
+                  <span className="text-sm font-semibold">{s.name}</span>
+                  <span className="ml-auto rounded-md bg-bg/60 px-1.5 font-mono text-xs text-muted">{cards.length}</span>
+                </div>
+                <div className="flex max-h-[68vh] min-h-24 flex-col gap-2 overflow-y-auto p-2">
+                  {cards.map((c) => (
+                    <CardItem key={c.id} c={c} tags={board.tags} onOpen={() => setOpen(c.id)} onDragStart={(e) => e.dataTransfer.setData("text/contact", c.id)} />
+                  ))}
+                  {!cards.length && <div className="py-6 text-center text-xs text-muted/70">Arraste cards para cá</div>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {open && board && <ContactDrawer id={open} board={board} onClose={() => setOpen(null)} onChanged={load} toast={toast} />}
+      {modal === "stages" && board && <StagesModal board={board} onClose={() => setModal(null)} onChanged={load} toast={toast} />}
+      {modal === "tags" && board && <TagsModal board={board} onClose={() => setModal(null)} onChanged={load} toast={toast} />}
+      {modal === "new" && board && <NewLeadModal board={board} onClose={() => setModal(null)} onChanged={load} toast={toast} />}
+    </>
+  );
+}

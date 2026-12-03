@@ -18,6 +18,7 @@ model Organization {
   status      String   @default("ACTIVE") // ACTIVE | BLOCKED
   modules     Json     @default("[\"trafego\",\"financeiro\",\"agenda\",\"emails\",\"voz\"]")
   isMaster    Boolean  @default(false)
+  logo        String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -29,6 +30,10 @@ model Organization {
   payments     Payment[]
   webhooks     WebhookEvent[]
   activityLogs ActivityLog[]
+  crmStages    CrmStage[]
+  crmTags      CrmTag[]
+  contacts     Contact[]
+  chatMessages ChatMessage[]
 }
 
 model User {
@@ -148,4 +153,73 @@ model ActivityLog {
   message   String
   level     String   @default("info")
   createdAt DateTime @default(now())
+}
+
+// ---------------- CRM / Atendimento ----------------
+model CrmStage {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  color          String       @default("#8b5cf6")
+  position       Int          @default(0)
+  systemKey      String? // new | ai | scheduled | human | done
+  createdAt      DateTime     @default(now())
+  contacts       Contact[]
+
+  @@index([organizationId])
+}
+
+model CrmTag {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  color          String       @default("#22e58f")
+
+  @@unique([organizationId, name])
+}
+
+model Contact {
+  id                 String        @id @default(cuid())
+  organizationId     String
+  organization       Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name               String        @default("")
+  phone              String        @default("")
+  channel            String        @default("manual") // whatsapp | instagram | manual
+  externalId         String
+  stageId            String?
+  stage              CrmStage?     @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  procedure          String        @default("")
+  appointmentAt      DateTime?
+  appointmentEventId String?
+  tags               Json          @default("[]")
+  aiPaused           Boolean       @default(false)
+  notes              String        @default("")
+  unread             Int           @default(0)
+  lastMessageAt      DateTime?
+  lastMessagePreview String        @default("")
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  messages           ChatMessage[]
+
+  @@unique([organizationId, channel, externalId])
+  @@index([organizationId, stageId])
+}
+
+model ChatMessage {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  contactId      String
+  contact        Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  direction      String // in | out
+  author         String // patient | ai | human
+  type           String       @default("text")
+  text           String       @default("")
+  externalId     String?
+  createdAt      DateTime     @default(now())
+
+  @@index([contactId, createdAt])
+  @@index([organizationId, externalId])
 }

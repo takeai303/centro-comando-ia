@@ -1,24 +1,22 @@
 "use client";
 import { useState } from "react";
-import { Megaphone, Mail, Wallet, Instagram, Check, X, ChevronDown, ChevronUp, RotateCcw } from "lucide-react";
+import { Mail, Wallet, Instagram, Check, X, ChevronDown, ChevronUp, RotateCcw } from "lucide-react";
 import { apiFetch, Badge, Button, Empty, ErrorBox, Loading, Textarea, Input, useApi, useToast } from "./ui";
 import { brl, dateTimeBR } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Approval = {
   id: string;
-  type: "CAMPAIGN" | "EMAIL" | "CHARGE" | "IG_REPLY";
+  type: "EMAIL" | "CHARGE" | "IG_REPLY";
   status: string;
   title: string;
   summary: string;
   payload: any;
   error?: string | null;
   createdAt: string;
-  campaign?: any;
 };
 
 const META: Record<Approval["type"], { icon: React.ElementType; label: string; action: string; tone: "accent" | "violet" | "ok" | "warn" }> = {
-  CAMPAIGN: { icon: Megaphone, label: "Campanha", action: "Aprovar e Ativar", tone: "accent" },
   EMAIL: { icon: Mail, label: "E-mail", action: "Aprovar e Enviar", tone: "violet" },
   CHARGE: { icon: Wallet, label: "Cobrança", action: "Aprovar e Gerar Cobrança", tone: "ok" },
   IG_REPLY: { icon: Instagram, label: "Instagram", action: "Aprovar e Responder", tone: "warn" },
@@ -56,7 +54,6 @@ function Item({ a, onDone, toast }: { a: Approval; onDone: () => void; toast: (t
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={m.tone}>{m.label}</Badge>
             {a.status === "FAILED" && <Badge tone="bad">Falhou</Badge>}
-            {a.type === "CAMPAIGN" && <Badge tone="warn">PAUSED na Meta</Badge>}
             <span className="text-[11px] text-muted">{dateTimeBR(a.createdAt)}</span>
           </div>
           <div className="mt-1 truncate text-sm font-medium">{a.title}</div>
@@ -68,18 +65,6 @@ function Item({ a, onDone, toast }: { a: Approval; onDone: () => void; toast: (t
 
       {open && (
         <div className="mt-3 space-y-2 border-t border-line pt-3 text-sm">
-          {a.type === "CAMPAIGN" && a.campaign && (
-            <div className="flex gap-3">
-              {a.campaign.imageId && <img src={`/api/images/${a.campaign.imageId}`} alt="Criativo" className="h-28 w-28 rounded-md border border-line object-cover" />}
-              <div className="min-w-0 space-y-1 text-xs">
-                <div><span className="text-muted">Título:</span> {a.campaign.copy?.headline}</div>
-                <div className="whitespace-pre-wrap"><span className="text-muted">Texto:</span> {a.campaign.copy?.primaryText}</div>
-                <div><span className="text-muted">CTA:</span> {a.campaign.copy?.cta} • <span className="text-muted">Orçamento:</span> {brl(a.campaign.dailyBudget / 100)}/dia</div>
-                <div><span className="text-muted">Público:</span> {a.campaign.strategy?.description} ({a.campaign.strategy?.ageMin}-{a.campaign.strategy?.ageMax})</div>
-                <div className="font-mono text-[10px] text-muted">Meta ID: {a.campaign.metaCampaignId}</div>
-              </div>
-            </div>
-          )}
           {a.type === "EMAIL" && (
             <>
               {edit.originalSnippet && <div className="rounded-md border border-line bg-bg/60 p-2 text-xs text-muted">De {edit.originalFrom}: “{edit.originalSnippet}”</div>}

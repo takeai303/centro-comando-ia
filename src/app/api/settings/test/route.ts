@@ -1,7 +1,8 @@
 import { api, body } from "@/lib/api";
 import { testProvider } from "@/lib/ai";
 import { testAsaas } from "@/lib/asaas";
-import { testMeta } from "@/lib/meta";
+import { testInstagram } from "@/lib/meta";
+import { testEvolution } from "@/lib/whatsapp";
 import { testEmail } from "@/lib/email";
 import { testCalendar } from "@/lib/calendar";
 import { testElevenLabs } from "@/lib/elevenlabs";
@@ -14,7 +15,8 @@ export const POST = api(async (req) => {
     openai: async () => `OpenAI respondeu: ${await testProvider("openai")}`,
     gemini: async () => `Gemini respondeu: ${await testProvider("gemini")}`,
     asaas: testAsaas,
-    meta: testMeta,
+    instagram: testInstagram,
+    evolution: testEvolution,
     gmail: () => testEmail("gmail"),
     outlook: () => testEmail("outlook"),
     calendar: testCalendar,

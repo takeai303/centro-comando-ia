@@ -17,6 +17,9 @@ export type AppContext = {
   orgId: string;
   orgName: string;
   modules: ModuleId[];
+  isMasterOrg: boolean;
+  hasLogo: boolean;
+  logoVersion: string;
 };
 
 function parseModules(v: unknown): ModuleId[] {
@@ -39,6 +42,7 @@ export async function getContext(): Promise<AppContext | null> {
     return {
       userId: user.id, email: user.email, name: user.name, role: "cliente", isSuperAdmin: true, impersonating: true,
       orgId: org.id, orgName: org.name, modules: parseModules(org.modules),
+      isMasterOrg: org.isMaster, hasLogo: Boolean(org.logo), logoVersion: org.updatedAt.getTime().toString(36),
     };
   }
   return {
@@ -46,6 +50,7 @@ export async function getContext(): Promise<AppContext | null> {
     role: isSuperAdmin ? "super_admin" : "cliente", isSuperAdmin, impersonating: false,
     orgId: user.organizationId, orgName: user.organization.name,
     modules: isSuperAdmin ? ALL_MODULES : parseModules(user.organization.modules),
+    isMasterOrg: user.organization.isMaster, hasLogo: Boolean(user.organization.logo), logoVersion: user.organization.updatedAt.getTime().toString(36),
   };
 }
 
