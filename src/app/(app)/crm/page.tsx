@@ -25,7 +25,7 @@ const channelName = (c: string) => (c === "whatsapp" ? "WhatsApp" : c === "insta
 function TagChip({ name, tags, onRemove }: { name: string; tags: Tag[]; onRemove?: () => void }) {
   const color = tags.find((t) => t.name === name)?.color ?? "#8b5cf6";
   return (
-    <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium" style={{ background: color + "26", color, border: `1px solid ${color}55` }}>
+    <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium" style={{ background: color + "26", color: `color-mix(in srgb, ${color} 65%, var(--color-ink))`, border: `1px solid ${color}55` }}>
       {name}
       {onRemove && <button onClick={onRemove} className="opacity-70 hover:opacity-100"><X className="h-2.5 w-2.5" /></button>}
     </span>
@@ -39,7 +39,7 @@ function CardItem({ c, tags, onOpen, onDragStart }: { c: Contact; tags: Tag[]; o
       <div className="flex items-center gap-1.5">
         <ChannelIcon c={c.channel} />
         <span className="truncate text-sm font-medium">{c.name || c.phone || "Sem nome"}</span>
-        {c.unread > 0 && <span className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-bold text-bg">{c.unread}</span>}
+        {c.unread > 0 && <span className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-bold text-on-accent">{c.unread}</span>}
       </div>
       {c.phone && <div className="mt-1 flex items-center gap-1 font-mono text-[11px] text-muted"><Phone className="h-3 w-3" /> {c.phone}</div>}
       {c.procedure && <div className="mt-1 truncate text-xs text-ink/80">🦷 {c.procedure}</div>}

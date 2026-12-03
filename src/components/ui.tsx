@@ -58,7 +58,7 @@ export function Card({ title, icon, actions, children, className }: { title?: Re
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger" | "success"; loading?: boolean; size?: "sm" | "md" };
 export function Button({ variant = "primary", loading, size = "md", className, children, disabled, ...rest }: BtnProps) {
   const v = {
-    primary: "bg-accent/15 text-accent border-accent/40 hover:bg-accent/25",
+    primary: "btn-primary bg-accent/15 text-accent border-accent/40 hover:bg-accent/25",
     ghost: "bg-transparent text-ink border-line hover:bg-panel-2",
     danger: "bg-bad/10 text-bad border-bad/40 hover:bg-bad/20",
     success: "bg-ok/15 text-ok border-ok/40 hover:bg-ok/25",
@@ -183,7 +183,7 @@ export function BarChart({ data, series, height = 180, format }: { data: { label
       <div className="relative" style={{ height }}>
         <svg viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" className="h-full w-full">
           {[0.25, 0.5, 0.75, 1].map((g) => (
-            <line key={g} x1="0" x2="100" y1={height - g * (height - 10)} y2={height - g * (height - 10)} stroke="#2e2152" strokeWidth="0.3" />
+            <line key={g} x1="0" x2="100" y1={height - g * (height - 10)} y2={height - g * (height - 10)} style={{ stroke: "var(--color-line)" }} strokeWidth="0.3" />
           ))}
           {data.map((d, i) =>
             series.map((s, j) => {

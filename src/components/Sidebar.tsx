@@ -5,6 +5,7 @@ import { LayoutDashboard, Wallet, Mail, CalendarDays, Settings, LogOut, CheckCir
 import { cn } from "@/lib/format";
 import type { AppContext } from "@/lib/auth";
 import { SidebarBrand } from "./Brand";
+import { ThemeToggle } from "./ThemeToggle";
 
 type Item = { href: string; label: string; icon: React.ElementType; module?: string; anyModule?: string[]; superAdmin?: boolean };
 
@@ -61,6 +62,7 @@ export function Sidebar({ app }: { app: AppContext }) {
           </div>
           <div className="truncate text-muted">{app.email}</div>
         </div>
+        <ThemeToggle className="w-full" />
         <button onClick={logout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel-2 hover:text-bad">
           <LogOut className="h-4 w-4" /> Sair
         </button>

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Lock } from "lucide-react";
 import { DrbLogo } from "@/components/Brand";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button, Input, Label } from "@/components/ui";
 
 export default function LoginPage() {
@@ -22,7 +23,8 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="grid-bg flex min-h-screen items-center justify-center p-4">
+    <main className="grid-bg relative flex min-h-screen items-center justify-center p-4">
+      <ThemeToggle className="absolute right-4 top-4" />
       <form onSubmit={submit} className="w-full max-w-sm rounded-2xl border border-line bg-panel/90 p-8 shadow-[0_0_60px_rgba(34,229,143,0.08)] backdrop-blur">
         <div className="mb-8 flex flex-col items-center text-center">
           <DrbLogo className="mb-4 h-16" />

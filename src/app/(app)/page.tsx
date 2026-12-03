@@ -88,7 +88,7 @@ function CrmWidget() {
               <li key={c.id} className="flex items-center gap-2 rounded-md border border-line bg-panel-2/40 px-2 py-1.5 text-xs">
                 <span className="truncate font-medium">{c.name || c.phone}</span>
                 <span className="truncate text-muted">{c.procedure}</span>
-                {c.unread > 0 && <span className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-bold text-bg">{c.unread}</span>}
+                {c.unread > 0 && <span className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-bold text-on-accent">{c.unread}</span>}
               </li>
             ))}
           </ul>

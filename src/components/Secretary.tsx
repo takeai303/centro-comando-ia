@@ -221,7 +221,7 @@ export function SecretaryBar() {
               <input autoFocus value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && ask(input)}
                 placeholder={listening ? "Ouvindo…" : "Digite um comando ou pergunta"} className="flex-1 rounded-xl border border-line bg-bg/70 px-3 py-2.5 text-sm outline-none focus:border-accent/60" />
               {speaking && <button onClick={() => { stopSpeaking(); setSpeaking(false); }} className="rounded-xl border border-line px-3 py-2 text-xs text-muted hover:text-ink">Parar voz</button>}
-              <button onClick={() => ask(input)} disabled={!input.trim() || thinking} className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-bg disabled:opacity-40"><Send className="h-4 w-4" /></button>
+              <button onClick={() => ask(input)} disabled={!input.trim() || thinking} className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-on-accent disabled:opacity-40"><Send className="h-4 w-4" /></button>
             </div>
           </div>
         </div>

@@ -1,10 +1,16 @@
 "use client";
 import type { AppContext } from "@/lib/auth";
 
-// Logo da plataforma (DRB Global Tech) — versão clara para fundo escuro
+// Logo da plataforma (DRB Global Tech): cores originais no tema claro, versão clara no tema escuro
 export function DrbLogo({ className = "h-9" }: { className?: string }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/brand/drb-logo-dark.png" alt="DRB Global Tech" className={`w-auto object-contain ${className}`} />;
+  return (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/drb-logo.png" alt="DRB Global Tech" className={`logo-light-only w-auto object-contain ${className}`} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/drb-logo-dark.png" alt="DRB Global Tech" className={`logo-dark-only w-auto object-contain ${className}`} />
+    </>
+  );
 }
 
 // Topo da barra lateral: logo do cliente (se enviada) ou a logo DRB
