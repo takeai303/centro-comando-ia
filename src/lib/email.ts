@@ -32,7 +32,7 @@ export async function configuredAccounts(cfg?: Config): Promise<Account[]> {
   const c = cfg ?? (await getConfig());
   const out: Account[] = [];
   if (c.GMAIL_USER && c.GMAIL_APP_PASSWORD) out.push("gmail");
-  if (c.MS_CLIENT_ID && c.MS_REFRESH_TOKEN) out.push("outlook");
+  if (c.MS_REFRESH_TOKEN) out.push("outlook");
   return out;
 }
 

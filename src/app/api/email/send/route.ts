@@ -10,4 +10,4 @@ export const POST = api(async (req) => {
   const r = await sendEmail(b);
   await logActivity("email", `E-mail enviado para ${b.to}: ${b.subject}`);
   return r;
-});
+}, { module: "emails" });

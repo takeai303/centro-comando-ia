@@ -5,6 +5,7 @@ import { Card, Stat, Loading, ErrorBox, Empty, Badge, BarChart, useApi, Button }
 import { ApprovalQueue } from "@/components/ApprovalQueue";
 import { PageHeader } from "@/components/PageHeader";
 import { brl, num, dateTimeBR } from "@/lib/format";
+import { useHasModule, useSession } from "@/components/SessionProvider";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -103,24 +104,26 @@ function ActivityWidget() {
 }
 
 export default function Dashboard() {
+  const has = useHasModule();
+  const session = useSession();
   return (
     <>
       <PageHeader
-        title="Centro de Comando"
+        title={session.isSuperAdmin && !session.impersonating ? "Centro de Comando" : `Centro de Comando · ${session.orgName}`}
         subtitle="Visão geral de finanças, anúncios, agenda, e-mails e ações da IA aguardando você."
         actions={<Button variant="ghost" onClick={() => window.location.reload()}><RefreshCw className="h-4 w-4" /> Atualizar</Button>}
       />
       <div className="grid gap-4 xl:grid-cols-[1fr_1.15fr_1fr]">
         <div className="space-y-4">
-          <FinanceWidget />
-          <AdsWidget />
+          {has("financeiro") && <FinanceWidget />}
+          {has("trafego") && <AdsWidget />}
         </div>
         <Card title="Ações da IA – Para Aprovar" icon={<CheckCircle2 className="h-4 w-4" />} className="border-accent/30 shadow-[0_0_40px_rgba(34,211,238,0.06)]" actions={<Link href="/aprovacoes" className="text-xs text-accent hover:underline">ver tudo</Link>}>
           <ApprovalQueue compact />
         </Card>
         <div className="space-y-4">
-          <AgendaWidget />
-          <EmailWidget />
+          {has("agenda") && <AgendaWidget />}
+          {has("emails") && <EmailWidget />}
         </div>
       </div>
       <div className="mt-4">

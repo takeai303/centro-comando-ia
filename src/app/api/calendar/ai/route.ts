@@ -7,4 +7,4 @@ export const POST = api(async (req) => {
   const { text } = await body<{ text: string }>(req);
   if (!text) throw new Error("Descreva a reunião.");
   return scheduleFromText(text);
-});
+}, { module: "agenda" });

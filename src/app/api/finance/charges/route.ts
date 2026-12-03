@@ -19,4 +19,4 @@ export const POST = api(async (req) => {
   }
   await logActivity("financeiro", `Cobrança de R$ ${Number(p.value).toFixed(2)} criada para ${p.customer.name}`);
   return { ...details, emailed };
-});
+}, { module: "financeiro" });

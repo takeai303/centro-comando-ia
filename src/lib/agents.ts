@@ -1,3 +1,4 @@
+import { currentOrgId } from "./context";
 // Agentes de IA: Marketing, E-mail, Financeiro, Agenda e Instagram
 import { generateJSON, generateText, generateImage } from "./ai";
 import { prisma, logActivity } from "./db";
@@ -47,7 +48,7 @@ Retorne JSON com exatamente estes campos:
 
 export async function generateCreativeImage(prompt: string) {
   const img = await generateImage(prompt);
-  const saved = await prisma.storedImage.create({ data: { data: img.base64, mimeType: img.mimeType, prompt } });
+  const saved = await prisma.storedImage.create({ data: { organizationId: currentOrgId(), data: img.base64, mimeType: img.mimeType, prompt } });
   return saved.id;
 }
 
@@ -60,6 +61,7 @@ export async function publishCampaignDraft(input: { plan: MarketingPlan; brief: 
     ? await prisma.campaign.update({ where: { id: input.campaignId }, data: { error: null } })
     : await prisma.campaign.create({
         data: {
+          organizationId: currentOrgId(),
           name: plan.campaignName,
           objective: plan.objective,
           status: "DRAFT",

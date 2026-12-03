@@ -1,3 +1,4 @@
+import { currentOrgId } from "./context";
 // Fila "Para Aprovar": nada criado pela IA é executado sem o clique do usuário
 import { prisma, logActivity } from "./db";
 import { setStatus, deleteCampaign, replyToComment, sendDirect } from "./meta";
@@ -21,7 +22,7 @@ export type CampaignPayload = { campaignId: string };
 export type IgPayload = { kind: "comment" | "dm"; targetId: string; text: string; original: string; from?: string };
 
 export async function createApproval(type: ApprovalType, title: string, summary: string, payload: object, createdBy = "IA") {
-  const a = await prisma.approval.create({ data: { type, title, summary, payload: payload as object, createdBy } });
+  const a = await prisma.approval.create({ data: { organizationId: currentOrgId(), type, title, summary, payload: payload as object, createdBy } });
   await logActivity("aprovacoes", `Nova ação para aprovar: ${title}`);
   return a;
 }

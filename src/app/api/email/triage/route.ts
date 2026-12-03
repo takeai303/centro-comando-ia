@@ -17,4 +17,4 @@ export const POST = api(async () => {
     created++;
   }
   return { analisados: unread.length, sugestoes: created };
-});
+}, { module: "emails" });

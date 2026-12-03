@@ -7,4 +7,4 @@ export const maxDuration = 30;
 export const GET = api(async (req) => {
   const sp = new URL(req.url).searchParams;
   return listEmails((sp.get("folder") as Folder) || "inbox", (sp.get("account") as Account) || undefined, 25);
-});
+}, { module: "emails" });

@@ -1,5 +1,6 @@
 import { prisma } from "./db";
 import { decrypt, encrypt, mask } from "./crypto";
+import { currentOrgId, type ModuleId } from "./context";
 
 export type SettingDef = {
   key: string;
@@ -10,15 +11,17 @@ export type SettingDef = {
   default?: string;
   help?: string;
   placeholder?: string;
+  hidden?: boolean; // salvo por organização, mas não aparece como campo (ex.: tokens OAuth)
 };
 
-export const GROUPS: { id: string; title: string; description: string }[] = [
+export const GROUPS: { id: string; title: string; description: string; module?: ModuleId }[] = [
   { id: "business", title: "Seu negócio", description: "Contexto usado pelos agentes de IA para escrever copies, e-mails e respostas." },
   { id: "ai", title: "Motor de IA (OpenAI + Gemini)", description: "Chaves e escolha de qual IA gera textos/estratégias e qual gera imagens." },
-  { id: "asaas", title: "Asaas (Financeiro)", description: "Chave da API v3 e ambiente. O webhook atualiza as cobranças automaticamente." },
-  { id: "meta", title: "Meta Ads + Instagram", description: "Token de acesso (System User), conta de anúncios, página e Instagram Business." },
-  { id: "email", title: "E-mail (Gmail + Outlook)", description: "Gmail via IMAP/SMTP com senha de app. Outlook via Microsoft Graph (OAuth)." },
-  { id: "calendar", title: "Google Calendar", description: "OAuth (recomendado) ou conta de serviço." },
+  { id: "asaas", title: "Asaas (Financeiro)", description: "Chave da API v3 e ambiente. O webhook atualiza as cobranças automaticamente.", module: "financeiro" },
+  { id: "meta", title: "Meta Ads + Instagram", description: "Token de acesso (System User), conta de anúncios, página e Instagram Business.", module: "trafego" },
+  { id: "email", title: "E-mail (Gmail + Outlook)", description: "Gmail via IMAP/SMTP com senha de app. Outlook via conta Microsoft.", module: "emails" },
+  { id: "calendar", title: "Google Calendar", description: "Conecte sua agenda do Google com um clique.", module: "agenda" },
+  { id: "voice", title: "ElevenLabs (Voz & Áudio IA)", description: "Transforme respostas da IA em áudio com a sua voz/locutor preferido.", module: "voz" },
 ];
 
 const AI_PROVIDERS = [
@@ -56,25 +59,45 @@ export const SETTINGS: SettingDef[] = [
   { key: "EMAIL_DEFAULT_ACCOUNT", label: "Conta padrão para envios automáticos", group: "email", type: "select", default: "gmail", options: [ { value: "gmail", label: "Gmail" }, { value: "outlook", label: "Outlook" } ] },
   { key: "GMAIL_USER", label: "Gmail – endereço", group: "email", placeholder: "voce@gmail.com" },
   { key: "GMAIL_APP_PASSWORD", label: "Gmail – senha de app (16 letras)", group: "email", type: "password", help: "Conta Google > Segurança > Verificação em duas etapas > Senhas de app." },
+  // Outlook: se MS_CLIENT_ID/MS_CLIENT_SECRET estiverem nas variáveis de ambiente, estes campos ficam ocultos
   { key: "MS_CLIENT_ID", label: "Outlook – Client ID (Azure App)", group: "email" },
   { key: "MS_CLIENT_SECRET", label: "Outlook – Client Secret", group: "email", type: "password" },
   { key: "MS_TENANT", label: "Outlook – Tenant", group: "email", default: "common" },
-  { key: "MS_REFRESH_TOKEN", label: "Outlook – Refresh Token (preenchido pelo botão Conectar)", group: "email", type: "password" },
+  { key: "MS_REFRESH_TOKEN", label: "Outlook – conexão", group: "email", type: "password", hidden: true },
+  { key: "MS_ACCOUNT_EMAIL", label: "Outlook – conta conectada", group: "email", hidden: true },
 
-  { key: "GOOGLE_CLIENT_ID", label: "Google OAuth Client ID", group: "calendar" },
-  { key: "GOOGLE_CLIENT_SECRET", label: "Google OAuth Client Secret", group: "calendar", type: "password" },
-  { key: "GOOGLE_REFRESH_TOKEN", label: "Google Refresh Token (preenchido pelo botão Conectar)", group: "calendar", type: "password" },
-  { key: "GOOGLE_SERVICE_ACCOUNT_JSON", label: "OU: JSON da conta de serviço", group: "calendar", type: "password", help: "Alternativa ao OAuth: compartilhe a agenda com o e-mail da conta de serviço." },
-  { key: "GOOGLE_CALENDAR_ID", label: "Calendar ID", group: "calendar", default: "primary" },
+  // Google: Client ID/Secret ficam nas variáveis de ambiente do servidor (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)
+  { key: "GOOGLE_REFRESH_TOKEN", label: "Google – conexão", group: "calendar", type: "password", hidden: true },
+  { key: "GOOGLE_ACCOUNT_EMAIL", label: "Google – conta conectada", group: "calendar", hidden: true },
+  { key: "GOOGLE_CALENDAR_ID", label: "Calendar ID", group: "calendar", default: "primary", hidden: true },
+
+  { key: "ELEVENLABS_API_KEY", label: "ElevenLabs API Key", group: "voice", type: "password", placeholder: "sk_...", help: "elevenlabs.io > Developers > API Keys. Se a chave for restrita, libere Text to Speech, Voices (leitura) e User (leitura)." },
+  { key: "ELEVENLABS_VOICE_ID", label: "Voz (Voice ID)", group: "voice", help: "Clique em 'Carregar vozes' para escolher da sua conta." },
+  {
+    key: "ELEVENLABS_MODEL", label: "Modelo", group: "voice", type: "select", default: "eleven_multilingual_v2",
+    options: [
+      { value: "eleven_multilingual_v2", label: "eleven_multilingual_v2 (melhor qualidade)" },
+      { value: "eleven_turbo_v2_5", label: "eleven_turbo_v2_5 (rápido e barato)" },
+      { value: "eleven_flash_v2_5", label: "eleven_flash_v2_5 (latência mínima)" },
+      { value: "eleven_v3", label: "eleven_v3 (mais expressivo)" },
+    ],
+  },
 ];
+
+// Credenciais globais (do Super Admin), definidas nas variáveis de ambiente da Netlify
+export const GLOBAL_OAUTH = {
+  google: () => ({ clientId: process.env.GOOGLE_CLIENT_ID ?? "", clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "" }),
+  microsoft: () => ({ clientId: process.env.MS_CLIENT_ID ?? "", clientSecret: process.env.MS_CLIENT_SECRET ?? "", tenant: process.env.MS_TENANT ?? "" }),
+};
 
 const SECRET_KEYS = new Set(SETTINGS.filter((s) => s.type === "password").map((s) => s.key));
 export const isSecretKey = (k: string) => SECRET_KEYS.has(k);
 
 export type Config = Record<string, string>;
 
+// Configurações da organização do contexto atual (isolado por organizationId + RLS)
 export async function getConfig(): Promise<Config> {
-  const rows = await prisma.setting.findMany();
+  const rows = await prisma.setting.findMany({ where: { organizationId: currentOrgId() } });
   const cfg: Config = {};
   for (const def of SETTINGS) cfg[def.key] = def.default ?? "";
   for (const r of rows) {
@@ -119,11 +142,16 @@ export async function saveSettings(values: Record<string, string | null | undefi
     const value = (raw ?? "").trim();
     if (secret && value.includes("••••")) continue; // valor mascarado: mantém o atual
     if (!value) {
-      await prisma.setting.deleteMany({ where: { key } });
+      await prisma.setting.deleteMany({ where: { key, organizationId: currentOrgId() } });
       continue;
     }
     const stored = secret ? encrypt(value) : value;
-    await prisma.setting.upsert({ where: { key }, create: { key, value: stored, secret }, update: { value: stored, secret } });
+    const organizationId = currentOrgId();
+    await prisma.setting.upsert({
+      where: { organizationId_key: { organizationId, key } },
+      create: { organizationId, key, value: stored, secret },
+      update: { value: stored, secret },
+    });
   }
 }
 

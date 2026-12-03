@@ -4,7 +4,7 @@ import { setStatus } from "@/lib/meta";
 
 export const dynamic = "force-dynamic";
 
-export const GET = api(async () => prisma.campaign.findMany({ orderBy: { createdAt: "desc" }, take: 50 }));
+export const GET = api(async () => prisma.campaign.findMany({ orderBy: { createdAt: "desc" }, take: 50 }), { module: "trafego" });
 
 // Pausar campanha ativa (ativar só acontece pela fila de aprovação)
 export const POST = api(async (req) => {
@@ -16,4 +16,4 @@ export const POST = api(async (req) => {
     return prisma.campaign.update({ where: { id }, data: { status: "PAUSED" } });
   }
   throw new Error("Ação inválida.");
-});
+}, { module: "trafego" });

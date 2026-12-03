@@ -1,12 +1,11 @@
 import bcrypt from "bcryptjs";
 import { api, body } from "@/lib/api";
-import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
-export const POST = api(async (req) => {
-  const s = await getSession();
+export const POST = api(async (req, _ctx, app) => {
+  if (app.impersonating) throw new Error("Você está acessando como cliente. Volte ao Super Admin para alterar a sua conta.");
   const { current, next, email, name } = await body<{ current: string; next?: string; email?: string; name?: string }>(req);
-  const user = await prisma.user.findUnique({ where: { id: s!.sub } });
+  const user = await prisma.user.findUnique({ where: { id: app.userId } });
   if (!user || !(await bcrypt.compare(current ?? "", user.passwordHash))) throw new Error("Senha atual incorreta.");
   if (next && next.length < 8) throw new Error("A nova senha precisa ter pelo menos 8 caracteres.");
   await prisma.user.update({

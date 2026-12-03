@@ -9,7 +9,7 @@ export const GET = api(async (req) => {
   const from = sp.get("from") ? new Date(sp.get("from")!) : new Date();
   const to = sp.get("to") ? new Date(sp.get("to")!) : new Date(Date.now() + 7 * 86400_000);
   return listEvents(from, to);
-});
+}, { module: "agenda" });
 
 export const POST = api(async (req) => {
   const e = await body<EventInput>(req);
@@ -17,4 +17,4 @@ export const POST = api(async (req) => {
   const ev = await createEvent(e);
   await logActivity("agenda", `Evento criado: ${e.title}`);
   return ev;
-});
+}, { module: "agenda" });

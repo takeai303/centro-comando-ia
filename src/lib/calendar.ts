@@ -1,42 +1,11 @@
-// Google Calendar API (OAuth refresh token ou conta de serviço)
-import { importPKCS8, SignJWT } from "jose";
-import { getConfig, type Config } from "./settings";
-import { GOOGLE_SCOPES } from "./oauth";
+// Google Calendar API — usa o refresh_token da organização (OAuth centralizado)
+import { getConfig } from "./settings";
+import { googleAccessToken } from "./oauth";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-let cached: { token: string; exp: number } | null = null;
-
-async function accessToken(cfg: Config) {
-  if (cached && cached.exp > Date.now() + 60_000) return cached.token;
-  let body: URLSearchParams;
-  if (cfg.GOOGLE_REFRESH_TOKEN && cfg.GOOGLE_CLIENT_ID) {
-    body = new URLSearchParams({ grant_type: "refresh_token", refresh_token: cfg.GOOGLE_REFRESH_TOKEN, client_id: cfg.GOOGLE_CLIENT_ID, client_secret: cfg.GOOGLE_CLIENT_SECRET });
-  } else if (cfg.GOOGLE_SERVICE_ACCOUNT_JSON) {
-    const sa = JSON.parse(cfg.GOOGLE_SERVICE_ACCOUNT_JSON);
-    const key = await importPKCS8(sa.private_key, "RS256");
-    const now = Math.floor(Date.now() / 1000);
-    const assertion = await new SignJWT({ scope: GOOGLE_SCOPES })
-      .setProtectedHeader({ alg: "RS256", typ: "JWT" })
-      .setIssuer(sa.client_email)
-      .setAudience("https://oauth2.googleapis.com/token")
-      .setIssuedAt(now)
-      .setExpirationTime(now + 3600)
-      .sign(key);
-    body = new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion });
-  } else {
-    throw new Error("Google Calendar: em Configurações, preencha Client ID/Secret e clique em 'Conectar Google', ou cole o JSON da conta de serviço.");
-  }
-  const res = await fetch("https://oauth2.googleapis.com/token", { method: "POST", body });
-  const data = await res.json();
-  if (!res.ok) throw new Error(`Google OAuth: ${data.error_description || data.error}`);
-  cached = { token: data.access_token, exp: Date.now() + data.expires_in * 1000 };
-  return data.access_token as string;
-}
-
 async function gcal(path: string, init: { method?: string; body?: unknown; query?: Record<string, string> } = {}) {
-  const cfg = await getConfig();
-  const token = await accessToken(cfg);
+  const token = await googleAccessToken();
   const qs = new URLSearchParams(init.query ?? {});
   const res = await fetch(`https://www.googleapis.com/calendar/v3${path}${qs.size ? `?${qs}` : ""}`, {
     method: init.method ?? "GET",

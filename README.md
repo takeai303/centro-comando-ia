@@ -1,5 +1,7 @@
 # Centro de Comando IA
 
+> **Multi-cliente (SaaS):** um único código e uma única URL atendem todos os clientes. O **Super Admin** gerencia os clientes em **Gerenciar Clientes**: criar, editar, suspender, excluir, liberar módulos e "Acessar como cliente". Os dados e as chaves de cada cliente ficam isolados por `organizationId`, com filtro no app **e** Row Level Security no Postgres. Toda nova funcionalidade publicada aparece para todos os clientes ativos, respeitando os módulos liberados para cada um.
+
 Painel SaaS em **Next.js 15 (App Router) + TypeScript + Tailwind CSS 4 + Prisma 7 + PostgreSQL**, com agentes de IA (OpenAI e Google Gemini) operando:
 
 - **Tráfego pago (Meta Ads) + Instagram**: o agente cria o público, a copy e a imagem do criativo e monta campanha, conjunto e anúncio na sua conta. Tudo é criado **PAUSED** e vai para a fila **Para Aprovar**.
@@ -25,6 +27,8 @@ Painel SaaS em **Next.js 15 (App Router) + TypeScript + Tailwind CSS 4 + Prisma 
 | `AUTH_SECRET` | ✅ (já configurada) | Assina o login e criptografa as chaves salvas no banco. **Não troque depois de salvar chaves**, senão elas deixam de ser lidas. |
 | `APP_URL` | ✅ (já configurada) | `https://centro-comando-ia.netlify.app`, usada nas URLs de webhook e OAuth. |
 | `DATABASE_URL` | só se usar Neon/Supabase | `postgresql://...?...sslmode=require` |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | para a Agenda | Cliente OAuth "Aplicativo da Web" do Google Cloud. Os clientes só clicam em **Conectar Google Calendar**. |
+| `MS_CLIENT_ID` / `MS_CLIENT_SECRET` / `MS_TENANT` | opcional | App do Azure para o Outlook. Se definidos, os clientes só clicam em **Conectar Outlook**. |
 
 4. Acesse o site e entre com **admin@sistema.com / senha123**. Depois troque a senha em **Configurações → Minha conta**.
 5. Para conferir: `https://SEU-SITE/api/health` deve mostrar `{"authSecret":"ok","database":"ok"}`.
@@ -71,6 +75,16 @@ Painel SaaS em **Next.js 15 (App Router) + TypeScript + Tailwind CSS 4 + Prisma 
    - Outra opção: cole o JSON de uma **conta de serviço** e compartilhe sua agenda com o e-mail dela (assim não dá para gerar link do Meet).
 
 ---
+
+## Multi-tenant: como funciona
+
+- `Organization` = cliente. A organização `org_matriz` (isMaster) é a do Super Admin. Todos os dados anteriores à migração foram para ela.
+- `User.role`: `super_admin` ou `cliente`. Cada usuário pertence a uma organização.
+- As tabelas `Setting`, `Approval`, `Campaign`, `StoredImage`, `Payment`, `WebhookEvent` e `ActivityLog` têm `organizationId`, protegido por duas barreiras:
+  1. **No app** (`src/lib/db.ts`): toda consulta é filtrada automaticamente pelo `organizationId` da sessão, e consultas sem organização são recusadas.
+  2. **No banco** (`netlify/database/migrations/20261203120000_multitenant.sql`): `ROW LEVEL SECURITY` com `FORCE`. O app executa `set_config('app.org_id', ...)` na mesma transação de cada consulta.
+- Webhooks por cliente: `/api/webhooks/asaas?org=<id>` e `/api/webhooks/instagram?org=<id>`. As URLs certas aparecem em Configurações. O webhook do Instagram também encontra o cliente pelo Instagram Business ID.
+- O helper `generateSpeech(text, organizationId)` (`src/lib/elevenlabs.ts`) gera MP3 com a chave, a voz e o modelo da organização.
 
 ## 3. Desenvolvimento local
 

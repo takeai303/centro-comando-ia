@@ -7,4 +7,4 @@ export const maxDuration = 30;
 export const GET = api(async (req) => {
   const preset = new URL(req.url).searchParams.get("preset") || "last_7d";
   return getInsights(preset);
-});
+}, { module: "trafego" });

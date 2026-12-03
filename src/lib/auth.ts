@@ -1,29 +1,81 @@
 import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import { prisma } from "./db";
-import { SESSION_COOKIE, verifySession, type SessionPayload } from "./jwt";
+import { SESSION_COOKIE, verifySession } from "./jwt";
+import { ALL_MODULES, type ModuleId } from "./modules";
 
 export const DEFAULT_ADMIN = { email: "admin@sistema.com", password: "senha123" };
+export const MASTER_ORG_ID = "org_matriz";
 
-export async function getSession(): Promise<SessionPayload | null> {
-  const store = await cookies();
-  return verifySession(store.get(SESSION_COOKIE)?.value);
+export type AppContext = {
+  userId: string;
+  email: string;
+  name: string;
+  role: "super_admin" | "cliente"; // papel efetivo na tela atual
+  isSuperAdmin: boolean; // usuário real é super admin
+  impersonating: boolean;
+  orgId: string;
+  orgName: string;
+  modules: ModuleId[];
+};
+
+function parseModules(v: unknown): ModuleId[] {
+  return Array.isArray(v) ? (v.filter((m) => ALL_MODULES.includes(m as ModuleId)) as ModuleId[]) : ALL_MODULES;
 }
 
-// Cria o admin padrão no primeiro acesso (equivale ao seed)
+// Lê a sessão e valida no banco (usuário existe, organização ativa). Retorna null se inválida.
+export async function getContext(): Promise<AppContext | null> {
+  const store = await cookies();
+  const s = await verifySession(store.get(SESSION_COOKIE)?.value);
+  if (!s) return null;
+  const user = await prisma.user.findUnique({ where: { id: s.sub }, include: { organization: true } });
+  if (!user) return null;
+  const isSuperAdmin = user.role === "super_admin";
+  if (!isSuperAdmin && user.organization.status !== "ACTIVE") return null;
+
+  if (s.imp && isSuperAdmin && s.org) {
+    const org = await prisma.organization.findUnique({ where: { id: s.org } });
+    if (!org) return null;
+    return {
+      userId: user.id, email: user.email, name: user.name, role: "cliente", isSuperAdmin: true, impersonating: true,
+      orgId: org.id, orgName: org.name, modules: parseModules(org.modules),
+    };
+  }
+  return {
+    userId: user.id, email: user.email, name: user.name,
+    role: isSuperAdmin ? "super_admin" : "cliente", isSuperAdmin, impersonating: false,
+    orgId: user.organizationId, orgName: user.organization.name,
+    modules: isSuperAdmin ? ALL_MODULES : parseModules(user.organization.modules),
+  };
+}
+
+// Primeiro acesso: cria a organização Matriz e o Super Admin padrão
 export async function ensureAdmin() {
   const count = await prisma.user.count();
   if (count === 0) {
+    await prisma.organization.upsert({
+      where: { id: MASTER_ORG_ID },
+      create: { id: MASTER_ORG_ID, name: "Matriz", contactName: "Super Admin", isMaster: true },
+      update: {},
+    });
     await prisma.user.create({
-      data: { email: DEFAULT_ADMIN.email, name: "Administrador", passwordHash: await bcrypt.hash(DEFAULT_ADMIN.password, 10) },
+      data: {
+        email: DEFAULT_ADMIN.email, name: "Super Admin", role: "super_admin", organizationId: MASTER_ORG_ID,
+        passwordHash: await bcrypt.hash(DEFAULT_ADMIN.password, 10),
+      },
     });
   }
 }
 
 export async function checkCredentials(email: string, password: string) {
   await ensureAdmin();
-  const user = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
-  if (!user) return null;
-  const ok = await bcrypt.compare(password, user.passwordHash);
-  return ok ? user : null;
+  const user = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() }, include: { organization: true } });
+  if (!user || !(await bcrypt.compare(password, user.passwordHash))) return { error: "E-mail ou senha inválidos" as const };
+  if (user.role !== "super_admin" && user.organization.status !== "ACTIVE") return { error: "Acesso suspenso. Fale com o administrador." as const };
+  return { user };
+}
+
+export async function masterOrgId() {
+  const org = await prisma.organization.findFirst({ where: { isMaster: true }, select: { id: true } });
+  return org?.id ?? MASTER_ORG_ID;
 }

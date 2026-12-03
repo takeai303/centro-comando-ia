@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Save, PlugZap, Copy, KeyRound, CheckCircle2, Link2, ShieldCheck } from "lucide-react";
+import { Save, PlugZap, Copy, KeyRound, CheckCircle2, Link2, ShieldCheck, Eye, EyeOff, CalendarDays, Unplug, RefreshCw, AudioLines, AlertTriangle, Mail } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, ErrorBox, Input, Label, Loading, Select, Textarea, useApi, useToast } from "@/components/ui";
+import { useSession } from "@/components/SessionProvider";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+type Toast = (t: string, tone?: "ok" | "bad") => void;
 
 const TESTS: Record<string, { id: string; label: string }[]> = {
   ai: [{ id: "openai", label: "Testar OpenAI" }, { id: "gemini", label: "Testar Gemini" }],
@@ -13,8 +15,12 @@ const TESTS: Record<string, { id: string; label: string }[]> = {
   email: [{ id: "gmail", label: "Testar Gmail" }, { id: "outlook", label: "Testar Outlook" }],
   calendar: [{ id: "calendar", label: "Testar Google Calendar" }],
 };
+const PRIMARY: Record<string, string[]> = {
+  ai: ["OPENAI_API_KEY", "GEMINI_API_KEY"], asaas: ["ASAAS_API_KEY"], meta: ["META_ACCESS_TOKEN"],
+  email: ["GMAIL_APP_PASSWORD", "MS_REFRESH_TOKEN"], calendar: ["GOOGLE_REFRESH_TOKEN"], voice: ["ELEVENLABS_API_KEY"],
+};
 
-function CopyField({ label, value, toast }: { label: string; value: string; toast: (t: string) => void }) {
+function CopyField({ label, value, toast }: { label: string; value: string; toast: Toast }) {
   return (
     <div>
       <Label>{label}</Label>
@@ -26,80 +32,225 @@ function CopyField({ label, value, toast }: { label: string; value: string; toas
   );
 }
 
-function Group({ group, defs, values, urls, toast, onSaved }: any) {
-  const [form, setForm] = useState<Record<string, string>>(() => Object.fromEntries(defs.map((d: any) => [d.key, values[d.key]?.value ?? ""])));
+// Campo de senha com "olhinho". Valores já salvos chegam mascarados do servidor (o segredo nunca vai ao navegador).
+function SecretInput({ value, onChange, placeholder, isSet, savedMask }: { value: string; onChange: (v: string) => void; placeholder?: string; isSet?: boolean; savedMask?: string }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <Input type={show ? "text" : "password"} autoComplete="off" value={value} placeholder={placeholder} className="pr-10"
+        onFocus={() => value.includes("••") && onChange("")}
+        onBlur={() => !value && isSet && savedMask && onChange(savedMask)}
+        onChange={(e) => onChange(e.target.value)} />
+      <button type="button" onClick={() => setShow(!show)} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-accent" title={show ? "Ocultar" : "Mostrar"}>
+        {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      </button>
+    </div>
+  );
+}
+
+function StatusBadge({ ok }: { ok: boolean | null }) {
+  if (ok === null) return null;
+  return ok ? <Badge tone="ok">conectado</Badge> : <Badge>pendente</Badge>;
+}
+
+function useGroupForm(defs: any[], values: any) {
+  return useState<Record<string, string>>(() => Object.fromEntries(defs.map((d: any) => [d.key, values[d.key]?.value ?? ""])));
+}
+
+function Field({ d, form, setForm, values }: any) {
+  const v = form[d.key] ?? "";
+  const set = (x: string) => setForm({ ...form, [d.key]: x });
+  return (
+    <div className={d.type === "textarea" ? "md:col-span-2" : ""}>
+      <Label>{d.label} {values[d.key]?.set && d.type === "password" && <CheckCircle2 className="ml-1 inline h-3 w-3 text-ok" />}</Label>
+      {d.type === "select" ? (
+        <Select value={v} onChange={(e) => set(e.target.value)}>{d.options.map((o: any) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>
+      ) : d.type === "textarea" ? (
+        <Textarea rows={3} value={v} placeholder={d.placeholder} onChange={(e) => set(e.target.value)} />
+      ) : d.type === "password" ? (
+        <SecretInput value={v} onChange={set} placeholder={d.placeholder} isSet={values[d.key]?.set} savedMask={values[d.key]?.value} />
+      ) : (
+        <Input value={v} placeholder={d.placeholder || d.default} onChange={(e) => set(e.target.value)} />
+      )}
+      {d.help && <p className="mt-1 text-[11px] text-muted">{d.help}</p>}
+    </div>
+  );
+}
+
+function useSaveAndTest(defs: any[], form: Record<string, string>, setForm: (f: any) => void, onSaved: (v: any) => void, toast: Toast) {
   const [busy, setBusy] = useState<string | null>(null);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
-
   async function save() {
     setBusy("save");
     try {
-      const r = await apiFetch<any>("/api/settings", { method: "POST", json: { values: form } });
-      setForm(Object.fromEntries(defs.map((d: any) => [d.key, r.values[d.key]?.value ?? ""])));
+      const payload = Object.fromEntries(defs.filter((d: any) => !d.hidden).map((d: any) => [d.key, form[d.key] ?? ""]));
+      const r = await apiFetch<any>("/api/settings", { method: "POST", json: { values: payload } });
+      setForm({ ...form, ...Object.fromEntries(defs.map((d: any) => [d.key, r.values[d.key]?.value ?? ""])) });
       toast("Configurações salvas com segurança.");
       onSaved(r.values);
     } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(null); }
   }
-  async function test(target: string) {
+  async function test(target: string, extra: Record<string, unknown> = {}) {
     setBusy(target); setResult(null);
-    try { const r = await apiFetch<any>("/api/settings/test", { method: "POST", json: { target } }); setResult({ ok: true, text: r.message }); }
+    try { const r = await apiFetch<any>("/api/settings/test", { method: "POST", json: { target, ...extra } }); setResult({ ok: true, text: r.message }); }
     catch (e) { setResult({ ok: false, text: (e as Error).message }); } finally { setBusy(null); }
   }
+  return { busy, setBusy, result, save, test };
+}
 
-  const PRIMARY: Record<string, string[]> = { ai: ["OPENAI_API_KEY", "GEMINI_API_KEY"], asaas: ["ASAAS_API_KEY"], meta: ["META_ACCESS_TOKEN"], email: ["GMAIL_APP_PASSWORD", "MS_REFRESH_TOKEN"], calendar: ["GOOGLE_REFRESH_TOKEN", "GOOGLE_SERVICE_ACCOUNT_JSON"] };
-  const primary = PRIMARY[group.id];
-  const configured = primary ? primary.some((k) => values[k]?.set) : null;
+function ResultLine({ result }: { result: { ok: boolean; text: string } | null }) {
+  if (!result) return null;
   return (
-    <Card title={<span id={group.id}>{group.title}</span>} icon={<KeyRound className="h-4 w-4" />} actions={configured === null ? null : configured ? <Badge tone="ok">conectado</Badge> : <Badge>pendente</Badge>}>
-      <p className="mb-4 text-xs text-muted">{group.description}</p>
-      <div className="grid gap-3 md:grid-cols-2">
-        {defs.map((d: any) => (
-          <div key={d.key} className={d.type === "textarea" || d.key === "GOOGLE_SERVICE_ACCOUNT_JSON" ? "md:col-span-2" : ""}>
-            <Label>{d.label} {values[d.key]?.set && d.type === "password" && <CheckCircle2 className="ml-1 inline h-3 w-3 text-ok" />}</Label>
-            {d.type === "select" ? (
-              <Select value={form[d.key]} onChange={(e) => setForm({ ...form, [d.key]: e.target.value })}>
-                {d.options.map((o: any) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </Select>
-            ) : d.type === "textarea" || d.key === "GOOGLE_SERVICE_ACCOUNT_JSON" ? (
-              <Textarea rows={3} value={form[d.key]} placeholder={d.placeholder} onChange={(e) => setForm({ ...form, [d.key]: e.target.value })} onFocus={(e) => d.type === "password" && e.target.value.includes("••") && setForm({ ...form, [d.key]: "" })} />
-            ) : (
-              <Input type={d.type === "password" ? "password" : "text"} autoComplete="off" value={form[d.key]} placeholder={d.placeholder || d.default}
-                onFocus={(e) => d.type === "password" && e.target.value.includes("••") && setForm({ ...form, [d.key]: "" })}
-                onBlur={(e) => d.type === "password" && !e.target.value && values[d.key]?.set && setForm({ ...form, [d.key]: values[d.key].value })}
-                onChange={(e) => setForm({ ...form, [d.key]: e.target.value })} />
-            )}
-            {d.help && <p className="mt-1 text-[11px] text-muted">{d.help}</p>}
-          </div>
-        ))}
-      </div>
+    <div className={`mt-3 flex items-start gap-2 rounded-lg border p-2.5 text-sm ${result.ok ? "border-ok/40 bg-ok/10 text-ok" : "border-bad/40 bg-bad/10 text-bad"}`}>
+      {result.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />} <span className="break-words">{result.text}</span>
+    </div>
+  );
+}
 
+function OAuthStatus({ connected, email, provider, onDisconnected, toast, label }: { connected: boolean; email?: string; provider: "google" | "microsoft"; onDisconnected: () => void; toast: Toast; label: string }) {
+  const [busy, setBusy] = useState(false);
+  async function disconnect() {
+    if (!confirm(`Desconectar ${label}?`)) return;
+    setBusy(true);
+    try { await apiFetch(`/api/oauth/${provider}/disconnect`, { method: "POST" }); toast(`${label} desconectado.`); onDisconnected(); }
+    catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(false); }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-bg/40 p-3">
+      <div className="flex items-center gap-2 text-sm">
+        <span className={`h-2.5 w-2.5 rounded-full ${connected ? "bg-ok" : "bg-muted/50"}`} />
+        <b className={connected ? "text-ok" : "text-muted"}>{connected ? "Conectado" : "Desconectado"}</b>
+        {connected && email && <span className="text-muted">({email})</span>}
+      </div>
+      <div className="ml-auto flex gap-2">
+        <a href={`/api/oauth/${provider}/start`}><Button type="button" variant={connected ? "ghost" : "primary"}><Link2 className="h-4 w-4" /> {connected ? "Reconectar" : `Conectar ${label}`}</Button></a>
+        {connected && <Button variant="danger" onClick={disconnect} loading={busy}><Unplug className="h-4 w-4" /> Desconectar</Button>}
+      </div>
+    </div>
+  );
+}
+
+function GenericGroup({ group, defs, values, urls, toast, onSaved }: any) {
+  const visible = defs.filter((d: any) => !d.hidden);
+  const [form, setForm] = useGroupForm(defs, values);
+  const { busy, result, save, test } = useSaveAndTest(defs, form, setForm, onSaved, toast);
+  const configured = PRIMARY[group.id] ? PRIMARY[group.id].some((k) => values[k]?.set) : null;
+  return (
+    <Card title={<span id={group.id}>{group.title}</span>} icon={<KeyRound className="h-4 w-4" />} actions={<StatusBadge ok={configured} />}>
+      <p className="mb-4 text-xs text-muted">{group.description}</p>
+      <div className="grid gap-3 md:grid-cols-2">{visible.map((d: any) => <Field key={d.key} d={d} form={form} setForm={setForm} values={values} />)}</div>
       {group.id === "asaas" && <div className="mt-4"><CopyField label="URL do webhook (Asaas > Integrações > Webhooks)" value={urls.asaasWebhook} toast={toast} /></div>}
       {group.id === "meta" && <div className="mt-4"><CopyField label="Callback URL do webhook (App Meta > Webhooks > Instagram)" value={urls.instagramWebhook} toast={toast} /></div>}
-      {group.id === "email" && (
-        <div className="mt-4 space-y-3 rounded-lg border border-line bg-bg/40 p-3">
-          <CopyField label="Redirect URI para cadastrar no Azure (App registrations > Authentication > Web)" value={urls.microsoftRedirect} toast={toast} />
-          <a href="/api/oauth/microsoft/start"><Button variant="ghost" type="button"><Link2 className="h-4 w-4" /> Conectar Outlook (salve Client ID/Secret antes)</Button></a>
-        </div>
-      )}
-      {group.id === "calendar" && (
-        <div className="mt-4 space-y-3 rounded-lg border border-line bg-bg/40 p-3">
-          <CopyField label="Redirect URI autorizado (Google Cloud > Credenciais > Cliente OAuth Web)" value={urls.googleRedirect} toast={toast} />
-          <a href="/api/oauth/google/start"><Button variant="ghost" type="button"><Link2 className="h-4 w-4" /> Conectar Google Calendar (salve Client ID/Secret antes)</Button></a>
-        </div>
-      )}
-
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button onClick={save} loading={busy === "save"}><Save className="h-4 w-4" /> Salvar</Button>
-        {(TESTS[group.id] ?? []).map((t) => (
-          <Button key={t.id} variant="ghost" onClick={() => test(t.id)} loading={busy === t.id}><PlugZap className="h-4 w-4" /> {t.label}</Button>
-        ))}
+        {(TESTS[group.id] ?? []).map((t) => <Button key={t.id} variant="ghost" onClick={() => test(t.id)} loading={busy === t.id}><PlugZap className="h-4 w-4" /> {t.label}</Button>)}
       </div>
-      {result && <p className={`mt-3 text-sm ${result.ok ? "text-ok" : "text-bad"}`}>{result.ok ? "✓ " : "✗ "}{result.text}</p>}
+      <ResultLine result={result} />
     </Card>
   );
 }
 
-function Account({ toast }: { toast: (t: string, tone?: "ok" | "bad") => void }) {
+function CalendarGroup({ group, values, oauth, urls, isSuperAdmin, toast, reload, oauthError }: any) {
+  const connected = Boolean(values.GOOGLE_REFRESH_TOKEN?.set);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function test() {
+    setBusy(true); setResult(null);
+    try { const r = await apiFetch<any>("/api/settings/test", { method: "POST", json: { target: "calendar" } }); setResult({ ok: true, text: r.message }); }
+    catch (e) { setResult({ ok: false, text: (e as Error).message }); } finally { setBusy(false); }
+  }
+  return (
+    <Card title={<span id={group.id}>{group.title}</span>} icon={<CalendarDays className="h-4 w-4" />} actions={<StatusBadge ok={connected} />}>
+      <p className="mb-4 text-xs text-muted">{group.description}</p>
+      {!oauth.googleReady ? (
+        <ErrorBox error={isSuperAdmin
+          ? "Defina GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET nas variáveis de ambiente da Netlify e faça um novo deploy. Depois disso, cada cliente só precisa clicar em Conectar."
+          : "A conexão com o Google ainda não foi habilitada pelo administrador do sistema."} />
+      ) : (
+        <OAuthStatus connected={connected} email={values.GOOGLE_ACCOUNT_EMAIL?.value} provider="google" label="Google Calendar" onDisconnected={reload} toast={toast} />
+      )}
+      {oauthError && <div className="mt-3"><ResultLine result={{ ok: false, text: oauthError }} /></div>}
+      {connected && <Button variant="ghost" className="mt-3" onClick={test} loading={busy}><PlugZap className="h-4 w-4" /> Testar Google Calendar</Button>}
+      <ResultLine result={result} />
+      {isSuperAdmin && <div className="mt-4 border-t border-line pt-3"><CopyField label="(Super Admin) URI de redirecionamento para cadastrar no Google Cloud" value={urls.googleRedirect} toast={toast} /></div>}
+    </Card>
+  );
+}
+
+function EmailGroup({ group, defs, values, oauth, urls, isSuperAdmin, toast, onSaved, reload, oauthError }: any) {
+  const gmailDefs = defs.filter((d: any) => ["EMAIL_DEFAULT_ACCOUNT", "GMAIL_USER", "GMAIL_APP_PASSWORD"].includes(d.key));
+  const msDefs = defs.filter((d: any) => d.key.startsWith("MS_") && !d.hidden);
+  const [form, setForm] = useGroupForm(defs, values);
+  const { busy, result, save, test } = useSaveAndTest(defs, form, setForm, onSaved, toast);
+  const configured = PRIMARY.email.some((k) => values[k]?.set);
+  return (
+    <Card title={<span id={group.id}>{group.title}</span>} icon={<Mail className="h-4 w-4" />} actions={<StatusBadge ok={configured} />}>
+      <p className="mb-4 text-xs text-muted">{group.description}</p>
+      <div className="grid gap-3 md:grid-cols-2">{gmailDefs.map((d: any) => <Field key={d.key} d={d} form={form} setForm={setForm} values={values} />)}</div>
+      <div className="mt-5 border-t border-line pt-4">
+        <Label>Outlook / Microsoft 365</Label>
+        {msDefs.length > 0 && <div className="mb-3 grid gap-3 md:grid-cols-2">{msDefs.map((d: any) => <Field key={d.key} d={d} form={form} setForm={setForm} values={values} />)}</div>}
+        <OAuthStatus connected={Boolean(values.MS_REFRESH_TOKEN?.set)} email={values.MS_ACCOUNT_EMAIL?.value} provider="microsoft" label="Outlook" onDisconnected={reload} toast={toast} />
+        {oauthError && <div className="mt-2"><ResultLine result={{ ok: false, text: oauthError }} /></div>}
+        {(isSuperAdmin || !oauth.microsoftEnv) && <div className="mt-3"><CopyField label="Redirect URI (Azure > App registrations > Authentication > Web)" value={urls.microsoftRedirect} toast={toast} /></div>}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Button onClick={save} loading={busy === "save"}><Save className="h-4 w-4" /> Salvar</Button>
+        {TESTS.email.map((t) => <Button key={t.id} variant="ghost" onClick={() => test(t.id)} loading={busy === t.id}><PlugZap className="h-4 w-4" /> {t.label}</Button>)}
+      </div>
+      <ResultLine result={result} />
+    </Card>
+  );
+}
+
+function VoiceGroup({ group, defs, values, toast, onSaved }: any) {
+  const [form, setForm] = useGroupForm(defs, values);
+  const { busy, setBusy, result, save, test } = useSaveAndTest(defs, form, setForm, onSaved, toast);
+  const [voices, setVoices] = useState<any[] | null>(null);
+  const [voiceErr, setVoiceErr] = useState<string | null>(null);
+  const keyDef = defs.find((d: any) => d.key === "ELEVENLABS_API_KEY");
+  const modelDef = defs.find((d: any) => d.key === "ELEVENLABS_MODEL");
+  const typedKey = form.ELEVENLABS_API_KEY && !form.ELEVENLABS_API_KEY.includes("••") ? form.ELEVENLABS_API_KEY : undefined;
+  async function loadVoices() {
+    setBusy("voices"); setVoiceErr(null);
+    try { const r = await apiFetch<any>("/api/elevenlabs/voices", { method: "POST", json: { apiKey: typedKey } }); setVoices(r.voices); }
+    catch (e) { setVoiceErr((e as Error).message); } finally { setBusy(null); }
+  }
+  useEffect(() => { if (values.ELEVENLABS_API_KEY?.set) loadVoices(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  const selected = voices?.find((v) => v.voice_id === form.ELEVENLABS_VOICE_ID);
+  return (
+    <Card title={<span id={group.id}>{group.title}</span>} icon={<AudioLines className="h-4 w-4" />} actions={<StatusBadge ok={Boolean(values.ELEVENLABS_API_KEY?.set)} />}>
+      <p className="mb-4 text-xs text-muted">{group.description}</p>
+      <div className="grid gap-3 md:grid-cols-2">
+        <Field d={keyDef} form={form} setForm={setForm} values={values} />
+        <Field d={modelDef} form={form} setForm={setForm} values={values} />
+        <div className="md:col-span-2">
+          <Label>Voz (Voice ID)</Label>
+          <div className="flex gap-2">
+            {voices && voices.length ? (
+              <Select value={form.ELEVENLABS_VOICE_ID} onChange={(e) => setForm({ ...form, ELEVENLABS_VOICE_ID: e.target.value })}>
+                <option value="">Selecione uma voz...</option>
+                {voices.map((v) => <option key={v.voice_id} value={v.voice_id}>{v.name}{v.labels?.accent ? ` · ${v.labels.accent}` : ""}{v.labels?.gender ? ` · ${v.labels.gender}` : ""} ({v.category})</option>)}
+              </Select>
+            ) : (
+              <Input value={form.ELEVENLABS_VOICE_ID} onChange={(e) => setForm({ ...form, ELEVENLABS_VOICE_ID: e.target.value })} placeholder="Cole o Voice ID ou clique em Carregar vozes" />
+            )}
+            <Button variant="ghost" className="shrink-0 whitespace-nowrap" onClick={loadVoices} loading={busy === "voices"} title="Carregar vozes da conta"><RefreshCw className="h-4 w-4" /> Carregar vozes</Button>
+          </div>
+          {selected?.preview_url && <audio controls src={selected.preview_url} className="mt-2 h-9 w-full" />}
+          {voiceErr && <p className="mt-1 text-xs text-bad">{voiceErr}</p>}
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Button onClick={save} loading={busy === "save"}><Save className="h-4 w-4" /> Salvar</Button>
+        <Button variant="ghost" onClick={() => test("elevenlabs", { apiKey: typedKey })} loading={busy === "elevenlabs"}><PlugZap className="h-4 w-4" /> Testar ElevenLabs</Button>
+      </div>
+      <ResultLine result={result} />
+    </Card>
+  );
+}
+
+function Account({ toast }: { toast: Toast }) {
   const [f, setF] = useState({ current: "", next: "", email: "" });
   const [busy, setBusy] = useState(false);
   async function save() {
@@ -110,8 +261,8 @@ function Account({ toast }: { toast: (t: string, tone?: "ok" | "bad") => void })
   return (
     <Card title="Minha conta (login)" icon={<ShieldCheck className="h-4 w-4" />}>
       <div className="grid gap-3 md:grid-cols-3">
-        <div><Label>Senha atual</Label><Input type="password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></div>
-        <div><Label>Nova senha</Label><Input type="password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} placeholder="mín. 8 caracteres" /></div>
+        <div><Label>Senha atual</Label><SecretInput value={f.current} onChange={(v) => setF({ ...f, current: v })} /></div>
+        <div><Label>Nova senha</Label><SecretInput value={f.next} onChange={(v) => setF({ ...f, next: v })} placeholder="mín. 8 caracteres" /></div>
         <div><Label>Novo e-mail de login (opcional)</Label><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
       </div>
       <Button className="mt-3" onClick={save} loading={busy} disabled={!f.current}><Save className="h-4 w-4" /> Atualizar</Button>
@@ -120,24 +271,33 @@ function Account({ toast }: { toast: (t: string, tone?: "ok" | "bad") => void })
 }
 
 export default function Page() {
-  const { data, error, loading, setData } = useApi<any>("/api/settings");
+  const session = useSession();
+  const { data, error, loading, setData, reload } = useApi<any>("/api/settings");
   const { toast, node } = useToast();
+  const [errs, setErrs] = useState<{ gerr?: string; merr?: string }>({});
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
     if (sp.get("ok")) toast(sp.get("ok")!);
-    if (sp.get("erro")) toast(sp.get("erro")!, "bad");
+    setErrs({ gerr: sp.get("gerr") ?? undefined, merr: sp.get("merr") ?? undefined });
+    if (sp.toString()) window.history.replaceState(null, "", "/configuracoes" + (sp.get("gerr") ? "#calendar" : sp.get("merr") ? "#email" : ""));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const onSaved = (values: any) => setData({ ...data, values });
   return (
     <>
       {node}
-      <PageHeader title="Configurações e Conexões" subtitle="Chaves salvas no banco com criptografia AES-256. Valores secretos nunca são exibidos completos." />
+      <PageHeader title="Configurações e Conexões" subtitle={`Chaves de ${session.orgName}, salvas no banco com criptografia AES-256 e isoladas por organização.`} />
       {loading ? <Loading /> : error ? <ErrorBox error={error} /> : (
         <div className="grid gap-4 xl:grid-cols-2">
-          <div className="xl:col-span-2"><Account toast={toast} /></div>
-          {data.groups.map((g: any) => (
-            <Group key={g.id} group={g} defs={data.defs.filter((d: any) => d.group === g.id)} values={data.values} urls={data.urls} toast={toast} onSaved={(values: any) => setData({ ...data, values })} />
-          ))}
+          {!session.impersonating && <div className="xl:col-span-2"><Account toast={toast} /></div>}
+          {data.groups.map((g: any) => {
+            const defs = data.defs.filter((d: any) => d.group === g.id);
+            const common = { group: g, defs, values: data.values, urls: data.urls, oauth: data.oauth, isSuperAdmin: data.isSuperAdmin, toast, onSaved, reload };
+            if (g.id === "calendar") return <CalendarGroup key={g.id} {...common} oauthError={errs.gerr} />;
+            if (g.id === "email") return <EmailGroup key={g.id} {...common} oauthError={errs.merr} />;
+            if (g.id === "voice") return <VoiceGroup key={g.id} {...common} />;
+            return <GenericGroup key={g.id} {...common} />;
+          })}
         </div>
       )}
     </>

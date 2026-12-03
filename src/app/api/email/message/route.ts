@@ -8,4 +8,4 @@ export const GET = api(async (req) => {
   const id = new URL(req.url).searchParams.get("id");
   if (!id) throw new Error("id obrigatório");
   return getEmail(id);
-});
+}, { module: "emails" });

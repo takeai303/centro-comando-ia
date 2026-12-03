@@ -1,3 +1,4 @@
+import { currentOrgId } from "./context";
 // Integração Asaas API v3 (Sandbox e Produção) via REST, header access_token
 import { getConfig, requireKeys } from "./settings";
 import { prisma } from "./db";
@@ -178,6 +179,7 @@ export async function mirrorPayment(p: AsaasPayment, customerName?: string) {
   await prisma.payment.upsert({
     where: { id: p.id },
     create: {
+      organizationId: currentOrgId(),
       id: p.id,
       customerId: p.customer,
       customer: customerName ?? "",
