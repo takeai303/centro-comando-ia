@@ -1,0 +1,108 @@
+// Banco: PostgreSQL (Netlify Database, Neon ou Supabase)
+// A URL vem de DATABASE_URL ou, se ausente, de NETLIFY_DB_URL (ver prisma.config.ts e src/lib/db.ts)
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String   @default("Administrador")
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// Chaves de API e preferências. Valores sensíveis ficam criptografados (AES-256-GCM).
+model Setting {
+  key       String   @id
+  value     String
+  secret    Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+}
+
+// Fila "Para Aprovar": campanhas, e-mails, cobranças e respostas do Instagram criadas pela IA
+model Approval {
+  id         String   @id @default(cuid())
+  type       String // CAMPAIGN | EMAIL | CHARGE | IG_REPLY
+  status     String   @default("PENDING") // PENDING | APPROVED | REJECTED | FAILED
+  title      String
+  summary    String   @default("")
+  payload    Json
+  result     Json?
+  error      String?
+  createdBy  String   @default("IA")
+  createdAt  DateTime @default(now())
+  decidedAt  DateTime?
+
+  @@index([status, type])
+}
+
+// Campanhas criadas na Meta (histórico)
+model Campaign {
+  id             String   @id @default(cuid())
+  name           String
+  objective      String
+  status         String   @default("PAUSED")
+  metaCampaignId String?
+  metaAdSetId    String?
+  metaAdId       String?
+  metaCreativeId String?
+  dailyBudget    Int // em centavos
+  strategy       Json
+  copy           Json
+  imageId        String?
+  approvalId     String?
+  error          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model StoredImage {
+  id        String   @id @default(cuid())
+  mimeType  String   @default("image/png")
+  data      String // base64
+  prompt    String   @default("")
+  createdAt DateTime @default(now())
+}
+
+// Espelho local das cobranças do Asaas (atualizado via webhook)
+model Payment {
+  id          String    @id // id do Asaas (pay_xxx)
+  customerId  String
+  customer    String    @default("")
+  value       Float
+  netValue    Float?
+  billingType String
+  status      String
+  dueDate     String
+  paymentDate String?
+  invoiceUrl  String?
+  description String?
+  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime  @default(now())
+}
+
+model WebhookEvent {
+  id        String   @id @default(cuid())
+  source    String // ASAAS | INSTAGRAM
+  event     String
+  payload   Json
+  createdAt DateTime @default(now())
+
+  @@index([source, createdAt])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  module    String
+  message   String
+  level     String   @default("info")
+  createdAt DateTime @default(now())
+}

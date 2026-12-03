@@ -1,0 +1,153 @@
+// Motor central de IA: alterna entre OpenAI e Google Gemini conforme Configurações
+import { getConfig, type Config } from "./settings";
+
+export type Provider = "openai" | "gemini";
+
+type TextOpts = { system?: string; prompt: string; json?: boolean; provider?: Provider; temperature?: number };
+
+async function fetchJSON(url: string, init: RequestInit, label: string) {
+  const res = await fetch(url, init);
+  const text = await res.text();
+  let data: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = { raw: text };
+  }
+  if (!res.ok) {
+    const msg = data?.error?.message || data?.error || data?.raw || res.statusText;
+    throw new Error(`${label} (${res.status}): ${typeof msg === "string" ? msg : JSON.stringify(msg)}`);
+  }
+  return data;
+}
+
+function businessContext(cfg: Config) {
+  const parts = [];
+  if (cfg.BUSINESS_NAME) parts.push(`Empresa: ${cfg.BUSINESS_NAME}.`);
+  if (cfg.BUSINESS_DESCRIPTION) parts.push(`Contexto do negócio: ${cfg.BUSINESS_DESCRIPTION}`);
+  return parts.join("\n");
+}
+
+async function openaiText(cfg: Config, o: TextOpts) {
+  if (!cfg.OPENAI_API_KEY) throw new Error("OpenAI: cadastre a OpenAI API Key em Configurações.");
+  const messages = [] as { role: string; content: string }[];
+  if (o.system) messages.push({ role: "system", content: o.system });
+  messages.push({ role: "user", content: o.prompt });
+  const data = await fetchJSON(
+    "https://api.openai.com/v1/chat/completions",
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: cfg.OPENAI_TEXT_MODEL || "gpt-4o",
+        messages,
+        temperature: o.temperature ?? 0.7,
+        ...(o.json ? { response_format: { type: "json_object" } } : {}),
+      }),
+    },
+    "OpenAI"
+  );
+  return String(data.choices?.[0]?.message?.content ?? "");
+}
+
+async function geminiText(cfg: Config, o: TextOpts) {
+  if (!cfg.GEMINI_API_KEY) throw new Error("Gemini: cadastre a Google Gemini API Key em Configurações.");
+  const model = cfg.GEMINI_TEXT_MODEL || "gemini-2.5-flash";
+  const data = await fetchJSON(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    {
+      method: "POST",
+      headers: { "x-goog-api-key": cfg.GEMINI_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...(o.system ? { systemInstruction: { parts: [{ text: o.system }] } } : {}),
+        contents: [{ role: "user", parts: [{ text: o.prompt }] }],
+        generationConfig: { temperature: o.temperature ?? 0.7, ...(o.json ? { responseMimeType: "application/json" } : {}) },
+      }),
+    },
+    "Gemini"
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (data.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("");
+}
+
+export async function generateText(o: TextOpts): Promise<string> {
+  const cfg = await getConfig();
+  const provider = (o.provider || cfg.AI_TEXT_PROVIDER || "openai") as Provider;
+  const ctx = businessContext(cfg);
+  const system = [o.system, ctx].filter(Boolean).join("\n\n");
+  return provider === "gemini" ? geminiText(cfg, { ...o, system }) : openaiText(cfg, { ...o, system });
+}
+
+export async function generateJSON<T>(o: Omit<TextOpts, "json">): Promise<T> {
+  const text = await generateText({ ...o, json: true });
+  const clean = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
+  try {
+    return JSON.parse(clean) as T;
+  } catch {
+    const m = clean.match(/\{[\s\S]*\}/);
+    if (m) return JSON.parse(m[0]) as T;
+    throw new Error("A IA não retornou um JSON válido. Tente novamente.");
+  }
+}
+
+export type GeneratedImage = { base64: string; mimeType: string };
+
+async function openaiImage(cfg: Config, prompt: string): Promise<GeneratedImage> {
+  if (!cfg.OPENAI_API_KEY) throw new Error("OpenAI: cadastre a OpenAI API Key em Configurações.");
+  const model = cfg.OPENAI_IMAGE_MODEL || "gpt-image-1";
+  const data = await fetchJSON(
+    "https://api.openai.com/v1/images/generations",
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        prompt,
+        size: "1024x1024",
+        n: 1,
+        ...(model.startsWith("dall-e") ? { response_format: "b64_json" } : { quality: "medium" }),
+      }),
+    },
+    "OpenAI Imagem"
+  );
+  const b64 = data.data?.[0]?.b64_json;
+  if (!b64) throw new Error("OpenAI não retornou imagem.");
+  return { base64: b64, mimeType: "image/png" };
+}
+
+async function geminiImage(cfg: Config, prompt: string): Promise<GeneratedImage> {
+  if (!cfg.GEMINI_API_KEY) throw new Error("Gemini: cadastre a Google Gemini API Key em Configurações.");
+  const model = cfg.GEMINI_IMAGE_MODEL || "imagen-4.0-generate-001";
+  const headers = { "x-goog-api-key": cfg.GEMINI_API_KEY, "Content-Type": "application/json" };
+  if (model.startsWith("imagen")) {
+    const data = await fetchJSON(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:predict`,
+      { method: "POST", headers, body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1, aspectRatio: "1:1" } }) },
+      "Imagen"
+    );
+    const p = data.predictions?.[0];
+    if (!p?.bytesBase64Encoded) throw new Error("Imagen não retornou imagem (verifique se o modelo está liberado na sua conta).");
+    return { base64: p.bytesBase64Encoded, mimeType: p.mimeType || "image/png" };
+  }
+  // Modelos Gemini com saída de imagem (ex.: gemini-2.5-flash-image)
+  const data = await fetchJSON(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    { method: "POST", headers, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["IMAGE", "TEXT"] } }) },
+    "Gemini Imagem"
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const part = (data.candidates?.[0]?.content?.parts ?? []).find((x: any) => x.inlineData);
+  if (!part) throw new Error("Gemini não retornou imagem.");
+  return { base64: part.inlineData.data, mimeType: part.inlineData.mimeType || "image/png" };
+}
+
+export async function generateImage(prompt: string, provider?: Provider): Promise<GeneratedImage> {
+  const cfg = await getConfig();
+  const p = (provider || cfg.AI_IMAGE_PROVIDER || "openai") as Provider;
+  return p === "gemini" ? geminiImage(cfg, prompt) : openaiImage(cfg, prompt);
+}
+
+export async function testProvider(provider: Provider) {
+  const out = await generateText({ provider, prompt: "Responda apenas com a palavra OK.", temperature: 0 });
+  return out.trim().slice(0, 60);
+}

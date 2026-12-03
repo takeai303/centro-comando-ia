@@ -1,0 +1,202 @@
+// Integração Asaas API v3 (Sandbox e Produção) via REST, header access_token
+import { getConfig, requireKeys } from "./settings";
+import { prisma } from "./db";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+export const ASAAS_URLS = {
+  production: "https://api.asaas.com/v3",
+  sandbox: "https://api-sandbox.asaas.com/v3", // (antigo: https://sandbox.asaas.com/api/v3)
+};
+
+async function asaas(path: string, init: { method?: string; body?: unknown; query?: Record<string, string | number | undefined> } = {}) {
+  const cfg = await getConfig();
+  requireKeys(cfg, ["ASAAS_API_KEY"], "Asaas");
+  const base = cfg.ASAAS_ENV === "production" ? ASAAS_URLS.production : ASAAS_URLS.sandbox;
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(init.query ?? {})) if (v !== undefined && v !== "") qs.set(k, String(v));
+  const res = await fetch(`${base}${path}${qs.size ? `?${qs}` : ""}`, {
+    method: init.method ?? "GET",
+    headers: { access_token: cfg.ASAAS_API_KEY, "Content-Type": "application/json", "User-Agent": "centro-comando-ia" },
+    body: init.body ? JSON.stringify(init.body) : undefined,
+    cache: "no-store",
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = data?.errors?.map((e: any) => e.description).join("; ") || res.statusText;
+    throw new Error(`Asaas (${res.status}): ${msg}`);
+  }
+  return data;
+}
+
+export type AsaasPayment = {
+  id: string;
+  customer: string;
+  value: number;
+  netValue?: number;
+  billingType: string;
+  status: string;
+  dueDate: string;
+  paymentDate?: string | null;
+  clientPaymentDate?: string | null;
+  invoiceUrl?: string;
+  bankSlipUrl?: string;
+  description?: string;
+  dateCreated?: string;
+};
+
+export async function testAsaas() {
+  const b = await asaas("/finance/balance");
+  const cfg = await getConfig();
+  return `Conectado (${cfg.ASAAS_ENV === "production" ? "Produção" : "Sandbox"}) — saldo R$ ${Number(b.balance ?? 0).toFixed(2)}`;
+}
+
+export async function getBalance(): Promise<number> {
+  const b = await asaas("/finance/balance");
+  return Number(b.balance ?? 0);
+}
+
+export async function listPayments(query: Record<string, string | number | undefined> = {}) {
+  const d = await asaas("/payments", { query: { limit: 50, ...query } });
+  return { data: (d.data ?? []) as AsaasPayment[], totalCount: Number(d.totalCount ?? 0), hasMore: Boolean(d.hasMore) };
+}
+
+async function listAll(query: Record<string, string | number | undefined>, max = 500) {
+  const out: AsaasPayment[] = [];
+  let offset = 0;
+  while (out.length < max) {
+    const page = await listPayments({ ...query, limit: 100, offset });
+    out.push(...page.data);
+    if (!page.hasMore) break;
+    offset += 100;
+  }
+  return out;
+}
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+
+export async function financeSummary() {
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+
+  const [balance, pending, overdue, receivedHist, confirmedMonth] = await Promise.all([
+    getBalance(),
+    listAll({ status: "PENDING" }, 300),
+    listAll({ status: "OVERDUE" }, 300),
+    listAll({ status: "RECEIVED", "paymentDate[ge]": iso(sixMonthsAgo) }, 1000),
+    listAll({ status: "CONFIRMED", "paymentDate[ge]": iso(monthStart) }, 300),
+  ]);
+
+  const receivedMonth = receivedHist.filter((p) => (p.paymentDate ?? "") >= iso(monthStart));
+  const months: { label: string; key: string; received: number; expected: number }[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push({ key: iso(d).slice(0, 7), label: d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""), received: 0, expected: 0 });
+  }
+  for (const p of receivedHist) {
+    const m = months.find((x) => x.key === (p.paymentDate ?? "").slice(0, 7));
+    if (m) m.received += p.value;
+  }
+  for (const p of [...pending, ...overdue]) {
+    const m = months.find((x) => x.key === p.dueDate.slice(0, 7));
+    if (m) m.expected += p.value;
+  }
+
+  const sum = (l: AsaasPayment[]) => l.reduce((s, p) => s + Number(p.value || 0), 0);
+  return {
+    balance,
+    receivedMonth: sum(receivedMonth) + sum(confirmedMonth),
+    receivedCount: receivedMonth.length + confirmedMonth.length,
+    pendingTotal: sum(pending),
+    pendingCount: pending.length,
+    overdueTotal: sum(overdue),
+    overdueCount: overdue.length,
+    cashflow: months,
+  };
+}
+
+export type CustomerInput = { name: string; cpfCnpj: string; email?: string; mobilePhone?: string };
+
+export async function listCustomers(name?: string) {
+  const d = await asaas("/customers", { query: { limit: 50, name } });
+  return (d.data ?? []) as { id: string; name: string; email?: string; cpfCnpj?: string; mobilePhone?: string }[];
+}
+
+export async function findOrCreateCustomer(c: CustomerInput) {
+  const cpf = c.cpfCnpj.replace(/\D/g, "");
+  if (cpf) {
+    const found = await asaas("/customers", { query: { cpfCnpj: cpf } });
+    if (found.data?.[0]) return found.data[0] as { id: string; name: string; email?: string };
+  }
+  return (await asaas("/customers", { method: "POST", body: { name: c.name, cpfCnpj: cpf, email: c.email || undefined, mobilePhone: c.mobilePhone?.replace(/\D/g, "") || undefined } })) as { id: string; name: string; email?: string };
+}
+
+export type ChargeInput = {
+  customerId: string;
+  billingType: "PIX" | "BOLETO" | "CREDIT_CARD" | "UNDEFINED";
+  value: number;
+  dueDate: string; // YYYY-MM-DD
+  description?: string;
+};
+
+export async function createCharge(input: ChargeInput) {
+  const p = (await asaas("/payments", {
+    method: "POST",
+    body: { customer: input.customerId, billingType: input.billingType, value: input.value, dueDate: input.dueDate, description: input.description },
+  })) as AsaasPayment;
+  const details = await paymentDetails(p.id, p);
+  await mirrorPayment(p).catch(() => {});
+  return details;
+}
+
+export async function paymentDetails(id: string, known?: AsaasPayment) {
+  const p = known ?? ((await asaas(`/payments/${id}`)) as AsaasPayment);
+  const out: { payment: AsaasPayment; pix?: { encodedImage: string; payload: string; expirationDate?: string }; boletoCode?: string } = { payment: p };
+  if (p.billingType === "PIX" || p.billingType === "UNDEFINED") {
+    try {
+      out.pix = await asaas(`/payments/${id}/pixQrCode`);
+    } catch {
+      /* PIX indisponível (ex.: conta sem chave PIX) */
+    }
+  }
+  if (p.billingType === "BOLETO") {
+    try {
+      out.boletoCode = (await asaas(`/payments/${id}/identificationField`)).identificationField;
+    } catch {
+      /* ignore */
+    }
+  }
+  return out;
+}
+
+export async function cancelCharge(id: string) {
+  return asaas(`/payments/${id}`, { method: "DELETE" });
+}
+
+export async function mirrorPayment(p: AsaasPayment, customerName?: string) {
+  await prisma.payment.upsert({
+    where: { id: p.id },
+    create: {
+      id: p.id,
+      customerId: p.customer,
+      customer: customerName ?? "",
+      value: Number(p.value),
+      netValue: p.netValue ?? null,
+      billingType: p.billingType,
+      status: p.status,
+      dueDate: p.dueDate,
+      paymentDate: p.paymentDate ?? p.clientPaymentDate ?? null,
+      invoiceUrl: p.invoiceUrl ?? null,
+      description: p.description ?? null,
+    },
+    update: {
+      status: p.status,
+      value: Number(p.value),
+      netValue: p.netValue ?? null,
+      paymentDate: p.paymentDate ?? p.clientPaymentDate ?? null,
+      invoiceUrl: p.invoiceUrl ?? null,
+      ...(customerName ? { customer: customerName } : {}),
+    },
+  });
+}

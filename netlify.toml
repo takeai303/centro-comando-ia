@@ -1,0 +1,8 @@
+# Deploy do Next.js (App Router) na Netlify. O adaptador OpenNext da Netlify é aplicado automaticamente.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
