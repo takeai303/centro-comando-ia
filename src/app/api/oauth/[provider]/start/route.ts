@@ -7,6 +7,7 @@ import { authUrl, type OAuthProvider } from "@/lib/oauth";
 export async function GET(req: Request, ctx: { params: Promise<{ provider: string }> }) {
   const app = await getContext();
   if (!app) return NextResponse.redirect(new URL("/login", req.url));
+  if (app.role === "contador") return NextResponse.redirect(new URL("/contabil", req.url)); // perfil somente leitura
   const { provider } = await ctx.params;
   const key = provider === "google" ? "gerr" : "merr";
   try {

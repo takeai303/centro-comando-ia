@@ -3,13 +3,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { Menu, X } from "lucide-react";
-import { LayoutDashboard, Wallet, Mail, CalendarDays, Settings, LogOut, CheckCircle2, AudioLines, Users, KanbanSquare, MessageCircle, BrainCircuit, BarChart3, CreditCard } from "lucide-react";
+import { LayoutDashboard, Wallet, Mail, CalendarDays, Settings, LogOut, CheckCircle2, AudioLines, Users, KanbanSquare, MessageCircle, BrainCircuit, BarChart3, CreditCard, Send, Megaphone, UserCog, FileSpreadsheet } from "lucide-react";
 import { cn } from "@/lib/format";
 import type { AppContext } from "@/lib/auth";
 import { SidebarBrand } from "./Brand";
 import { ThemeToggle } from "./ThemeToggle";
 
-type Item = { href: string; label: string; icon: React.ElementType; module?: string; anyModule?: string[]; superAdmin?: boolean };
+type Item = { href: string; label: string; icon: React.ElementType; module?: string; anyModule?: string[]; superAdmin?: boolean; contador?: boolean; ownerOnly?: boolean };
 
 const NAV: Item[] = [
   { href: "/", label: "Centro de Comando", icon: LayoutDashboard },
@@ -19,9 +19,13 @@ const NAV: Item[] = [
   { href: "/treinamento", label: "Treinamento & Comando IA", icon: BrainCircuit, anyModule: ["whatsapp", "instagram"] },
   { href: "/metricas", label: "Métricas", icon: BarChart3, anyModule: ["whatsapp", "instagram", "crm"] },
   { href: "/agenda", label: "Agenda", icon: CalendarDays, module: "agenda" },
-  { href: "/financeiro", label: "Financeiro", icon: Wallet, module: "financeiro" },
-  { href: "/infinitepay", label: "InfinitePay", icon: CreditCard, module: "infinitepay" },
+  { href: "/financeiro", label: "Financeiro", icon: Wallet, module: "financeiro", contador: true },
+  { href: "/infinitepay", label: "InfinitePay", icon: CreditCard, module: "infinitepay", contador: true },
+  { href: "/contabil", label: "Relatório Contábil", icon: FileSpreadsheet, anyModule: ["infinitepay", "financeiro"], contador: true },
+  { href: "/equipe", label: "Equipe & Comissões", icon: UserCog, anyModule: ["infinitepay", "financeiro"], ownerOnly: true },
   { href: "/emails", label: "E-mails", icon: Mail, module: "emails" },
+  { href: "/email-marketing", label: "E-mail Marketing", icon: Send, module: "marketing" },
+  { href: "/prospeccao", label: "Prospecção & Disparo", icon: Megaphone, module: "prospeccao" },
   { href: "/voz", label: "Voz & Áudio IA", icon: AudioLines, module: "voz" },
   { href: "/configuracoes", label: "Configurações", icon: Settings },
   { href: "/admin/clientes", label: "Gerenciar Clientes", icon: Users, superAdmin: true },
@@ -29,6 +33,7 @@ const NAV: Item[] = [
 
 function visible(app: AppContext) {
   const has = (m: string) => app.modules.includes(m as AppContext["modules"][number]);
+  if (app.role === "contador") return NAV.filter((i) => i.contador && (!i.module || has(i.module)) && (!i.anyModule || i.anyModule.some(has)));
   return NAV.filter((i) =>
     (!i.module || has(i.module)) && (!i.anyModule || i.anyModule.some(has)) && (!i.superAdmin || (app.isSuperAdmin && !app.impersonating))
   );
@@ -43,15 +48,15 @@ export function Sidebar({ app }: { app: AppContext }) {
     window.location.href = "/login";
   }
   return (
-    <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-line bg-panel/70 backdrop-blur max-md:hidden">
+    <aside className="sidebar-premium sticky top-0 flex h-screen w-64 shrink-0 flex-col max-md:hidden">
       <div className="border-b border-line px-5 py-4">
         <SidebarBrand app={app} />
       </div>
       <nav className="flex-1 space-y-1 overflow-y-auto p-3">
         {visible(app).map(({ href, label, icon: Icon, superAdmin }) => (
           <Link key={href} href={href} className={cn(
-            "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition",
-            isActive(path, href) ? "border border-accent/30 bg-accent/10 text-accent" : "border border-transparent text-muted hover:bg-panel-2 hover:text-ink",
+            "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition",
+            isActive(path, href) ? "nav-active border font-medium" : "border border-transparent text-muted hover:bg-panel-2 hover:text-ink",
             superAdmin && !isActive(path, href) && "text-accent-2"
           )}>
             <Icon className="h-4 w-4" /> {label}
@@ -63,6 +68,7 @@ export function Sidebar({ app }: { app: AppContext }) {
           <div className="flex items-center gap-1.5 font-medium">
             {app.name}
             {app.isSuperAdmin && <span className="rounded border border-accent-2/40 px-1 text-[9px] uppercase text-accent-2">super admin</span>}
+            {app.role === "contador" && <span className="rounded border border-accent/40 px-1 text-[9px] uppercase text-accent">contador</span>}
           </div>
           <div className="truncate text-muted">{app.email}</div>
         </div>
@@ -92,14 +98,14 @@ export function MobileNav({ app }: { app: AppContext }) {
       </div>
       {open && (
         <div className="fixed inset-0 z-[70] bg-black/50 md:hidden" onClick={() => setOpen(false)}>
-          <div className="flex h-full w-72 max-w-[85vw] flex-col bg-panel shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="sidebar-premium flex h-full w-72 max-w-[85vw] flex-col shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
               <SidebarBrand app={app} />
               <button onClick={() => setOpen(false)} className="text-muted"><X className="h-5 w-5" /></button>
             </div>
             <nav className="flex-1 space-y-1 overflow-y-auto p-3">
               {visible(app).map(({ href, label, icon: Icon }) => (
-                <Link key={href} href={href} className={cn("flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm", isActive(path, href) ? "border border-accent/30 bg-accent/10 text-accent" : "border border-transparent text-muted")}>
+                <Link key={href} href={href} className={cn("flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm", isActive(path, href) ? "nav-active border font-medium" : "border border-transparent text-muted")}>
                   <Icon className="h-4 w-4" /> {label}
                 </Link>
               ))}

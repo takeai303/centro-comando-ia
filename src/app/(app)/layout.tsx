@@ -5,6 +5,7 @@ import { SessionProvider } from "@/components/SessionProvider";
 import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { SecretaryBar } from "@/components/Secretary";
 import { PaymentSound } from "@/components/PaymentSound";
+import { ContadorGuard } from "@/components/ContadorGuard";
 
 export const dynamic = "force-dynamic";
 
@@ -18,13 +19,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Sidebar app={app} />
         <div className="min-w-0 flex-1">
           <MobileNav app={app} />
-          {app.modules.includes("secretario") && (
-            <div className="mx-auto flex max-w-[1500px] justify-end px-4 pt-4 md:px-6">
-              <SecretaryBar />
-            </div>
-          )}
+          {app.role === "contador" && <ContadorGuard />}
+          {app.modules.includes("secretario") && app.role !== "contador" && <SecretaryBar />}
           {(app.modules.includes("financeiro") || app.modules.includes("infinitepay")) && <PaymentSound />}
-          <main className="mx-auto max-w-[1500px] p-3 sm:p-4 md:p-6">{children}</main>
+          <main className="mx-auto max-w-[1500px] p-3 pb-28 sm:p-4 sm:pb-28 md:p-7 md:pb-28">{children}</main>
         </div>
       </div>
     </SessionProvider>

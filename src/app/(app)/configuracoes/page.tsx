@@ -16,10 +16,11 @@ const TESTS: Record<string, { id: string; label: string }[]> = {
   evolution: [{ id: "evolution", label: "Testar Evolution API" }],
   email: [{ id: "gmail", label: "Testar Gmail" }, { id: "outlook", label: "Testar Outlook" }],
   calendar: [{ id: "calendar", label: "Testar Google Calendar" }],
+  brevo: [{ id: "brevo", label: "Testar E-mail" }],
 };
 const PRIMARY: Record<string, string[]> = {
   ai: ["OPENAI_API_KEY", "GEMINI_API_KEY"], asaas: ["ASAAS_API_KEY"], instagram: ["META_ACCESS_TOKEN"], evolution: ["EVOLUTION_API_KEY"],
-  email: ["GMAIL_APP_PASSWORD", "MS_REFRESH_TOKEN"], calendar: ["GOOGLE_REFRESH_TOKEN"], voice: ["ELEVENLABS_API_KEY"], infinitepay: ["INFINITEPAY_HANDLE"],
+  email: ["GMAIL_APP_PASSWORD", "MS_REFRESH_TOKEN"], calendar: ["GOOGLE_REFRESH_TOKEN"], voice: ["ELEVENLABS_API_KEY"], infinitepay: ["INFINITEPAY_HANDLE"], brevo: ["BREVO_API_KEY"],
 };
 
 function CopyField({ label, value, toast }: { label: string; value: string; toast: Toast }) {
@@ -178,6 +179,7 @@ function GenericGroup({ group, defs, values, urls, toast, onSaved, globalAllowed
       <p className="mb-4 text-xs text-muted">{group.description}</p>
       <div className="grid gap-3 md:grid-cols-2">{visible.map((d: any) => <Field key={d.key} d={d} form={form} setForm={setForm} values={values} />)}</div>
       {group.id === "asaas" && <div className="mt-4"><CopyField label="URL do webhook (Asaas > Integrações > Webhooks)" value={urls.asaasWebhook} toast={toast} /></div>}
+      {group.id === "infinitepay" && <InfinitePaySync toast={toast} />}
       {group.id === "instagram" && <div className="mt-4"><CopyField label="Callback URL do webhook (App Meta > Webhooks > Instagram > messages)" value={urls.instagramWebhook} toast={toast} /></div>}
       {group.id === "ai" && globalAllowed && <p className="mt-3 rounded-lg border border-accent/30 bg-accent/5 p-2.5 text-xs text-accent">Chaves globais liberadas: campos vazios usam automaticamente as chaves do administrador da plataforma.</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -186,6 +188,33 @@ function GenericGroup({ group, defs, values, urls, toast, onSaved, globalAllowed
       </div>
       <ResultLine result={result} />
     </Card>
+  );
+}
+
+// Webhook + sincronização com o app/maquininha InfinitePay (URL e token com botão Copiar)
+function InfinitePaySync({ toast }: { toast: Toast }) {
+  const [d, setD] = useState<{ syncUrl: string; token: string; webhookUrl: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { apiFetch<any>("/api/infinitepay/sync-token").then(setD).catch(() => {}); }, []);
+  async function rotate() {
+    if (!confirm("Gerar um novo token? O token antigo para de funcionar.")) return;
+    setBusy(true);
+    try { setD(await apiFetch<any>("/api/infinitepay/sync-token", { method: "POST" })); toast("Novo token gerado."); }
+    catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(false); }
+  }
+  if (!d) return null;
+  const example = `curl -X POST "${d.syncUrl}" \\\n  -H "Authorization: Bearer ${d.token}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"texto_notificacao":"Você recebeu R$ 150,00 via Pix","valor":0}'`;
+  return (
+    <div className="mt-5 space-y-3 rounded-xl border border-accent/25 bg-accent/5 p-3">
+      <div className="text-xs font-semibold uppercase tracking-wider text-accent">Confirmação automática de vendas</div>
+      <CopyField label="Webhook dos links (já enviado automaticamente em cada link criado)" value={d.webhookUrl} toast={toast} />
+      <div className="border-t border-line pt-3 text-xs font-semibold uppercase tracking-wider text-accent">Sincronização com o App / Maquininha</div>
+      <p className="text-xs text-muted">Use num automatizador do celular (ex.: MacroDroid/Tasker no Android, Atalhos no iPhone) que lê a notificação de venda do app InfinitePay e faz um POST com o texto. O valor é lido de “R$ 150,00” e a venda entra como Paga com origem “App/Maquininha InfinitePay”.</p>
+      <CopyField label="URL de sincronização" value={d.syncUrl} toast={toast} />
+      <CopyField label="Token (header Authorization: Bearer …)" value={d.token} toast={toast} />
+      <details className="text-xs"><summary className="cursor-pointer text-muted">Exemplo de chamada</summary><pre className="mt-2 overflow-x-auto rounded-lg bg-bg/60 p-2 font-mono text-[11px]">{example}</pre></details>
+      <Button size="sm" variant="ghost" onClick={rotate} loading={busy}><RefreshCw className="h-3.5 w-3.5" /> Gerar novo token</Button>
+    </div>
   );
 }
 

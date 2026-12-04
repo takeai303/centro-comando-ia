@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { runCron } from "@/lib/followup";
+import { runBroadcasts } from "@/lib/broadcast";
 
 export const maxDuration = 60;
 
@@ -11,5 +12,7 @@ export async function POST(req: Request) {
   if (!process.env.AUTH_SECRET || got.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(expected))) {
     return NextResponse.json({ error: "não autorizado" }, { status: 401 });
   }
-  return NextResponse.json(await runCron());
+  // job=broadcast: chamado a cada minuto (fila do disparo em massa)
+  if (new URL(req.url).searchParams.get("job") === "broadcast") return NextResponse.json(await runBroadcasts());
+  return NextResponse.json({ ...(await runCron()), broadcast: await runBroadcasts().catch((e) => ({ error: (e as Error).message })) });
 }

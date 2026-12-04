@@ -82,3 +82,16 @@ export function SoundToggle() {
     </button>
   );
 }
+
+// Controles do som de vendas: Ativar/Desativar + Testar Som
+export function SalesSoundControls() {
+  const [on, toggle] = useCashSound();
+  return (
+    <div className="flex items-center gap-1.5 rounded-xl border border-line bg-panel/70 p-1 backdrop-blur">
+      <button onClick={toggle} title="Ativar/Desativar Som de Vendas" className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition ${on ? "bg-ok/15 text-ok" : "text-muted hover:text-ink"}`}>
+        {on ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />} <span className="hidden sm:inline">{on ? "Som de Vendas: Ativo" : "Som de Vendas: Desativado"}</span>
+      </button>
+      <button onClick={() => { playCashRegister(); window.dispatchEvent(new CustomEvent("drb:sale", { detail: { message: "Teste de som: Venda aprovada R$ 150,00", test: true } })); }} className="flex h-8 items-center rounded-lg px-2.5 text-xs text-muted hover:bg-panel-2 hover:text-ink">Testar Som</button>
+    </div>
+  );
+}

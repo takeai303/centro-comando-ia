@@ -10,6 +10,8 @@ export const MODULES = [
   { id: "financeiro", label: "Financeiro (Asaas)" },
   { id: "infinitepay", label: "Financeiro InfinitePay" },
   { id: "emails", label: "E-mails" },
+  { id: "marketing", label: "E-mail Marketing (Brevo)" },
+  { id: "prospeccao", label: "Prospecção & Disparo em Massa" },
 ] as const;
 export type ModuleId = (typeof MODULES)[number]["id"];
 export const ALL_MODULES: ModuleId[] = MODULES.map((m) => m.id);

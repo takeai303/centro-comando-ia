@@ -1,0 +1,37 @@
+import { api, body } from "@/lib/api";
+import { prisma } from "@/lib/db";
+import { tickCampaign } from "@/lib/broadcast";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+export const GET = api(async (_req, ctx) => {
+  const { id } = await ctx.params;
+  const c = await prisma.broadcastCampaign.findUniqueOrThrow({ where: { id }, select: { id: true, name: true, message: true, useAi: true, audioText: true, minDelay: true, maxDelay: true, status: true, nextSendAt: true, createdAt: true } });
+  const items = await prisma.broadcastItem.findMany({ where: { campaignId: id }, orderBy: { position: "asc" } });
+  return { ...c, items };
+}, { module: "prospeccao" });
+
+// start | pause | retry (reenviar os com erro) | tick (enviar o próximo se já for a hora)
+export const POST = api(async (req, ctx) => {
+  const { id } = await ctx.params;
+  const { action } = await body<{ action: "start" | "pause" | "retry" | "tick" }>(req);
+  if (action === "start") {
+    await prisma.broadcastCampaign.update({ where: { id }, data: { status: "running", nextSendAt: new Date() } });
+    return tickCampaign(id);
+  }
+  if (action === "pause") return prisma.broadcastCampaign.update({ where: { id }, data: { status: "paused" } });
+  if (action === "retry") {
+    const r = await prisma.broadcastItem.updateMany({ where: { campaignId: id, status: "ERROR" }, data: { status: "PENDING", error: null } });
+    await prisma.broadcastCampaign.updateMany({ where: { id, status: "done" }, data: { status: "paused" } });
+    return { requeued: r.count };
+  }
+  if (action === "tick") return tickCampaign(id);
+  throw new Error("Ação inválida.");
+}, { module: "prospeccao" });
+
+export const DELETE = api(async (_req, ctx) => {
+  const { id } = await ctx.params;
+  await prisma.broadcastCampaign.delete({ where: { id } });
+  return { ok: true };
+}, { module: "prospeccao" });

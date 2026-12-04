@@ -9,7 +9,7 @@ import { cn, dateTimeBR } from "@/lib/format";
 type Stage = { id: string; name: string; color: string; position: number; systemKey: string | null };
 type Tag = { id: string; name: string; color: string };
 type Contact = {
-  id: string; name: string; phone: string; channel: "whatsapp" | "instagram" | "manual"; stageId: string | null; procedure: string;
+  id: string; name: string; phone: string; email?: string; channel: "whatsapp" | "instagram" | "manual"; stageId: string | null; procedure: string;
   appointmentAt: string | null; tags: string[]; aiPaused: boolean; origin: string; notes: string; unread: number; lastMessageAt: string | null; lastMessagePreview: string; createdAt: string;
 };
 type Board = { stages: Stage[]; contacts: Contact[]; tags: Tag[] };
@@ -160,6 +160,7 @@ function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; b
                 <div><Label>Nome</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
                 <div><Label>Telefone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
                 <div><Label>Procedimento</Label><Input value={form.procedure} onChange={(e) => setForm({ ...form, procedure: e.target.value })} /></div>
+                <div><Label>E-mail</Label><Input type="email" value={form.email ?? ""} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="usado no E-mail Marketing" /></div>
                 <div><Label>Agendamento</Label><Input type="datetime-local" value={form.appointmentAt} onChange={(e) => setForm({ ...form, appointmentAt: e.target.value })} /></div>
                 <div><Label>Origem</Label>
                   <Select value={form.origin || "Orgânico / Direto"} onChange={(e) => setForm({ ...form, origin: e.target.value })}>{ORIGINS.map((o) => <option key={o}>{o}</option>)}</Select>
@@ -180,7 +181,7 @@ function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; b
                 </div>
                 <div><Label>Observações</Label><Textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
                 <Button className="w-full" loading={busy === "save"} onClick={() => patch({
-                  name: form.name, phone: form.phone, procedure: form.procedure, notes: form.notes, stageId: form.stageId, tags: form.tags, origin: form.origin,
+                  name: form.name, phone: form.phone, email: form.email ?? "", procedure: form.procedure, notes: form.notes, stageId: form.stageId, tags: form.tags, origin: form.origin,
                   appointmentAt: form.appointmentAt ? new Date(form.appointmentAt).toISOString() : null,
                 }, "Lead atualizado.")}>Salvar</Button>
                 <Button className="w-full" variant="danger" size="sm" onClick={remove}><Trash2 className="h-3.5 w-3.5" /> Excluir lead</Button>
@@ -259,7 +260,7 @@ function TagsModal({ board, onClose, onChanged, toast }: { board: Board; onClose
 }
 
 function NewLeadModal({ board, onClose, onChanged, toast }: { board: Board; onClose: () => void; onChanged: () => void; toast: Toast }) {
-  const [f, setF] = useState({ name: "", phone: "", procedure: "", stageId: board.stages[0]?.id ?? "", origin: "Orgânico / Direto" });
+  const [f, setF] = useState({ name: "", phone: "", email: "", procedure: "", stageId: board.stages[0]?.id ?? "", origin: "Orgânico / Direto" });
   const [busy, setBusy] = useState(false);
   return (
     <Modal open onClose={onClose} title="Novo lead">
@@ -267,6 +268,7 @@ function NewLeadModal({ board, onClose, onChanged, toast }: { board: Board; onCl
         <div><Label>Nome</Label><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
         <div><Label hint="(com DDD, ex.: 5511999998888)">WhatsApp</Label><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
         <div><Label>Procedimento</Label><Input value={f.procedure} onChange={(e) => setF({ ...f, procedure: e.target.value })} /></div>
+        <div><Label>E-mail (opcional)</Label><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
         <div><Label>Coluna</Label><Select value={f.stageId} onChange={(e) => setF({ ...f, stageId: e.target.value })}>{board.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></div>
         <div><Label>Origem</Label><Select value={f.origin} onChange={(e) => setF({ ...f, origin: e.target.value })}>{ORIGINS.map((o) => <option key={o}>{o}</option>)}</Select></div>
       </div>
@@ -335,15 +337,17 @@ export default function Page() {
       </Card>
       {error ? <ErrorBox error={error} /> : !board ? <Loading /> : (
         <div className="flex gap-3 overflow-x-auto pb-4">
-          {visibleStages.map((s) => {
+          {visibleStages.map((s, idx) => {
             const cards = board.contacts.filter((c) => c.stageId === s.id || (!c.stageId && s.position === 0));
             return (
               <div key={s.id} onDragOver={(e) => { e.preventDefault(); setDragOver(s.id); }} onDragLeave={() => setDragOver(null)} onDrop={(e) => drop(s.id, e)}
-                className={cn("flex w-72 shrink-0 flex-col rounded-xl border bg-panel/70 transition", dragOver === s.id ? "border-accent/60 bg-accent/5" : "border-line")}>
-                <div className="flex items-center gap-2 border-b border-line px-3 py-2.5" style={{ boxShadow: `inset 0 3px 0 ${s.color}` }}>
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
-                  <span className="text-sm font-semibold">{s.name}</span>
-                  <span className="ml-auto rounded-md bg-bg/60 px-1.5 font-mono text-xs text-muted">{cards.length}</span>
+                className={cn("glass flex w-72 shrink-0 flex-col rounded-2xl border transition", dragOver === s.id ? "border-accent/60 bg-accent/5" : "border-line bg-panel/55")}>
+                <div className="p-2 pb-1">
+                  <div className={cn("stage-arrow flex items-center gap-2", idx === 0 && "first")} style={{ background: `linear-gradient(90deg, ${s.color}, color-mix(in srgb, ${s.color} 72%, #1f0c3d))` }}>
+                    <span className="truncate text-sm font-semibold">{s.name}</span>
+                    <span className="ml-auto rounded-full bg-white/25 px-2 font-mono text-xs">{cards.length}</span>
+                  </div>
+                  <div className="mt-1.5 px-1 text-[11px] text-muted">{cards.length} {cards.length === 1 ? "lead" : "leads"}{cards.filter((c) => c.unread > 0).length ? ` · ${cards.filter((c) => c.unread > 0).length} não lidas` : ""}</div>
                 </div>
                 <div className="flex max-h-[68vh] min-h-24 flex-col gap-2 overflow-y-auto p-2">
                   {cards.map((c) => (

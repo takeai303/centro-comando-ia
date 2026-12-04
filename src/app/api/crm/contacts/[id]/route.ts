@@ -4,7 +4,7 @@ import { ensureTags, stageFor } from "@/lib/crm";
 import { getConfig } from "@/lib/settings";
 
 type Patch = {
-  name?: string; phone?: string; procedure?: string; notes?: string; stageId?: string; tags?: string[];
+  name?: string; phone?: string; email?: string; procedure?: string; notes?: string; stageId?: string; tags?: string[];
   appointmentAt?: string | null; action?: "takeover" | "release" | "read"; origin?: string;
 };
 
@@ -12,7 +12,7 @@ export const PATCH = api(async (req, ctx) => {
   const { id } = await ctx.params;
   const b = await body<Patch>(req);
   const data: Record<string, unknown> = {};
-  for (const k of ["name", "phone", "procedure", "notes", "stageId", "origin"] as const) if (b[k] !== undefined) data[k] = b[k];
+  for (const k of ["name", "phone", "email", "procedure", "notes", "stageId", "origin"] as const) if (b[k] !== undefined) data[k] = b[k];
   if (b.tags) data.tags = await ensureTags(b.tags);
   if (b.appointmentAt !== undefined) data.appointmentAt = b.appointmentAt ? new Date(b.appointmentAt) : null;
   if (b.action === "takeover") {

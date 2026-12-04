@@ -16,3 +16,10 @@ export async function requireSuperAdmin() {
   if (!app.isSuperAdmin || app.impersonating) redirect("/");
   return app;
 }
+
+export async function requireAnyModule(ms: ModuleId[]) {
+  const app = await getContext();
+  if (!app) redirect("/login");
+  if (!ms.some((m) => app.modules.includes(m))) redirect("/?bloqueado=" + ms[0]);
+  return app;
+}

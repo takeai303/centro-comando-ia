@@ -37,6 +37,10 @@ model Organization {
   agentMedia   AgentMedia[]
   posts        ScheduledPost[]
   ipOrders     InfinitePayOrder[]
+  sellers      Seller[]
+  prospects    ProspectLead[]
+  broadcasts   BroadcastCampaign[]
+  broadcastItems BroadcastItem[]
 }
 
 model User {
@@ -44,7 +48,7 @@ model User {
   email          String       @unique
   name           String       @default("Administrador")
   passwordHash   String
-  role           String       @default("cliente") // super_admin | cliente
+  role           String       @default("cliente") // super_admin | cliente | contador
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdAt      DateTime     @default(now())
@@ -206,6 +210,7 @@ model Contact {
   followupCount      Int           @default(0)
   lastInboundAt      DateTime?
   aiPausedUntil      DateTime?
+  email              String        @default("")
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
   messages           ChatMessage[]
@@ -288,6 +293,85 @@ model InfinitePayOrder {
   receiptUrl     String?
   paidAt         DateTime?
   createdAt      DateTime     @default(now())
+  source         String       @default("link") // link | app | import | manual
+  sellerId       String?
+  seller         Seller?      @relation(fields: [sellerId], references: [id], onDelete: SetNull)
+  commissionPct  Float?
+  feeAmount      Int?
+  netAmount      Int?
+  externalRef    String?
+  customerName   String       @default("")
 
   @@unique([organizationId, orderNsu])
+  @@unique([organizationId, externalRef])
+  @@index([organizationId, paidAt])
+}
+
+model Seller {
+  id             String             @id @default(cuid())
+  organizationId String
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  whatsapp       String             @default("")
+  email          String             @default("")
+  commissionPct  Float              @default(0)
+  pixKey         String             @default("")
+  active         Boolean            @default(true)
+  createdAt      DateTime           @default(now())
+  orders         InfinitePayOrder[]
+
+  @@index([organizationId])
+}
+
+model ProspectLead {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String       @default("")
+  phone          String
+  email          String       @default("")
+  company        String       @default("")
+  cnpj           String       @default("")
+  city           String       @default("")
+  uf             String       @default("")
+  source         String       @default("manual")
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, phone])
+}
+
+model BroadcastCampaign {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String          @default("")
+  message        String          @default("")
+  useAi          Boolean         @default(true)
+  audioText      String          @default("")
+  audioBase64    String?
+  minDelay       Int             @default(35)
+  maxDelay       Int             @default(90)
+  status         String          @default("draft")
+  nextSendAt     DateTime?
+  createdAt      DateTime        @default(now())
+  items          BroadcastItem[]
+
+  @@index([status, nextSendAt])
+}
+
+model BroadcastItem {
+  id             String            @id @default(cuid())
+  organizationId String
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  campaignId     String
+  campaign       BroadcastCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  position       Int               @default(0)
+  name           String            @default("")
+  phone          String
+  status         String            @default("PENDING")
+  text           String            @default("")
+  error          String?
+  sentAt         DateTime?
+
+  @@index([campaignId, status, position])
 }

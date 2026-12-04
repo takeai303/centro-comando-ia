@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, BarChart, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Stat, Textarea, useApi, useToast } from "@/components/ui";
-import { EyeToggle, Money, SoundToggle, useHideValues } from "@/components/Money";
+import { EyeToggle, Money, SalesSoundControls, useHideValues } from "@/components/Money";
 import { brl, cn, dateBR } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -447,7 +447,7 @@ export default function Page() {
     <>
       {node}
       <PageHeader title="Financeiro · Asaas" subtitle="Saldo, receitas, cobranças, assinaturas, links, notas fiscais, extrato e transferências."
-        actions={<><EyeToggle /><SoundToggle /><Button variant="ghost" onClick={summary.reload}><RefreshCw className="h-4 w-4" /></Button></>} />
+        actions={<><EyeToggle /><SalesSoundControls /><Button variant="ghost" onClick={summary.reload}><RefreshCw className="h-4 w-4" /></Button></>} />
       <div className="-mx-1 mb-4 flex gap-1 overflow-x-auto px-1 pb-1">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button key={id} onClick={() => setTab(id)} className={cn("flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", tab === id ? "border-accent/40 bg-accent/10 text-accent" : "border-line text-muted hover:text-ink")}>

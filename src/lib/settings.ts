@@ -33,6 +33,7 @@ export const GROUPS: GroupDef[] = [
   { id: "calendar", title: "Google Calendar", description: "Conecte sua agenda do Google com um clique.", module: "agenda" },
   { id: "voice", title: "ElevenLabs (Voz & Áudio IA)", description: "Transforme respostas da IA em áudio com a sua voz/locutor preferido.", module: "voz" },
   { id: "infinitepay", title: "InfinitePay (Checkout)", description: "Sua InfiniteTag e, se tiver, a chave da API (inchk_...). Usadas para gerar links de pagamento e confirmar vendas.", module: "infinitepay" },
+  { id: "brevo", title: "E-mail Marketing (Brevo)", description: "Envio de e-mails em massa pela Brevo. Crie a chave em Brevo → SMTP & API → API Keys (xkeysib-...).", module: "marketing" },
   { id: "agent", title: "Prompt e modelo", description: "Instruções do atendimento automático.", page: "treinamento" },
   { id: "resp", title: "Configurações de Resposta", description: "Como a IA responde no WhatsApp.", page: "treinamento" },
   { id: "timing", title: "Tempo e Mensagens", description: "Delay humanizado, reativação da IA e mensagens padrão.", page: "treinamento" },
@@ -122,6 +123,7 @@ SETTINGS.push(
   { key: "VOICE_ALERT_LEAD_NAME", label: "Falar o nome do lead", group: "internal", default: "on", hidden: true },
   { key: "VOICE_ALERT_AGENDA", label: "Anunciar agendamentos", group: "internal", default: "on", hidden: true },
   { key: "VOICE_WAKE_WORD", label: "Palavra de ativação", group: "internal", default: "", hidden: true },
+  { key: "SECRETARY_VOICE", label: "Voz da Secretária", group: "internal", default: "elevenlabs", hidden: true },
   { key: "WA_NUMBER", label: "Número conectado", group: "internal", hidden: true },
 
   // Configurações de Resposta
@@ -190,6 +192,21 @@ SETTINGS.push(
   { key: "INFINITEPAY_HANDLE", label: "InfiniteTag (sem o $)", group: "infinitepay", placeholder: "minhaloja" },
   { key: "INFINITEPAY_API_KEY", label: "API Key do Checkout (opcional)", group: "infinitepay", type: "password", placeholder: "inchk_...", help: "Necessária só para opções avançadas (validade do link, formas de pagamento, parcelas garantidas)." },
   { key: "INFINITEPAY_REDIRECT_URL", label: "Página de obrigado (opcional)", group: "infinitepay", placeholder: "https://seusite.com/obrigado" },
+  { key: "INFINITEPAY_FEE_PIX", label: "Taxa Pix (%)", group: "infinitepay", type: "number", default: "0", help: "Usada no relatório contábil quando a venda não informa a taxa. Confira suas taxas no app InfinitePay." },
+  { key: "INFINITEPAY_FEE_DEBIT", label: "Taxa Débito (%)", group: "infinitepay", type: "number", default: "1.37" },
+  { key: "INFINITEPAY_FEE_CREDIT", label: "Taxa Crédito (%)", group: "infinitepay", type: "number", default: "3.15" },
+  { key: "INFINITEPAY_SYNC_TOKEN", label: "Token de sincronização do app", group: "internal", type: "password", hidden: true },
+
+  // E-mail Marketing (Brevo)
+  { key: "BREVO_API_KEY", label: "API Key da Brevo", group: "brevo", type: "password", placeholder: "xkeysib-..." },
+  { key: "BREVO_SENDER_NAME", label: "Nome do Remetente", group: "brevo", placeholder: "Clínica Exemplo" },
+  { key: "BREVO_SENDER_EMAIL", label: "E-mail do Remetente", group: "brevo", placeholder: "contato@seudominio.com", help: "Precisa ser um remetente validado na sua conta Brevo." },
+
+  // Contador (editado na tela Equipe)
+  { key: "ACCOUNTANT_NAME", label: "Nome do contador", group: "internal", hidden: true },
+  { key: "ACCOUNTANT_OFFICE", label: "Escritório", group: "internal", hidden: true },
+  { key: "ACCOUNTANT_EMAIL", label: "E-mail do contador", group: "internal", hidden: true },
+  { key: "ACCOUNTANT_WHATSAPP", label: "WhatsApp do contador", group: "internal", hidden: true },
 );
 
 // Chaves que a clínica pode herdar do Super Admin (permissão "Usar Chaves Globais do Admin")

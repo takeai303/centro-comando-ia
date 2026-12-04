@@ -75,15 +75,17 @@ export function Button({ variant = "primary", loading, size = "md", className, c
   );
 }
 
-const field = "w-full rounded-lg border border-line bg-bg/70 px-3 py-2 text-sm text-ink placeholder:text-muted/60 outline-none focus:border-accent/60 focus:ring-1 focus:ring-accent/30";
+const field = "rounded-lg border border-line bg-bg/70 px-3 py-2 text-sm text-ink placeholder:text-muted/60 outline-none focus:border-accent/60 focus:ring-1 focus:ring-accent/30";
+// Largura total por padrão, a menos que a tela passe uma largura própria (w-36, w-auto…)
+const width = (c?: string) => (c && /(^|\s)(w-|flex-1)/.test(c) ? "" : "w-full");
 export function Input(p: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...p} className={cn(field, p.className)} />;
+  return <input {...p} className={cn(field, width(p.className), p.className)} />;
 }
 export function Textarea(p: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...p} className={cn(field, "min-h-24", p.className)} />;
+  return <textarea {...p} className={cn(field, width(p.className), "min-h-24", p.className)} />;
 }
 export function Select(p: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...p} className={cn(field, p.className)} />;
+  return <select {...p} className={cn(field, width(p.className), p.className)} />;
 }
 export function Label({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
   return (
@@ -109,7 +111,7 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
 export function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "ok" | "warn" | "bad" | "accent" }) {
   const c = tone ? { ok: "text-ok", warn: "text-warn", bad: "text-bad", accent: "text-accent" }[tone] : "text-ink";
   return (
-    <div className="rounded-lg border border-line bg-panel-2/60 p-3">
+    <div className="kpi-card rounded-xl border border-line bg-panel-2/60 p-3.5">
       <div className="text-[11px] uppercase tracking-wider text-muted">{label}</div>
       <div className={cn("mt-1 font-mono text-xl font-semibold", c)}>{value}</div>
       {sub && <div className="mt-0.5 text-xs text-muted">{sub}</div>}
@@ -169,9 +171,10 @@ export function useToast() {
     return () => clearTimeout(t);
   }, [msg]);
   const node = msg ? (
-    <div className={cn("fixed bottom-5 right-5 z-[60] max-w-md rounded-lg border px-4 py-3 text-sm shadow-xl", msg.tone === "ok" ? "border-ok/40 bg-panel text-ok" : "border-bad/40 bg-panel text-bad")}>{msg.text}</div>
+    <div className={cn("fixed right-4 top-4 z-[80] max-w-md rounded-xl border px-4 py-3 text-sm shadow-xl backdrop-blur", msg.tone === "ok" ? "border-ok/40 bg-panel/95 text-ok" : "border-bad/40 bg-panel/95 text-bad")}>{msg.text}</div>
   ) : null;
-  return { toast: (text: string, tone: "ok" | "bad" = "ok") => setMsg({ text, tone }), node };
+  const toast = useCallback((text: string, tone: "ok" | "bad" = "ok") => setMsg({ text, tone }), []);
+  return { toast, node };
 }
 
 export function BarChart({ data, series, height = 180, format }: { data: { label: string; [k: string]: number | string }[]; series: { key: string; color: string; name: string }[]; height?: number; format?: (v: number) => string }) {
