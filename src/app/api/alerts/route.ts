@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const GET = api(async (req) => {
   const after = new URL(req.url).searchParams.get("after");
   return prisma.activityLog.findMany({
-    where: { organizationId: currentOrgId(), module: "alerta", ...(after ? { createdAt: { gt: new Date(after) } } : {}) },
+    where: { organizationId: currentOrgId(), module: { startsWith: "alerta" }, ...(after ? { createdAt: { gt: new Date(after) } } : {}) },
     orderBy: { createdAt: after ? "asc" : "desc" },
     take: after ? 10 : 1,
   });

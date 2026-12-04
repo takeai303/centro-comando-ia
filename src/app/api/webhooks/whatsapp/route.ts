@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma, logActivity } from "@/lib/db";
 import { withOrg, currentOrgId } from "@/lib/context";
-import { getConfig } from "@/lib/settings";
-import { handleInbound } from "@/lib/attendant";
-import { mediaBase64 } from "@/lib/whatsapp";
+import { getConfig, type Config } from "@/lib/settings";
+import { handleInbound, handleGroupMention } from "@/lib/attendant";
+import { mediaBase64, refreshOwnNumber } from "@/lib/whatsapp";
 import { addMessage, moveToStage } from "@/lib/crm";
 
 export const maxDuration = 60;
@@ -11,7 +11,34 @@ export const maxDuration = 60;
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 function extractText(m: any): string {
-  return m?.conversation ?? m?.extendedTextMessage?.text ?? m?.imageMessage?.caption ?? m?.videoMessage?.caption ?? m?.buttonsResponseMessage?.selectedDisplayText ?? m?.listResponseMessage?.title ?? "";
+  return m?.conversation ?? m?.extendedTextMessage?.text ?? m?.imageMessage?.caption ?? m?.videoMessage?.caption ?? m?.documentMessage?.caption
+    ?? m?.buttonsResponseMessage?.selectedDisplayText ?? m?.listResponseMessage?.title ?? m?.templateButtonReplyMessage?.selectedDisplayText ?? "";
+}
+
+function unknownType(m: any, messageType?: string): string | undefined {
+  if (m?.stickerMessage) return "figurinha";
+  if (m?.imageMessage) return "imagem";
+  if (m?.videoMessage) return "vídeo";
+  if (m?.documentMessage) return "documento";
+  if (m?.locationMessage || m?.liveLocationMessage) return "localização";
+  if (m?.contactMessage || m?.contactsArrayMessage) return "contato";
+  if (m?.reactionMessage) return undefined; // reações são ignoradas
+  if (messageType && !["conversation", "extendedTextMessage", "audioMessage"].includes(messageType)) return messageType;
+  return undefined;
+}
+
+// Anúncio Click-to-WhatsApp: a Evolution repassa externalAdReply / ctwaContext no contextInfo
+function cameFromAd(d: any): boolean {
+  const s = JSON.stringify(d?.message ?? {}) + JSON.stringify(d?.contextInfo ?? {});
+  return s.includes("externalAdReply") || s.includes("ctwaContext") || s.includes("conversionSource\":\"FB_Ads");
+}
+
+function numberAllowed(cfg: Config, phone: string) {
+  const mode = cfg.NUMBER_FILTER_MODE || "all";
+  if (mode === "all") return true;
+  const list = (cfg.NUMBER_FILTER_LIST || "").split(/[\s,;]+/).map((x) => x.replace(/\D/g, "")).filter(Boolean);
+  const inList = list.some((n) => phone.endsWith(n) || n.endsWith(phone));
+  return mode === "allow" ? inList : !inList;
 }
 
 // Webhook da Evolution API (configurado automaticamente ao gerar o QR Code)
@@ -33,7 +60,10 @@ export async function POST(req: Request) {
 
     if (event === "connection.update") {
       const state = body.data?.state;
-      if (state === "open") await logActivity("whatsapp", "WhatsApp conectado ✅");
+      if (state === "open") {
+        await refreshOwnNumber();
+        await logActivity("whatsapp", "WhatsApp conectado ✅");
+      }
       if (state === "close") await logActivity("whatsapp", "WhatsApp desconectado", "warn");
       return NextResponse.json({ ok: true });
     }
@@ -43,37 +73,53 @@ export async function POST(req: Request) {
     for (const d of items) {
       const key = d?.key ?? {};
       const jid: string = key.remoteJid ?? "";
-      if (!jid || jid.endsWith("@g.us") || jid === "status@broadcast" || jid.endsWith("@newsletter")) continue;
-      const phoneJid: string = jid.endsWith("@lid") ? key.senderPn ?? key.remoteJidAlt ?? jid : jid;
-      const phone = phoneJid.split("@")[0].replace(/\D/g, "");
+      if (!jid || jid === "status@broadcast" || jid.endsWith("@newsletter")) continue;
       const msg = d.message ?? {};
       const text = extractText(msg);
+
+      // Grupos: só responde quando mencionada (número ou palavra-chave)
+      if (jid.endsWith("@g.us")) {
+        if (key.fromMe || cfg.GROUP_REPLY !== "on" || !text) continue;
+        const mentioned: string[] = msg?.extendedTextMessage?.contextInfo?.mentionedJid ?? d.contextInfo?.mentionedJid ?? [];
+        const own = cfg.WA_NUMBER || (await refreshOwnNumber());
+        const byMention = own && mentioned.some((m) => m.startsWith(own));
+        const byKeyword = cfg.GROUP_KEYWORD && text.toLowerCase().includes(cfg.GROUP_KEYWORD.toLowerCase());
+        if (byMention || byKeyword) await handleGroupMention(jid, text, d.pushName ?? "alguém").catch(() => {});
+        continue;
+      }
+
+      const phoneJid: string = jid.endsWith("@lid") ? key.senderPn ?? key.remoteJidAlt ?? jid : jid;
+      const phone = phoneJid.split("@")[0].replace(/\D/g, "");
       const isAudio = Boolean(msg.audioMessage) || d.messageType === "audioMessage";
 
       if (key.fromMe) {
         // Mensagem enviada pelo celular da clínica. Ignora os ecos das mensagens da própria IA;
-        // se foi um atendente respondendo pelo celular, registra e pausa a IA para este contato.
+        // se foi um atendente respondendo pelo celular, registra e (se configurado) pausa a IA.
         const organizationId = currentOrgId();
         const known = key.id ? await prisma.chatMessage.findFirst({ where: { organizationId, externalId: key.id } }) : null;
         if (known) continue;
         const contact = await prisma.contact.findFirst({ where: { organizationId, channel: "whatsapp", externalId: jid } });
         if (!contact) continue;
         const recent = await prisma.chatMessage.findFirst({
-          where: { organizationId, contactId: contact.id, direction: "out", createdAt: { gte: new Date(Date.now() - 30_000) } },
+          where: { organizationId, contactId: contact.id, direction: "out", createdAt: { gte: new Date(Date.now() - 90_000) } },
           orderBy: { createdAt: "desc" },
         });
-        if (recent && (recent.text === text || (isAudio && recent.type === "audio"))) continue;
+        if (recent && (recent.text === text || (isAudio && recent.type === "audio") || (recent.type === "media" && !text))) continue;
         await addMessage(contact.id, { direction: "out", author: "human", text: text || (isAudio ? "[áudio]" : "[mídia]"), type: isAudio ? "audio" : "text", externalId: key.id });
-        if (!contact.aiPaused) {
-          await prisma.contact.update({ where: { id: contact.id }, data: { aiPaused: true } });
+        if (!contact.aiPaused && cfg.RESP_STOP_AFTER_MANUAL !== "off" && cfg.HUMAN_INTERVENTION !== "off") {
+          const h = Number(cfg.HUMAN_REACTIVATE_HOURS ?? 24);
+          await prisma.contact.update({ where: { id: contact.id }, data: { aiPaused: true, aiPausedUntil: h > 0 ? new Date(Date.now() + h * 3600_000) : null } });
           await moveToStage(contact.id, "human");
         }
         continue;
       }
 
+      if (!numberAllowed(cfg, phone)) continue;
+
       let audioBase64: string | undefined;
       if (isAudio) audioBase64 = msg.base64 ?? d.base64 ?? (key.id ? (await mediaBase64(key.id)) ?? undefined : undefined);
-      if (!text && !audioBase64) continue;
+      const unknown = !text && !isAudio ? unknownType(msg, d.messageType) : undefined;
+      if (!text && !audioBase64 && !unknown) continue;
 
       await handleInbound({
         channel: "whatsapp",
@@ -85,6 +131,8 @@ export async function POST(req: Request) {
         audioBase64,
         audioMime: msg.audioMessage?.mimetype ?? "audio/ogg",
         messageId: key.id,
+        unknownType: unknown,
+        fromAd: cameFromAd(d),
       }).catch((e) => logActivity("whatsapp", `Erro ao responder: ${e instanceof Error ? e.message : e}`, "error"));
     }
     return NextResponse.json({ ok: true });

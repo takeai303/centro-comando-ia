@@ -8,6 +8,7 @@ export const MODULES = [
   { id: "secretario", label: "Secretário por Voz" },
   { id: "global_keys", label: "Usar Chaves Globais do Admin" },
   { id: "financeiro", label: "Financeiro (Asaas)" },
+  { id: "infinitepay", label: "Financeiro InfinitePay" },
   { id: "emails", label: "E-mails" },
 ] as const;
 export type ModuleId = (typeof MODULES)[number]["id"];

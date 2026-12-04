@@ -13,6 +13,7 @@ export const GET = api(async (req) => {
   const where: Record<string, unknown> = { organizationId };
   if (sp.get("stage")) where.stageId = sp.get("stage");
   if (sp.get("channel")) where.channel = sp.get("channel");
+  if (sp.get("origin")) where.origin = sp.get("origin");
   const dateField = sp.get("dateField") === "appointment" ? "appointmentAt" : "createdAt";
   if (sp.get("from") || sp.get("to")) {
     where[dateField] = {

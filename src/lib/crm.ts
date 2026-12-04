@@ -48,9 +48,9 @@ export function mergeTags(current: unknown, add: string[]) {
   return [...new Set([...base, ...add])];
 }
 
-// Alertas falados pelo Secretário (novo lead, novo agendamento)
-export async function alert(message: string) {
-  await logActivity("alerta", message);
+// Alertas falados pelo Secretário. O texto antes de ":" é a versão sem nome (privacidade).
+export async function alert(message: string, kind: "lead" | "agenda" | "pagamento" | "geral" = "geral") {
+  await logActivity(`alerta:${kind}`, message);
 }
 
 export async function moveToStage(contactId: string, key: SystemKey) {
@@ -58,18 +58,28 @@ export async function moveToStage(contactId: string, key: SystemKey) {
   await prisma.contact.update({ where: { id: contactId }, data: { stageId: st.id } });
 }
 
-export async function addMessage(contactId: string, m: { direction: "in" | "out"; author: "patient" | "ai" | "human"; text: string; type?: "text" | "audio"; externalId?: string }) {
+export async function addMessage(contactId: string, m: { direction: "in" | "out"; author: "patient" | "ai" | "human"; text: string; type?: "text" | "audio" | "media"; externalId?: string; kind?: string }) {
   const organizationId = currentOrgId();
   const msg = await prisma.chatMessage.create({
-    data: { organizationId, contactId, direction: m.direction, author: m.author, text: m.text, type: m.type ?? "text", externalId: m.externalId ?? null },
+    data: { organizationId, contactId, direction: m.direction, author: m.author, text: m.text, type: m.type ?? "text", kind: m.kind ?? "chat", externalId: m.externalId ?? null },
   });
   await prisma.contact.update({
     where: { id: contactId },
     data: {
       lastMessageAt: new Date(),
       lastMessagePreview: (m.type === "audio" ? "🎤 " : "") + m.text.slice(0, 140),
-      ...(m.direction === "in" ? { unread: { increment: 1 } } : {}),
+      ...(m.direction === "in" ? { unread: { increment: 1 }, lastInboundAt: new Date(), followupCount: 0 } : {}),
     },
   });
   return msg;
+}
+
+// Origem do lead pela primeira mensagem (e pelos dados de anúncio Click-to-WhatsApp)
+export const ORIGINS = ["Anúncios", "Instagram", "Site", "Orgânico / Direto"] as const;
+export function detectOrigin(text: string, opts: { fromAd?: boolean; channel?: string } = {}): string {
+  const t = (text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (opts.fromAd || /\banuncio/.test(t)) return "Anúncios";
+  if (opts.channel === "instagram" || /\binstagram\b|\binsta\b/.test(t)) return "Instagram";
+  if (/\bsite\b/.test(t)) return "Site";
+  return "Orgânico / Direto";
 }

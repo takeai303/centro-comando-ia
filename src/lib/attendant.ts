@@ -1,14 +1,15 @@
-// Atendente de IA para clínicas: responde pacientes no WhatsApp/Instagram,
-// coleta dados, agenda no Google Calendar e move os cards do CRM automaticamente.
+// Atendente de IA para clínicas: responde pacientes no WhatsApp/Instagram, coleta dados,
+// agenda no Google Calendar, envia mídias e move os cards do CRM automaticamente.
+import crypto from "node:crypto";
 import { prisma } from "./db";
 import { currentOrgId } from "./context";
-import { getConfig } from "./settings";
-import { generateJSON, transcribeAudio, type Provider } from "./ai";
-import { ensureStages, stageFor, moveToStage, addMessage, ensureTags, mergeTags, alert } from "./crm";
+import { getConfig, appUrl, type Config } from "./settings";
+import { generateJSON, generateText, transcribeAudio, type Provider } from "./ai";
+import { ensureStages, stageFor, moveToStage, addMessage, ensureTags, mergeTags, alert, detectOrigin } from "./crm";
 import { findFreeSlots, createEvent } from "./calendar";
-import { sendText, sendAudio } from "./whatsapp";
-import { sendDirect } from "./meta";
-import { generateSpeech } from "./elevenlabs";
+import { sendText, sendAudio, sendMedia, markAsRead } from "./whatsapp";
+import { sendDirect, sendDirectAttachment } from "./meta";
+import { speechForReply } from "./tts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -24,15 +25,17 @@ export type Inbound = {
   audioBase64?: string;
   audioMime?: string;
   messageId?: string;
+  unknownType?: string; // figurinha, imagem sem legenda, vídeo, localização...
+  fromAd?: boolean; // veio de anúncio Click-to-WhatsApp (externalAdReply / ctwaContext)
 };
 
-async function orgModules(): Promise<string[]> {
+export async function orgModules(): Promise<string[]> {
   const org = await prisma.organization.findUnique({ where: { id: currentOrgId() }, select: { modules: true, isMaster: true } });
-  if (org?.isMaster) return ["whatsapp", "instagram", "agenda", "crm", "voz", "secretario"];
+  if (org?.isMaster) return ["whatsapp", "instagram", "agenda", "crm", "voz", "secretario", "financeiro", "infinitepay"];
   return Array.isArray(org?.modules) ? (org!.modules as string[]) : [];
 }
 
-const fmt = (d: Date, tz: string) =>
+export const fmt = (d: Date, tz: string) =>
   d.toLocaleString("pt-BR", { timeZone: tz, weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 export const DEFAULT_PROMPT = `Você é a recepcionista virtual da clínica. Atenda com simpatia e objetividade.
@@ -43,6 +46,10 @@ export const DEFAULT_PROMPT = `Você é a recepcionista virtual da clínica. Ate
 - Endereço: (endereço da clínica)
 Objetivo: entender a necessidade do paciente, coletar nome completo e procedimento desejado e agendar uma avaliação.`;
 
+export const DEFAULT_HANDOFF_RULES = `Use action="handoff" SOMENTE quando o cliente pedir EXPLICITAMENTE para falar com um humano/atendente/pessoa real.
+Exemplos: "quero falar com humano", "me passa para um atendente", "preciso de ajuda humana", "quero falar com uma pessoa", "pode me transferir", "quero atendimento humano".
+Em qualquer outra situação (dúvidas, objeções, reclamações leves, preço), continue atendendo normalmente conforme o treinamento.`;
+
 type Decision = {
   reply: string;
   patient_name?: string;
@@ -50,7 +57,17 @@ type Decision = {
   action?: "none" | "schedule" | "handoff";
   appointment_start?: string;
   tags?: string[];
+  send_media?: string[];
 };
+
+const on = (v?: string) => v === "on";
+
+function splitReply(text: string, single: boolean): string[] {
+  if (single) return [text];
+  const parts = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  if (parts.length <= 1) return [text];
+  return parts.length > 3 ? [...parts.slice(0, 2), parts.slice(2).join("\n\n")] : parts;
+}
 
 export async function handleInbound(msg: Inbound) {
   const organizationId = currentOrgId();
@@ -63,13 +80,14 @@ export async function handleInbound(msg: Inbound) {
     if (dup) return { skipped: "duplicada" };
   }
 
+  const cfg = await getConfig();
   let text = (msg.text ?? "").trim();
-  let isAudio = false;
-  if (!text && msg.audioBase64) {
-    isAudio = true;
-    text = await transcribeAudio(msg.audioBase64, msg.audioMime).catch(() => "");
+  const isAudio = !text && Boolean(msg.audioBase64);
+  if (isAudio) {
+    text = await transcribeAudio(msg.audioBase64!, msg.audioMime).catch(() => "");
     if (!text) text = "[áudio recebido – não foi possível transcrever]";
   }
+  if (!text && msg.unknownType) text = `[${msg.unknownType}]`;
   if (!text) return { skipped: "sem conteúdo" };
 
   await ensureStages();
@@ -77,17 +95,33 @@ export async function handleInbound(msg: Inbound) {
   if (!contact) {
     const st = await stageFor("new");
     contact = await prisma.contact.create({
-      data: { organizationId, channel: msg.channel, externalId: msg.externalId, name: msg.name ?? "", phone: msg.phone ?? "", stageId: st.id },
+      data: {
+        organizationId, channel: msg.channel, externalId: msg.externalId, name: msg.name ?? "", phone: msg.phone ?? "", stageId: st.id,
+        origin: detectOrigin(text, { fromAd: msg.fromAd, channel: msg.channel }),
+      },
     });
-    await alert(`Novo lead no ${msg.channel === "whatsapp" ? "WhatsApp" : "Instagram"}: ${contact.name || contact.phone || "contato"}`);
+    await alert(`Novo lead no ${msg.channel === "whatsapp" ? "WhatsApp" : "Instagram"}: ${contact.name || contact.phone || "contato"}`, "lead");
   } else if (!contact.name && msg.name) {
     contact = await prisma.contact.update({ where: { id: contact.id }, data: { name: msg.name } });
   }
-  await addMessage(contact.id, { direction: "in", author: "patient", text, type: isAudio ? "audio" : "text", externalId: msg.messageId });
+  const inMsg = await addMessage(contact.id, { direction: "in", author: "patient", text, type: isAudio ? "audio" : "text", externalId: msg.messageId });
 
-  const cfg = await getConfig();
+  // Reativa a IA quando a pausa por atendimento humano expirou
+  if (contact.aiPaused && contact.aiPausedUntil && contact.aiPausedUntil <= new Date()) {
+    contact = await prisma.contact.update({ where: { id: contact.id }, data: { aiPaused: false, aiPausedUntil: null } });
+    await moveToStage(contact.id, "ai");
+  }
   if (contact.aiPaused) return { skipped: "atendimento humano" };
   if (cfg.AGENT_ENABLED === "off") return { skipped: "IA desativada" };
+
+  if (msg.channel === "whatsapp" && cfg.RESP_KEEP_UNREAD === "off" && msg.messageId) await markAsRead(msg.externalId, msg.messageId);
+
+  // Tipo de mensagem que a IA não entende (figurinha, vídeo, localização...)
+  if (msg.unknownType && !msg.text) {
+    const unknown = cfg.UNKNOWN_TYPE_MESSAGE?.trim();
+    if (unknown) await deliver(msg.channel, msg.replyTo, contact.id, unknown);
+    return { ok: true, unknown: true };
+  }
 
   const newStage = await stageFor("new");
   if (!contact.stageId || contact.stageId === newStage.id) await moveToStage(contact.id, "ai");
@@ -107,27 +141,39 @@ export async function handleInbound(msg: Inbound) {
     }).catch(() => []);
   }
 
+  const media = on(cfg.MEDIA_ENABLED)
+    ? await prisma.agentMedia.findMany({ where: { organizationId, active: true }, select: { id: true, name: true, description: true, type: true } })
+    : [];
+
   const history = await prisma.chatMessage.findMany({ where: { organizationId, contactId: contact.id }, orderBy: { createdAt: "desc" }, take: 20 });
   const transcript = history
     .reverse()
     .map((m) => `${m.author === "patient" ? "Paciente" : m.author === "ai" ? "Você" : "Atendente humano"}: ${m.text}`)
     .join("\n");
 
+  const handoffRules = on(cfg.HANDOFF_CUSTOM_RULES) && cfg.HANDOFF_RULES?.trim() ? cfg.HANDOFF_RULES : DEFAULT_HANDOFF_RULES;
+  const firstName = (contact.name || "").split(" ")[0];
+
   const system = `${cfg.AGENT_PROMPT || DEFAULT_PROMPT}
 
 Você se chama ${cfg.AGENT_NAME || "Assistente"} e conversa pelo ${msg.channel === "whatsapp" ? "WhatsApp" : "Instagram Direct"}.
 Agora: ${fmt(new Date(), tz)} (fuso ${tz}).
-Responda SEMPRE em JSON válido, em português do Brasil, mensagens curtas e naturais (máx. 3 frases), sem markdown.`;
+${on(cfg.RESP_INCLUDE_NAME) && firstName ? `Chame o paciente pelo primeiro nome (${firstName}) de forma natural.` : ""}
+${on(cfg.RESP_SINGLE_MESSAGE) ? "Responda em uma única mensagem curta." : "Se precisar, separe a resposta em até 3 mensagens curtas separadas por uma linha em branco."}
+Responda SEMPRE em JSON válido, em português do Brasil, mensagens naturais, sem markdown.
+REGRAS DE TRANSFERÊNCIA PARA HUMANO:
+${handoffRules}`;
 
   const prompt = `Dados já conhecidos do paciente: nome="${contact.name}", telefone="${contact.phone}", procedimento="${contact.procedure}", agendamento=${contact.appointmentAt ? fmt(contact.appointmentAt, tz) : "nenhum"}.
 ${canSchedule ? `Horários LIVRES para agendar (use somente estes, valor ISO entre colchetes):\n${slots.map((s) => `- ${fmt(new Date(s.start), tz)} [${s.start}]`).join("\n") || "(nenhum horário livre nos próximos dias)"}` : "Agendamento automático indisponível: colete os dados e diga que a equipe confirmará o horário."}
+${media.length ? `MÍDIAS que você pode enviar quando fizer sentido (cardápio, fotos, PDFs, links de pagamento). Use o id em "send_media":\n${media.map((m) => `- [${m.id}] ${m.type} – ${m.name}: ${m.description}`).join("\n")}` : ""}
 
 Conversa até agora:
 ${transcript}
 
 Retorne JSON:
-{"reply":"sua resposta ao paciente","patient_name":"nome se souber","procedure":"procedimento/especialidade se souber","action":"none|schedule|handoff","appointment_start":"ISO de um horário livre (apenas se action=schedule)","tags":["etiquetas curtas, ex.: Implante, Particular, Urgente"]}
-Regras: use action="schedule" só quando o paciente CONFIRMAR um dos horários livres e você souber o nome. Use action="handoff" se o paciente pedir um humano, reclamar, falar de emergência ou de algo fora do seu conhecimento.`;
+{"reply":"sua resposta ao paciente","patient_name":"nome se souber","procedure":"procedimento/especialidade se souber","action":"none|schedule|handoff","appointment_start":"ISO de um horário livre (apenas se action=schedule)","tags":["etiquetas curtas"],"send_media":["ids das mídias a enviar, ou vazio"]}
+Use action="schedule" só quando o paciente CONFIRMAR um dos horários livres e você souber o nome.`;
 
   let d: Decision;
   try {
@@ -135,6 +181,12 @@ Regras: use action="schedule" só quando o paciente CONFIRMAR um dos horários l
   } catch (e) {
     await alert(`IA não conseguiu responder ${contact.name || contact.phone}: ${e instanceof Error ? e.message : e}`);
     return { error: "IA indisponível" };
+  }
+
+  // Cancelar resposta se o paciente mandou outra mensagem enquanto a IA pensava
+  if (cfg.RESP_CANCEL_ON_NEW !== "off") {
+    const newer = await prisma.chatMessage.findFirst({ where: { organizationId, contactId: contact.id, direction: "in", createdAt: { gt: inMsg.createdAt } } });
+    if (newer) return { skipped: "nova mensagem chegou; respondendo tudo junto" };
   }
 
   const updates: Record<string, unknown> = {};
@@ -157,36 +209,104 @@ Regras: use action="schedule" só quando o paciente CONFIRMAR um dos horários l
           title: `${contact.procedure || "Consulta"} – ${contact.name || contact.phone}`,
           start: slot.start,
           end: slot.end,
-          description: `Paciente: ${contact.name}\nTelefone: ${contact.phone}\nCanal: ${msg.channel}\nProcedimento: ${contact.procedure}\nAgendado automaticamente pela IA.`,
+          description: `Paciente: ${contact.name}\nTelefone: ${contact.phone}\nCanal: ${msg.channel}\nOrigem: ${contact.origin}\nProcedimento: ${contact.procedure}\nAgendado automaticamente pela IA.`,
         });
         contact = await prisma.contact.update({ where: { id: contact.id }, data: { appointmentAt: new Date(slot.start), appointmentEventId: ev.id } });
         await moveToStage(contact.id, "scheduled");
-        await alert(`Novo agendamento confirmado: ${contact.name || contact.phone} – ${fmt(new Date(slot.start), tz)}`);
+        await alert(`Novo agendamento confirmado: ${contact.name || contact.phone} – ${fmt(new Date(slot.start), tz)}`, "agenda");
         scheduled = true;
       } catch (e) {
-        reply = "Tive um problema para confirmar na agenda agora. Vou pedir para a equipe confirmar seu horário em instantes, tudo bem?";
-        await prisma.contact.update({ where: { id: contact.id }, data: { aiPaused: true } });
-        await moveToStage(contact.id, "human");
+        // não transfere: a IA continua atendendo e oferece outro horário
+        reply = "Tive um probleminha para confirmar esse horário agora 😕 Pode escolher outro horário ou tentar de novo em instantes?";
         await alert(`Falha ao agendar ${contact.name}: ${e instanceof Error ? e.message : e}`);
       }
     }
   } else if (d.action === "handoff") {
-    await prisma.contact.update({ where: { id: contact.id }, data: { aiPaused: true } });
-    await moveToStage(contact.id, "human");
-    await alert(`${contact.name || contact.phone} pediu atendimento humano`);
+    await handoffToHuman(contact.id, cfg, msg.channel);
   }
 
-  if (!reply) return { ok: true };
-  await deliver(msg.channel, msg.replyTo, contact.id, reply, { audio: cfg.AGENT_AUDIO_REPLY === "on" && modules.includes("voz"), alsoText: scheduled });
+  // Áudio com IA: "Substituir" (sempre) ou "Inteligente" (quando o paciente mandou áudio)
+  const audioOn = (on(cfg.AUDIO_ENABLED) || on(cfg.AGENT_AUDIO_REPLY)) && msg.channel === "whatsapp";
+  const mode = on(cfg.AGENT_AUDIO_REPLY) && !on(cfg.AUDIO_ENABLED) ? "replace" : cfg.AUDIO_MODE || "smart";
+  const useAudio = audioOn && (mode === "replace" || (mode === "smart" && isAudio));
+
+  if (reply) {
+    if (useAudio) {
+      await deliver(msg.channel, msg.replyTo, contact.id, reply, { audio: true, alsoText: scheduled });
+    } else {
+      for (const part of splitReply(reply, on(cfg.RESP_SINGLE_MESSAGE))) await deliver(msg.channel, msg.replyTo, contact.id, part);
+    }
+  }
+  if (d.send_media?.length && media.length) {
+    for (const id of d.send_media.slice(0, 3)) {
+      if (media.some((m) => m.id === id)) await sendLibraryMedia(msg.channel, msg.replyTo, contact.id, id).catch(() => {});
+    }
+  }
   return { ok: true, scheduled };
+}
+
+// Transfere para humano: pausa a IA (pelo tempo configurado), move o card e avisa a equipe
+export async function handoffToHuman(contactId: string, cfg: Config, channel: Channel) {
+  const contact = await prisma.contact.findUnique({ where: { id: contactId } });
+  if (!contact) return;
+  if (cfg.HANDOFF_STOP_AI !== "off") {
+    const hours = Number(cfg.HANDOFF_PAUSE_HOURS ?? 6);
+    await prisma.contact.update({ where: { id: contactId }, data: { aiPaused: true, aiPausedUntil: hours > 0 ? new Date(Date.now() + hours * 3600_000) : null } });
+  }
+  await moveToStage(contactId, "human");
+  await alert(`Atendimento humano solicitado: ${contact.name || contact.phone}`, "geral");
+
+  if (on(cfg.HANDOFF_ALERT_WHATSAPP) && cfg.HANDOFF_ALERT_NUMBERS) {
+    let summary = "";
+    if (cfg.HANDOFF_INCLUDE_SUMMARY !== "off") {
+      const msgs = await prisma.chatMessage.findMany({ where: { contactId }, orderBy: { createdAt: "desc" }, take: 15 });
+      summary = await generateText({
+        system: "Resuma em até 3 linhas, em português, o que o cliente quer e o contexto, para um atendente humano assumir.",
+        prompt: msgs.reverse().map((m) => `${m.author}: ${m.text}`).join("\n"),
+        temperature: 0.2,
+      }).catch(() => "");
+    }
+    const text = `🔔 *Atendimento humano solicitado*\nCliente: ${contact.name || "—"}\nTelefone: ${contact.phone || "—"}\nCanal: ${channel === "whatsapp" ? "WhatsApp" : "Instagram"}\nOrigem: ${contact.origin}${summary ? `\n\n📝 Resumo: ${summary}` : ""}`;
+    for (const n of cfg.HANDOFF_ALERT_NUMBERS.split(/[,;\s]+/).map((x) => x.replace(/\D/g, "")).filter(Boolean)) {
+      await sendText(n, text).catch(() => {});
+    }
+  }
+}
+
+// Link público assinado para mídias (necessário para anexos do Instagram)
+export function publicMediaUrl(id: string) {
+  const org = currentOrgId();
+  const sig = crypto.createHmac("sha256", process.env.AUTH_SECRET ?? "").update(`${org}:${id}`).digest("hex").slice(0, 32);
+  return `${appUrl()}/api/public/media/${id}?org=${org}&sig=${sig}`;
+}
+
+export async function sendLibraryMedia(channel: Channel, to: string, contactId: string | null, mediaId: string, caption?: string) {
+  const m = await prisma.agentMedia.findUnique({ where: { id: mediaId } });
+  if (!m) return;
+  let externalId: string | undefined;
+  if (m.type === "link" || !m.data) {
+    const text = `${caption ?? m.name}\n${m.url ?? ""}`.trim();
+    externalId = channel === "whatsapp" ? await sendText(to, text) : (await sendDirect(to, text))?.message_id;
+  } else if (channel === "whatsapp") {
+    externalId = m.type === "audio"
+      ? await sendAudio(to, m.data)
+      : await sendMedia(to, { mediatype: m.type as "image" | "video" | "document", mimetype: m.mimeType, base64: m.data, fileName: m.fileName || m.name, caption: caption ?? m.name });
+  } else {
+    const type = m.type === "document" ? "file" : m.type;
+    externalId = (await sendDirectAttachment(to, type as "image" | "video" | "audio" | "file", publicMediaUrl(m.id)))?.message_id;
+  }
+  if (contactId) await addMessage(contactId, { direction: "out", author: "ai", text: `📎 ${m.name}${m.url ? ` – ${m.url}` : ""}`, type: "media", externalId });
 }
 
 // Envia a resposta pelo canal certo e registra na conversa.
 // A mensagem é gravada ANTES do envio para que o "eco" do WhatsApp não seja confundido com um atendente humano.
-export async function deliver(channel: Channel, to: string, contactId: string, text: string, opts: { audio?: boolean; alsoText?: boolean; author?: "ai" | "human" } = {}) {
+export async function deliver(
+  channel: Channel, to: string, contactId: string, text: string,
+  opts: { audio?: boolean; alsoText?: boolean; author?: "ai" | "human"; kind?: string } = {}
+) {
   const author = opts.author ?? "ai";
   const send = async (type: "text" | "audio", fn: () => Promise<string | undefined>) => {
-    const rec = await addMessage(contactId, { direction: "out", author, text, type });
+    const rec = await addMessage(contactId, { direction: "out", author, text, type, kind: opts.kind });
     try {
       const id = await fn();
       if (id) await prisma.chatMessage.update({ where: { id: rec.id }, data: { externalId: id } });
@@ -198,9 +318,9 @@ export async function deliver(channel: Channel, to: string, contactId: string, t
   if (channel === "whatsapp" && opts.audio) {
     let mp3: Buffer | null = null;
     try {
-      mp3 = await generateSpeech(text, currentOrgId());
+      mp3 = await speechForReply(text);
     } catch {
-      mp3 = null; // sem ElevenLabs: cai para texto
+      mp3 = null; // sem voz configurada: cai para texto
     }
     if (mp3) {
       await send("audio", () => sendAudio(to, mp3!.toString("base64")));
@@ -208,4 +328,16 @@ export async function deliver(channel: Channel, to: string, contactId: string, t
     }
   }
   await send("text", async () => (channel === "whatsapp" ? sendText(to, text) : (await sendDirect(to, text))?.message_id));
+}
+
+// Resposta em grupos quando a IA é mencionada
+export async function handleGroupMention(groupJid: string, text: string, from: string) {
+  const cfg = await getConfig();
+  if (cfg.AGENT_ENABLED === "off") return;
+  const reply = await generateText({
+    system: `${cfg.AGENT_PROMPT || DEFAULT_PROMPT}\n\nVocê está respondendo dentro de um GRUPO de WhatsApp porque foi mencionada. Seja breve (até 3 frases), sem markdown.`,
+    prompt: `${from} escreveu no grupo: "${text}"`,
+    provider: (cfg.AGENT_MODEL as Provider) || undefined,
+  });
+  if (reply.trim()) await sendText(groupJid, reply.trim());
 }

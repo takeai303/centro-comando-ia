@@ -2,6 +2,7 @@ import { api, body } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { deliver } from "@/lib/attendant";
 import { stageFor } from "@/lib/crm";
+import { getConfig } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,10 @@ export const POST = api(async (req, ctx) => {
   if (!c) throw new Error("Contato não encontrado.");
   if (c.channel === "manual") throw new Error("Este lead não tem WhatsApp/Instagram vinculado.");
   const to = c.channel === "whatsapp" ? c.phone || c.externalId : c.externalId;
-  if (!c.aiPaused) await prisma.contact.update({ where: { id }, data: { aiPaused: true, stageId: (await stageFor("human")).id } });
+  if (!c.aiPaused) {
+    const h = Number((await getConfig()).HUMAN_REACTIVATE_HOURS ?? 24);
+    await prisma.contact.update({ where: { id }, data: { aiPaused: true, aiPausedUntil: h > 0 ? new Date(Date.now() + h * 3600_000) : null, stageId: (await stageFor("human")).id } });
+  }
   await deliver(c.channel as "whatsapp" | "instagram", to, c.id, text.trim(), { author: "human" });
   return { ok: true };
 }, { module: "crm" });

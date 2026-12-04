@@ -13,13 +13,14 @@ export class HttpError extends Error {
 
 // Envolve rotas de API: exige login, aplica o isolamento da organização,
 // confere módulo liberado e (opcional) exige Super Admin.
-export function api(handler: Handler, opts: { module?: ModuleId; superAdmin?: boolean } = {}) {
+export function api(handler: Handler, opts: { module?: ModuleId | ModuleId[]; superAdmin?: boolean } = {}) {
   return async (req: Request, ctx: Ctx) => {
     try {
       const app = await getContext();
       if (!app) return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
       if (opts.superAdmin && (!app.isSuperAdmin || app.impersonating)) return NextResponse.json({ error: "Apenas o Super Admin." }, { status: 403 });
-      if (opts.module && !app.modules.includes(opts.module)) return NextResponse.json({ error: "Módulo não liberado para esta conta." }, { status: 403 });
+      const need = opts.module ? (Array.isArray(opts.module) ? opts.module : [opts.module]) : [];
+      if (need.length && !need.some((m) => app.modules.includes(m))) return NextResponse.json({ error: "Módulo não liberado para esta conta." }, { status: 403 });
       const result = await withOrg(app.orgId, () => handler(req, ctx, app));
       if (result instanceof Response) return result;
       return NextResponse.json(result ?? { ok: true });

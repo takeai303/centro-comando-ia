@@ -45,3 +45,9 @@ export async function instagramProfileName(userId: string): Promise<string | nul
     return null;
   }
 }
+
+// Envia imagem/vídeo/áudio/arquivo no Direct (URL pública)
+export async function sendDirectAttachment(recipientId: string, type: "image" | "video" | "audio" | "file", url: string) {
+  const cfg = await igCfg();
+  return graph(cfg, `${cfg.INSTAGRAM_BUSINESS_ID}/messages`, "POST", { recipient: { id: recipientId }, message: { attachment: { type, payload: { url } } } });
+}

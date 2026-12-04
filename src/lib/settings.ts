@@ -6,7 +6,7 @@ export type SettingDef = {
   key: string;
   label: string;
   group: string;
-  type?: "text" | "password" | "select" | "textarea";
+  type?: "text" | "password" | "select" | "textarea" | "switch" | "number";
   options?: { value: string; label: string }[];
   default?: string;
   help?: string;
@@ -32,7 +32,16 @@ export const GROUPS: GroupDef[] = [
   { id: "email", title: "E-mail (Gmail + Outlook)", description: "Gmail via IMAP/SMTP com senha de app. Outlook via conta Microsoft.", module: "emails" },
   { id: "calendar", title: "Google Calendar", description: "Conecte sua agenda do Google com um clique.", module: "agenda" },
   { id: "voice", title: "ElevenLabs (Voz & Áudio IA)", description: "Transforme respostas da IA em áudio com a sua voz/locutor preferido.", module: "voz" },
-  { id: "agent", title: "Treinamento & Comando da IA", description: "Instruções do atendimento automático.", page: "treinamento" },
+  { id: "infinitepay", title: "InfinitePay (Checkout)", description: "Sua InfiniteTag e, se tiver, a chave da API (inchk_...). Usadas para gerar links de pagamento e confirmar vendas.", module: "infinitepay" },
+  { id: "agent", title: "Prompt e modelo", description: "Instruções do atendimento automático.", page: "treinamento" },
+  { id: "resp", title: "Configurações de Resposta", description: "Como a IA responde no WhatsApp.", page: "treinamento" },
+  { id: "timing", title: "Tempo e Mensagens", description: "Delay humanizado, reativação da IA e mensagens padrão.", page: "treinamento" },
+  { id: "handoff", title: "Alerta de atendimento humano", description: "A IA só transfere quando o cliente pedir ou quando suas regras mandarem.", page: "treinamento" },
+  { id: "filters", title: "Filtros de Número", description: "Escolha quais números a IA atende ou ignora.", page: "treinamento" },
+  { id: "followup", title: "Mensagens de Follow-Up", description: "Recuperação de vendas e agendamentos para quem parou de responder (somente WhatsApp).", page: "treinamento" },
+  { id: "audio", title: "Áudio com IA", description: "Respostas em áudio com voz nativa GPT ou ElevenLabs.", page: "treinamento" },
+  { id: "media", title: "Mídia com IA", description: "Cardápios, fotos, PDFs, vídeos e links de pagamento que a IA envia quando fizer sentido.", page: "treinamento" },
+  { id: "groupsChat", title: "Grupos", description: "Responder quando a IA for mencionada em grupos.", page: "treinamento" },
   { id: "internal", title: "Interno", description: "", page: "interno" },
 ];
 
@@ -44,10 +53,10 @@ const AI_PROVIDERS = [
 export const SETTINGS: SettingDef[] = [
   { key: "BUSINESS_NAME", label: "Nome da empresa", group: "business", placeholder: "Minha Empresa" },
   { key: "BUSINESS_DESCRIPTION", label: "O que você vende / público / tom de voz", group: "business", type: "textarea", placeholder: "Ex.: Consultoria de marketing para clínicas. Tom profissional e próximo." },
-  { key: "TIMEZONE", label: "Fuso horário", group: "business", default: "America/Sao_Paulo" },
 
   { key: "EVOLUTION_API_URL", label: "URL do servidor Evolution API", group: "evolution", placeholder: "https://evolution.seudominio.com" },
   { key: "EVOLUTION_API_KEY", label: "Global API Key (AUTHENTICATION_API_KEY)", group: "evolution", type: "password" },
+  { key: "EVOLUTION_DELAY_SECONDS", label: "Tempo de Delay (em segundos)", group: "evolution", type: "number", default: "5", help: "Espera humanizada (\"digitando...\") antes de cada mensagem e áudio enviados. Vale para todas as clínicas que não definirem um valor próprio." },
 
   { key: "OPENAI_API_KEY", label: "OpenAI API Key", group: "ai", type: "password", placeholder: "sk-..." },
   { key: "GEMINI_API_KEY", label: "Google Gemini API Key", group: "ai", type: "password", placeholder: "AIza..." },
@@ -102,13 +111,85 @@ SETTINGS.push(
   { key: "AGENT_NAME", label: "Nome da assistente", group: "agent", default: "Assistente" },
   { key: "AGENT_PROMPT", label: "Instruções do atendimento", group: "agent", type: "textarea" },
   { key: "AGENT_MODEL", label: "Modelo", group: "agent", type: "select", default: "openai", options: [ { value: "openai", label: "ChatGPT (OpenAI)" }, { value: "gemini", label: "Google Gemini" } ] },
-  { key: "AGENT_AUDIO_REPLY", label: "Responder pacientes com Áudio Humanizado (ElevenLabs)", group: "agent", type: "select", default: "off", options: [ { value: "off", label: "Desligado (só texto)" }, { value: "on", label: "Ligado (texto + áudio no WhatsApp)" } ] },
+  { key: "AGENT_AUDIO_REPLY", label: "(legado) áudio", group: "agent", default: "off", hidden: true },
   { key: "AGENT_SLOT_MINUTES", label: "Duração padrão da consulta (min)", group: "agent", default: "60" },
   { key: "AGENT_WORK_START", label: "Início do expediente (hora)", group: "agent", default: "8" },
   { key: "AGENT_WORK_END", label: "Fim do expediente (hora)", group: "agent", default: "18" },
   { key: "WA_INSTANCE", label: "Instância WhatsApp", group: "internal", hidden: true },
   { key: "WA_WEBHOOK_SECRET", label: "Segredo do webhook WhatsApp", group: "internal", type: "password", hidden: true },
   { key: "VOICE_ALERTS", label: "Alertas por voz", group: "internal", default: "off", hidden: true },
+  { key: "VOICE_ALERT_LEADS", label: "Anunciar novos leads", group: "internal", default: "on", hidden: true },
+  { key: "VOICE_ALERT_LEAD_NAME", label: "Falar o nome do lead", group: "internal", default: "on", hidden: true },
+  { key: "VOICE_ALERT_AGENDA", label: "Anunciar agendamentos", group: "internal", default: "on", hidden: true },
+  { key: "VOICE_WAKE_WORD", label: "Palavra de ativação", group: "internal", default: "", hidden: true },
+  { key: "WA_NUMBER", label: "Número conectado", group: "internal", hidden: true },
+
+  // Configurações de Resposta
+  { key: "RESP_KEEP_UNREAD", label: "Manter não lida ao responder", group: "resp", type: "switch", default: "on", help: "Desligado: a conversa é marcada como lida no celular quando a IA responde." },
+  { key: "RESP_SINGLE_MESSAGE", label: "Enviar resposta em uma mensagem", group: "resp", type: "switch", default: "off", help: "Desligado: respostas longas são divididas em mensagens curtas, como uma pessoa digitando." },
+  { key: "RESP_INCLUDE_NAME", label: "Incluir nome do contato na resposta", group: "resp", type: "switch", default: "on" },
+  { key: "RESP_CANCEL_ON_NEW", label: "Cancelar respostas ao receber nova mensagem", group: "resp", type: "switch", default: "on", help: "Se o paciente mandar outra mensagem enquanto a IA pensa, ela responde tudo de uma vez." },
+  { key: "RESP_STOP_AFTER_MANUAL", label: "Não responder após mensagem manual", group: "resp", type: "switch", default: "on", help: "Quando alguém da clínica responde pelo celular, a IA pausa para aquele contato." },
+
+  // Tempo e Mensagens
+  { key: "WA_DELAY_SECONDS", label: "Tempo de Delay (em segundos)", group: "timing", type: "number", placeholder: "padrão da plataforma (5)", help: "Vazio = usa o padrão definido pelo administrador." },
+  { key: "HUMAN_INTERVENTION", label: "Intervenção Humana", group: "timing", type: "switch", default: "on", help: "Permite que atendentes assumam conversas (pausando a IA)." },
+  { key: "HUMAN_REACTIVATE_HOURS", label: "Reativação da IA (horas)", group: "timing", type: "number", default: "24", help: "Depois desse tempo sem atendente, a IA volta a responder o contato. 0 = nunca reativa sozinha." },
+  { key: "UNKNOWN_TYPE_MESSAGE", label: "Mensagem para tipos desconhecidos", group: "timing", default: "Desculpe! Eu ainda não sou capaz de entender esse tipo de mensagem. Pode me escrever ou mandar um áudio?" },
+  {
+    key: "TIMEZONE", label: "Fuso Horário", group: "timing", type: "select", default: "America/Sao_Paulo",
+    options: [
+      { value: "America/Sao_Paulo", label: "Brasil - São Paulo (GMT-3)" },
+      { value: "America/Manaus", label: "Brasil - Manaus (GMT-4)" },
+      { value: "America/Cuiaba", label: "Brasil - Cuiabá (GMT-4)" },
+      { value: "America/Rio_Branco", label: "Brasil - Rio Branco (GMT-5)" },
+      { value: "America/Noronha", label: "Brasil - Fernando de Noronha (GMT-2)" },
+      { value: "Europe/Lisbon", label: "Portugal - Lisboa" },
+    ],
+  },
+
+  // Alerta de atendimento humano
+  { key: "HANDOFF_ALERT_WHATSAPP", label: "Enviar alertas por WhatsApp", group: "handoff", type: "switch", default: "off" },
+  { key: "HANDOFF_ALERT_NUMBERS", label: "Números que recebem o alerta", group: "handoff", placeholder: "5511988888888, 5511977777777", help: "Separe por vírgula, com DDI e DDD." },
+  { key: "HANDOFF_STOP_AI", label: "Parar IA após pedir atendimento", group: "handoff", type: "switch", default: "on" },
+  { key: "HANDOFF_PAUSE_HOURS", label: "Duração da pausa", group: "handoff", type: "select", default: "6", options: [ { value: "1", label: "1 hora" }, { value: "3", label: "3 horas" }, { value: "6", label: "6 horas" }, { value: "12", label: "12 horas" }, { value: "24", label: "24 horas" }, { value: "0", label: "Até eu reativar" } ] },
+  { key: "HANDOFF_INCLUDE_SUMMARY", label: "Incluir resumo da conversa", group: "handoff", type: "switch", default: "on" },
+  { key: "HANDOFF_CUSTOM_RULES", label: "Usar regras customizadas para intervenção", group: "handoff", type: "switch", default: "off" },
+  { key: "HANDOFF_RULES", label: "Regras de intervenção humana", group: "handoff", type: "textarea" },
+
+  // Filtros de Número
+  { key: "NUMBER_FILTER_MODE", label: "Modo do filtro", group: "filters", type: "select", default: "all", options: [ { value: "all", label: "Atender todos os números" }, { value: "allow", label: "Atender SOMENTE os números da lista" }, { value: "block", label: "IGNORAR os números da lista" } ] },
+  { key: "NUMBER_FILTER_LIST", label: "Lista de números", group: "filters", type: "textarea", placeholder: "5511988888888\n5521977777777", help: "Um número por linha (ou separados por vírgula), com DDI e DDD." },
+
+  // Follow-up
+  { key: "FOLLOWUP_ENABLED", label: "Ativar Follow-Up", group: "followup", type: "switch", default: "off" },
+  { key: "FOLLOWUP_AI", label: "Gerar mensagens por IA", group: "followup", type: "switch", default: "on", help: "A IA escreve cada mensagem de acordo com a conversa (recuperar venda ou agendamento)." },
+  { key: "FOLLOWUP_PROMPT", label: "Personalizar prompt da IA", group: "followup", type: "textarea" },
+  { key: "FOLLOWUP_MESSAGES", label: "Mensagens fixas (quando a IA estiver desligada)", group: "followup", type: "textarea", help: "Uma mensagem por bloco, separadas por uma linha com ---. Use {nome} para o primeiro nome." },
+  { key: "FOLLOWUP_COUNT", label: "Qtd mensagens", group: "followup", type: "select", default: "3", options: [1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `${n} mensage${n > 1 ? "ns" : "m"}` })) },
+  { key: "FOLLOWUP_INTERVAL_HOURS", label: "Intervalo entre mensagens (hrs)", group: "followup", type: "number", default: "24" },
+  { key: "FOLLOWUP_BUSINESS_HOURS", label: "Respeitar horário comercial", group: "followup", type: "switch", default: "off" },
+
+  // Áudio com IA
+  { key: "AUDIO_ENABLED", label: "Habilitar Áudio com IA", group: "audio", type: "switch", default: "off" },
+  { key: "AUDIO_MODE", label: "Quando responder em áudio", group: "audio", type: "select", default: "smart", options: [ { value: "replace", label: "Substituir: sempre responder em áudio" }, { value: "smart", label: "Inteligente: áudio quando o paciente mandar áudio" } ] },
+  { key: "AUDIO_PROVIDER", label: "Provedor de voz", group: "audio", type: "select", default: "openai", options: [ { value: "openai", label: "Voz Nativa GPT (OpenAI)" }, { value: "elevenlabs", label: "ElevenLabs Premium" } ] },
+  {
+    key: "AUDIO_OPENAI_VOICE", label: "Voz GPT", group: "audio", type: "select", default: "nova",
+    options: [
+      { value: "nova", label: "Nova (Feminino)" }, { value: "shimmer", label: "Shimmer (Feminino)" }, { value: "coral", label: "Coral (Feminino)" },
+      { value: "sage", label: "Sage (Feminino)" }, { value: "alloy", label: "Alloy (Neutro)" }, { value: "ash", label: "Ash (Masculino)" },
+      { value: "echo", label: "Echo (Masculino)" }, { value: "onyx", label: "Onyx (Masculino)" }, { value: "fable", label: "Fable (Masculino)" },
+    ],
+  },
+  { key: "MEDIA_ENABLED", label: "Habilitar Mídia com IA", group: "media", type: "switch", default: "off" },
+  { key: "GROUP_REPLY", label: "Responder menções em grupos", group: "groupsChat", type: "switch", default: "off" },
+  { key: "GROUP_KEYWORD", label: "Palavra-chave nos grupos", group: "groupsChat", placeholder: "@assistente", help: "A IA responde no grupo quando for mencionada (@número) ou quando a mensagem tiver esta palavra." },
+
+  // InfinitePay
+  { key: "INFINITEPAY_HANDLE", label: "InfiniteTag (sem o $)", group: "infinitepay", placeholder: "minhaloja" },
+  { key: "INFINITEPAY_API_KEY", label: "API Key do Checkout (opcional)", group: "infinitepay", type: "password", placeholder: "inchk_...", help: "Necessária só para opções avançadas (validade do link, formas de pagamento, parcelas garantidas)." },
+  { key: "INFINITEPAY_REDIRECT_URL", label: "Página de obrigado (opcional)", group: "infinitepay", placeholder: "https://seusite.com/obrigado" },
 );
 
 // Chaves que a clínica pode herdar do Super Admin (permissão "Usar Chaves Globais do Admin")

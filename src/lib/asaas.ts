@@ -76,6 +76,18 @@ async function listAll(query: Record<string, string | number | undefined>, max =
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
+// Estatísticas agregadas do Asaas (GET /finance/payment/statistics)
+export async function paymentStatistics(query: Record<string, string | number | undefined>) {
+  const d = await asaas("/finance/payment/statistics", { query });
+  return { quantity: Number(d.quantity ?? 0), value: Number(d.value ?? 0), netValue: Number(d.netValue ?? 0) };
+}
+
+// Total recebido (RECEIVED + CONFIRMED + RECEIVED_IN_CASH) para o período
+async function receivedTotal(query: Record<string, string>) {
+  const parts = await Promise.all(["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"].map((status) => paymentStatistics({ ...query, status })));
+  return parts.reduce((a, b) => ({ quantity: a.quantity + b.quantity, value: a.value + b.value, netValue: a.netValue + b.netValue }), { quantity: 0, value: 0, netValue: 0 });
+}
+
 export async function financeSummary() {
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -105,7 +117,16 @@ export async function financeSummary() {
   }
 
   const sum = (l: AsaasPayment[]) => l.reduce((s, p) => s + Number(p.value || 0), 0);
+  const yearStart = `${now.getFullYear()}-01-01`;
+  const [year, all] = await Promise.all([
+    receivedTotal({ "paymentDate[ge]": yearStart }).catch(() => null),
+    receivedTotal({}).catch(() => null),
+  ]);
   return {
+    receivedYear: year?.value ?? null,
+    receivedYearCount: year?.quantity ?? null,
+    receivedAll: all?.value ?? null,
+    receivedAllCount: all?.quantity ?? null,
     balance,
     receivedMonth: sum(receivedMonth) + sum(confirmedMonth),
     receivedCount: receivedMonth.length + confirmedMonth.length,
@@ -139,12 +160,28 @@ export type ChargeInput = {
   value: number;
   dueDate: string; // YYYY-MM-DD
   description?: string;
+  installmentCount?: number; // parcelamento (boleto/cartão)
+  discountValue?: number; // desconto até o vencimento
+  discountType?: "FIXED" | "PERCENTAGE";
+  interestPercent?: number; // juros ao mês (%)
+  finePercent?: number; // multa por atraso (%)
 };
 
 export async function createCharge(input: ChargeInput) {
   const p = (await asaas("/payments", {
     method: "POST",
-    body: { customer: input.customerId, billingType: input.billingType, value: input.value, dueDate: input.dueDate, description: input.description },
+    body: {
+      customer: input.customerId,
+      billingType: input.billingType,
+      dueDate: input.dueDate,
+      description: input.description,
+      ...(input.installmentCount && input.installmentCount > 1
+        ? { installmentCount: input.installmentCount, totalValue: input.value }
+        : { value: input.value }),
+      ...(input.discountValue ? { discount: { value: input.discountValue, dueDateLimitDays: 0, type: input.discountType ?? "FIXED" } } : {}),
+      ...(input.interestPercent ? { interest: { value: input.interestPercent } } : {}),
+      ...(input.finePercent ? { fine: { value: input.finePercent, type: "PERCENTAGE" } } : {}),
+    },
   })) as AsaasPayment;
   const details = await paymentDetails(p.id, p);
   await mirrorPayment(p).catch(() => {});
@@ -202,3 +239,85 @@ export async function mirrorPayment(p: AsaasPayment, customerName?: string) {
     },
   });
 }
+
+// ---------------- Operações de cobrança ----------------
+export const refundCharge = (id: string, value?: number, description?: string) =>
+  asaas(`/payments/${id}/refund`, { method: "POST", body: { ...(value ? { value } : {}), description } });
+
+export const receiveInCash = (id: string, value: number, paymentDate: string) =>
+  asaas(`/payments/${id}/receiveInCash`, { method: "POST", body: { paymentDate, value, notifyCustomer: false } });
+
+export const restoreCharge = (id: string) => asaas(`/payments/${id}/restore`, { method: "POST" });
+
+// ---------------- Assinaturas ----------------
+export type SubscriptionInput = { customerId: string; billingType: ChargeInput["billingType"]; value: number; nextDueDate: string; cycle: string; description?: string };
+export async function listSubscriptions() {
+  return ((await asaas("/subscriptions", { query: { limit: 100 } })).data ?? []) as any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+export const createSubscription = (s: SubscriptionInput) =>
+  asaas("/subscriptions", { method: "POST", body: { customer: s.customerId, billingType: s.billingType, value: s.value, nextDueDate: s.nextDueDate, cycle: s.cycle, description: s.description } });
+export const cancelSubscription = (id: string) => asaas(`/subscriptions/${id}`, { method: "DELETE" });
+
+// ---------------- Links de pagamento ----------------
+export type PaymentLinkInput = { name: string; description?: string; value?: number; billingType: string; chargeType: "DETACHED" | "RECURRENT" | "INSTALLMENT"; dueDateLimitDays?: number; maxInstallmentCount?: number; subscriptionCycle?: string };
+export async function listPaymentLinks() {
+  return ((await asaas("/paymentLinks", { query: { limit: 100 } })).data ?? []) as any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+export const createPaymentLink = (l: PaymentLinkInput) =>
+  asaas("/paymentLinks", {
+    method: "POST",
+    body: {
+      name: l.name, description: l.description, value: l.value || undefined, billingType: l.billingType, chargeType: l.chargeType,
+      dueDateLimitDays: l.dueDateLimitDays ?? 3,
+      ...(l.chargeType === "INSTALLMENT" ? { maxInstallmentCount: l.maxInstallmentCount ?? 12 } : {}),
+      ...(l.chargeType === "RECURRENT" ? { subscriptionCycle: l.subscriptionCycle ?? "MONTHLY" } : {}),
+    },
+  });
+export const deletePaymentLink = (id: string) => asaas(`/paymentLinks/${id}`, { method: "DELETE" });
+
+// ---------------- Notas fiscais (NFS-e) ----------------
+export type InvoiceInput = {
+  payment?: string; customer?: string; serviceDescription: string; observations?: string; value: number; deductions?: number;
+  effectiveDate: string; municipalServiceId?: string; municipalServiceCode?: string; municipalServiceName: string;
+  iss?: number; retainIss?: boolean;
+};
+export async function listInvoices(status?: string) {
+  return ((await asaas("/invoices", { query: { limit: 100, status } })).data ?? []) as any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+export const scheduleInvoice = (i: InvoiceInput) =>
+  asaas("/invoices", {
+    method: "POST",
+    body: {
+      ...(i.payment ? { payment: i.payment } : { customer: i.customer }),
+      serviceDescription: i.serviceDescription, observations: i.observations || "", value: i.value, deductions: i.deductions ?? 0,
+      effectiveDate: i.effectiveDate,
+      ...(i.municipalServiceId ? { municipalServiceId: i.municipalServiceId } : { municipalServiceCode: i.municipalServiceCode }),
+      municipalServiceName: i.municipalServiceName,
+      taxes: { retainIss: Boolean(i.retainIss), iss: i.iss ?? 0, cofins: 0, csll: 0, inss: 0, ir: 0, pis: 0 },
+    },
+  });
+export const authorizeInvoice = (id: string) => asaas(`/invoices/${id}/authorize`, { method: "POST" });
+export const cancelInvoice = (id: string) => asaas(`/invoices/${id}/cancel`, { method: "POST" });
+export async function municipalServices(description?: string) {
+  return ((await asaas("/invoices/municipalServices", { query: { description, limit: 50 } })).data ?? []) as { id: string; description: string; issTax?: number }[];
+}
+export async function fiscalInfo() {
+  try {
+    return await asaas("/fiscalInfo");
+  } catch {
+    return null; // conta sem configuração fiscal
+  }
+}
+
+// ---------------- Extrato e transferências ----------------
+export async function financialTransactions(startDate: string, finishDate: string) {
+  return ((await asaas("/financialTransactions", { query: { startDate, finishDate, limit: 100 } })).data ?? []) as any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+export async function listTransfers() {
+  return ((await asaas("/transfers", { query: { limit: 50 } })).data ?? []) as any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+export const pixTransfer = (t: { value: number; pixAddressKey: string; pixAddressKeyType: string; description?: string }) =>
+  asaas("/transfers", { method: "POST", body: { value: t.value, pixAddressKey: t.pixAddressKey, pixAddressKeyType: t.pixAddressKeyType, description: t.description, operationType: "PIX" } });
+
+export const createCustomer = (c: CustomerInput) => findOrCreateCustomer(c);
+export const deleteCustomer = (id: string) => asaas(`/customers/${id}`, { method: "DELETE" });

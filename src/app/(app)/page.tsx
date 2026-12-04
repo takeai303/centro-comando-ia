@@ -6,20 +6,21 @@ import { ApprovalQueue } from "@/components/ApprovalQueue";
 import { PageHeader } from "@/components/PageHeader";
 import { brl, num, dateTimeBR } from "@/lib/format";
 import { useHasModule, useSession } from "@/components/SessionProvider";
+import { EyeToggle, Money } from "@/components/Money";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 function FinanceWidget() {
   const { data, error, loading } = useApi<any>("/api/finance/summary");
   return (
-    <Card title="Financeiro (Asaas)" icon={<Wallet className="h-4 w-4" />} actions={<Link href="/financeiro" className="text-xs text-accent hover:underline">abrir</Link>}>
+    <Card title="Financeiro (Asaas)" icon={<Wallet className="h-4 w-4" />} actions={<><EyeToggle /><Link href="/financeiro" className="text-xs text-accent hover:underline">abrir</Link></>}>
       {loading ? <Loading /> : error ? <ErrorBox error={error} /> : (
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
-            <Stat label="Saldo" value={brl(data.balance)} tone="accent" />
-            <Stat label="Recebido no mês" value={brl(data.receivedMonth)} sub={`${data.receivedCount} pagamentos`} tone="ok" />
-            <Stat label="Pendentes" value={brl(data.pendingTotal)} sub={`${data.pendingCount} cobranças`} tone="warn" />
-            <Stat label="Vencidas" value={brl(data.overdueTotal)} sub={`${data.overdueCount} cobranças`} tone="bad" />
+            <Stat label="Saldo" value={<Money value={data.balance} />} tone="accent" />
+            <Stat label="Recebido no mês" value={<Money value={data.receivedMonth} />} sub={`${data.receivedCount} pagamentos`} tone="ok" />
+            <Stat label="Pendentes" value={<Money value={data.pendingTotal} />} sub={`${data.pendingCount} cobranças`} tone="warn" />
+            <Stat label="Vencidas" value={<Money value={data.overdueTotal} />} sub={`${data.overdueCount} cobranças`} tone="bad" />
           </div>
           <BarChart data={data.cashflow} height={110} format={brl} series={[{ key: "received", name: "Recebido", color: "#34d399" }, { key: "expected", name: "A receber", color: "#fbbf24" }]} />
         </div>

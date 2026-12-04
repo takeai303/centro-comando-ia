@@ -215,3 +215,31 @@ export function BarChart({ data, series, height = 180, format }: { data: { label
     </div>
   );
 }
+
+export function Switch({ checked, onChange, disabled }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)}
+      className={cn("relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition disabled:opacity-50",
+        checked ? "border-accent/60 bg-accent" : "border-line bg-panel-2")}>
+      <span className={cn("inline-block h-5 w-5 rounded-full bg-white shadow transition", checked ? "translate-x-5" : "translate-x-0.5")} />
+    </button>
+  );
+}
+
+// Seção recolhível (accordion) no estilo dos painéis de configuração
+export function Section({ title, icon, badge, children, defaultOpen = false, description }: { title: ReactNode; icon?: ReactNode; badge?: ReactNode; children: ReactNode; defaultOpen?: boolean; description?: ReactNode }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section className="rounded-xl border border-line bg-panel/80">
+      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
+        {icon && <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-accent/30 bg-accent/10 text-accent">{icon}</span>}
+        <span className="flex-1">
+          <span className="flex items-center gap-2 font-semibold">{title}{badge}</span>
+          {description && <span className="block text-xs text-muted">{description}</span>}
+        </span>
+        <span className={cn("text-muted transition", open && "rotate-180")}>▾</span>
+      </button>
+      {open && <div className="border-t border-line p-4">{children}</div>}
+    </section>
+  );
+}

@@ -34,6 +34,9 @@ model Organization {
   crmTags      CrmTag[]
   contacts     Contact[]
   chatMessages ChatMessage[]
+  agentMedia   AgentMedia[]
+  posts        ScheduledPost[]
+  ipOrders     InfinitePayOrder[]
 }
 
 model User {
@@ -199,6 +202,10 @@ model Contact {
   unread             Int           @default(0)
   lastMessageAt      DateTime?
   lastMessagePreview String        @default("")
+  origin             String        @default("Orgânico / Direto")
+  followupCount      Int           @default(0)
+  lastInboundAt      DateTime?
+  aiPausedUntil      DateTime?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
   messages           ChatMessage[]
@@ -216,10 +223,71 @@ model ChatMessage {
   direction      String // in | out
   author         String // patient | ai | human
   type           String       @default("text")
+  kind           String       @default("chat") // chat | followup | post
   text           String       @default("")
   externalId     String?
   createdAt      DateTime     @default(now())
 
   @@index([contactId, createdAt])
   @@index([organizationId, externalId])
+}
+
+model AgentMedia {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String       @default("")
+  type           String // image | video | document | audio | link
+  mimeType       String       @default("")
+  fileName       String       @default("")
+  data           String?
+  url            String?
+  active         Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
+}
+
+model ScheduledPost {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  targetJid      String
+  targetName     String       @default("")
+  text           String       @default("")
+  mediaId        String?
+  mode           String       @default("once") // once | daily | weekly
+  time           String       @default("09:00")
+  weekdays       Json         @default("[]")
+  nextRunAt      DateTime?
+  lastRunAt      DateTime?
+  lastError      String?
+  active         Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, nextRunAt])
+}
+
+model InfinitePayOrder {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  orderNsu       String
+  description    String       @default("")
+  amount         Int
+  items          Json         @default("[]")
+  customer       Json?
+  linkUrl        String?
+  slug           String?
+  transactionNsu String?
+  status         String       @default("PENDING")
+  paidAmount     Int?
+  installments   Int?
+  captureMethod  String?
+  receiptUrl     String?
+  paidAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, orderNsu])
 }

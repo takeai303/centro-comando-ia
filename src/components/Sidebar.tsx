@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Wallet, Mail, CalendarDays, Settings, LogOut, CheckCircle2, AudioLines, Users, KanbanSquare, MessageCircle, BrainCircuit } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Menu, X } from "lucide-react";
+import { LayoutDashboard, Wallet, Mail, CalendarDays, Settings, LogOut, CheckCircle2, AudioLines, Users, KanbanSquare, MessageCircle, BrainCircuit, BarChart3, CreditCard } from "lucide-react";
 import { cn } from "@/lib/format";
 import type { AppContext } from "@/lib/auth";
 import { SidebarBrand } from "./Brand";
@@ -15,8 +17,10 @@ const NAV: Item[] = [
   { href: "/crm", label: "CRM Kanban", icon: KanbanSquare, module: "crm" },
   { href: "/whatsapp", label: "Conexão WhatsApp", icon: MessageCircle, module: "whatsapp" },
   { href: "/treinamento", label: "Treinamento & Comando IA", icon: BrainCircuit, anyModule: ["whatsapp", "instagram"] },
+  { href: "/metricas", label: "Métricas", icon: BarChart3, anyModule: ["whatsapp", "instagram", "crm"] },
   { href: "/agenda", label: "Agenda", icon: CalendarDays, module: "agenda" },
   { href: "/financeiro", label: "Financeiro", icon: Wallet, module: "financeiro" },
+  { href: "/infinitepay", label: "InfinitePay", icon: CreditCard, module: "infinitepay" },
   { href: "/emails", label: "E-mails", icon: Mail, module: "emails" },
   { href: "/voz", label: "Voz & Áudio IA", icon: AudioLines, module: "voz" },
   { href: "/configuracoes", label: "Configurações", icon: Settings },
@@ -71,15 +75,43 @@ export function Sidebar({ app }: { app: AppContext }) {
   );
 }
 
+// Celular/tablet: barra com logo + menu lateral deslizante (inclui tema e sair)
 export function MobileNav({ app }: { app: AppContext }) {
   const path = usePathname();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    window.location.href = "/login";
+  }
   return (
-    <nav className="sticky top-0 z-40 flex gap-1 overflow-x-auto border-b border-line bg-panel/90 p-2 backdrop-blur md:hidden">
-      {visible(app).map(({ href, label, icon: Icon }) => (
-        <Link key={href} href={href} className={cn("flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs", isActive(path, href) ? "bg-accent/10 text-accent" : "text-muted")}>
-          <Icon className="h-3.5 w-3.5" /> {label}
-        </Link>
-      ))}
-    </nav>
+    <>
+      <div className="sticky top-0 z-40 flex items-center gap-3 border-b border-line bg-panel/95 px-3 py-2 backdrop-blur md:hidden">
+        <button onClick={() => setOpen(true)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-line" aria-label="Abrir menu"><Menu className="h-5 w-5" /></button>
+        <div className="min-w-0 flex-1 [&_img]:max-h-8"><SidebarBrand app={app} /></div>
+      </div>
+      {open && (
+        <div className="fixed inset-0 z-[70] bg-black/50 md:hidden" onClick={() => setOpen(false)}>
+          <div className="flex h-full w-72 max-w-[85vw] flex-col bg-panel shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-line px-4 py-3">
+              <SidebarBrand app={app} />
+              <button onClick={() => setOpen(false)} className="text-muted"><X className="h-5 w-5" /></button>
+            </div>
+            <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+              {visible(app).map(({ href, label, icon: Icon }) => (
+                <Link key={href} href={href} className={cn("flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm", isActive(path, href) ? "border border-accent/30 bg-accent/10 text-accent" : "border border-transparent text-muted")}>
+                  <Icon className="h-4 w-4" /> {label}
+                </Link>
+              ))}
+            </nav>
+            <div className="border-t border-line p-3">
+              <div className="mb-2 px-2 text-xs"><div className="font-medium">{app.name}</div><div className="truncate text-muted">{app.email}</div></div>
+              <ThemeToggle className="w-full" />
+              <button onClick={logout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:text-bad"><LogOut className="h-4 w-4" /> Sair</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

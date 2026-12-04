@@ -7,12 +7,12 @@ export const tenantStorage = new AsyncLocalStorage<Store>();
 
 export function withOrg<T>(orgId: string, fn: () => Promise<T>): Promise<T> {
   if (!orgId) throw new Error("organizationId obrigatório");
-  return tenantStorage.run({ orgId }, fn);
+  return tenantStorage.run({ orgId }, async () => await fn()); // await aqui: promessas "preguiçosas" do Prisma executam dentro do contexto
 }
 
 // Uso restrito: rotinas de sistema que precisam localizar a organização (ex.: webhooks)
 export function withSystem<T>(fn: () => Promise<T>): Promise<T> {
-  return tenantStorage.run({ bypass: true }, fn);
+  return tenantStorage.run({ bypass: true }, async () => await fn());
 }
 
 export function currentOrgId(): string {

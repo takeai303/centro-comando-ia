@@ -77,3 +77,29 @@ body {
   box-shadow: 0 6px 18px rgba(34, 229, 143, 0.3);
 }
 :root[data-theme="light"] .btn-primary:hover { background: #1cd383; }
+
+/* ===== Orb do Secretário (estilo assistente de voz) ===== */
+@keyframes orb-spin { to { transform: rotate(360deg); } }
+@keyframes orb-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes orb-talk { 0%,100% { transform: scale(1); } 25% { transform: scale(1.12); } 50% { transform: scale(0.97); } 75% { transform: scale(1.1); } }
+@keyframes orb-ring { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(1.9); opacity: 0; } }
+.orb { position: relative; border-radius: 9999px; isolation: isolate; }
+.orb .orb-core {
+  position: absolute; inset: 0; border-radius: 9999px; overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, #0b0418 0%, #12062a 55%, #1a0838 100%);
+  box-shadow: 0 10px 30px rgba(124, 58, 237, .45), inset 0 0 18px rgba(255,255,255,.15);
+}
+.orb .orb-swirl {
+  position: absolute; inset: -20%; border-radius: 9999px; filter: blur(6px) saturate(1.6);
+  background: conic-gradient(from 0deg, #ff2fd6, #7c3aed, #22d3ee, #22e58f, #8b5cf6, #ff2fd6);
+  mix-blend-mode: screen; opacity: .9; animation: orb-spin 6s linear infinite;
+  mask: radial-gradient(circle, transparent 18%, #000 40%, transparent 72%);
+}
+.orb .orb-swirl.b { animation-duration: 9s; animation-direction: reverse; opacity: .7; filter: blur(10px) saturate(1.8);
+  background: conic-gradient(from 90deg, #22e58f, transparent 30%, #ff2fd6 50%, transparent 70%, #22d3ee); }
+.orb .orb-gloss { position: absolute; inset: 8%; border-radius: 9999px; background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.55), transparent 38%); }
+.orb.listening { animation: orb-breathe 1.6s ease-in-out infinite; }
+.orb.listening .orb-swirl { animation-duration: 3s; }
+.orb.thinking .orb-swirl { animation-duration: 1.1s; }
+.orb.speaking { animation: orb-talk .9s ease-in-out infinite; }
+.orb .orb-ring { position: absolute; inset: 0; border-radius: 9999px; border: 2px solid rgba(139, 92, 246, .6); animation: orb-ring 1.8s ease-out infinite; }

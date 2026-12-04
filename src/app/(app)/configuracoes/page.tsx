@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Save, PlugZap, Copy, KeyRound, CheckCircle2, Link2, ShieldCheck, Eye, EyeOff, CalendarDays, Unplug, RefreshCw, AudioLines, AlertTriangle, Mail, ImageIcon } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
-import { apiFetch, Badge, Button, Card, ErrorBox, Input, Label, Loading, Select, Textarea, useApi, useToast } from "@/components/ui";
+import { apiFetch, Badge, Button, Card, ErrorBox, Input, Label, Loading, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { useSession } from "@/components/SessionProvider";
 import { LogoUpload } from "@/components/LogoUpload";
 
@@ -19,7 +19,7 @@ const TESTS: Record<string, { id: string; label: string }[]> = {
 };
 const PRIMARY: Record<string, string[]> = {
   ai: ["OPENAI_API_KEY", "GEMINI_API_KEY"], asaas: ["ASAAS_API_KEY"], instagram: ["META_ACCESS_TOKEN"], evolution: ["EVOLUTION_API_KEY"],
-  email: ["GMAIL_APP_PASSWORD", "MS_REFRESH_TOKEN"], calendar: ["GOOGLE_REFRESH_TOKEN"], voice: ["ELEVENLABS_API_KEY"],
+  email: ["GMAIL_APP_PASSWORD", "MS_REFRESH_TOKEN"], calendar: ["GOOGLE_REFRESH_TOKEN"], voice: ["ELEVENLABS_API_KEY"], infinitepay: ["INFINITEPAY_HANDLE"],
 };
 
 function CopyField({ label, value, toast }: { label: string; value: string; toast: Toast }) {
@@ -101,6 +101,10 @@ function Field({ d, form, setForm, values }: any) {
         <Select value={v} onChange={(e) => set(e.target.value)}>{d.options.map((o: any) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>
       ) : d.type === "textarea" ? (
         <Textarea rows={3} value={v} placeholder={d.placeholder} onChange={(e) => set(e.target.value)} />
+      ) : d.type === "switch" ? (
+        <Switch checked={v === "on"} onChange={(on) => set(on ? "on" : "off")} />
+      ) : d.type === "number" ? (
+        <Input type="number" min={0} value={v} placeholder={d.placeholder || d.default} onChange={(e) => set(e.target.value)} />
       ) : d.type === "password" ? (
         <SecretInput value={v} onChange={set} placeholder={d.placeholder} isSet={values[d.key]?.set} savedMask={values[d.key]?.value} />
       ) : (

@@ -1,0 +1,139 @@
+// Follow-up automático (recuperação de vendas/agendamentos) e postagens agendadas.
+// Executado pela função agendada da Netlify (netlify/functions/cron.mts) a cada 5 minutos.
+import { prisma, logActivity } from "./db";
+import { withOrg, currentOrgId } from "./context";
+import { getConfig, type Config } from "./settings";
+import { generateText, type Provider } from "./ai";
+import { deliver, orgModules, sendLibraryMedia, DEFAULT_PROMPT } from "./attendant";
+import { sendText } from "./whatsapp";
+
+const on = (v?: string) => v === "on";
+
+export const DEFAULT_FOLLOWUP_PROMPT = `Escreva UMA mensagem curta de follow-up (máx. 2 frases) para retomar a conversa com o paciente que parou de responder.
+Objetivo: recuperar o agendamento ou a venda, de acordo com o que foi conversado. Seja gentil, nada insistente, e faça uma pergunta simples no final.
+Na tentativa 1 retome o assunto; na 2 ofereça ajuda/benefício; na última, despeça-se deixando a porta aberta.`;
+
+export const DEFAULT_FOLLOWUP_MESSAGES = `Oi {nome}! Passando para saber se ficou alguma dúvida 😊 Posso te ajudar a agendar?
+---
+{nome}, ainda temos horários disponíveis esta semana. Quer que eu reserve um para você?
+---
+Oi {nome}, vou encerrar por aqui para não te incomodar. Quando quiser, é só me chamar que eu te ajudo! 💚`;
+
+function localNow(tz: string) {
+  const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", hour: "numeric", hour12: false }).formatToParts(new Date());
+  const hour = Number(p.find((x) => x.type === "hour")?.value ?? 0) % 24;
+  const wd = p.find((x) => x.type === "weekday")?.value ?? "Mon";
+  return { hour, weekend: wd === "Sat" || wd === "Sun" };
+}
+
+async function runFollowupsForOrg(cfg: Config) {
+  const organizationId = currentOrgId();
+  const total = Math.min(5, Math.max(1, Number(cfg.FOLLOWUP_COUNT) || 3));
+  const intervalH = Math.max(1, Number(cfg.FOLLOWUP_INTERVAL_HOURS) || 24);
+  if (on(cfg.FOLLOWUP_BUSINESS_HOURS)) {
+    const { hour, weekend } = localNow(cfg.TIMEZONE || "America/Sao_Paulo");
+    if (weekend || hour < (Number(cfg.AGENT_WORK_START) || 8) || hour >= (Number(cfg.AGENT_WORK_END) || 18)) return 0;
+  }
+  const stages = await prisma.crmStage.findMany({ where: { organizationId, systemKey: { in: ["scheduled", "human", "done"] } }, select: { id: true } });
+  const candidates = await prisma.contact.findMany({
+    where: {
+      organizationId,
+      channel: "whatsapp",
+      aiPaused: false,
+      appointmentAt: null,
+      followupCount: { lt: total },
+      lastInboundAt: { not: null },
+      lastMessageAt: { lte: new Date(Date.now() - intervalH * 3600_000) },
+      ...(stages.length ? { OR: [{ stageId: null }, { stageId: { notIn: stages.map((s) => s.id) } }] } : {}),
+    },
+    take: 15,
+    orderBy: { lastMessageAt: "asc" },
+  });
+  const fixed = (cfg.FOLLOWUP_MESSAGES?.trim() || DEFAULT_FOLLOWUP_MESSAGES).split(/\n-{3,}\n/).map((x) => x.trim()).filter(Boolean);
+  let sent = 0;
+  for (const c of candidates) {
+    // só faz follow-up se a última mensagem foi nossa (o paciente parou de responder)
+    const last = await prisma.chatMessage.findFirst({ where: { organizationId, contactId: c.id }, orderBy: { createdAt: "desc" } });
+    if (!last || last.direction !== "out") continue;
+    const n = c.followupCount + 1;
+    const first = (c.name || "").split(" ")[0] || "";
+    let text: string;
+    if (cfg.FOLLOWUP_AI !== "off") {
+      const hist = await prisma.chatMessage.findMany({ where: { contactId: c.id }, orderBy: { createdAt: "desc" }, take: 15 });
+      text = await generateText({
+        system: `${cfg.AGENT_PROMPT || DEFAULT_PROMPT}\n\n${cfg.FOLLOWUP_PROMPT?.trim() || DEFAULT_FOLLOWUP_PROMPT}\nEsta é a tentativa ${n} de ${total}. Escreva só a mensagem, sem aspas.`,
+        prompt: `Paciente: ${c.name || "sem nome"} | procedimento: ${c.procedure || "—"}\nConversa:\n${hist.reverse().map((m) => `${m.author === "patient" ? "Paciente" : "Clínica"}: ${m.text}`).join("\n")}`,
+        provider: (cfg.AGENT_MODEL as Provider) || undefined,
+      }).catch(() => "");
+    } else {
+      text = fixed[Math.min(n - 1, fixed.length - 1)] ?? "";
+    }
+    text = text.replace(/\{nome\}/g, first).replace(/^"|"$/g, "").trim();
+    if (!text) continue;
+    try {
+      await deliver("whatsapp", c.phone || c.externalId, c.id, text, { kind: "followup" });
+      await prisma.contact.update({ where: { id: c.id }, data: { followupCount: n } });
+      sent++;
+    } catch (e) {
+      await logActivity("followup", `Falha no follow-up de ${c.name || c.phone}: ${e instanceof Error ? e.message : e}`, "error");
+    }
+  }
+  if (sent) await logActivity("followup", `${sent} follow-up(s) enviado(s)`);
+  return sent;
+}
+
+// ---------------- Postagens agendadas ----------------
+function tzOffsetMin(tz: string, at: Date) {
+  const s = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "longOffset" }).formatToParts(at).find((p) => p.type === "timeZoneName")?.value || "GMT";
+  const m = s.match(/GMT([+-])(\d{2}):?(\d{2})?/);
+  return m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] || 0)) : 0;
+}
+
+// Próxima execução (UTC) para postagens diárias/semanais no fuso da clínica
+export function computeNextRun(mode: string, time: string, weekdays: number[], tz: string, after = new Date(), onceAt?: Date | null): Date | null {
+  if (mode === "once") return onceAt && onceAt > after ? onceAt : null;
+  const [hh, mm] = time.split(":").map(Number);
+  for (let i = 0; i < 8; i++) {
+    const off = tzOffsetMin(tz, after);
+    const local = new Date(after.getTime() + off * 60_000);
+    const cand = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + i, hh || 0, mm || 0) - off * 60_000;
+    const d = new Date(cand);
+    const wd = new Date(cand + off * 60_000).getUTCDay();
+    if (d > after && (mode === "daily" || weekdays.includes(wd))) return d;
+  }
+  return null;
+}
+
+async function runPostsForOrg(cfg: Config) {
+  const organizationId = currentOrgId();
+  const due = await prisma.scheduledPost.findMany({ where: { organizationId, active: true, nextRunAt: { lte: new Date() } }, take: 20 });
+  for (const p of due) {
+    try {
+      if (p.text.trim()) await sendText(p.targetJid, p.text);
+      if (p.mediaId) await sendLibraryMedia("whatsapp", p.targetJid, null, p.mediaId, p.text ? "" : undefined);
+      const next = computeNextRun(p.mode, p.time, (p.weekdays as number[]) ?? [], cfg.TIMEZONE || "America/Sao_Paulo", new Date(Date.now() + 60_000));
+      await prisma.scheduledPost.update({ where: { id: p.id }, data: { lastRunAt: new Date(), lastError: null, nextRunAt: next, active: next ? p.active : false } });
+      await logActivity("postagens", `Postagem enviada para ${p.targetName || p.targetJid}`);
+    } catch (e) {
+      await prisma.scheduledPost.update({ where: { id: p.id }, data: { lastError: e instanceof Error ? e.message : String(e), nextRunAt: new Date(Date.now() + 30 * 60_000) } });
+    }
+  }
+  return due.length;
+}
+
+export async function runCron() {
+  const orgs = await prisma.organization.findMany({ where: { status: "ACTIVE" }, select: { id: true } });
+  const report: Record<string, { followups: number; posts: number }> = {};
+  for (const o of orgs) {
+    await withOrg(o.id, async () => {
+      const modules = await orgModules();
+      if (!modules.includes("whatsapp")) return;
+      const cfg = await getConfig();
+      if (!cfg.WA_INSTANCE) return;
+      const followups = on(cfg.FOLLOWUP_ENABLED) && cfg.AGENT_ENABLED !== "off" ? await runFollowupsForOrg(cfg).catch(() => 0) : 0;
+      const posts = await runPostsForOrg(cfg).catch(() => 0);
+      report[o.id] = { followups, posts };
+    });
+  }
+  return report;
+}

@@ -117,16 +117,80 @@ async function instanceOrThrow() {
   return cfg.WA_INSTANCE;
 }
 
+// Delay humanizado ("digitando..."): valor da clínica ou padrão do Super Admin (5 s)
+export async function delayMs(): Promise<number> {
+  const cfg = await getConfig();
+  const own = cfg.WA_DELAY_SECONDS?.trim();
+  const sec = own !== undefined && own !== "" ? Number(own) : Number((await getMasterConfig()).EVOLUTION_DELAY_SECONDS || 5);
+  return Math.max(0, Math.min(60, isFinite(sec) ? sec : 5)) * 1000;
+}
+
+// POST com "delay" nativo da Evolution v2. Se a versão do servidor recusar,
+// tenta o formato com "options": { delay } e, por último, sem delay.
+async function postWithDelay(path: string, body: Record<string, unknown>) {
+  const delay = await delayMs();
+  if (!delay) return evo(path, { method: "POST", body });
+  try {
+    return await evo(path, { method: "POST", body: { ...body, delay } });
+  } catch (e) {
+    if ((e as any).status !== 400) throw e;
+    try {
+      return await evo(path, { method: "POST", body: { ...body, options: { delay, presence: path.includes("Audio") ? "recording" : "composing" } } });
+    } catch (e2) {
+      if ((e2 as any).status !== 400) throw e2;
+      return evo(path, { method: "POST", body });
+    }
+  }
+}
+
 export async function sendText(to: string, text: string): Promise<string | undefined> {
   const instance = await instanceOrThrow();
-  const { data } = await evo(`/message/sendText/${instance}`, { method: "POST", body: { number: to, text } });
+  const { data } = await postWithDelay(`/message/sendText/${instance}`, { number: to, text });
   return data?.key?.id;
 }
 
 export async function sendAudio(to: string, mp3Base64: string): Promise<string | undefined> {
   const instance = await instanceOrThrow();
-  const { data } = await evo(`/message/sendWhatsAppAudio/${instance}`, { method: "POST", body: { number: to, audio: mp3Base64 } });
+  const { data } = await postWithDelay(`/message/sendWhatsAppAudio/${instance}`, { number: to, audio: mp3Base64 });
   return data?.key?.id;
+}
+
+export async function sendMedia(to: string, m: { mediatype: "image" | "video" | "document"; mimetype: string; base64: string; fileName: string; caption?: string }) {
+  const instance = await instanceOrThrow();
+  const { data } = await postWithDelay(`/message/sendMedia/${instance}`, {
+    number: to, mediatype: m.mediatype, mimetype: m.mimetype, media: m.base64, fileName: m.fileName, caption: m.caption ?? "",
+  });
+  return data?.key?.id as string | undefined;
+}
+
+export async function markAsRead(remoteJid: string, id: string) {
+  try {
+    const instance = await instanceOrThrow();
+    await evo(`/chat/markMessageAsRead/${instance}`, { method: "POST", body: { readMessages: [{ remoteJid, fromMe: false, id }] } });
+  } catch {
+    /* opcional */
+  }
+}
+
+export async function listGroups(): Promise<{ id: string; subject: string }[]> {
+  const instance = await instanceOrThrow();
+  const { data } = await evo(`/group/fetchAllGroups/${instance}?getParticipants=false`);
+  return (Array.isArray(data) ? data : []).map((g: any) => ({ id: g.id, subject: g.subject ?? g.id }));
+}
+
+// Número do WhatsApp conectado (para reconhecer menções em grupos)
+export async function refreshOwnNumber() {
+  try {
+    const instance = await instanceOrThrow();
+    const { data } = await evo(`/instance/fetchInstances?instanceName=${instance}`);
+    const inst = Array.isArray(data) ? data[0] : data;
+    const jid: string = inst?.ownerJid ?? inst?.instance?.owner ?? inst?.owner ?? "";
+    const num = jid.split("@")[0].replace(/\D/g, "");
+    if (num) await saveSettings({ WA_NUMBER: num });
+    return num;
+  } catch {
+    return "";
+  }
 }
 
 export async function mediaBase64(messageId: string): Promise<string | null> {

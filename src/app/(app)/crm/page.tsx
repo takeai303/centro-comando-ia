@@ -10,7 +10,7 @@ type Stage = { id: string; name: string; color: string; position: number; system
 type Tag = { id: string; name: string; color: string };
 type Contact = {
   id: string; name: string; phone: string; channel: "whatsapp" | "instagram" | "manual"; stageId: string | null; procedure: string;
-  appointmentAt: string | null; tags: string[]; aiPaused: boolean; notes: string; unread: number; lastMessageAt: string | null; lastMessagePreview: string; createdAt: string;
+  appointmentAt: string | null; tags: string[]; aiPaused: boolean; origin: string; notes: string; unread: number; lastMessageAt: string | null; lastMessagePreview: string; createdAt: string;
 };
 type Board = { stages: Stage[]; contacts: Contact[]; tags: Tag[] };
 type Toast = (t: string, tone?: "ok" | "bad") => void;
@@ -19,6 +19,12 @@ function ChannelIcon({ c }: { c: Contact["channel"] }) {
   if (c === "whatsapp") return <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />;
   if (c === "instagram") return <Instagram className="h-3.5 w-3.5 text-[#E1306C]" />;
   return <UserRound className="h-3.5 w-3.5 text-muted" />;
+}
+const ORIGINS = ["Anúncios", "Instagram", "Site", "Orgânico / Direto"];
+const ORIGIN_COLORS: Record<string, string> = { "Anúncios": "#f97316", Instagram: "#e1306c", Site: "#0ea5e9", "Orgânico / Direto": "#16a34a" };
+function OriginChip({ origin }: { origin: string }) {
+  const c = ORIGIN_COLORS[origin] ?? "#8b5cf6";
+  return <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: c + "1f", color: `color-mix(in srgb, ${c} 75%, var(--color-ink))`, border: `1px solid ${c}55` }}>📍 {origin}</span>;
 }
 const channelName = (c: string) => (c === "whatsapp" ? "WhatsApp" : c === "instagram" ? "Instagram" : "Manual");
 
@@ -46,6 +52,7 @@ function CardItem({ c, tags, onOpen, onDragStart }: { c: Contact; tags: Tag[]; o
       {c.appointmentAt && <div className="mt-1 flex items-center gap-1 text-[11px] text-[#38bdf8]"><CalendarClock className="h-3 w-3" /> {dateTimeBR(c.appointmentAt)}</div>}
       {c.lastMessagePreview && <div className="mt-1 line-clamp-2 text-[11px] text-muted">{c.lastMessagePreview}</div>}
       <div className="mt-1.5 flex flex-wrap items-center gap-1">
+        <OriginChip origin={c.origin || "Orgânico / Direto"} />
         {c.aiPaused && <Badge tone="warn">humano</Badge>}
         {c.tags.map((t) => <TagChip key={t} name={t} tags={tags} />)}
       </div>
@@ -112,6 +119,7 @@ function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; b
               <h3 className="truncate font-semibold">{form.name || form.phone || "Lead"}</h3>
               <Badge>{channelName(form.channel)}</Badge>
               {form.aiPaused ? <Badge tone="warn">Atendimento humano</Badge> : <Badge tone="ok">IA atendendo</Badge>}
+              <span className="max-sm:hidden"><OriginChip origin={form.origin || "Orgânico / Direto"} /></span>
               <button onClick={onClose} className="ml-auto text-muted hover:text-ink"><X className="h-5 w-5" /></button>
             </div>
             <div className="grid min-h-0 flex-1 md:grid-cols-[1fr_270px]">
@@ -124,7 +132,7 @@ function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; b
                         m.direction === "in" ? "rounded-bl-sm bg-panel-2" : m.author === "ai" ? "rounded-br-sm bg-accent/15 text-ink" : "rounded-br-sm bg-accent-2/25 text-ink")}>
                         <div className="mb-0.5 flex items-center gap-1 text-[10px] uppercase tracking-wide text-muted">
                           {m.author === "ai" ? <Bot className="h-3 w-3" /> : m.author === "human" ? <Hand className="h-3 w-3" /> : <UserRound className="h-3 w-3" />}
-                          {m.author === "ai" ? "IA" : m.author === "human" ? "Atendente" : "Paciente"} {m.type === "audio" && <Mic className="h-3 w-3" />}
+                          {m.author === "ai" ? "IA" : m.author === "human" ? "Atendente" : "Paciente"} {m.type === "audio" && <Mic className="h-3 w-3" />}{m.kind === "followup" && <span className="rounded bg-accent-2/20 px-1 normal-case text-accent-2">follow-up</span>}
                           <span className="normal-case">· {dateTimeBR(m.createdAt)}</span>
                         </div>
                         <div className="whitespace-pre-wrap">{m.text}</div>
@@ -153,6 +161,9 @@ function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; b
                 <div><Label>Telefone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
                 <div><Label>Procedimento</Label><Input value={form.procedure} onChange={(e) => setForm({ ...form, procedure: e.target.value })} /></div>
                 <div><Label>Agendamento</Label><Input type="datetime-local" value={form.appointmentAt} onChange={(e) => setForm({ ...form, appointmentAt: e.target.value })} /></div>
+                <div><Label>Origem</Label>
+                  <Select value={form.origin || "Orgânico / Direto"} onChange={(e) => setForm({ ...form, origin: e.target.value })}>{ORIGINS.map((o) => <option key={o}>{o}</option>)}</Select>
+                </div>
                 <div><Label>Coluna</Label>
                   <Select value={form.stageId ?? ""} onChange={(e) => setForm({ ...form, stageId: e.target.value })}>
                     {board.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -169,7 +180,7 @@ function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; b
                 </div>
                 <div><Label>Observações</Label><Textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
                 <Button className="w-full" loading={busy === "save"} onClick={() => patch({
-                  name: form.name, phone: form.phone, procedure: form.procedure, notes: form.notes, stageId: form.stageId, tags: form.tags,
+                  name: form.name, phone: form.phone, procedure: form.procedure, notes: form.notes, stageId: form.stageId, tags: form.tags, origin: form.origin,
                   appointmentAt: form.appointmentAt ? new Date(form.appointmentAt).toISOString() : null,
                 }, "Lead atualizado.")}>Salvar</Button>
                 <Button className="w-full" variant="danger" size="sm" onClick={remove}><Trash2 className="h-3.5 w-3.5" /> Excluir lead</Button>
@@ -248,7 +259,7 @@ function TagsModal({ board, onClose, onChanged, toast }: { board: Board; onClose
 }
 
 function NewLeadModal({ board, onClose, onChanged, toast }: { board: Board; onClose: () => void; onChanged: () => void; toast: Toast }) {
-  const [f, setF] = useState({ name: "", phone: "", procedure: "", stageId: board.stages[0]?.id ?? "" });
+  const [f, setF] = useState({ name: "", phone: "", procedure: "", stageId: board.stages[0]?.id ?? "", origin: "Orgânico / Direto" });
   const [busy, setBusy] = useState(false);
   return (
     <Modal open onClose={onClose} title="Novo lead">
@@ -257,6 +268,7 @@ function NewLeadModal({ board, onClose, onChanged, toast }: { board: Board; onCl
         <div><Label hint="(com DDD, ex.: 5511999998888)">WhatsApp</Label><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
         <div><Label>Procedimento</Label><Input value={f.procedure} onChange={(e) => setF({ ...f, procedure: e.target.value })} /></div>
         <div><Label>Coluna</Label><Select value={f.stageId} onChange={(e) => setF({ ...f, stageId: e.target.value })}>{board.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></div>
+        <div><Label>Origem</Label><Select value={f.origin} onChange={(e) => setF({ ...f, origin: e.target.value })}>{ORIGINS.map((o) => <option key={o}>{o}</option>)}</Select></div>
       </div>
       <Button className="mt-4" loading={busy} disabled={!f.name.trim()} onClick={async () => {
         setBusy(true);
@@ -268,12 +280,13 @@ function NewLeadModal({ board, onClose, onChanged, toast }: { board: Board; onCl
 }
 
 export default function Page() {
-  const [filters, setFilters] = useState({ q: "", tag: "", stage: "", channel: "", dateField: "created", from: "", to: "" });
+  const [filters, setFilters] = useState({ q: "", tag: "", stage: "", channel: "", origin: "", dateField: "created", from: "", to: "" });
   const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [modal, setModal] = useState<"stages" | "tags" | "new" | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
   const { toast, node } = useToast();
 
   const query = useMemo(() => new URLSearchParams(Object.entries(filters).filter(([k, v]) => v && !(k === "dateField" && !filters.from && !filters.to)) as [string, string][]).toString(), [filters]);
@@ -305,16 +318,18 @@ export default function Page() {
           <Button variant="ghost" onClick={() => setModal("stages")}><Settings2 className="h-4 w-4" /> Colunas</Button>
           <Button onClick={() => setModal("new")} disabled={!board}><Plus className="h-4 w-4" /> Novo lead</Button>
         </>} />
-      <Card className="mb-4">
+      <button onClick={() => setShowFilters(!showFilters)} className="mb-3 w-full rounded-lg border border-line bg-panel px-3 py-2 text-left text-sm text-muted md:hidden">{showFilters ? "▴ Ocultar filtros" : "▾ Filtros (etiqueta, status, origem, data)"}</button>
+      <Card className={cn("mb-4", !showFilters && "max-md:hidden")}>
         <div className="flex flex-wrap items-end gap-2">
           <div className="relative min-w-48 flex-1"><Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" /><Input value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} placeholder="Buscar nome, telefone, procedimento" className="pl-8" /></div>
           <div><Label>Etiqueta</Label><Select value={filters.tag} onChange={(e) => setFilters({ ...filters, tag: e.target.value })} className="py-1.5"><option value="">Todas</option>{board?.tags.map((t) => <option key={t.id}>{t.name}</option>)}</Select></div>
           <div><Label>Status</Label><Select value={filters.stage} onChange={(e) => setFilters({ ...filters, stage: e.target.value })} className="py-1.5"><option value="">Todas as colunas</option>{board?.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></div>
           <div><Label>Canal</Label><Select value={filters.channel} onChange={(e) => setFilters({ ...filters, channel: e.target.value })} className="py-1.5"><option value="">Todos</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="manual">Manual</option></Select></div>
+          <div><Label>Origem</Label><Select value={filters.origin} onChange={(e) => setFilters({ ...filters, origin: e.target.value })} className="py-1.5"><option value="">Todas</option>{ORIGINS.map((o) => <option key={o}>{o}</option>)}</Select></div>
           <div><Label>Data de</Label><Select value={filters.dateField} onChange={(e) => setFilters({ ...filters, dateField: e.target.value })} className="py-1.5"><option value="created">Entrada</option><option value="appointment">Agendamento</option></Select></div>
           <div><Label>De</Label><Input type="date" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} className="py-1.5" /></div>
           <div><Label>Até</Label><Input type="date" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} className="py-1.5" /></div>
-          <Button variant="ghost" onClick={() => setFilters({ q: "", tag: "", stage: "", channel: "", dateField: "created", from: "", to: "" })}>Limpar</Button>
+          <Button variant="ghost" onClick={() => setFilters({ q: "", tag: "", stage: "", channel: "", origin: "", dateField: "created", from: "", to: "" })}>Limpar</Button>
           <Button variant="ghost" onClick={load} title="Atualizar"><RefreshCw className="h-4 w-4" /></Button>
         </div>
       </Card>

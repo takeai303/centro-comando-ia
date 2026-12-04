@@ -11,7 +11,12 @@ export const POST = api(async (req) => {
   if (!p.customer?.name || !p.customer?.cpfCnpj) throw new Error("Nome e CPF/CNPJ do cliente são obrigatórios.");
   if (!p.value || Number(p.value) <= 0) throw new Error("Valor inválido.");
   const customer = await findOrCreateCustomer(p.customer);
-  const details = await createCharge({ customerId: customer.id, billingType: p.billingType, value: Number(p.value), dueDate: p.dueDate, description: p.description });
+  const x = p as ChargePayload & { installmentCount?: number; discountValue?: number; discountType?: "FIXED" | "PERCENTAGE"; interestPercent?: number; finePercent?: number };
+  const details = await createCharge({
+    customerId: customer.id, billingType: p.billingType, value: Number(p.value), dueDate: p.dueDate, description: p.description,
+    installmentCount: Number(x.installmentCount) || undefined, discountValue: Number(x.discountValue) || undefined, discountType: x.discountType,
+    interestPercent: Number(x.interestPercent) || undefined, finePercent: Number(x.finePercent) || undefined,
+  });
   let emailed = false;
   if (p.sendEmail && p.customer.email) {
     await sendChargeEmail(p.customer.email, p.customer.name, details);

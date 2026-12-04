@@ -5,6 +5,7 @@ import { withOrg, currentOrgId } from "@/lib/context";
 import { orgFromQuery } from "@/lib/webhook-org";
 import { mirrorPayment, type AsaasPayment } from "@/lib/asaas";
 import { brl } from "@/lib/format";
+import { alert } from "@/lib/crm";
 
 // Webhook do Asaas por cliente: /api/webhooks/asaas?org=<organizationId>
 export async function POST(req: Request) {
@@ -18,11 +19,13 @@ export async function POST(req: Request) {
     const data = await req.json().catch(() => ({}));
     const event: string = data.event ?? "UNKNOWN";
     await prisma.webhookEvent.create({ data: { organizationId: currentOrgId(), source: "ASAAS", event, payload: data } });
+    if (event.startsWith("INVOICE_")) await logActivity("financeiro", `Nota fiscal: ${event.replace("INVOICE_", "").toLowerCase()} (${data.invoice?.number ?? data.invoice?.id ?? ""})`);
     const payment = data.payment as AsaasPayment | undefined;
     if (payment?.id) {
       await mirrorPayment(payment);
       if (event === "PAYMENT_RECEIVED" || event === "PAYMENT_CONFIRMED") {
         await logActivity("financeiro", `💰 Pagamento ${event === "PAYMENT_RECEIVED" ? "recebido" : "confirmado"}: ${brl(payment.value)} (${payment.billingType})`);
+        await alert(`Pagamento recebido no Asaas: ${brl(payment.value)}`, "pagamento");
       } else if (event === "PAYMENT_OVERDUE") {
         await logActivity("financeiro", `Cobrança vencida: ${brl(payment.value)}`, "warn");
       }
