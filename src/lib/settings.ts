@@ -36,8 +36,6 @@ export const GROUPS: GroupDef[] = [
   { id: "instagram_app", title: "App do Instagram (login rápido – global)", description: "App da Meta usado pelo botão 'Conectar Instagram' de TODOS os clientes (Instagram API com login do Instagram). Os clientes só clicam em conectar.", superAdminOnly: true },
   { id: "manychat", title: "Instagram / ManyChat", description: "Atendimento do Direct do Instagram pela IA usando o ManyChat (bloco External Request). A IA usa as mesmas funções: CRM, agendamento com Google Meet e links InfinitePay.", module: "instagram" },
   { id: "comtele", title: "Disparo de SMS Brasil (Comtele)", description: "SMS para números brasileiros pela Comtele. A Auth-Key fica em comtele.com.br → Integrações/API." },
-  { id: "vapi", title: "Ligação por Voz com IA — Opção 1 (Vapi.ai)", description: "O assistente de voz da Vapi liga para o cliente e conversa com ele. Dados em dashboard.vapi.ai (API Keys, Assistants e Phone Numbers)." },
-  { id: "retell", title: "Ligação por Voz com IA — Opção 2 (Retell AI)", description: "O agente de voz da Retell liga para o cliente e conversa com ele. Dados em dashboard.retellai.com." },
   { id: "brevo", title: "E-mail Marketing (Brevo)", description: "Envio de e-mails em massa pela Brevo. Crie a chave em Brevo → SMTP & API → API Keys (xkeysib-...).", module: "marketing" },
   { id: "agent", title: "Prompt e modelo", description: "Instruções do atendimento automático.", page: "treinamento" },
   { id: "resp", title: "Configurações de Resposta", description: "Como a IA responde no WhatsApp.", page: "treinamento" },
@@ -220,19 +218,6 @@ SETTINGS.push(
   // SMS Brasil (Comtele)
   { key: "COMTELE_AUTH_KEY", label: "Comtele Auth-Key", group: "comtele", type: "password" },
   { key: "COMTELE_TEST_NUMBER", label: "Número de Teste", group: "comtele", placeholder: "71936195887", help: "Apenas DDD + número." },
-
-  // Voz com IA – Vapi.ai
-  { key: "VAPI_API_KEY", label: "Vapi Private API Key", group: "vapi", type: "password" },
-  { key: "VAPI_ASSISTANT_ID", label: "Assistant ID", group: "vapi" },
-  { key: "VAPI_PHONE_NUMBER_ID", label: "Phone Number ID", group: "vapi" },
-  { key: "VAPI_TEST_NUMBER", label: "Número de Teste", group: "vapi", placeholder: "+5571936195887" },
-  { key: "VOICE_CALL_PROVIDER", label: "Provedor usado no botão \"Ligar com IA\"", group: "vapi", type: "select", default: "auto", options: [{ value: "auto", label: "Automático (o que estiver configurado)" }, { value: "vapi", label: "Vapi.ai" }, { value: "retell", label: "Retell AI" }] },
-
-  // Voz com IA – Retell AI
-  { key: "RETELL_API_KEY", label: "Retell API Key", group: "retell", type: "password" },
-  { key: "RETELL_AGENT_ID", label: "Agent ID", group: "retell" },
-  { key: "RETELL_FROM_NUMBER", label: "Número Remetente Retell", group: "retell", placeholder: "+55..." },
-  { key: "RETELL_TEST_NUMBER", label: "Número de Teste", group: "retell", placeholder: "+5571936195887" },
 
   // E-mail Marketing (Brevo)
   { key: "BREVO_API_KEY", label: "API Key da Brevo", group: "brevo", type: "password", placeholder: "xkeysib-..." },

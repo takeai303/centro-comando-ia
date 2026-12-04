@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Upload, Search, Building2, Download, Play, Pause, Trash2, Megaphone, Sparkles, Users, ClipboardPaste, RotateCcw, AudioLines, MessageCircle, MessageSquareText, PhoneCall, CheckCircle2, XCircle, Clock, Loader2, Plus } from "lucide-react";
+import { Upload, Search, Building2, Download, Play, Pause, Trash2, Megaphone, Sparkles, Users, ClipboardPaste, RotateCcw, AudioLines, MessageCircle, MessageSquareText, CheckCircle2, XCircle, Clock, Loader2, Plus } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { cn, dateTimeBR } from "@/lib/format";
@@ -181,7 +181,7 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
   const [variants, setVariants] = useState<string[]>(["", "", ""]);
   const [genBusy, setGenBusy] = useState(false);
   const [quantity, setQuantity] = useState(0);
-  const [channel, setChannel] = useState<"whatsapp" | "sms" | "call">("whatsapp");
+  const [channel, setChannel] = useState<"whatsapp" | "sms">("whatsapp");
   const [useAi, setUseAi] = useState(true);
   const [audio, setAudio] = useState(false);
   const [audioText, setAudioText] = useState("");
@@ -215,10 +215,10 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
     <Card title="Novo disparo em massa" icon={<Megaphone className="h-4 w-4" />}>
       <div className="mb-4 flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-muted">Canal</span>
-        {([["whatsapp", "WhatsApp", MessageCircle], ["sms", "Enviar SMS", MessageSquareText], ["call", "Ligar com IA", PhoneCall]] as const).map(([k, l, I]) => (
+        {([["whatsapp", "WhatsApp", MessageCircle], ["sms", "Enviar SMS", MessageSquareText]] as const).map(([k, l, I]) => (
           <button key={k} onClick={() => setChannel(k)} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", channel === k ? "border-accent/40 bg-accent/15 font-medium text-accent" : "border-line text-muted hover:text-ink")}><I className="h-4 w-4" />{l}</button>
         ))}
-        {channel !== "whatsapp" && <span className="text-[11px] text-muted">{channel === "sms" ? "SMS Brasil pela Comtele · o texto final vai por SMS" : "Vapi ou Retell (o ativo no painel) · o assistente de voz liga e conversa; a mensagem vai como variável {{mensagem}}"}</span>}
+        {channel !== "whatsapp" && <span className="text-[11px] text-muted">SMS Brasil pela Comtele · o texto final vai por SMS</span>}
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
         <div>
@@ -271,7 +271,7 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
           <p className="text-[11px] text-muted">Intervalo aleatório entre cada envio. A fila continua rodando no servidor mesmo com o painel fechado (verificação a cada minuto).</p>
           {useVariants && <Button size="sm" variant="ghost" onClick={() => setVariants(["", "", ""])}>Usar mensagem única em vez das 3 variações</Button>}
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => create(true)} loading={busy} disabled={!chosen.length || (!message.trim() && !useVariants && !audioText.trim())}><Play className="h-4 w-4" /> {channel === "sms" ? "Iniciar SMS" : channel === "call" ? "Iniciar ligações" : "Iniciar disparo"} ({chosen.length})</Button>
+            <Button onClick={() => create(true)} loading={busy} disabled={!chosen.length || (!message.trim() && !useVariants && !audioText.trim())}><Play className="h-4 w-4" /> {channel === "sms" ? "Iniciar SMS" : "Iniciar disparo"} ({chosen.length})</Button>
             <Button variant="ghost" onClick={() => create(false)} loading={busy} disabled={!sel.size}>Salvar sem iniciar</Button>
           </div>
         </div>
@@ -428,7 +428,7 @@ export default function Page() {
               <div className="space-y-1.5">
                 {camps.data.map((c) => (
                   <div key={c.id} onClick={() => setOpenId(c.id)} className={cn("cursor-pointer rounded-xl border p-2.5 text-sm transition", openId === c.id ? "border-accent/50 bg-accent/10" : "border-line hover:bg-panel-2/50")}>
-                    <div className="flex items-center gap-2"><b className="min-w-0 flex-1 truncate">{c.channel === "sms" ? "📱 " : c.channel === "call" ? "📞 " : ""}{c.name}</b><Badge tone={CST[c.status]?.tone ?? "neutral"}>{CST[c.status]?.label ?? c.status}</Badge></div>
+                    <div className="flex items-center gap-2"><b className="min-w-0 flex-1 truncate">{c.channel === "sms" ? "📱 " : ""}{c.name}</b><Badge tone={CST[c.status]?.tone ?? "neutral"}>{CST[c.status]?.label ?? c.status}</Badge></div>
                     <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-panel-2"><div className="h-full bg-accent" style={{ width: `${c.total ? ((c.sent + c.error) / c.total) * 100 : 0}%` }} /></div>
                     <div className="mt-1 flex items-center text-[11px] text-muted"><span>{c.sent}/{c.total} enviados{c.error ? ` · ${c.error} erros` : ""}</span><button onClick={(e) => { e.stopPropagation(); removeCampaign(c.id); }} className="ml-auto hover:text-bad"><Trash2 className="h-3.5 w-3.5" /></button></div>
                   </div>

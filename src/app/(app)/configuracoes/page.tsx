@@ -21,12 +21,10 @@ const TESTS: Record<string, { id: string; label: string }[]> = {
   brevo: [{ id: "brevo", label: "Testar E-mail" }],
   manychat: [{ id: "manychat", label: "Testar ManyChat" }],
   comtele: [{ id: "comtele", label: "Testar SMS" }],
-  vapi: [{ id: "vapi", label: "Testar Ligação Vapi" }],
-  retell: [{ id: "retell", label: "Testar Ligação Retell" }],
 };
 const PRIMARY: Record<string, string[]> = {
   ai: ["OPENAI_API_KEY", "GEMINI_API_KEY"], asaas: ["ASAAS_API_KEY"], instagram: ["META_ACCESS_TOKEN"], evolution: ["EVOLUTION_API_KEY"],
-  manychat: ["MANYCHAT_API_KEY"], instagram_app: ["INSTAGRAM_APP_ID"], comtele: ["COMTELE_AUTH_KEY"], vapi: ["VAPI_API_KEY"], retell: ["RETELL_API_KEY"],
+  manychat: ["MANYCHAT_API_KEY"], instagram_app: ["INSTAGRAM_APP_ID"], comtele: ["COMTELE_AUTH_KEY"],
   email: ["GMAIL_APP_PASSWORD", "MS_REFRESH_TOKEN"], calendar: ["GOOGLE_REFRESH_TOKEN"], voice: ["ELEVENLABS_API_KEY"], infinitepay: ["INFINITEPAY_HANDLE"], brevo: ["BREVO_API_KEY"],
 };
 
@@ -128,7 +126,7 @@ function PalettePicker({ toast }: { toast: Toast }) {
 }
 
 // Selo de status no canto do card: verde quando conectado, cinza neutro quando falta (nunca vermelho)
-const OPTIONAL = new Set(["comtele", "vapi", "retell", "brevo", "manychat", "instagram", "instagram_app", "asaas", "email"]);
+const OPTIONAL = new Set(["comtele", "brevo", "manychat", "instagram", "instagram_app", "asaas", "email"]);
 function StatusBadge({ ok, id }: { ok: boolean | null; id?: string }) {
   if (ok === null) return null;
   if (ok) return <Badge tone="ok"><CheckCircle2 className="mr-1 inline h-3 w-3" />Conectado</Badge>;
@@ -140,12 +138,12 @@ const TABS: { id: string; label: string; icon: React.ElementType; groups: string
   { id: "principais", label: "Principais (WhatsApp & IA)", icon: MessageCircle, groups: ["evolution", "ai", "voice", "business"] },
   { id: "pagamentos", label: "Pagamentos", icon: CreditCard, groups: ["infinitepay", "asaas"] },
   { id: "agenda", label: "Agenda", icon: CalendarDays, groups: ["calendar"] },
-  { id: "extras", label: "Canais Extras", icon: Send, groups: ["comtele", "vapi", "retell", "brevo", "manychat", "instagram", "instagram_app", "email"] },
+  { id: "extras", label: "Canais Extras", icon: Send, groups: ["comtele", "brevo", "manychat", "instagram", "instagram_app", "email"] },
 ];
 const tabOf = (groupId: string) => TABS.find((t) => t.groups.includes(groupId))?.id ?? "extras";
 const GROUP_ICON: Record<string, React.ElementType> = {
   evolution: MessageCircle, ai: Bot, voice: AudioLines, business: Building2, infinitepay: CreditCard, asaas: Wallet,
-  calendar: CalendarDays, comtele: MessageSquareText, vapi: PhoneCall, retell: PhoneCall, brevo: Send, manychat: Instagram, instagram: Instagram, instagram_app: Instagram, email: Mail,
+  calendar: CalendarDays, comtele: MessageSquareText, brevo: Send, manychat: Instagram, instagram: Instagram, instagram_app: Instagram, email: Mail,
 };
 const groupIcon = (id: string) => { const I = GROUP_ICON[id] ?? KeyRound; return <I className="h-4 w-4" />; };
 

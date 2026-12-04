@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { KanbanSquare, Plus, Settings2, Tags, Search, Phone, CalendarClock, Bot, UserRound, Send, Trash2, ArrowUp, ArrowDown, X, RefreshCw, Hand, Instagram, MessageCircle, Mic, MessageSquareText, PhoneCall } from "lucide-react";
-import { sendSmsBr, callWithAi } from "@/lib/channels-client";
+import { KanbanSquare, Plus, Settings2, Tags, Search, Phone, CalendarClock, Bot, UserRound, Send, Trash2, ArrowUp, ArrowDown, X, RefreshCw, Hand, Instagram, MessageCircle, Mic, MessageSquareText } from "lucide-react";
+import { sendSmsBr } from "@/lib/channels-client";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Textarea, useToast } from "@/components/ui";
 import { cn, dateTimeBR } from "@/lib/format";
@@ -62,19 +62,14 @@ function CardItem({ c, tags, onOpen, onDragStart }: { c: Contact; tags: Tag[]; o
 }
 
 function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; board: Board; onClose: () => void; onChanged: () => void; toast: Toast }) {
-  const [tw, setTw] = useState<"sms" | "call" | null>(null);
+  const [tw, setTw] = useState<"sms" | null>(null);
   const [twText, setTwText] = useState("");
   const [twBusy, setTwBusy] = useState(false);
   async function channelGo() {
     setTwBusy(true);
     try {
-      if (tw === "sms") {
-        const r = await sendSmsBr({ telefone: form.phone, mensagem: twText, contactId: id });
-        toast(`SMS enviado para ${r.para}.`);
-      } else {
-        const r = await callWithAi({ telefone: form.phone, nome: form.name, mensagem: twText, contactId: id });
-        toast(`A IA (${r.provider === "vapi" ? "Vapi" : "Retell"}) está ligando para ${r.para}…`);
-      }
+      const r = await sendSmsBr({ telefone: form.phone, mensagem: twText, contactId: id });
+      toast(`SMS enviado para ${r.para}.`);
       setTw(null); setTwText("");
     } catch (e) { toast((e as Error).message, "bad"); } finally { setTwBusy(false); }
   }
@@ -166,15 +161,14 @@ function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; b
                       : <Button size="sm" variant="primary" onClick={() => patch({ action: "takeover" }, "Você assumiu a conversa. A IA foi pausada para este contato.")} loading={busy === "takeover"}><Hand className="h-3.5 w-3.5" /> Transferir para Humano / Assumir Conversa</Button>}
                     {form.phone && <>
                       <Button size="sm" variant="ghost" onClick={() => { setTw(tw === "sms" ? null : "sms"); setTwText(""); }}><MessageSquareText className="h-3.5 w-3.5" /> Enviar SMS</Button>
-                      <Button size="sm" variant="ghost" onClick={() => { setTw(tw === "call" ? null : "call"); setTwText(""); }}><PhoneCall className="h-3.5 w-3.5" /> Ligar com IA</Button>
                     </>}
                   </div>
                   {tw && (
                     <div className="mb-2 rounded-xl border border-accent/30 bg-accent/5 p-2">
-                      <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-accent">{tw === "sms" ? "SMS Brasil (Comtele)" : "Ligação com IA (Vapi ou Retell) – o assistente de voz conversa com o cliente"}</div>
+                      <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-accent">SMS Brasil (Comtele)</div>
                       <div className="flex gap-2">
-                        <Textarea rows={2} value={twText} onChange={(e) => setTwText(e.target.value)} className="min-h-0" placeholder={tw === "sms" ? "Mensagem do SMS…" : "Contexto/objetivo da ligação (opcional – vira a variável {{mensagem}} do assistente)"} />
-                        <Button onClick={channelGo} loading={twBusy} disabled={tw === "sms" && !twText.trim()}>{tw === "sms" ? <Send className="h-4 w-4" /> : <PhoneCall className="h-4 w-4" />}</Button>
+                        <Textarea rows={2} value={twText} onChange={(e) => setTwText(e.target.value)} className="min-h-0" placeholder="Mensagem do SMS…" />
+                        <Button onClick={channelGo} loading={twBusy} disabled={!twText.trim()}><Send className="h-4 w-4" /></Button>
                       </div>
                     </div>
                   )}
