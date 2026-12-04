@@ -295,11 +295,13 @@ export function SecretaryBar() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "Falha na transcrição.");
       let said = String(data.text ?? "").trim();
-      const wake = prefsRef.current?.wakeWord?.trim().toLowerCase();
+      // Com o orb tocado a conversa já está ativa: responde a TUDO que você falar.
+      // A palavra de ativação (se existir) só é retirada da frase, nunca bloqueia a resposta.
+      const wake = prefsRef.current?.wakeWord?.trim();
       if (said && wake) {
-        const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+        const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
         const i = norm(said).indexOf(norm(wake));
-        said = i === -1 ? "" : said.slice(i + wake.length).replace(/^[\s,.:!?-]+/, "");
+        if (i !== -1 && i < 8) said = said.slice(i + wake.length).replace(/^[\s,.:!?-]+/, "") || said;
       }
       if (said.length < 2) return resume();
       await askRef.current(said);
@@ -412,7 +414,7 @@ export function SecretaryBar() {
   }
 
   const last = turns.slice(-2);
-  const hint = !active ? "Toque no orb para conversar" : state === "hearing" ? "Ouvindo você…" : state === "listening" ? (prefs?.wakeWord ? `Diga "${prefs.wakeWord}" e o seu pedido` : "Pode falar, estou ouvindo") : state === "thinking" ? "Pensando…" : state === "speaking" ? "Respondendo… (toque no orb para interromper)" : "Pronto";
+  const hint = !active ? "Toque no orb para conversar" : state === "hearing" ? "Ouvindo você…" : state === "listening" ? "Pode falar, estou ouvindo" : state === "thinking" ? "Pensando…" : state === "speaking" ? "Respondendo… (toque no orb para interromper)" : "Pronto";
 
   return (
     <>
@@ -448,7 +450,7 @@ export function SecretaryBar() {
                   </select>
                 </div>
                 <div>
-                  <div className="mb-1 text-[11px] uppercase tracking-wide text-muted">Palavra de ativação (opcional)</div>
+                  <div className="mb-1 text-[11px] uppercase tracking-wide text-muted">Nome da assistente (opcional – não precisa falar)</div>
                   <Input defaultValue={prefs.wakeWord} placeholder="deixe vazio para responder a tudo" className="py-1.5 text-xs" onBlur={(e) => e.target.value !== prefs.wakeWord && savePrefs({ wakeWord: e.target.value })} />
                 </div>
                 {!prefs.hasOpenAI && <p className="text-[11px] text-warn">Cadastre a chave da OpenAI em Configurações de IA para a conversa por voz.</p>}
