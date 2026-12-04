@@ -215,10 +215,10 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
     <Card title="Novo disparo em massa" icon={<Megaphone className="h-4 w-4" />}>
       <div className="mb-4 flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-muted">Canal</span>
-        {([["whatsapp", "WhatsApp", MessageCircle], ["sms", "Enviar SMS", MessageSquareText], ["call", "Fazer Ligação de Voz", PhoneCall]] as const).map(([k, l, I]) => (
+        {([["whatsapp", "WhatsApp", MessageCircle], ["sms", "Enviar SMS", MessageSquareText], ["call", "Ligar com IA", PhoneCall]] as const).map(([k, l, I]) => (
           <button key={k} onClick={() => setChannel(k)} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", channel === k ? "border-accent/40 bg-accent/15 font-medium text-accent" : "border-line text-muted hover:text-ink")}><I className="h-4 w-4" />{l}</button>
         ))}
-        {channel !== "whatsapp" && <span className="text-[11px] text-muted">via Twilio · {channel === "sms" ? "o texto final vai por SMS" : "a voz Camila lê o texto final quando o contato atender"}</span>}
+        {channel !== "whatsapp" && <span className="text-[11px] text-muted">{channel === "sms" ? "SMS Brasil pela Comtele · o texto final vai por SMS" : "Vapi ou Retell (o ativo no painel) · o assistente de voz liga e conversa; a mensagem vai como variável {{mensagem}}"}</span>}
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
         <div>

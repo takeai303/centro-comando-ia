@@ -5,7 +5,8 @@ import { getConfig } from "./settings";
 import { sendText, sendAudio } from "./whatsapp";
 import { generateSpeech } from "./elevenlabs";
 import { normalizePhone } from "./prospect";
-import { sendSms, makeCall } from "./twilio";
+import { sendComteleSms } from "./comtele";
+import { aiCall } from "./voice-call";
 
 export const ANTI_BAN_PROMPT =
   "Reescreva esta mensagem de WhatsApp de forma natural, cordial e persuasiva mantendo exatamente a mesma oferta e links, mas variando a saudação e a estrutura das palavras para que nenhuma mensagem seja idêntica à anterior. Retorne apenas o texto final.";
@@ -111,8 +112,8 @@ export async function tickCampaign(campaignId: string) {
         const prev = await prisma.broadcastItem.findFirst({ where: { campaignId: c.id, status: "SENT" }, orderBy: { sentAt: "desc" }, select: { text: true } });
         text = await varyMessage(base, prev?.text).catch(() => base);
       } else text = base;
-      if (c.channel === "sms") await sendSms(item.phone, text);
-      else if (c.channel === "call") await makeCall(item.phone, text);
+      if (c.channel === "sms") await sendComteleSms(item.phone, text);
+      else if (c.channel === "call") { const r = await aiCall(item.phone, { nome: item.name, empresa: item.company, mensagem: text }); text = `📞 Ligação com IA (${r.provider}) – contexto: ${text}`; }
       else await sendText(item.phone, text);
     }
     if (c.audioText.trim() && c.channel === "whatsapp") {
@@ -132,7 +133,7 @@ export async function tickCampaign(campaignId: string) {
     await prisma.broadcastItem.update({ where: { id: item.id }, data: { status: "ERROR", error: msg } });
     // WhatsApp desconectado/sem configuração, ou 3 erros seguidos: pausa para não queimar a lista inteira
     const last = await prisma.broadcastItem.findMany({ where: { campaignId: c.id, status: { in: ["SENT", "ERROR"] } }, orderBy: { position: "desc" }, take: 3, select: { status: true } });
-    if (/conect|connection|instance|inst[âa]ncia|close|habilit|evolution|whatsapp|twilio \((20003|20404|21212|21606)|configure/i.test(msg) || (last.length === 3 && last.every((x) => x.status === "ERROR"))) {
+    if (/conect|connection|instance|inst[âa]ncia|close|habilit|evolution|whatsapp|comtele|vapi|retell|configure/i.test(msg) || (last.length === 3 && last.every((x) => x.status === "ERROR"))) {
       await prisma.broadcastCampaign.update({ where: { id: c.id }, data: { status: "paused" } });
     }
     return { sent: false, reason: "error", error: msg };
