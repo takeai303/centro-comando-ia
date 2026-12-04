@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Send, Volume2, VolumeX, X, Globe, BellRing, BellOff, Loader2, Keyboard, Settings2, Zap, PhoneOff } from "lucide-react";
 import { apiFetch, Input, Switch, useToast } from "./ui";
 import { cn } from "@/lib/format";
+import { AiFace, type FaceLevels } from "./AiFace";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Turn = { role: "user" | "assistant"; text: string; web?: boolean; actions?: string[] };
@@ -34,6 +35,9 @@ class VoiceEngine {
   paused = true;
   playing: AudioBufferSourceNode | null = null;
   level = 0;
+  outAnalyser: AnalyserNode | null = null;
+  outLevel = 0; // volume da voz da IA (anima a boca do rosto)
+  simulate = false; // voz tocando fora do WebAudio: o rosto simula a boca
   onUtterance: (blob: Blob, mime: string) => void = () => {};
   onSpeechStart: () => void = () => {};
 
@@ -63,6 +67,9 @@ class VoiceEngine {
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = 1024;
     src.connect(this.analyser);
+    this.outAnalyser = this.ctx.createAnalyser();
+    this.outAnalyser.fftSize = 512;
+    this.outAnalyser.connect(this.ctx.destination);
     this.mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find((m) => (window as any).MediaRecorder.isTypeSupported?.(m)) ?? "";
     const buf = new Float32Array(this.analyser.fftSize);
     this.timer = setInterval(() => this.tick(buf), 50);
@@ -79,6 +86,13 @@ class VoiceEngine {
     if (!this.analyser) return;
     const r = this.rms(buf);
     this.level = r;
+    if (this.outAnalyser) {
+      const ob = new Float32Array(this.outAnalyser.fftSize);
+      this.outAnalyser.getFloatTimeDomainData(ob as any);
+      let so = 0;
+      for (let i = 0; i < ob.length; i++) so += ob[i] * ob[i];
+      this.outLevel = Math.sqrt(so / ob.length);
+    }
     if (this.paused) return;
     const threshold = Math.max(0.018, this.noise * 3.2);
     if (!this.speaking) {
@@ -155,7 +169,7 @@ class VoiceEngine {
     await new Promise<void>((resolve) => {
       const src = this.ctx!.createBufferSource();
       src.buffer = audio;
-      src.connect(this.ctx!.destination);
+      src.connect(this.outAnalyser ?? this.ctx!.destination);
       let done = false;
       const finish = () => { if (done) return; done = true; if (this.playing === src) this.playing = null; resolve(); };
       src.onended = finish;
@@ -195,14 +209,17 @@ async function speakWith(engine: VoiceEngine | null, text: string) {
       }
       const url = URL.createObjectURL(new Blob([buf], { type: "audio/mpeg" }));
       const a = new Audio(url);
+      if (engine) engine.simulate = true;
       const played = await new Promise<boolean>((resolve) => {
         a.onended = () => resolve(true); a.onerror = () => resolve(false);
         a.play().catch(() => resolve(false));
       });
       URL.revokeObjectURL(url);
+      if (engine) engine.simulate = false;
       if (played) return;
     }
   } catch { /* usa a voz do navegador */ }
+  if (engine) engine.simulate = true;
   await new Promise<void>((resolve) => {
     if (!("speechSynthesis" in window)) return resolve();
     window.speechSynthesis.cancel();
@@ -215,6 +232,7 @@ async function speakWith(engine: VoiceEngine | null, text: string) {
     setTimeout(resolve, Math.min(60000, 2500 + text.length * 90)); // segurança
     window.speechSynthesis.speak(u);
   });
+  if (engine) engine.simulate = false;
 }
 
 function Orb({ state, size = 64, level = 0 }: { state: OrbState; size?: number; level?: number }) {
@@ -251,6 +269,12 @@ export function SecretaryBar() {
   const endRef = useRef<HTMLDivElement>(null);
   const { toast, node } = useToast();
   turnsRef.current = turns;
+  const stateRef = useRef<OrbState>("idle");
+  stateRef.current = state;
+  const getLevels = useCallback((): FaceLevels => {
+    const e = engineRef.current;
+    return { state: stateRef.current, mic: e?.level ?? 0, out: e?.outLevel ?? 0, simulate: Boolean(e?.simulate) || !e };
+  }, []);
   prefsRef.current = prefs;
   voiceOnRef.current = voiceOn;
 
@@ -422,7 +446,21 @@ export function SecretaryBar() {
       {/* Orb flutuante: conversa por voz contínua com o ChatGPT */}
       <div className="fixed bottom-4 right-4 z-[56] flex flex-col items-end gap-2 md:bottom-6 md:right-6">
         {bubble && (
-          <div className="glass-strong w-[min(90vw,360px)] rounded-2xl p-3 shadow-2xl">
+          <div className={cn("glass-strong rounded-2xl p-3 shadow-2xl", active ? "ai-face-card w-[min(92vw,364px)]" : "w-[min(90vw,360px)]")}>
+            {active && (
+              <div className="relative mb-2 overflow-hidden rounded-xl border border-cyan-400/30 shadow-[0_0_40px_rgba(56,220,255,0.25)]">
+                <AiFace getLevels={getLevels} width={338} height={290} />
+                <div className="pointer-events-none absolute left-3 top-2.5 flex items-center gap-1.5 text-[11px] font-semibold text-cyan-200">
+                  <span className={cn("h-2 w-2 rounded-full", state === "speaking" ? "bg-cyan-300" : state === "hearing" ? "animate-pulse bg-emerald-400" : "bg-cyan-500")} />
+                  Secretária IA · ao vivo
+                </div>
+                {last.length > 0 && (
+                  <div className="pointer-events-none absolute inset-x-2 bottom-2 rounded-lg bg-black/55 px-2.5 py-1.5 text-center text-[12px] leading-snug text-white backdrop-blur-sm">
+                    {state === "thinking" ? "…" : (last[last.length - 1].text.length > 140 ? last[last.length - 1].text.slice(0, 140) + "…" : last[last.length - 1].text)}
+                  </div>
+                )}
+              </div>
+            )}
             <div className="mb-2 flex items-center gap-2 text-[11px] text-muted">
               <span className={cn("h-1.5 w-1.5 rounded-full", active ? (state === "hearing" ? "pulse-dot bg-accent" : "bg-accent") : "bg-muted")} />
               <span className="truncate">{hint}</span>
@@ -457,7 +495,7 @@ export function SecretaryBar() {
               </div>
             )}
 
-            <div className="max-h-60 space-y-1.5 overflow-y-auto text-sm">
+            <div className={cn("max-h-60 space-y-1.5 overflow-y-auto text-sm", active && "hidden")}>
               {!last.length && <p className="text-muted">Toque no orb e fale naturalmente: “agende uma reunião com o Dr. Paulo amanhã às 15h”, “mande um e-mail para…”, “quantos leads entraram hoje?”.</p>}
               {last.map((t, i) => (
                 <div key={i} className={t.role === "user" ? "text-muted" : ""}>
