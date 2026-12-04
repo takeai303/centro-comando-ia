@@ -8,6 +8,7 @@ import { testCalendar } from "@/lib/calendar";
 import { testElevenLabs } from "@/lib/elevenlabs";
 import { testBrevo } from "@/lib/brevo";
 import { testManyChat } from "@/lib/manychat";
+import { testTwilio } from "@/lib/twilio";
 
 export const maxDuration = 30;
 
@@ -24,6 +25,8 @@ export const POST = api(async (req) => {
     calendar: testCalendar,
     brevo: testBrevo,
     manychat: testManyChat,
+    twilio_sms: () => testTwilio("sms"),
+    twilio_call: () => testTwilio("call"),
     elevenlabs: async () => (await testElevenLabs(apiKey)).message,
   };
   const fn = tests[target];

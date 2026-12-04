@@ -5,6 +5,7 @@ import { getConfig } from "./settings";
 import { sendText, sendAudio } from "./whatsapp";
 import { generateSpeech } from "./elevenlabs";
 import { normalizePhone } from "./prospect";
+import { sendSms, makeCall } from "./twilio";
 
 export const ANTI_BAN_PROMPT =
   "Reescreva esta mensagem de WhatsApp de forma natural, cordial e persuasiva mantendo exatamente a mesma oferta e links, mas variando a saudação e a estrutura das palavras para que nenhuma mensagem seja idêntica à anterior. Retorne apenas o texto final.";
@@ -61,7 +62,7 @@ export async function varyMessage(text: string, previous?: string) {
   return out || text;
 }
 
-export type CampaignInput = { name?: string; message: string; variants?: string[]; useAi?: boolean; audioText?: string; minDelay?: number; maxDelay?: number; quantity?: number; recipients: { name?: string; phone: string; company?: string }[] };
+export type CampaignInput = { channel?: "whatsapp" | "sms" | "call"; name?: string; message: string; variants?: string[]; useAi?: boolean; audioText?: string; minDelay?: number; maxDelay?: number; quantity?: number; recipients: { name?: string; phone: string; company?: string }[] };
 
 export async function createCampaign(b: CampaignInput) {
   const organizationId = currentOrgId();
@@ -76,7 +77,7 @@ export async function createCampaign(b: CampaignInput) {
   const minDelay = Math.max(10, Math.round(Number(b.minDelay ?? 35)));
   const maxDelay = Math.max(minDelay, Math.round(Number(b.maxDelay ?? 90)));
   const c = await prisma.broadcastCampaign.create({
-    data: { organizationId, name: b.name?.trim() || `Campanha ${new Date().toLocaleDateString("pt-BR")}`, message: b.message ?? "", variants, useAi: b.useAi !== false, audioText: b.audioText ?? "", minDelay, maxDelay },
+    data: { organizationId, name: b.name?.trim() || `Campanha ${new Date().toLocaleDateString("pt-BR")}`, message: b.message ?? "", variants, channel: ["sms", "call"].includes(b.channel ?? "") ? b.channel! : "whatsapp", useAi: b.useAi !== false, audioText: b.audioText ?? "", minDelay, maxDelay },
   });
   await prisma.broadcastItem.createMany({ data: recipients.map((r, i) => ({ organizationId, campaignId: c.id, position: i, name: r.name, company: r.company, phone: r.phone })) });
   return c;
@@ -110,9 +111,11 @@ export async function tickCampaign(campaignId: string) {
         const prev = await prisma.broadcastItem.findFirst({ where: { campaignId: c.id, status: "SENT" }, orderBy: { sentAt: "desc" }, select: { text: true } });
         text = await varyMessage(base, prev?.text).catch(() => base);
       } else text = base;
-      await sendText(item.phone, text);
+      if (c.channel === "sms") await sendSms(item.phone, text);
+      else if (c.channel === "call") await makeCall(item.phone, text);
+      else await sendText(item.phone, text);
     }
-    if (c.audioText.trim()) {
+    if (c.audioText.trim() && c.channel === "whatsapp") {
       const personal = /\{nome\}|\{empresa\}/i.test(c.audioText);
       let b64 = personal ? null : c.audioBase64;
       if (!b64) {
@@ -129,7 +132,7 @@ export async function tickCampaign(campaignId: string) {
     await prisma.broadcastItem.update({ where: { id: item.id }, data: { status: "ERROR", error: msg } });
     // WhatsApp desconectado/sem configuração, ou 3 erros seguidos: pausa para não queimar a lista inteira
     const last = await prisma.broadcastItem.findMany({ where: { campaignId: c.id, status: { in: ["SENT", "ERROR"] } }, orderBy: { position: "desc" }, take: 3, select: { status: true } });
-    if (/conect|connection|instance|inst[âa]ncia|close|habilit|evolution|whatsapp/i.test(msg) || (last.length === 3 && last.every((x) => x.status === "ERROR"))) {
+    if (/conect|connection|instance|inst[âa]ncia|close|habilit|evolution|whatsapp|twilio \((20003|20404|21212|21606)|configure/i.test(msg) || (last.length === 3 && last.every((x) => x.status === "ERROR"))) {
       await prisma.broadcastCampaign.update({ where: { id: c.id }, data: { status: "paused" } });
     }
     return { sent: false, reason: "error", error: msg };

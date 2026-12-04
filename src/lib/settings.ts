@@ -35,6 +35,7 @@ export const GROUPS: GroupDef[] = [
   { id: "infinitepay", title: "InfinitePay (Checkout)", description: "Sua InfiniteTag e, se tiver, a chave da API (inchk_...). Usadas para gerar links de pagamento e confirmar vendas.", module: "infinitepay" },
   { id: "instagram_app", title: "App do Instagram (login rápido – global)", description: "App da Meta usado pelo botão 'Conectar Instagram' de TODOS os clientes (Instagram API com login do Instagram). Os clientes só clicam em conectar.", superAdminOnly: true },
   { id: "manychat", title: "Instagram / ManyChat", description: "Atendimento do Direct do Instagram pela IA usando o ManyChat (bloco External Request). A IA usa as mesmas funções: CRM, agendamento com Google Meet e links InfinitePay.", module: "instagram" },
+  { id: "twilio", title: "Twilio (SMS & Voz)", description: "Envio de SMS e ligações com voz em português (Polly.Camila). Dados em console.twilio.com → Account Info." },
   { id: "brevo", title: "E-mail Marketing (Brevo)", description: "Envio de e-mails em massa pela Brevo. Crie a chave em Brevo → SMTP & API → API Keys (xkeysib-...).", module: "marketing" },
   { id: "agent", title: "Prompt e modelo", description: "Instruções do atendimento automático.", page: "treinamento" },
   { id: "resp", title: "Configurações de Resposta", description: "Como a IA responde no WhatsApp.", page: "treinamento" },
@@ -213,6 +214,12 @@ SETTINGS.push(
   { key: "MANYCHAT_AI_ENABLED", label: "Atendimento automático por IA no Instagram (ManyChat)", group: "manychat", type: "switch", default: "on" },
   { key: "MANYCHAT_API_KEY", label: "ManyChat API Key (opcional)", group: "manychat", type: "password", help: "ManyChat → Settings → API. Só é necessária para envios proativos (follow-up, resposta humana pelo CRM)." },
   { key: "MANYCHAT_WEBHOOK_KEY", label: "Chave do webhook ManyChat", group: "internal", type: "password", hidden: true },
+
+  // Twilio
+  { key: "TWILIO_ACCOUNT_SID", label: "Account SID", group: "twilio", placeholder: "AC..." },
+  { key: "TWILIO_AUTH_TOKEN", label: "Auth Token", group: "twilio", type: "password" },
+  { key: "TWILIO_FROM_NUMBER", label: "Número Twilio Remetente", group: "twilio", placeholder: "+17372508034", help: "Formato internacional, com + e código do país." },
+  { key: "TWILIO_TEST_NUMBER", label: "Número de teste", group: "twilio", placeholder: "+5511988887777", help: "Recebe o SMS/ligação dos botões de teste. Em conta trial da Twilio, precisa ser um número verificado." },
 
   // E-mail Marketing (Brevo)
   { key: "BREVO_API_KEY", label: "API Key da Brevo", group: "brevo", type: "password", placeholder: "xkeysib-..." },

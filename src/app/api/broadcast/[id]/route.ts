@@ -7,7 +7,7 @@ export const maxDuration = 30;
 
 export const GET = api(async (_req, ctx) => {
   const { id } = await ctx.params;
-  const c = await prisma.broadcastCampaign.findUniqueOrThrow({ where: { id }, select: { id: true, name: true, message: true, useAi: true, audioText: true, minDelay: true, maxDelay: true, status: true, nextSendAt: true, createdAt: true } });
+  const c = await prisma.broadcastCampaign.findUniqueOrThrow({ where: { id }, select: { id: true, name: true, message: true, channel: true, useAi: true, audioText: true, minDelay: true, maxDelay: true, status: true, nextSendAt: true, createdAt: true } });
   const items = await prisma.broadcastItem.findMany({ where: { campaignId: id }, orderBy: { position: "asc" } });
   return { ...c, items };
 }, { module: "prospeccao" });

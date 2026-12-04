@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { KanbanSquare, Plus, Settings2, Tags, Search, Phone, CalendarClock, Bot, UserRound, Send, Trash2, ArrowUp, ArrowDown, X, RefreshCw, Hand, Instagram, MessageCircle, Mic } from "lucide-react";
+import { KanbanSquare, Plus, Settings2, Tags, Search, Phone, CalendarClock, Bot, UserRound, Send, Trash2, ArrowUp, ArrowDown, X, RefreshCw, Hand, Instagram, MessageCircle, Mic, MessageSquareText, PhoneCall } from "lucide-react";
+import { twilioSend } from "@/lib/twilio-client";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Textarea, useToast } from "@/components/ui";
 import { cn, dateTimeBR } from "@/lib/format";
@@ -61,6 +62,17 @@ function CardItem({ c, tags, onOpen, onDragStart }: { c: Contact; tags: Tag[]; o
 }
 
 function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; board: Board; onClose: () => void; onChanged: () => void; toast: Toast }) {
+  const [tw, setTw] = useState<"sms" | "call" | null>(null);
+  const [twText, setTwText] = useState("");
+  const [twBusy, setTwBusy] = useState(false);
+  async function twilioGo() {
+    setTwBusy(true);
+    try {
+      const r = await twilioSend(tw!, tw === "sms" ? { telefone: form.phone, mensagem: twText, contactId: id } : { telefone: form.phone, texto_fala: twText, contactId: id });
+      toast(tw === "sms" ? `SMS enviado para ${r.para}.` : `Ligando para ${r.para}…`);
+      setTw(null); setTwText("");
+    } catch (e) { toast((e as Error).message, "bad"); } finally { setTwBusy(false); }
+  }
   const [data, setData] = useState<{ contact: Contact; messages: any[] } | null>(null);
   const [form, setForm] = useState<any>(null);
   const [text, setText] = useState("");
@@ -146,7 +158,20 @@ function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; b
                     {form.aiPaused
                       ? <Button size="sm" variant="success" onClick={() => patch({ action: "release" }, "Conversa devolvida para a IA.")} loading={busy === "release"}><Bot className="h-3.5 w-3.5" /> Devolver para a IA</Button>
                       : <Button size="sm" variant="primary" onClick={() => patch({ action: "takeover" }, "Você assumiu a conversa. A IA foi pausada para este contato.")} loading={busy === "takeover"}><Hand className="h-3.5 w-3.5" /> Transferir para Humano / Assumir Conversa</Button>}
+                    {form.phone && <>
+                      <Button size="sm" variant="ghost" onClick={() => { setTw(tw === "sms" ? null : "sms"); setTwText(""); }}><MessageSquareText className="h-3.5 w-3.5" /> Enviar SMS</Button>
+                      <Button size="sm" variant="ghost" onClick={() => { setTw(tw === "call" ? null : "call"); setTwText(`Olá ${String(form.name || "").split(" ")[0]}, `); }}><PhoneCall className="h-3.5 w-3.5" /> Fazer Ligação de Voz</Button>
+                    </>}
                   </div>
+                  {tw && (
+                    <div className="mb-2 rounded-xl border border-accent/30 bg-accent/5 p-2">
+                      <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-accent">{tw === "sms" ? "SMS pela Twilio" : "Ligação de voz – a Camila lê este texto quando o cliente atender"}</div>
+                      <div className="flex gap-2">
+                        <Textarea rows={2} value={twText} onChange={(e) => setTwText(e.target.value)} className="min-h-0" placeholder={tw === "sms" ? "Mensagem do SMS…" : "Texto que será falado na ligação…"} />
+                        <Button onClick={twilioGo} loading={twBusy} disabled={!twText.trim()}>{tw === "sms" ? <Send className="h-4 w-4" /> : <PhoneCall className="h-4 w-4" />}</Button>
+                      </div>
+                    </div>
+                  )}
                   {form.channel !== "manual" ? (
                     <div className="flex gap-2">
                       <Textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Escreva como atendente (a IA será pausada para este contato)…" className="min-h-0"

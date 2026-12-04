@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Upload, Search, Building2, Download, Play, Pause, Trash2, Megaphone, Sparkles, Users, ClipboardPaste, RotateCcw, AudioLines, CheckCircle2, XCircle, Clock, Loader2, Plus } from "lucide-react";
+import { Upload, Search, Building2, Download, Play, Pause, Trash2, Megaphone, Sparkles, Users, ClipboardPaste, RotateCcw, AudioLines, MessageCircle, MessageSquareText, PhoneCall, CheckCircle2, XCircle, Clock, Loader2, Plus } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { cn, dateTimeBR } from "@/lib/format";
@@ -181,6 +181,7 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
   const [variants, setVariants] = useState<string[]>(["", "", ""]);
   const [genBusy, setGenBusy] = useState(false);
   const [quantity, setQuantity] = useState(0);
+  const [channel, setChannel] = useState<"whatsapp" | "sms" | "call">("whatsapp");
   const [useAi, setUseAi] = useState(true);
   const [audio, setAudio] = useState(false);
   const [audioText, setAudioText] = useState("");
@@ -203,7 +204,7 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
     setBusy(true);
     try {
       const recipients = chosen.map((c) => ({ name: c.name || c.company || "", company: c.company || "", phone: c.phone }));
-      const c = await apiFetch<any>("/api/broadcast", { method: "POST", json: { name, message: useVariants ? "" : message, variants: useVariants ? variants : [], useAi, audioText: audio ? audioText : "", minDelay, maxDelay, quantity, recipients } });
+      const c = await apiFetch<any>("/api/broadcast", { method: "POST", json: { channel, name, message: useVariants ? "" : message, variants: useVariants ? variants : [], useAi, audioText: audio && channel === "whatsapp" ? audioText : "", minDelay, maxDelay, quantity, recipients } });
       if (start) await apiFetch(`/api/broadcast/${c.id}`, { method: "POST", json: { action: "start" } });
       toast(start ? "Disparo iniciado!" : "Campanha criada.");
       setSel(new Set());
@@ -211,7 +212,14 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
     } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(false); }
   }
   return (
-    <Card title="Novo disparo em massa (WhatsApp)" icon={<Megaphone className="h-4 w-4" />}>
+    <Card title="Novo disparo em massa" icon={<Megaphone className="h-4 w-4" />}>
+      <div className="mb-4 flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-muted">Canal</span>
+        {([["whatsapp", "WhatsApp", MessageCircle], ["sms", "Enviar SMS", MessageSquareText], ["call", "Fazer Ligação de Voz", PhoneCall]] as const).map(([k, l, I]) => (
+          <button key={k} onClick={() => setChannel(k)} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", channel === k ? "border-accent/40 bg-accent/15 font-medium text-accent" : "border-line text-muted hover:text-ink")}><I className="h-4 w-4" />{l}</button>
+        ))}
+        {channel !== "whatsapp" && <span className="text-[11px] text-muted">via Twilio · {channel === "sms" ? "o texto final vai por SMS" : "a voz Camila lê o texto final quando o contato atender"}</span>}
+      </div>
       <div className="grid gap-4 xl:grid-cols-2">
         <div>
           <div className="mb-2 flex flex-wrap items-center gap-1">
@@ -251,10 +259,10 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
             <Switch checked={useAi} onChange={setUseAi} />
             <div className="text-sm"><b className="flex items-center gap-1.5"><Sparkles className="h-4 w-4 text-accent" /> Variar mensagens automaticamente com ChatGPT (Anti-Banimento)</b><p className="text-xs text-muted">Antes de cada envio o gpt-4o-mini reescreve a mensagem mantendo a mesma oferta e links, variando saudação e estrutura — nenhuma mensagem fica idêntica.</p></div>
           </div>
-          <div className="rounded-xl border border-line p-3">
+          {channel === "whatsapp" && <div className="rounded-xl border border-line p-3">
             <label className="flex items-center gap-2 text-sm"><Switch checked={audio} onChange={setAudio} /><AudioLines className="h-4 w-4 text-accent-2" /> Enviar também um áudio com voz ElevenLabs</label>
             {audio && <Textarea className="mt-2" rows={3} value={audioText} onChange={(e) => setAudioText(e.target.value)} placeholder="Texto que será falado no áudio (pode usar {nome})" />}
-          </div>
+          </div>}
           <div className="grid grid-cols-3 gap-2">
             <div><Label>Qtd. de disparos</Label><Input type="number" min={1} max={sel.size || undefined} value={quantity} onChange={(e) => setQuantity(Math.max(0, Number(e.target.value)))} /></div>
             <div><Label>Intervalo mínimo (s)</Label><Input type="number" min={10} value={minDelay} onChange={(e) => setMinDelay(Number(e.target.value))} /></div>
@@ -263,7 +271,7 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
           <p className="text-[11px] text-muted">Intervalo aleatório entre cada envio. A fila continua rodando no servidor mesmo com o painel fechado (verificação a cada minuto).</p>
           {useVariants && <Button size="sm" variant="ghost" onClick={() => setVariants(["", "", ""])}>Usar mensagem única em vez das 3 variações</Button>}
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => create(true)} loading={busy} disabled={!chosen.length || (!message.trim() && !useVariants && !audioText.trim())}><Play className="h-4 w-4" /> Iniciar disparo ({chosen.length})</Button>
+            <Button onClick={() => create(true)} loading={busy} disabled={!chosen.length || (!message.trim() && !useVariants && !audioText.trim())}><Play className="h-4 w-4" /> {channel === "sms" ? "Iniciar SMS" : channel === "call" ? "Iniciar ligações" : "Iniciar disparo"} ({chosen.length})</Button>
             <Button variant="ghost" onClick={() => create(false)} loading={busy} disabled={!sel.size}>Salvar sem iniciar</Button>
           </div>
         </div>
@@ -420,7 +428,7 @@ export default function Page() {
               <div className="space-y-1.5">
                 {camps.data.map((c) => (
                   <div key={c.id} onClick={() => setOpenId(c.id)} className={cn("cursor-pointer rounded-xl border p-2.5 text-sm transition", openId === c.id ? "border-accent/50 bg-accent/10" : "border-line hover:bg-panel-2/50")}>
-                    <div className="flex items-center gap-2"><b className="min-w-0 flex-1 truncate">{c.name}</b><Badge tone={CST[c.status]?.tone ?? "neutral"}>{CST[c.status]?.label ?? c.status}</Badge></div>
+                    <div className="flex items-center gap-2"><b className="min-w-0 flex-1 truncate">{c.channel === "sms" ? "📱 " : c.channel === "call" ? "📞 " : ""}{c.name}</b><Badge tone={CST[c.status]?.tone ?? "neutral"}>{CST[c.status]?.label ?? c.status}</Badge></div>
                     <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-panel-2"><div className="h-full bg-accent" style={{ width: `${c.total ? ((c.sent + c.error) / c.total) * 100 : 0}%` }} /></div>
                     <div className="mt-1 flex items-center text-[11px] text-muted"><span>{c.sent}/{c.total} enviados{c.error ? ` · ${c.error} erros` : ""}</span><button onClick={(e) => { e.stopPropagation(); removeCampaign(c.id); }} className="ml-auto hover:text-bad"><Trash2 className="h-3.5 w-3.5" /></button></div>
                   </div>

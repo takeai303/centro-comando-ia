@@ -350,6 +350,7 @@ model BroadcastCampaign {
   audioText      String          @default("")
   audioBase64    String?
   variants       Json            @default("[]")
+  channel        String          @default("whatsapp") // whatsapp | sms | call
   minDelay       Int             @default(35)
   maxDelay       Int             @default(90)
   status         String          @default("draft")
