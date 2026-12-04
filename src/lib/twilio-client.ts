@@ -6,5 +6,5 @@ export async function twilioSend(kind: "sms" | "call", payload: Record<string, u
   if (!res || res.status === 404) res = await fetch(`/api/twilio/${kind}`, opts);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-  return data as { ok: boolean; status: string; para: string };
+  return data as { ok: boolean; status: string; para: string; modelo_trial?: boolean };
 }

@@ -69,7 +69,7 @@ function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; b
     setTwBusy(true);
     try {
       const r = await twilioSend(tw!, tw === "sms" ? { telefone: form.phone, mensagem: twText, contactId: id } : { telefone: form.phone, texto_fala: twText, contactId: id });
-      toast(tw === "sms" ? `SMS enviado para ${r.para}.` : `Ligando para ${r.para}…`);
+      toast(tw === "sms" ? (r.modelo_trial ? `SMS enviado para ${r.para} com o modelo padrão da Twilio (conta Trial).` : `SMS enviado para ${r.para}.`) : `Ligando para ${r.para}…`);
       setTw(null); setTwText("");
     } catch (e) { toast((e as Error).message, "bad"); } finally { setTwBusy(false); }
   }

@@ -1,5 +1,5 @@
 // Twilio: SMS e ligação de voz com texto falado em português (Polly.Camila)
-import { getConfig, requireKeys } from "./settings";
+import { getConfig, requireKeys, appUrl } from "./settings";
 
 // "+55 (11) 98888-7777", "11988887777", "5511988887777" → "+5511988887777"
 export function toE164(raw: string) {
@@ -11,8 +11,6 @@ export function toE164(raw: string) {
   return "+" + d;
 }
 
-const xml = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
-
 async function twilio(resource: "Messages" | "Calls", form: Record<string, string>) {
   const cfg = await getConfig();
   requireKeys(cfg, ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER"], "Twilio");
@@ -23,19 +21,31 @@ async function twilio(resource: "Messages" | "Calls", form: Record<string, strin
     body: new URLSearchParams({ From: toE164(cfg.TWILIO_FROM_NUMBER), ...form }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`Twilio (${data.code ?? res.status}): ${data.message ?? res.statusText}`);
+  if (!res.ok) throw Object.assign(new Error(`Twilio (${data.code ?? res.status}): ${data.message ?? res.statusText}`), { code: Number(data.code) || 0 });
   return data as { sid: string; status: string; to: string };
 }
 
-export async function sendSms(phone: string, message: string) {
-  if (!message?.trim()) throw new Error("Escreva a mensagem do SMS.");
-  return twilio("Messages", { To: toE164(phone), Body: message.trim().slice(0, 1500) });
+// Template exigido pela Twilio para SMS de conta Trial com destino no Brasil
+export const TRIAL_SMS_TEMPLATE = "Your appointment is coming up on 12/05 at 15:00";
+
+export async function sendSms(phone: string, message: string, opts: { test?: boolean } = {}) {
+  if (!message?.trim() && !opts.test) throw new Error("Escreva a mensagem do SMS.");
+  const To = toE164(phone);
+  if (opts.test) return { ...(await twilio("Messages", { To, Body: TRIAL_SMS_TEMPLATE })), template: true };
+  try {
+    return { ...(await twilio("Messages", { To, Body: message.trim().slice(0, 1500) })), template: false };
+  } catch (e) {
+    // Conta Trial no Brasil só aceita o modelo padrão da Twilio
+    if ((e as { code?: number }).code === 572006) return { ...(await twilio("Messages", { To, Body: TRIAL_SMS_TEMPLATE })), template: true };
+    throw e;
+  }
 }
 
+// Ligação usando "Url" (aceito em conta Trial): a Twilio busca o XML na função pública twilio-twiml
 export async function makeCall(phone: string, textoFala: string) {
   if (!textoFala?.trim()) throw new Error("Escreva o texto que será falado na ligação.");
-  const say = `<Say language="pt-BR" voice="Polly.Camila">${xml(textoFala.trim().slice(0, 3000))}</Say>`;
-  return twilio("Calls", { To: toE164(phone), Twiml: `<Response>${say}<Pause length="1"/>${say}</Response>` });
+  const Url = `${appUrl()}/.netlify/functions/twilio-twiml?texto=${encodeURIComponent(textoFala.trim().slice(0, 1500))}`;
+  return twilio("Calls", { To: toE164(phone), Url });
 }
 
 export async function testTwilio(kind: "sms" | "call", to?: string) {
@@ -43,9 +53,9 @@ export async function testTwilio(kind: "sms" | "call", to?: string) {
   const dest = to || cfg.TWILIO_TEST_NUMBER;
   if (!dest) throw new Error("Preencha o 'Número de teste' no card da Twilio e salve.");
   if (kind === "sms") {
-    const r = await sendSms(dest, `Teste do painel ${cfg.BUSINESS_NAME || "DRB Global Tech"}: SMS da Twilio funcionando! ✅`);
-    return `SMS enviado para ${r.to} (status: ${r.status}).`;
+    const r = await sendSms(dest, "", { test: true });
+    return `SMS de teste enviado para ${r.to} com o modelo padrão da Twilio (status: ${r.status}).`;
   }
-  const r = await makeCall(dest, `Olá! Este é um teste de ligação do painel ${cfg.BUSINESS_NAME || "D R B Global Tech"}. A integração com a Twilio está funcionando.`);
+  const r = await makeCall(dest, "Olá! Esta é uma chamada de teste do seu painel de atendimento inteligente.");
   return `Ligação iniciada para ${r.to} (status: ${r.status}). Atenda o telefone.`;
 }
