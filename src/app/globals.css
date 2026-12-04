@@ -246,3 +246,29 @@ section.rounded-xl { border-radius: 1rem; }
 
 /* Cartão do rosto da IA: sempre escuro/azul, em qualquer tema */
 .ai-face-card { background: linear-gradient(180deg, rgba(3, 12, 26, 0.96), rgba(4, 18, 36, 0.94)) !important; border: 1px solid rgba(56, 220, 255, 0.28) !important; color: #e6f7ff; --color-muted: #8fb7cc; --color-ink: #e6f7ff; --color-line: rgba(56, 220, 255, 0.2); --color-accent: #38dcff; box-shadow: 0 20px 60px rgba(2, 10, 25, 0.6), 0 0 50px rgba(56, 220, 255, 0.15) !important; }
+
+/* ===== Acabamento premium dos temas pretos (estilo Kanban de referência) ===== */
+:root[data-theme] [data-palette="midnight"] .sidebar-premium,
+:root[data-theme] [data-palette="grafite"] .sidebar-premium {
+  background: linear-gradient(180deg, #0b0b11 0%, #08080d 100%) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: none !important;
+}
+:root[data-theme] [data-palette="midnight"] .sidebar-premium .nav-active { background: color-mix(in srgb, var(--side-accent) 16%, transparent); box-shadow: none; border-color: color-mix(in srgb, var(--side-accent) 35%, transparent); color: #fff; }
+:root[data-theme] [data-palette="grafite"] .sidebar-premium .nav-active { background: rgba(198, 242, 107, 0.12); box-shadow: none; border-color: rgba(198, 242, 107, 0.3); color: #fff; }
+:root[data-theme] [data-palette="midnight"] .title-premium,
+:root[data-theme] [data-palette="grafite"] .title-premium { background: none; color: var(--color-ink); -webkit-text-fill-color: var(--color-ink); }
+/* cabeçalho das colunas: limpo, com ponto colorido e contador (sem setas) */
+:root[data-theme] [data-palette="midnight"] .stage-arrow,
+:root[data-theme] [data-palette="grafite"] .stage-arrow {
+  clip-path: none !important; background: transparent !important; color: var(--color-ink) !important; text-shadow: none; padding: 6px 4px; font-size: 15px;
+}
+:root[data-theme] [data-palette="midnight"] .stage-arrow > span:last-child,
+:root[data-theme] [data-palette="grafite"] .stage-arrow > span:last-child { background: var(--color-panel-2); color: var(--color-muted); }
+:root[data-theme] [data-palette="midnight"] .kanban-card,
+:root[data-theme] [data-palette="grafite"] .kanban-card { background: #16161e; border-color: #262633; }
+:root[data-theme] [data-palette="grafite"] .kanban-card { background: #1b1b1f; border-color: #2a2a30; }
+:root[data-theme] [data-palette="midnight"] .kpi-card::after,
+:root[data-theme] [data-palette="grafite"] .kpi-card::after { opacity: 0.5; }
+.stage-dot { display: none; }
+:root[data-theme] [data-palette="midnight"] .stage-dot, :root[data-theme] [data-palette="grafite"] .stage-dot { display: inline-block; }

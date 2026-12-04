@@ -128,7 +128,10 @@ SETTINGS.push(
   { key: "VOICE_ALERT_LEAD_NAME", label: "Falar o nome do lead", group: "internal", default: "on", hidden: true },
   { key: "VOICE_ALERT_AGENDA", label: "Anunciar agendamentos", group: "internal", default: "on", hidden: true },
   { key: "VOICE_WAKE_WORD", label: "Palavra de ativação", group: "internal", default: "", hidden: true },
-  { key: "APP_PALETTE", label: "Tema de cores do painel", group: "internal", default: "drb", hidden: true },
+  { key: "APP_PALETTE", label: "Tema de cores do painel", group: "internal", default: "midnight", hidden: true },
+  { key: "SECRETARY_AVATAR_ID", label: "Rosto da Secretária (imagem)", group: "internal", hidden: true },
+  { key: "SECRETARY_AVATAR_MOUTH", label: "Posição da boca no rosto", group: "internal", hidden: true },
+  { key: "SECRETARY_AVATAR_JOB", label: "Geração do rosto em andamento", group: "internal", hidden: true },
   { key: "SECRETARY_VOICE", label: "Voz da Secretária", group: "internal", default: "elevenlabs", hidden: true },
   { key: "WA_NUMBER", label: "Número conectado", group: "internal", hidden: true },
 

@@ -39,23 +39,40 @@ function TagChip({ name, tags, onRemove }: { name: string; tags: Tag[]; onRemove
   );
 }
 
+function ago(iso?: string | null) {
+  if (!iso) return "";
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (m < 1) return "agora";
+  if (m < 60) return `há ${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `há ${h} h`;
+  const d = Math.round(h / 24);
+  return d === 1 ? "ontem" : `há ${d} dias`;
+}
+
+// Card premium (estilo Kanban da referência): avatar, título, prévia, etiquetas e rodapé com status
 function CardItem({ c, tags, onOpen, onDragStart }: { c: Contact; tags: Tag[]; onOpen: () => void; onDragStart: (e: React.DragEvent) => void }) {
+  const name = c.name || c.phone || "Sem nome";
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?";
   return (
     <div draggable onDragStart={onDragStart} onClick={onOpen}
-      className="cursor-grab rounded-lg border border-line bg-panel-2/80 p-2.5 shadow-sm transition hover:border-accent/50 active:cursor-grabbing">
-      <div className="flex items-center gap-1.5">
-        <ChannelIcon c={c.channel} />
-        <span className="truncate text-sm font-medium">{c.name || c.phone || "Sem nome"}</span>
-        {c.unread > 0 && <span className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-bold text-on-accent">{c.unread}</span>}
+      className="kanban-card group cursor-grab rounded-xl border border-line bg-panel-2/80 p-3 shadow-sm transition hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-lg active:cursor-grabbing">
+      <div className="flex items-center gap-2">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-2 text-[11px] font-bold text-white">{initials}</span>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[13px] font-semibold leading-tight">{name}</div>
+          <div className="flex items-center gap-1 text-[10px] text-muted"><ChannelIcon c={c.channel} />{channelName(c.channel)}{c.phone ? ` · ${c.phone}` : ""}</div>
+        </div>
+        {c.unread > 0 && <span className="rounded-full bg-accent px-1.5 text-[10px] font-bold text-on-accent">{c.unread}</span>}
       </div>
-      {c.phone && <div className="mt-1 flex items-center gap-1 font-mono text-[11px] text-muted"><Phone className="h-3 w-3" /> {c.phone}</div>}
-      {c.procedure && <div className="mt-1 truncate text-xs text-ink/80">🦷 {c.procedure}</div>}
-      {c.appointmentAt && <div className="mt-1 flex items-center gap-1 text-[11px] text-[#38bdf8]"><CalendarClock className="h-3 w-3" /> {dateTimeBR(c.appointmentAt)}</div>}
-      {c.lastMessagePreview && <div className="mt-1 line-clamp-2 text-[11px] text-muted">{c.lastMessagePreview}</div>}
-      <div className="mt-1.5 flex flex-wrap items-center gap-1">
+      {c.procedure && <div className="mt-2 text-[13px] font-medium">{c.procedure}</div>}
+      {c.lastMessagePreview && <div className="mt-1 line-clamp-3 text-[12px] leading-snug text-muted">{c.lastMessagePreview}</div>}
+      {c.appointmentAt && <div className="mt-2 flex items-center gap-1 text-[11px] font-medium text-[#38bdf8]"><CalendarClock className="h-3 w-3" /> {dateTimeBR(c.appointmentAt)}</div>}
+      <div className="mt-2 text-[10px] text-muted">{ago(c.lastMessageAt ?? c.createdAt)}</div>
+      <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-line pt-2">
         <OriginChip origin={c.origin || "Orgânico / Direto"} />
-        {c.aiPaused && <Badge tone="warn">humano</Badge>}
         {c.tags.map((t) => <TagChip key={t} name={t} tags={tags} />)}
+        <span className="ml-auto">{c.aiPaused ? <Badge tone="warn">● Humano</Badge> : <Badge tone="ok">● IA</Badge>}</span>
       </div>
     </div>
   );
@@ -425,6 +442,7 @@ export default function Page() {
                 className={cn("glass flex w-72 shrink-0 flex-col rounded-2xl border transition", dragOver === s.id ? "border-accent/60 bg-accent/5" : "border-line bg-panel/55")}>
                 <div className="p-2 pb-1">
                   <div className={cn("stage-arrow flex items-center gap-2", idx === 0 && "first")} style={{ background: `linear-gradient(90deg, ${s.color}, color-mix(in srgb, ${s.color} 72%, #1f0c3d))` }}>
+                    <span className="stage-dot h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color }} />
                     <span className="truncate text-sm font-semibold">{s.name}</span>
                     <span className="ml-auto rounded-full bg-white/25 px-2 font-mono text-xs">{cards.length}</span>
                   </div>

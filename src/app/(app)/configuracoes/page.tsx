@@ -96,7 +96,7 @@ function BrandCard({ toast }: { toast: Toast }) {
 
 function PalettePicker({ toast }: { toast: Toast }) {
   const [cur, setCur] = useState<string | null>(null);
-  useEffect(() => { apiFetch<{ palette: string }>("/api/appearance").then((r) => setCur(r.palette)).catch(() => setCur("drb")); }, []);
+  useEffect(() => { apiFetch<{ palette: string }>("/api/appearance").then((r) => setCur(r.palette)).catch(() => setCur("midnight")); }, []);
   async function pick(id: string) {
     setCur(id);
     document.querySelector(".app-shell")?.setAttribute("data-palette", id); // aplica na hora

@@ -15,7 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const app = await getContext();
   if (!app) redirect("/login");
   // Tema de cores escolhido pela empresa (azul para clínicas, laranja para pizzarias...)
-  const palette = await withOrg(app.orgId, async () => (await getConfig()).APP_PALETTE || "drb").catch(() => "drb");
+  const palette = await withOrg(app.orgId, async () => (await getConfig()).APP_PALETTE || "midnight").catch(() => "midnight");
   return (
     <SessionProvider value={app}>
       {app.impersonating && <ImpersonationBanner orgName={app.orgName} />}

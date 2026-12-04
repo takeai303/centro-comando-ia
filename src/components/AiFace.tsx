@@ -181,3 +181,112 @@ export function AiFace({ getLevels, width = 340, height = 300 }: { getLevels: ()
 
   return <canvas ref={ref} style={{ width, height }} className="block rounded-xl" />;
 }
+
+// Rosto REALISTA (foto gerada pela IA ou enviada): a mandíbula abaixa no ritmo da voz,
+// com brilho holográfico, linhas de varredura, partículas e onda sonora reagindo ao áudio.
+export type Mouth = { x: number; y: number; w: number; chin: number };
+
+export function PortraitFace({ src, mouth, getLevels, width = 340, height = 300 }: { src: string; mouth: Mouth; getLevels: () => FaceLevels; width?: number; height?: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const getRef = useRef(getLevels);
+  getRef.current = getLevels;
+
+  useEffect(() => {
+    const canvas = ref.current!;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    const ctx = canvas.getContext("2d")!;
+    ctx.scale(dpr, dpr);
+    const W = width, H = height;
+    const img = new Image();
+    let ready = false, raf = 0, open = 0;
+    img.onload = () => { ready = true; };
+    img.src = src;
+    const cyan = (a: number) => `rgba(56, 220, 255, ${a})`;
+    let seed = 3;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const parts = Array.from({ length: 26 }, () => ({ x: rnd() * W, y: rnd() * H, vx: (rnd() - 0.5) * 0.2, vy: (rnd() - 0.5) * 0.2 }));
+
+    const draw = (now: number) => {
+      const L = getRef.current();
+      const t = now / 1000;
+      let target = 0;
+      if (L.state === "speaking") target = L.simulate ? Math.max(0, 0.35 + 0.3 * Math.sin(t * 17) + 0.25 * Math.sin(t * 9.7 + 1)) : Math.min(1, L.out * 7);
+      open += (target - open) * (target > open ? 0.5 : 0.22);
+      const wave = L.state === "speaking" ? Math.max(open, 0.15) : L.state === "hearing" ? Math.min(1, L.mic * 9) : 0.08;
+
+      ctx.fillStyle = "#020814"; ctx.fillRect(0, 0, W, H);
+      if (ready) {
+        // enquadramento "cover" focado no rosto (respiração sutil)
+        const breathe = 1 + 0.006 * Math.sin(t * 1.4);
+        const sc = Math.max(W / img.width, H / img.height) * 1.08 * breathe;
+        const dw = img.width * sc, dh = img.height * sc;
+        const ox = W / 2 - mouth.x * dw, oy = H * 0.62 - mouth.y * dh; // boca um pouco abaixo do centro
+        const dx = Math.min(0, Math.max(W - dw, ox)), dy = Math.min(0, Math.max(H - dh, oy));
+        ctx.drawImage(img, dx, dy, dw, dh);
+        // fala: abre a boca e desce a mandíbula
+        const mx = dx + mouth.x * dw, my = dy + mouth.y * dh, mw = Math.max(18, mouth.w * dw), chin = dy + mouth.chin * dh;
+        const drop = open * Math.min(10, (chin - my) * 0.22);
+        if (drop > 0.6) {
+          ctx.save();
+          ctx.beginPath(); ctx.ellipse(mx, my + drop * 0.45, mw * 0.42, drop * 0.75 + 1, 0, 0, Math.PI * 2);
+          const g = ctx.createRadialGradient(mx, my + drop * 0.4, 0, mx, my + drop * 0.4, mw * 0.5);
+          g.addColorStop(0, "rgba(20, 4, 8, 0.95)"); g.addColorStop(1, "rgba(60, 20, 25, 0.9)");
+          ctx.fillStyle = g; ctx.fill();
+          ctx.restore();
+          // mandíbula (lábio inferior até o queixo) deslocada para baixo
+          ctx.save();
+          ctx.beginPath();
+          ctx.ellipse(mx, my + (chin - my) * 0.55, mw * 1.25, (chin - my) * 0.75, 0, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.beginPath(); ctx.rect(mx - mw * 1.4, my + 1, mw * 2.8, chin - my + 20); ctx.clip();
+          ctx.drawImage(img, dx, dy + drop, dw, dh);
+          ctx.restore();
+        }
+      }
+      // vinheta + brilho azul
+      const vg = ctx.createRadialGradient(W / 2, H * 0.48, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
+      vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(1, 6, 16, 0.85)");
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = `rgba(30, 140, 255, ${0.08 + wave * 0.08})`; ctx.globalCompositeOperation = "screen"; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = "source-over";
+      // partículas
+      for (const p of parts) {
+        p.x = (p.x + p.vx + W) % W; p.y = (p.y + p.vy + H) % H;
+        ctx.fillStyle = cyan(0.55); ctx.beginPath(); ctx.arc(p.x, p.y, 1.2, 0, Math.PI * 2); ctx.fill();
+      }
+      // onda sonora nas laterais
+      ctx.shadowColor = cyan(0.9); ctx.shadowBlur = 8;
+      for (const side of [0, 1]) {
+        ctx.beginPath(); ctx.strokeStyle = cyan(0.85); ctx.lineWidth = 1.5;
+        const x0 = side ? W * 0.74 : 0, x1 = side ? W : W * 0.26;
+        for (let x = x0; x <= x1; x += 2) {
+          const edge = side ? (x - x0) / (x1 - x0) : 1 - (x - x0) / (x1 - x0);
+          const amp = (3 + wave * 30) * (0.3 + edge * 0.7);
+          const y = H * 0.56 + Math.sin(x * 0.09 + t * 7) * amp * Math.sin(x * 0.02 + t * 2) + Math.sin(x * 0.27 + t * 13) * amp * 0.3;
+          if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+      // linhas de varredura holográficas
+      ctx.fillStyle = "rgba(120, 220, 255, 0.035)";
+      for (let y = (t * 18) % 4; y < H; y += 4) ctx.fillRect(0, y, W, 1);
+      if (L.state === "thinking") {
+        const sy = (t * 140) % H;
+        const g = ctx.createLinearGradient(0, sy - 18, 0, sy);
+        g.addColorStop(0, "rgba(56,220,255,0)"); g.addColorStop(1, "rgba(56,220,255,0.45)");
+        ctx.fillStyle = g; ctx.fillRect(0, sy - 18, W, 18);
+      }
+      if (L.state === "hearing") {
+        ctx.strokeStyle = cyan(0.25 + wave * 0.4); ctx.lineWidth = 2;
+        ctx.strokeRect(3, 3, W - 6, H - 6);
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [src, mouth, width, height]);
+
+  return <canvas ref={ref} style={{ width, height }} className="block rounded-xl" />;
+}

@@ -1,19 +1,19 @@
 // Temas de cor por segmento (gerado)
 export const PALETTES = [
   {
+    "id": "midnight",
+    "label": "Preto Premium – Azul (padrão)",
+    "colors": ["#3b6cff", "#f5a524", "#14141b"],
+    "side": "#08080c"
+  },
+  {
     "id": "drb",
-    "label": "DRB – Roxo & Verde (padrão)",
+    "label": "DRB – Branco & Lilás",
     "colors": [
       "#6d3fd6",
       "#22e58f",
       "#f6f3fc"
     ]
-  },
-  {
-    "id": "midnight",
-    "label": "Preto Premium – Azul (Kanban)",
-    "colors": ["#3b6cff", "#f5a524", "#14141b"],
-    "side": "#08080c"
   },
   {
     "id": "grafite",

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Send, Volume2, VolumeX, X, Globe, BellRing, BellOff, Loader2, Keyboard, Settings2, Zap, PhoneOff } from "lucide-react";
 import { apiFetch, Input, Switch, useToast } from "./ui";
 import { cn } from "@/lib/format";
-import { AiFace, type FaceLevels } from "./AiFace";
+import { AiFace, PortraitFace, type FaceLevels, type Mouth } from "./AiFace";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Turn = { role: "user" | "assistant"; text: string; web?: boolean; actions?: string[] };
@@ -271,6 +271,29 @@ export function SecretaryBar() {
   turnsRef.current = turns;
   const stateRef = useRef<OrbState>("idle");
   stateRef.current = state;
+  // Rosto realista (gerado pela IA ou foto enviada)
+  const [avatar, setAvatar] = useState<{ status: "none" | "pending" | "ready" | "error"; url?: string; mouth?: Mouth; canGenerate?: boolean; error?: string }>({ status: "none" });
+  const autoGen = useRef(false);
+  const avatarAction = useCallback(async (json: Record<string, unknown>) => {
+    try { setAvatar(await apiFetch<any>("/api/secretary/avatar", { method: "POST", json })); }
+    catch (e) { setAvatar({ status: "error", error: (e as Error).message }); }
+  }, []);
+  useEffect(() => { apiFetch<any>("/api/secretary/avatar").then(setAvatar).catch(() => {}); }, []);
+  useEffect(() => {
+    if (avatar.status !== "pending") return;
+    const t = setInterval(() => apiFetch<any>("/api/secretary/avatar").then(setAvatar).catch((e) => setAvatar({ status: "error", error: (e as Error).message })), 4000);
+    return () => clearInterval(t);
+  }, [avatar.status]);
+  useEffect(() => { // na 1ª conversa, cria o rosto realista automaticamente
+    if (active && avatar.status === "none" && avatar.canGenerate && !autoGen.current) { autoGen.current = true; avatarAction({ action: "generate" }); }
+  }, [active, avatar.status, avatar.canGenerate, avatarAction]);
+  function uploadAvatar(file?: File) {
+    if (!file) return;
+    const r = new FileReader();
+    r.onload = () => { setAvatar({ status: "pending" }); avatarAction({ action: "upload", dataUrl: r.result }); };
+    r.readAsDataURL(file);
+  }
+
   const getLevels = useCallback((): FaceLevels => {
     const e = engineRef.current;
     return { state: stateRef.current, mic: e?.level ?? 0, out: e?.outLevel ?? 0, simulate: Boolean(e?.simulate) || !e };
@@ -449,7 +472,10 @@ export function SecretaryBar() {
           <div className={cn("glass-strong rounded-2xl p-3 shadow-2xl", active ? "ai-face-card w-[min(92vw,364px)]" : "w-[min(90vw,360px)]")}>
             {active && (
               <div className="relative mb-2 overflow-hidden rounded-xl border border-cyan-400/30 shadow-[0_0_40px_rgba(56,220,255,0.25)]">
-                <AiFace getLevels={getLevels} width={338} height={290} />
+                {avatar.status === "ready" && avatar.url && avatar.mouth
+                  ? <PortraitFace src={avatar.url} mouth={avatar.mouth} getLevels={getLevels} width={338} height={290} />
+                  : <AiFace getLevels={getLevels} width={338} height={290} />}
+                {avatar.status === "pending" && <div className="pointer-events-none absolute right-3 top-2.5 flex items-center gap-1 rounded-full bg-black/50 px-2 py-0.5 text-[10px] text-cyan-200"><Loader2 className="h-3 w-3 animate-spin" /> criando rosto realista…</div>}
                 <div className="pointer-events-none absolute left-3 top-2.5 flex items-center gap-1.5 text-[11px] font-semibold text-cyan-200">
                   <span className={cn("h-2 w-2 rounded-full", state === "speaking" ? "bg-cyan-300" : state === "hearing" ? "animate-pulse bg-emerald-400" : "bg-cyan-500")} />
                   Secretária IA · ao vivo
@@ -490,6 +516,15 @@ export function SecretaryBar() {
                 <div>
                   <div className="mb-1 text-[11px] uppercase tracking-wide text-muted">Nome da assistente (opcional – não precisa falar)</div>
                   <Input defaultValue={prefs.wakeWord} placeholder="deixe vazio para responder a tudo" className="py-1.5 text-xs" onBlur={(e) => e.target.value !== prefs.wakeWord && savePrefs({ wakeWord: e.target.value })} />
+                </div>
+                <div className="border-t border-line pt-2">
+                  <div className="mb-1 text-[11px] uppercase tracking-wide text-muted">Rosto da assistente</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button onClick={() => avatarAction({ action: "generate" })} disabled={avatar.status === "pending"} className="rounded-lg border border-line px-2 py-1 text-xs hover:border-accent/50 disabled:opacity-50">{avatar.status === "pending" ? "Criando…" : "✨ Gerar novo rosto com IA"}</button>
+                    <label className="cursor-pointer rounded-lg border border-line px-2 py-1 text-xs hover:border-accent/50">📷 Enviar foto<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => uploadAvatar(e.target.files?.[0])} /></label>
+                    {avatar.status === "ready" && <button onClick={() => avatarAction({ action: "reset" })} className="rounded-lg border border-line px-2 py-1 text-xs hover:border-accent/50">Usar rosto desenhado</button>}
+                  </div>
+                  {avatar.status === "error" && <p className="mt-1 text-[11px] text-warn">{avatar.error}</p>}
                 </div>
                 {!prefs.hasOpenAI && <p className="text-[11px] text-warn">Cadastre a chave da OpenAI em Configurações de IA para a conversa por voz.</p>}
               </div>
