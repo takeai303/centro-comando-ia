@@ -99,7 +99,7 @@ Responda em português do Brasil, sem markdown (sem **, #, listas com -).`;
   const messages: any[] = [{ role: "system", content: system }, ...c.history];
   const model = cfg.OPENAI_TEXT_MODEL || "gpt-4o";
   for (let step = 0; step < 5; step++) {
-    const res = await fetch(`${process.env.OPENAI_BASE_URL || "https://api.openai.com"}/v1/chat/completions`, {
+    const res = await fetch(`${process.env.DRB_TEST_OPENAI_URL || "https://api.openai.com"}/v1/chat/completions`, {
       method: "POST",
       headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({ model, temperature: 0.5, messages, tools: tools.map((t) => t.def), tool_choice: "auto" }),

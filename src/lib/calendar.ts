@@ -7,7 +7,7 @@ import { googleAccessToken, forgetGoogleToken } from "./oauth";
 async function gcal(path: string, init: { method?: string; body?: unknown; query?: Record<string, string> } = {}, retry = true): Promise<any> {
   const token = await googleAccessToken();
   const qs = new URLSearchParams(init.query ?? {});
-  const res = await fetch(`${process.env.GOOGLE_CALENDAR_API_BASE || "https://www.googleapis.com/calendar/v3"}${path}${qs.size ? `?${qs}` : ""}`, {
+  const res = await fetch(`${process.env.DRB_TEST_GCAL_URL || "https://www.googleapis.com/calendar/v3"}${path}${qs.size ? `?${qs}` : ""}`, {
     method: init.method ?? "GET",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: init.body ? JSON.stringify(init.body) : undefined,

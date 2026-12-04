@@ -1,7 +1,7 @@
 // Atendente de IA para clínicas: responde pacientes no WhatsApp/Instagram, coleta dados,
 // agenda no Google Calendar, envia mídias e move os cards do CRM automaticamente.
 import crypto from "node:crypto";
-import { prisma } from "./db";
+import { prisma, logActivity } from "./db";
 import { currentOrgId } from "./context";
 import { getConfig, appUrl, type Config } from "./settings";
 import { generateJSON, generateText, transcribeAudio, type Provider } from "./ai";
@@ -190,7 +190,7 @@ ${handoffRules}`;
 ${canSchedule ? `Horários LIVRES para agendar (ofereça 2 ou 3 por extenso; use o valor depois da seta em data_hora_inicio):\n${slotLines(slots, tz) || "(nenhum horário livre nos próximos dias)"}` : ""}
 ${media.length ? `MÍDIAS disponíveis (use enviar_midia com o id):\n${media.map((m) => `- [${m.id}] ${m.type} – ${m.name}: ${m.description}`).join("\n")}` : ""}`;
     const chat = history.map((m) => ({ role: m.author === "patient" ? ("user" as const) : ("assistant" as const), content: m.text || "" })).filter((m) => m.content);
-    let run;
+    let run: Awaited<ReturnType<typeof runToolAgent>> | null = null;
     try {
       run = await runToolAgent({
         cfg, modules, channel: msg.channel, canSchedule, media,
@@ -199,9 +199,10 @@ ${media.length ? `MÍDIAS disponíveis (use enviar_midia com o id):\n${media.map
         history: chat,
       });
     } catch (e) {
-      await alert(`IA não conseguiu responder ${contact.name || contact.phone}: ${e instanceof Error ? e.message : e}`);
-      return { error: "IA indisponível" };
+      // Falhou o modo com ferramentas: registra e responde pelo modo simples (o cliente nunca fica sem resposta)
+      await logActivity("ia", `Modo com ferramentas falhou (${contact.name || contact.phone}): ${e instanceof Error ? e.message : e}. Respondendo pelo modo simples.`, "warn");
     }
+    if (run) {
     if (cfg.RESP_CANCEL_ON_NEW !== "off" && !run.scheduled && !run.paymentLink) {
       const newer = await prisma.chatMessage.findFirst({ where: { organizationId, contactId: contact.id, direction: "in", createdAt: { gt: inMsg.createdAt } } });
       if (newer) return { skipped: "nova mensagem chegou; respondendo tudo junto" };
@@ -223,6 +224,7 @@ ${media.length ? `MÍDIAS disponíveis (use enviar_midia com o id):\n${media.map
       } else await sendLibraryMedia(msg.channel, msg.replyTo, contact.id, id).catch(() => {});
     }
     return { ok: true, scheduled: run.scheduled, actions: run.actions };
+    }
   }
 
   const prompt = `Dados já conhecidos do paciente: nome="${contact.name}", telefone="${contact.phone}", procedimento="${contact.procedure}", agendamento=${contact.appointmentAt ? fmt(contact.appointmentAt, tz) : "nenhum"}.

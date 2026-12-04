@@ -157,7 +157,7 @@ export async function googleAccessToken(force = false) {
   }
   if (!cfg.GOOGLE_REFRESH_TOKEN) throw new Error("Google Calendar: desconectado. Vá em Configurações e clique em 'Conectar Google Calendar'.");
   const { clientId, clientSecret } = googleCreds(cfg);
-  const res = await fetch(process.env.GOOGLE_TOKEN_URL || "https://oauth2.googleapis.com/token", {
+  const res = await fetch(process.env.DRB_TEST_GTOKEN_URL || "https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: cfg.GOOGLE_REFRESH_TOKEN, client_id: clientId, client_secret: clientSecret }),
