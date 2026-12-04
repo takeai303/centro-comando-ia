@@ -3,16 +3,27 @@ import { prisma } from "@/lib/db";
 import { deliver } from "@/lib/attendant";
 import { stageFor } from "@/lib/crm";
 import { getConfig } from "@/lib/settings";
+import { getEvent } from "@/lib/calendar";
 
 export const dynamic = "force-dynamic";
 
-export const GET = api(async (_req, ctx) => {
+export const GET = api(async (req, ctx) => {
   const { id } = await ctx.params;
+  const withMeeting = new URL(req.url).searchParams.get("meeting") === "1";
   const contact = await prisma.contact.findUnique({ where: { id } });
   if (!contact) throw new Error("Contato não encontrado.");
   const messages = await prisma.chatMessage.findMany({ where: { contactId: id }, orderBy: { createdAt: "asc" }, take: 300 });
   if (contact.unread) await prisma.contact.update({ where: { id }, data: { unread: 0 } });
-  return { contact, messages };
+  // Reunião do cliente (link do Meet) – só na abertura do card, para não consultar o Google a cada 5 s
+  let meeting: { title: string; start: string; end: string; meetLink: string | null } | null = null;
+  if (withMeeting && contact.appointmentEventId) {
+    const cfg = await getConfig();
+    if (cfg.GOOGLE_REFRESH_TOKEN) {
+      const ev = await getEvent(contact.appointmentEventId).catch(() => null);
+      if (ev) meeting = { title: ev.title, start: ev.start, end: ev.end, meetLink: ev.meetLink ?? null };
+    }
+  }
+  return { contact, messages, meeting };
 }, { module: "crm" });
 
 // Atendente envia mensagem: a IA é pausada automaticamente para este contato

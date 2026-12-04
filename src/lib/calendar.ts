@@ -111,6 +111,10 @@ export async function updateEvent(id: string, e: Partial<EventInput>) {
   return mapEvent(d);
 }
 
+export async function getEvent(id: string) {
+  return mapEvent(await gcal(`/calendars/${await calId()}/events/${encodeURIComponent(id)}`));
+}
+
 export async function deleteEvent(id: string) {
   await gcal(`/calendars/${await calId()}/events/${encodeURIComponent(id)}`, { method: "DELETE", query: { sendUpdates: "all" } });
 }

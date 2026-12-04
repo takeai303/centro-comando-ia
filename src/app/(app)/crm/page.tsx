@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { KanbanSquare, Plus, Settings2, Tags, Search, Phone, CalendarClock, Bot, UserRound, Send, Trash2, ArrowUp, ArrowDown, X, RefreshCw, Hand, Instagram, MessageCircle, Mic, MessageSquareText } from "lucide-react";
+import { KanbanSquare, Plus, Settings2, Tags, Search, Phone, CalendarClock, Bot, UserRound, Send, Trash2, ArrowUp, ArrowDown, X, RefreshCw, Hand, Instagram, MessageCircle, Mic, MessageSquareText, Mail, Video } from "lucide-react";
 import { sendSmsBr } from "@/lib/channels-client";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Textarea, useToast } from "@/components/ui";
@@ -61,6 +61,58 @@ function CardItem({ c, tags, onOpen, onDragStart }: { c: Contact; tags: Tag[]; o
   );
 }
 
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+function fmtPhoneBr(raw: string) {
+  const d = String(raw).replace(/\D/g, "");
+  const m = d.match(/^(55)?(\d{2})(\d{4,5})(\d{4})$/);
+  return m ? `${m[1] ? "+55 " : ""}(${m[2]}) ${m[3]}-${m[4]}` : raw;
+}
+
+// Painel grande do cliente (estilo perfil): foto/iniciais, nome, contatos, etiquetas e a próxima reunião em destaque
+function ProfileHero({ form, meeting, tags, onSms }: { form: any; meeting: { title: string; start: string; end: string; meetLink: string | null } | null; tags: Tag[]; onSms: () => void }) {
+  const name = form.name || form.phone || "Lead";
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w: string) => w[0]?.toUpperCase()).join("") || "?";
+  const handle = form.channel === "instagram" ? (form.externalId?.startsWith("mc_") ? "Instagram (ManyChat)" : "Instagram Direct") : form.phone ? fmtPhoneBr(form.phone) : channelName(form.channel);
+  const when = meeting?.start ?? form.appointmentAt;
+  const d = when ? new Date(when) : null;
+  const future = d ? d.getTime() > Date.now() - 3600_000 : false;
+  const wa = form.channel === "whatsapp" && form.phone ? `https://wa.me/${String(form.phone).replace(/\D/g, "")}` : null;
+  return (
+    <div className="rounded-2xl border border-line bg-gradient-to-b from-panel-2/70 to-transparent p-4 text-center">
+      <div className="relative mx-auto h-24 w-24">
+        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-accent-2 to-accent text-3xl font-bold text-white shadow-[0_10px_30px_color-mix(in_srgb,var(--color-accent-2)_45%,transparent)] ring-4 ring-panel">{initials}</div>
+        <span className={cn("absolute bottom-1 right-1 h-4 w-4 rounded-full ring-4 ring-panel", form.aiPaused ? "bg-warn" : "bg-ok")} title={form.aiPaused ? "Atendimento humano" : "IA atendendo"} />
+      </div>
+      <div className="mt-3 text-xl font-bold leading-tight">{name}</div>
+      <div className="text-sm text-muted">{handle}</div>
+      <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+        {form.procedure && <span className="rounded-full border border-line bg-bg/50 px-2.5 py-1 text-xs">{form.procedure}</span>}
+        <span className="rounded-full border border-line bg-bg/50 px-2.5 py-1 text-xs">{form.origin || "Orgânico / Direto"}</span>
+        {(form.tags ?? []).slice(0, 4).map((t: string) => <TagChip key={t} name={t} tags={tags} />)}
+      </div>
+      <div className="mt-4 flex justify-center gap-2">
+        {wa && <a href={wa} target="_blank" rel="noreferrer" title="Abrir no WhatsApp" className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-bg/50 hover:border-accent/50 hover:text-accent"><MessageCircle className="h-4 w-4" /></a>}
+        {form.phone && <a href={`tel:+${String(form.phone).replace(/\D/g, "")}`} title="Ligar" className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-bg/50 hover:border-accent/50 hover:text-accent"><Phone className="h-4 w-4" /></a>}
+        {form.phone && <button onClick={onSms} title="Enviar SMS" className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-bg/50 hover:border-accent/50 hover:text-accent"><MessageSquareText className="h-4 w-4" /></button>}
+        {form.email && <a href={`mailto:${form.email}`} title={form.email} className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-bg/50 hover:border-accent/50 hover:text-accent"><Mail className="h-4 w-4" /></a>}
+      </div>
+      <div className="mt-4 rounded-2xl border border-line bg-bg/40 p-4 text-left">
+        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted"><CalendarClock className="h-3.5 w-3.5 text-accent" /> {d ? (future ? "Próxima reunião" : "Última reunião") : "Reunião"}</div>
+        {d ? (
+          <>
+            <div className="mt-1 text-4xl font-bold tracking-tight">{d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</div>
+            <div className="text-sm text-muted">{cap(d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</div>
+            {meeting?.meetLink ? (
+              <a href={meeting.meetLink} target="_blank" rel="noreferrer" className="btn-primary mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-3 py-2.5 text-sm font-semibold text-on-accent"><Video className="h-4 w-4" /> Entrar no Google Meet</a>
+            ) : <p className="mt-2 text-xs text-muted">{form.appointmentEventId ? "Evento na agenda do Google." : "Agendado no CRM."}</p>}
+            {form.email && <p className="mt-2 text-[11px] text-muted">Convite enviado para {form.email}</p>}
+          </>
+        ) : <p className="mt-1 text-sm text-muted">Nenhuma reunião marcada. A IA agenda com Google Meet assim que o cliente escolher o horário e informar o e-mail.</p>}
+      </div>
+    </div>
+  );
+}
+
 function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; board: Board; onClose: () => void; onChanged: () => void; toast: Toast }) {
   const [tw, setTw] = useState<"sms" | null>(null);
   const [twText, setTwText] = useState("");
@@ -80,11 +132,13 @@ function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; b
   const [busy, setBusy] = useState<string | null>(null);
   const [newTag, setNewTag] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
+  const [meeting, setMeeting] = useState<{ title: string; start: string; end: string; meetLink: string | null } | null>(null);
 
   const load = useCallback(async (initial = false) => {
     try {
-      const d = await apiFetch<any>(`/api/crm/contacts/${id}/messages`);
+      const d = await apiFetch<any>(`/api/crm/contacts/${id}/messages${initial ? "?meeting=1" : ""}`);
       setData(d);
+      if (initial) setMeeting(d.meeting ?? null);
       if (initial) setForm({ ...d.contact, appointmentAt: d.contact.appointmentAt ? toLocal(d.contact.appointmentAt) : "" });
     } catch (e) {
       toast((e as Error).message, "bad");
@@ -124,7 +178,7 @@ function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; b
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm" onClick={onClose}>
-      <div className="flex h-full w-full max-w-3xl flex-col border-l border-line bg-panel shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="flex h-full w-full max-w-5xl flex-col border-l border-line bg-panel shadow-2xl" onClick={(e) => e.stopPropagation()}>
         {!form || !data ? <div className="p-6"><Loading /></div> : (
           <>
             <div className="flex items-center gap-2 border-b border-line px-5 py-3">
@@ -135,7 +189,7 @@ function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; b
               <span className="max-sm:hidden"><OriginChip origin={form.origin || "Orgânico / Direto"} /></span>
               <button onClick={onClose} className="ml-auto text-muted hover:text-ink"><X className="h-5 w-5" /></button>
             </div>
-            <div className="grid min-h-0 flex-1 md:grid-cols-[1fr_270px]">
+            <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[1fr_360px] md:overflow-visible">
               <div className="flex min-h-0 flex-col border-line md:border-r">
                 <div className="flex-1 space-y-2 overflow-y-auto p-4">
                   {!data.messages.length && <Empty>Sem mensagens ainda.</Empty>}
@@ -181,7 +235,9 @@ function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; b
                   ) : <p className="text-xs text-muted">Lead manual: sem canal de conversa vinculado.</p>}
                 </div>
               </div>
-              <div className="space-y-3 overflow-y-auto p-4">
+              <div className="space-y-3 overflow-y-auto p-4 max-md:order-first max-md:border-b max-md:border-line">
+                <ProfileHero form={form} meeting={meeting} tags={board.tags} onSms={() => { setTw("sms"); setTwText(""); }} />
+                <div className="border-t border-line pt-3 text-xs font-semibold uppercase tracking-wider text-muted">Dados do lead</div>
                 <div><Label>Nome</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
                 <div><Label>Telefone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
                 <div><Label>Procedimento</Label><Input value={form.procedure} onChange={(e) => setForm({ ...form, procedure: e.target.value })} /></div>

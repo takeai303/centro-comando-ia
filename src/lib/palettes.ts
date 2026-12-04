@@ -10,6 +10,18 @@ export const PALETTES = [
     ]
   },
   {
+    "id": "midnight",
+    "label": "Preto Premium – Azul (Kanban)",
+    "colors": ["#3b6cff", "#f5a524", "#14141b"],
+    "side": "#08080c"
+  },
+  {
+    "id": "grafite",
+    "label": "Preto Grafite – Lilás & Lima",
+    "colors": ["#8b7cf6", "#c6f26b", "#17171a"],
+    "side": "#0a0a0c"
+  },
+  {
     "id": "clinica",
     "label": "Clínica – Azul & Branco",
     "colors": [

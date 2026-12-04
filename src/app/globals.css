@@ -225,3 +225,21 @@ section.rounded-xl { border-radius: 1rem; }
 :root[data-theme] [data-palette]:not([data-palette="drb"]) .btn-primary { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); box-shadow: 0 6px 18px color-mix(in srgb, var(--color-accent) 35%, transparent); }
 :root[data-theme] [data-palette]:not([data-palette="drb"]) .btn-primary:hover { filter: brightness(1.06); }
 :root[data-theme] [data-palette]:not([data-palette="drb"]) .sidebar-premium { --color-accent: var(--side-accent); --color-accent-2: var(--side-accent); }
+
+/* ===== Temas pretos (sempre escuros, mesmo no modo claro) ===== */
+:root[data-theme] [data-palette="midnight"] { --color-bg: #0a0a0f; --color-panel: #14141b; --color-panel-2: #1b1b24; --color-line: #2a2a37; --color-muted: #9b9bb0; --color-ink: #f3f3f8; --color-accent: #3b6cff; --color-accent-2: #f5a524; --color-on-accent: #ffffff; --side-a: #08080c; --side-b: #0d0d14; --side-c: #0a0f1f; --side-accent: #7c9cff; color-scheme: dark; }
+:root[data-theme] [data-palette="grafite"] { --color-bg: #0c0c0e; --color-panel: #17171a; --color-panel-2: #1f1f23; --color-line: #2d2d33; --color-muted: #a1a1aa; --color-ink: #fafafa; --color-accent: #8b7cf6; --color-accent-2: #c6f26b; --color-on-accent: #ffffff; --side-a: #0a0a0c; --side-b: #111114; --side-c: #121018; --side-accent: #c6f26b; color-scheme: dark; }
+:root[data-theme] [data-palette="midnight"] section.rounded-xl,
+:root[data-theme] [data-palette="grafite"] section.rounded-xl {
+  background: color-mix(in srgb, var(--color-panel) 92%, transparent);
+  border-color: var(--color-line);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 14px 40px rgba(0, 0, 0, 0.45);
+}
+:root[data-theme] [data-palette="midnight"].app-shell,
+:root[data-theme] [data-palette="grafite"].app-shell {
+  background-image: radial-gradient(1000px 600px at 85% -10%, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 60%), radial-gradient(800px 500px at 0% 100%, color-mix(in srgb, var(--color-accent-2) 7%, transparent), transparent 60%);
+}
+:root[data-theme] [data-palette="midnight"] .glass-strong,
+:root[data-theme] [data-palette="grafite"] .glass-strong { background: color-mix(in srgb, var(--color-panel) 94%, transparent); }
+:root[data-theme] [data-palette="midnight"] input, :root[data-theme] [data-palette="midnight"] select, :root[data-theme] [data-palette="midnight"] textarea,
+:root[data-theme] [data-palette="grafite"] input, :root[data-theme] [data-palette="grafite"] select, :root[data-theme] [data-palette="grafite"] textarea { color-scheme: dark; }
