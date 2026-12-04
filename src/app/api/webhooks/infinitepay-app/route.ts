@@ -20,7 +20,8 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: "token inválido" }, { status: 401 });
       }
       const texto = String(body.texto_notificacao ?? body.text ?? "");
-      const { order, duplicated } = await registerAppSale(texto, Number(body.valor ?? 0));
+      const { order, duplicated, ignored } = await registerAppSale(texto, Number(body.valor ?? 0));
+      if (ignored || !order) return NextResponse.json({ success: true, ignored: true, info: "notificação de saída ignorada" });
       return NextResponse.json({ success: true, duplicated, id: order.id, valor: (order.paidAmount ?? order.amount) / 100, formatado: brl((order.paidAmount ?? order.amount) / 100) });
     });
   } catch (e) {

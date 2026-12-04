@@ -33,6 +33,8 @@ export const GROUPS: GroupDef[] = [
   { id: "calendar", title: "Google Calendar", description: "Conecte sua agenda do Google com um clique.", module: "agenda" },
   { id: "voice", title: "ElevenLabs (Voz & Áudio IA)", description: "Transforme respostas da IA em áudio com a sua voz/locutor preferido.", module: "voz" },
   { id: "infinitepay", title: "InfinitePay (Checkout)", description: "Sua InfiniteTag e, se tiver, a chave da API (inchk_...). Usadas para gerar links de pagamento e confirmar vendas.", module: "infinitepay" },
+  { id: "instagram_app", title: "App do Instagram (login rápido – global)", description: "App da Meta usado pelo botão 'Conectar Instagram' de TODOS os clientes (Instagram API com login do Instagram). Os clientes só clicam em conectar.", superAdminOnly: true },
+  { id: "manychat", title: "Instagram / ManyChat", description: "Atendimento do Direct do Instagram pela IA usando o ManyChat (bloco External Request). A IA usa as mesmas funções: CRM, agendamento com Google Meet e links InfinitePay.", module: "instagram" },
   { id: "brevo", title: "E-mail Marketing (Brevo)", description: "Envio de e-mails em massa pela Brevo. Crie a chave em Brevo → SMTP & API → API Keys (xkeysib-...).", module: "marketing" },
   { id: "agent", title: "Prompt e modelo", description: "Instruções do atendimento automático.", page: "treinamento" },
   { id: "resp", title: "Configurações de Resposta", description: "Como a IA responde no WhatsApp.", page: "treinamento" },
@@ -91,6 +93,8 @@ export const SETTINGS: SettingDef[] = [
   // Google: Client ID/Secret ficam nas variáveis de ambiente do servidor (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)
   { key: "GOOGLE_REFRESH_TOKEN", label: "Google – conexão", group: "calendar", type: "password", hidden: true },
   { key: "GOOGLE_ACCOUNT_EMAIL", label: "Google – conta conectada", group: "calendar", hidden: true },
+  { key: "GOOGLE_ACCESS_TOKEN", label: "Google – access token", group: "internal", type: "password", hidden: true },
+  { key: "GOOGLE_TOKEN_EXPIRES_AT", label: "Google – validade do token", group: "internal", hidden: true },
   { key: "GOOGLE_CALENDAR_ID", label: "Calendar ID", group: "calendar", default: "primary", hidden: true },
 
   { key: "ELEVENLABS_API_KEY", label: "ElevenLabs API Key", group: "voice", type: "password", placeholder: "sk_...", help: "elevenlabs.io > Developers > API Keys. Se a chave for restrita, libere Text to Speech, Voices (leitura) e User (leitura)." },
@@ -123,6 +127,7 @@ SETTINGS.push(
   { key: "VOICE_ALERT_LEAD_NAME", label: "Falar o nome do lead", group: "internal", default: "on", hidden: true },
   { key: "VOICE_ALERT_AGENDA", label: "Anunciar agendamentos", group: "internal", default: "on", hidden: true },
   { key: "VOICE_WAKE_WORD", label: "Palavra de ativação", group: "internal", default: "", hidden: true },
+  { key: "APP_PALETTE", label: "Tema de cores do painel", group: "internal", default: "drb", hidden: true },
   { key: "SECRETARY_VOICE", label: "Voz da Secretária", group: "internal", default: "elevenlabs", hidden: true },
   { key: "WA_NUMBER", label: "Número conectado", group: "internal", hidden: true },
 
@@ -196,6 +201,18 @@ SETTINGS.push(
   { key: "INFINITEPAY_FEE_DEBIT", label: "Taxa Débito (%)", group: "infinitepay", type: "number", default: "1.37" },
   { key: "INFINITEPAY_FEE_CREDIT", label: "Taxa Crédito (%)", group: "infinitepay", type: "number", default: "3.15" },
   { key: "INFINITEPAY_SYNC_TOKEN", label: "Token de sincronização do app", group: "internal", type: "password", hidden: true },
+
+  // App do Instagram (Super Admin)
+  { key: "INSTAGRAM_APP_ID", label: "Instagram App ID", group: "instagram_app", help: "Meta for Developers → seu app → Instagram → Configuração da API com login do Instagram." },
+  { key: "INSTAGRAM_APP_SECRET", label: "Instagram App Secret", group: "instagram_app", type: "password" },
+  { key: "IG_LOGIN_MODE", label: "Modo de conexão do Instagram", group: "internal", hidden: true },
+  { key: "IG_USERNAME", label: "Instagram conectado", group: "internal", hidden: true },
+  { key: "IG_TOKEN_EXPIRES_AT", label: "Validade do token do Instagram", group: "internal", hidden: true },
+
+  // ManyChat
+  { key: "MANYCHAT_AI_ENABLED", label: "Atendimento automático por IA no Instagram (ManyChat)", group: "manychat", type: "switch", default: "on" },
+  { key: "MANYCHAT_API_KEY", label: "ManyChat API Key (opcional)", group: "manychat", type: "password", help: "ManyChat → Settings → API. Só é necessária para envios proativos (follow-up, resposta humana pelo CRM)." },
+  { key: "MANYCHAT_WEBHOOK_KEY", label: "Chave do webhook ManyChat", group: "internal", type: "password", hidden: true },
 
   // E-mail Marketing (Brevo)
   { key: "BREVO_API_KEY", label: "API Key da Brevo", group: "brevo", type: "password", placeholder: "xkeysib-..." },

@@ -41,11 +41,24 @@ class VoiceEngine {
     return typeof window !== "undefined" && !!navigator.mediaDevices?.getUserMedia && typeof (window as any).MediaRecorder !== "undefined";
   }
 
-  async start() {
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  // O AudioContext é criado NO TOQUE (antes de qualquer await), senão o navegador o deixa "suspenso" e a voz não sai
+  static createContext(): AudioContext {
     const AC = window.AudioContext || (window as any).webkitAudioContext;
-    this.ctx = new AC();
-    await this.ctx.resume();
+    const ctx: AudioContext = new AC();
+    ctx.resume().catch(() => {});
+    try { // destrava o áudio no iPhone/Safari
+      const b = ctx.createBuffer(1, 1, 22050);
+      const s = ctx.createBufferSource();
+      s.buffer = b; s.connect(ctx.destination); s.start(0);
+    } catch { /* ignore */ }
+    try { window.speechSynthesis?.speak(new SpeechSynthesisUtterance("")); } catch { /* ignore */ }
+    return ctx;
+  }
+
+  async start(ctx: AudioContext) {
+    this.ctx = ctx;
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    if (this.ctx.state !== "running") await this.ctx.resume().catch(() => {});
     const src = this.ctx.createMediaStreamSource(this.stream);
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = 1024;
@@ -135,13 +148,18 @@ class VoiceEngine {
   }
 
   async play(mp3: ArrayBuffer) {
-    if (!this.ctx) return;
+    if (!this.ctx) throw new Error("sem áudio");
+    if (this.ctx.state !== "running") await this.ctx.resume().catch(() => {});
+    if (this.ctx.state !== "running") throw new Error("áudio suspenso");
     const audio = await this.ctx.decodeAudioData(mp3.slice(0));
     await new Promise<void>((resolve) => {
       const src = this.ctx!.createBufferSource();
       src.buffer = audio;
       src.connect(this.ctx!.destination);
-      src.onended = () => { if (this.playing === src) this.playing = null; resolve(); };
+      let done = false;
+      const finish = () => { if (done) return; done = true; if (this.playing === src) this.playing = null; resolve(); };
+      src.onended = finish;
+      setTimeout(finish, audio.duration * 1000 + 1500); // nunca fica travado em "respondendo"
       this.playing = src;
       src.start();
     });
@@ -172,21 +190,29 @@ async function speakWith(engine: VoiceEngine | null, text: string) {
     const res = await fetch("/api/secretary/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
     if (res.status === 200) {
       const buf = await res.arrayBuffer();
-      if (engine?.ctx) return await engine.play(buf);
+      if (engine?.ctx) {
+        try { return await engine.play(buf); } catch { /* tenta pelo elemento de áudio */ }
+      }
       const url = URL.createObjectURL(new Blob([buf], { type: "audio/mpeg" }));
       const a = new Audio(url);
-      await new Promise<void>((resolve) => { a.onended = () => resolve(); a.onerror = () => resolve(); a.play().catch(() => resolve()); });
-      return;
+      const played = await new Promise<boolean>((resolve) => {
+        a.onended = () => resolve(true); a.onerror = () => resolve(false);
+        a.play().catch(() => resolve(false));
+      });
+      URL.revokeObjectURL(url);
+      if (played) return;
     }
   } catch { /* usa a voz do navegador */ }
   await new Promise<void>((resolve) => {
     if (!("speechSynthesis" in window)) return resolve();
+    window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "pt-BR";
     const v = window.speechSynthesis.getVoices().find((x) => x.lang?.toLowerCase().startsWith("pt"));
     if (v) u.voice = v;
     u.onend = () => resolve();
     u.onerror = () => resolve();
+    setTimeout(resolve, Math.min(60000, 2500 + text.length * 90)); // segurança
     window.speechSynthesis.speak(u);
   });
 }
@@ -295,11 +321,12 @@ export function SecretaryBar() {
 
   async function startSession() {
     if (!VoiceEngine.supported()) { toast("Este navegador não permite gravar áudio. Use Chrome, Edge ou Safari atualizados.", "bad"); return; }
+    const ctx = VoiceEngine.createContext(); // precisa ser no toque, antes do await
     const eng = new VoiceEngine();
     eng.onUtterance = (b, m) => onUtterance(b, m);
     eng.onSpeechStart = () => setState("hearing");
     try {
-      await eng.start();
+      await eng.start(ctx);
     } catch {
       toast("Permita o uso do microfone para conversar por voz (ícone de cadeado na barra de endereço).", "bad");
       return;

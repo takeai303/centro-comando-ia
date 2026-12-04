@@ -133,6 +133,52 @@ function OrderModal({ o, sellers, readOnly, onClose, onChanged, toast }: { o: an
   );
 }
 
+// ---------- Lançar venda manual ----------
+function ManualSale({ sellers, onClose, onDone, toast }: { sellers: any[]; onClose: () => void; onDone: () => void; toast: Toast }) {
+  const [f, setF] = useState({ valor: "", forma: "pix", descricao: "", data: new Date().toISOString().slice(0, 10), sellerId: "" });
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true);
+    try {
+      const o = await apiFetch<any>("/api/infinitepay/manual", { method: "POST", json: { ...f, valor: Number(f.valor.replace(",", ".")), sellerId: f.sellerId || null } });
+      window.dispatchEvent(new CustomEvent("drb:sale", { detail: { message: saleMsg(o) } }));
+      onDone();
+    } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(false); }
+  }
+  return (
+    <Modal open onClose={onClose} title="Lançar venda">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div><Label>Valor (R$)</Label><Input autoFocus value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} placeholder="150,00" /></div>
+        <div><Label>Forma</Label><Select value={f.forma} onChange={(e) => setF({ ...f, forma: e.target.value })}><option value="pix">Pix</option><option value="credit_card">Crédito</option><option value="debit_card">Débito</option><option value="dinheiro">Dinheiro</option><option value="boleto">Boleto</option></Select></div>
+        <div className="sm:col-span-2"><Label>Descrição / Cliente</Label><Input value={f.descricao} onChange={(e) => setF({ ...f, descricao: e.target.value })} /></div>
+        <div><Label>Data</Label><Input type="date" value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} /></div>
+        <div><Label hint="(opcional)">Vendedor</Label><SellerSelect sellers={sellers} value={f.sellerId} onChange={(v) => setF({ ...f, sellerId: v })} /></div>
+      </div>
+      <Button className="mt-4" onClick={save} loading={busy} disabled={!f.valor}><CheckCircle2 className="h-4 w-4" /> Registrar venda paga</Button>
+    </Modal>
+  );
+}
+
+// Passo a passo: registrar automaticamente TUDO que cai na conta (maquininha, Pix, Tap, link)
+function AutoSyncGuide() {
+  return (
+    <details className="mb-4 rounded-2xl border border-accent/30 bg-accent/5 p-4 text-sm">
+      <summary className="cursor-pointer font-semibold text-accent">⚡ Registrar automaticamente tudo que cair na conta InfinitePay (maquininha, Pix, Tap to Pay, link)</summary>
+      <div className="mt-3 space-y-2 text-xs text-muted">
+        <p>Links criados aqui já são confirmados sozinhos pelo webhook. Para as vendas feitas <b>fora do painel</b> (maquininha, Pix na chave, InfiniteTap), a InfinitePay não oferece API de extrato — por isso o painel lê, em tempo real, a notificação de venda que o app InfinitePay mostra no celular:</p>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>No Android, instale o <b>MacroDroid</b> (grátis). No iPhone, use o app <b>Atalhos</b> → Automação.</li>
+          <li>Gatilho: <b>Notificação recebida</b> → aplicativo <b>InfinitePay</b>.</li>
+          <li>Ação: <b>Requisição HTTP</b> (POST) para a URL de sincronização de <Link href="/configuracoes#infinitepay" className="text-accent">Configurações → InfinitePay</Link>.</li>
+          <li>Cabeçalho <code>Authorization: Bearer SEU_TOKEN</code> e corpo JSON <code>{`{"texto_notificacao":"[notification]","valor":0}`}</code> ([notification] é a variável com o texto da notificação).</li>
+          <li>Pronto: cada venda aprovada entra como <b>Paga</b> aqui na hora, com o “ka-ching”. Notificações de saída (Pix enviado, pagamentos) são ignoradas e as repetidas não duplicam.</li>
+        </ol>
+        <p>Sem celular configurado? Use <b>Lançar venda</b> ou <b>Importar Histórico</b> com o extrato exportado do app.</p>
+      </div>
+    </details>
+  );
+}
+
 // ---------- Importar histórico (CSV / Excel) ----------
 const FIELDS = [
   { key: "date", label: "Data", req: true, pat: [/^data|date|^dia|criad|hora/] },
@@ -280,9 +326,9 @@ export default function Page() {
     <>
       {node}
       <PageHeader title="Financeiro · InfinitePay" subtitle="Links de pagamento, vendas do app/maquininha, histórico importado, vendedores e comissões."
-        actions={<><SalesSoundControls /><EyeToggle />{!readOnly && <><Button variant="ghost" onClick={() => setModal("import")}><Upload className="h-4 w-4" /> Importar Histórico (CSV / Excel)</Button><Button onClick={() => setModal("new")}><Plus className="h-4 w-4" /> Novo link</Button></>}</>} />
+        actions={<><SalesSoundControls /><EyeToggle />{!readOnly && <><Button variant="ghost" onClick={() => setModal("manual")}><Plus className="h-4 w-4" /> Lançar venda</Button><Button variant="ghost" onClick={() => setModal("import")}><Upload className="h-4 w-4" /> Importar Histórico (CSV / Excel)</Button><Button onClick={() => setModal("new")}><Plus className="h-4 w-4" /> Novo link</Button></>}</>} />
       {summary.error?.includes("Configura") || summary.error?.includes("InfinitePay") ? <div className="mb-4"><ErrorBox error={summary.error} /></div> : null}
-      {!readOnly && <p className="mb-4 text-xs text-muted">Configure sua InfiniteTag, o webhook e a sincronização com o app/maquininha em <Link href="/configuracoes#infinitepay" className="text-accent hover:underline">Configurações → InfinitePay</Link>.</p>}
+      {!readOnly && <AutoSyncGuide />}
       {summary.loading ? <Loading /> : s && (
         <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
           <Stat label="Vendas hoje" value={<Money value={s.today.value} />} sub={`${s.today.count} vendas`} tone="ok" />
@@ -333,8 +379,9 @@ export default function Page() {
         </Card>
       )}
       {modal === "new" && <NewLink sellers={sellers} onClose={() => setModal(null)} onCreated={(o) => { refresh(); setModal(o); }} toast={toast} />}
+      {modal === "manual" && <ManualSale sellers={sellers} onClose={() => setModal(null)} onDone={() => { setModal(null); refresh(); }} toast={toast} />}
       {modal === "import" && <ImportModal onClose={() => setModal(null)} onDone={refresh} toast={toast} />}
-      {modal && modal !== "new" && modal !== "import" && <OrderModal o={modal} sellers={sellers} readOnly={readOnly} onClose={() => setModal(null)} onChanged={() => { refresh(); setModal(null); }} toast={toast} />}
+      {modal && modal !== "new" && modal !== "import" && modal !== "manual" && <OrderModal o={modal} sellers={sellers} readOnly={readOnly} onClose={() => setModal(null)} onChanged={() => { refresh(); setModal(null); }} toast={toast} />}
     </>
   );
 }

@@ -177,6 +177,10 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
   const [q, setQ] = useState("");
   const [name, setName] = useState("");
   const [message, setMessage] = useState("Olá {nome}! Tudo bem? ");
+  const [objetivo, setObjetivo] = useState("");
+  const [variants, setVariants] = useState<string[]>(["", "", ""]);
+  const [genBusy, setGenBusy] = useState(false);
+  const [quantity, setQuantity] = useState(0);
   const [useAi, setUseAi] = useState(true);
   const [audio, setAudio] = useState(false);
   const [audioText, setAudioText] = useState("");
@@ -186,11 +190,20 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
   const base = source === "leads" ? leads : crm;
   const shown = base.filter((c) => !q || `${c.name} ${c.company ?? ""} ${c.phone} ${c.city ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   useEffect(() => setSel(new Set()), [source]);
+  useEffect(() => setQuantity(sel.size), [sel.size]);
+  const useVariants = variants.some((v) => v.trim());
+  const chosen = base.filter((c) => sel.has(c.id)).slice(0, quantity > 0 ? quantity : undefined);
+  const fill = (t: string, c: any) => t.replace(/\{nome\}/gi, String(c.name || c.company || "").split(" ")[0]).replace(/\{empresa\}/gi, c.company || "sua empresa");
+  async function generate() {
+    setGenBusy(true);
+    try { const r = await apiFetch<{ variacoes: string[] }>("/api/broadcast/generate", { method: "POST", json: { objetivo } }); setVariants(r.variacoes); }
+    catch (e) { toast((e as Error).message, "bad"); } finally { setGenBusy(false); }
+  }
   async function create(start: boolean) {
     setBusy(true);
     try {
-      const recipients = base.filter((c) => sel.has(c.id)).map((c) => ({ name: c.name || c.company || "", phone: c.phone }));
-      const c = await apiFetch<any>("/api/broadcast", { method: "POST", json: { name, message, useAi, audioText: audio ? audioText : "", minDelay, maxDelay, recipients } });
+      const recipients = chosen.map((c) => ({ name: c.name || c.company || "", company: c.company || "", phone: c.phone }));
+      const c = await apiFetch<any>("/api/broadcast", { method: "POST", json: { name, message: useVariants ? "" : message, variants: useVariants ? variants : [], useAi, audioText: audio ? audioText : "", minDelay, maxDelay, quantity, recipients } });
       if (start) await apiFetch(`/api/broadcast/${c.id}`, { method: "POST", json: { action: "start" } });
       toast(start ? "Disparo iniciado!" : "Campanha criada.");
       setSel(new Set());
@@ -225,7 +238,15 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
         </div>
         <div className="space-y-3">
           <div><Label>Nome da campanha</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Promoção de dezembro" /></div>
-          <div><Label hint="— {nome} vira o primeiro nome do contato">Mensagem base</Label><Textarea rows={6} value={message} onChange={(e) => setMessage(e.target.value)} /></div>
+          <div className="rounded-xl border border-accent-2/30 bg-accent-2/5 p-3">
+            <Label>✨ Gerador automático de mensagens com IA</Label>
+            <div className="flex gap-2">
+              <Input value={objetivo} onChange={(e) => setObjetivo(e.target.value)} placeholder="Ex.: oferecer site profissional por R$ 497 com link www.exemplo.com" />
+              <Button onClick={generate} loading={genBusy} disabled={!objetivo.trim()}><Sparkles className="h-4 w-4" /> Gerar 3</Button>
+            </div>
+            <p className="mt-1 text-[11px] text-muted">Cria 3 mensagens diferentes com as variáveis <b>{"{nome}"}</b> e <b>{"{empresa}"}</b>. Elas se alternam a cada contato novo.</p>
+          </div>
+          {!useVariants && <div><Label hint="— {nome} = primeiro nome · {empresa} = nome da empresa">Mensagem base</Label><Textarea rows={5} value={message} onChange={(e) => setMessage(e.target.value)} /></div>}
           <div className="flex items-start gap-3 rounded-xl border border-accent/30 bg-accent/5 p-3">
             <Switch checked={useAi} onChange={setUseAi} />
             <div className="text-sm"><b className="flex items-center gap-1.5"><Sparkles className="h-4 w-4 text-accent" /> Variar mensagens automaticamente com ChatGPT (Anti-Banimento)</b><p className="text-xs text-muted">Antes de cada envio o gpt-4o-mini reescreve a mensagem mantendo a mesma oferta e links, variando saudação e estrutura — nenhuma mensagem fica idêntica.</p></div>
@@ -234,17 +255,43 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
             <label className="flex items-center gap-2 text-sm"><Switch checked={audio} onChange={setAudio} /><AudioLines className="h-4 w-4 text-accent-2" /> Enviar também um áudio com voz ElevenLabs</label>
             {audio && <Textarea className="mt-2" rows={3} value={audioText} onChange={(e) => setAudioText(e.target.value)} placeholder="Texto que será falado no áudio (pode usar {nome})" />}
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
+            <div><Label>Qtd. de disparos</Label><Input type="number" min={1} max={sel.size || undefined} value={quantity} onChange={(e) => setQuantity(Math.max(0, Number(e.target.value)))} /></div>
             <div><Label>Intervalo mínimo (s)</Label><Input type="number" min={10} value={minDelay} onChange={(e) => setMinDelay(Number(e.target.value))} /></div>
             <div><Label>Intervalo máximo (s)</Label><Input type="number" min={10} value={maxDelay} onChange={(e) => setMaxDelay(Number(e.target.value))} /></div>
           </div>
           <p className="text-[11px] text-muted">Intervalo aleatório entre cada envio. A fila continua rodando no servidor mesmo com o painel fechado (verificação a cada minuto).</p>
+          {useVariants && <Button size="sm" variant="ghost" onClick={() => setVariants(["", "", ""])}>Usar mensagem única em vez das 3 variações</Button>}
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => create(true)} loading={busy} disabled={!sel.size || (!message.trim() && !audioText.trim())}><Play className="h-4 w-4" /> Iniciar disparo ({sel.size})</Button>
+            <Button onClick={() => create(true)} loading={busy} disabled={!chosen.length || (!message.trim() && !useVariants && !audioText.trim())}><Play className="h-4 w-4" /> Iniciar disparo ({chosen.length})</Button>
             <Button variant="ghost" onClick={() => create(false)} loading={busy} disabled={!sel.size}>Salvar sem iniciar</Button>
           </div>
         </div>
       </div>
+      {useVariants && (
+        <div className="mt-4 grid gap-3 lg:grid-cols-3">
+          {variants.map((v, i) => (
+            <div key={i}>
+              <Label>Variação {String.fromCharCode(65 + i)} <span className="normal-case text-muted">(contatos {i + 1}, {i + 4}, {i + 7}…)</span></Label>
+              <Textarea rows={6} value={v} onChange={(e) => setVariants(variants.map((x, j) => (j === i ? e.target.value : x)))} />
+            </div>
+          ))}
+        </div>
+      )}
+      {chosen.length > 0 && (useVariants || message.trim()) && (
+        <div className="mt-4">
+          <Label>Prévia ({Math.min(6, chosen.length)} de {chosen.length} disparos){useAi ? " — o ChatGPT ainda reescreve cada uma antes de enviar" : ""}</Label>
+          <div className="overflow-x-auto rounded-xl border border-line">
+            <table className="w-full min-w-[640px] text-xs">
+              <thead className="bg-panel-2/60 text-left text-muted"><tr><th className="p-2">Nome</th><th>Empresa</th><th>Mensagem</th></tr></thead>
+              <tbody>{chosen.slice(0, 6).map((c, i) => {
+                const t = useVariants ? variants.filter((x) => x.trim())[i % variants.filter((x) => x.trim()).length] : message;
+                return <tr key={c.id} className="border-t border-line align-top"><td className="p-2 font-medium">{c.name || "—"}</td><td className="p-2">{c.company || "—"}</td><td className="whitespace-pre-wrap p-2">{fill(t, c)}</td></tr>;
+              })}</tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </Card>
   );
 }
@@ -297,14 +344,14 @@ function CampaignDetail({ id, onChanged, toast }: { id: string; onChanged: () =>
         {c.status !== "running" && c.status !== "done" && <Button onClick={() => act("start")} loading={busy === "start"}><Play className="h-4 w-4" /> Iniciar</Button>}
         {c.status === "running" && <Button variant="ghost" onClick={() => act("pause")} loading={busy === "pause"}><Pause className="h-4 w-4" /> Pausar</Button>}
         {errors > 0 && <Button variant="ghost" onClick={() => act("retry")} loading={busy === "retry"}><RotateCcw className="h-4 w-4" /> Reenviar erros</Button>}
-        <Button variant="ghost" onClick={() => exportSheet(c.items.map((i: any) => ({ Nome: i.name, Telefone: i.phone, Status: IST[i.status]?.label ?? i.status, "Mensagem enviada": i.text, Erro: i.error ?? "", "Enviado em": i.sentAt ? dateTimeBR(i.sentAt) : "" })), `disparo-${c.name}`, "csv")}><Download className="h-4 w-4" /> Exportar Lista (CSV)</Button>
+        <Button variant="ghost" onClick={() => exportSheet(c.items.map((i: any) => ({ Nome: i.name, Empresa: i.company ?? "", Telefone: i.phone, Status: IST[i.status]?.label ?? i.status, "Mensagem enviada": i.text, Erro: i.error ?? "", "Enviado em": i.sentAt ? dateTimeBR(i.sentAt) : "" })), `disparo-${c.name}`, "csv")}><Download className="h-4 w-4" /> Exportar Lista (CSV)</Button>
       </div>
       <div className="max-h-[460px] space-y-1.5 overflow-y-auto">
         {c.items.map((i: any) => {
           const S = IST[i.status] ?? IST.PENDING;
           return (
             <div key={i.id} className="rounded-xl border border-line bg-bg/30 p-2.5 text-sm">
-              <div className="flex items-center gap-2"><S.icon className={cn("h-4 w-4", S.cls)} /><b className="truncate">{i.name || "—"}</b><span className="font-mono text-xs text-muted">{fmtPhone(i.phone)}</span><span className={cn("ml-auto text-xs", S.cls)}>{S.label}{i.sentAt ? ` · ${dateTimeBR(i.sentAt)}` : ""}</span></div>
+              <div className="flex items-center gap-2"><S.icon className={cn("h-4 w-4", S.cls)} /><b className="truncate">{i.name || "—"}</b>{i.company && <span className="truncate text-xs text-muted">· {i.company}</span>}<span className="font-mono text-xs text-muted">{fmtPhone(i.phone)}</span><span className={cn("ml-auto text-xs", S.cls)}>{S.label}{i.sentAt ? ` · ${dateTimeBR(i.sentAt)}` : ""}</span></div>
               {i.text && <p className="mt-1.5 whitespace-pre-wrap rounded-lg bg-panel-2/60 p-2 text-xs">{i.text}</p>}
               {i.error && <p className="mt-1 text-xs text-bad">{i.error}</p>}
             </div>

@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { Wallet, KanbanSquare, CalendarDays, Mail, CheckCircle2, Activity, RefreshCw } from "lucide-react";
 import { Card, Stat, Loading, ErrorBox, Empty, Badge, BarChart, useApi, Button } from "@/components/ui";
-import { ApprovalQueue } from "@/components/ApprovalQueue";
 import { PageHeader } from "@/components/PageHeader";
 import { brl, num, dateTimeBR } from "@/lib/format";
 import { useHasModule, useSession } from "@/components/SessionProvider";
@@ -99,6 +98,20 @@ function CrmWidget() {
   );
 }
 
+function SalesWidget() {
+  const { data, loading, error } = useApi<any>("/api/infinitepay/summary");
+  return (
+    <Card title="Vendas InfinitePay" icon={<Wallet className="h-4 w-4" />} actions={<Link href="/infinitepay" className="text-xs text-accent hover:underline">abrir</Link>}>
+      {loading ? <Loading /> : error ? <ErrorBox error={error} /> : data && (
+        <div className="grid grid-cols-2 gap-2">
+          <Stat label="Hoje" value={<Money value={data.today.value} />} sub={`${data.today.count} vendas`} tone="ok" />
+          <Stat label="No mês" value={<Money value={data.month.value} />} sub={`${data.month.count} vendas`} tone="ok" />
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function ActivityWidget() {
   const { data, loading } = useApi<any[]>("/api/activity");
   return (
@@ -124,7 +137,7 @@ export default function Dashboard() {
     <>
       <PageHeader
         title={session.isSuperAdmin && !session.impersonating ? "Centro de Comando" : `Centro de Comando · ${session.orgName}`}
-        subtitle="Visão geral do atendimento, agenda, finanças, e-mails e ações da IA aguardando você."
+        subtitle="Visão geral do atendimento, vendas, agenda, finanças e e-mails."
         actions={<Button variant="ghost" onClick={() => window.location.reload()}><RefreshCw className="h-4 w-4" /> Atualizar</Button>}
       />
       <div className="grid gap-4 xl:grid-cols-[1fr_1.15fr_1fr]">
@@ -132,11 +145,11 @@ export default function Dashboard() {
           {has("crm") && <CrmWidget />}
           {has("financeiro") && <FinanceWidget />}
         </div>
-        <Card title="Ações da IA – Para Aprovar" icon={<CheckCircle2 className="h-4 w-4" />} className="border-accent/30 shadow-[0_0_40px_rgba(34,229,143,0.06)]" actions={<Link href="/aprovacoes" className="text-xs text-accent hover:underline">ver tudo</Link>}>
-          <ApprovalQueue compact />
-        </Card>
         <div className="space-y-4">
+          {has("infinitepay") && <SalesWidget />}
           {has("agenda") && <AgendaWidget />}
+        </div>
+        <div className="space-y-4">
           {has("emails") && <EmailWidget />}
         </div>
       </div>

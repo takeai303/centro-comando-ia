@@ -151,7 +151,7 @@ function NewCharge({ onCreated, toast }: { onCreated: (id: string) => void; toas
       </Card>
       <Card title="Cobrança via IA" icon={<Sparkles className="h-4 w-4" />}>
         <Textarea rows={3} value={aiText} onChange={(e) => setAiText(e.target.value)} placeholder='Ex.: "Cobrar R$ 450 da Maria Souza, CPF 123.456.789-00, maria@email.com, PIX, vence sexta, referente à consultoria"' />
-        <Button className="mt-2" loading={busy === "ai"} disabled={!aiText} onClick={() => run("ai", () => apiFetch("/api/finance/ai", { method: "POST", json: { text: aiText } }), "A IA preparou a cobrança. Aprove em 'Para Aprovar'.", () => setAiText(""))}><Sparkles className="h-4 w-4" /> Preparar com IA (vai para aprovação)</Button>
+        <Button className="mt-2" loading={busy === "ai"} disabled={!aiText} onClick={() => run("ai", () => apiFetch("/api/finance/ai", { method: "POST", json: { text: aiText } }), "A IA criou a cobrança.", () => setAiText(""))}><Sparkles className="h-4 w-4" /> Criar cobrança com IA</Button>
       </Card>
     </div>
   );

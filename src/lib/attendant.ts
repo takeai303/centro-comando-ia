@@ -6,7 +6,11 @@ import { currentOrgId } from "./context";
 import { getConfig, appUrl, type Config } from "./settings";
 import { generateJSON, generateText, transcribeAudio, type Provider } from "./ai";
 import { ensureStages, stageFor, moveToStage, addMessage, ensureTags, mergeTags, alert, detectOrigin } from "./crm";
-import { findFreeSlots, createEvent } from "./calendar";
+import { findFreeSlots } from "./calendar";
+import { scheduleMeeting } from "./meeting";
+import { runToolAgent, slotLines, MEET_TOOL_RULE, DATE_RULE, INSTAGRAM_RULE } from "./agent-tools";
+import { dataCompleta } from "./format";
+import { sendManyChat } from "./manychat";
 import { sendText, sendAudio, sendMedia, markAsRead } from "./whatsapp";
 import { sendDirect, sendDirectAttachment } from "./meta";
 import { speechForReply } from "./tts";
@@ -27,6 +31,9 @@ export type Inbound = {
   messageId?: string;
   unknownType?: string; // figurinha, imagem sem legenda, vídeo, localização...
   fromAd?: boolean; // veio de anúncio Click-to-WhatsApp (externalAdReply / ctwaContext)
+  email?: string;
+  // ManyChat: a resposta volta no próprio webhook (não envia pela API)
+  collect?: { texts: string[]; media: { url: string; type: string; name: string }[] };
 };
 
 export async function orgModules(): Promise<string[]> {
@@ -35,8 +42,8 @@ export async function orgModules(): Promise<string[]> {
   return Array.isArray(org?.modules) ? (org!.modules as string[]) : [];
 }
 
-export const fmt = (d: Date, tz: string) =>
-  d.toLocaleString("pt-BR", { timeZone: tz, weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+// Data e hora por extenso (ex.: "sexta-feira, 5 de dezembro de 2026, às 15:00") para a IA ler certo
+export const fmt = (d: Date, tz: string) => dataCompleta(d, tz);
 
 export const DEFAULT_PROMPT = `Você é a recepcionista virtual da clínica. Atenda com simpatia e objetividade.
 - Horário de atendimento: segunda a sexta, 8h às 18h.
@@ -56,6 +63,7 @@ type Decision = {
   procedure?: string;
   action?: "none" | "schedule" | "handoff";
   appointment_start?: string;
+  client_email?: string;
   tags?: string[];
   send_media?: string[];
 };
@@ -104,6 +112,17 @@ export async function handleInbound(msg: Inbound) {
   } else if (!contact.name && msg.name) {
     contact = await prisma.contact.update({ where: { id: contact.id }, data: { name: msg.name } });
   }
+  if (msg.email && !contact.email && /^\S+@\S+\.\S+$/.test(msg.email)) contact = await prisma.contact.update({ where: { id: contact.id }, data: { email: msg.email.toLowerCase() } });
+
+  // Envia (ou, no ManyChat, devolve no webhook) e registra a mensagem
+  const say = async (t: string, opts: { audio?: boolean; alsoText?: boolean } = {}) => {
+    if (msg.collect) {
+      msg.collect.texts.push(t);
+      await addMessage(contact!.id, { direction: "out", author: "ai", text: t });
+      return;
+    }
+    await deliver(msg.channel, msg.replyTo, contact!.id, t, opts);
+  };
   const inMsg = await addMessage(contact.id, { direction: "in", author: "patient", text, type: isAudio ? "audio" : "text", externalId: msg.messageId });
 
   // Reativa a IA quando a pausa por atendimento humano expirou
@@ -119,7 +138,7 @@ export async function handleInbound(msg: Inbound) {
   // Tipo de mensagem que a IA não entende (figurinha, vídeo, localização...)
   if (msg.unknownType && !msg.text) {
     const unknown = cfg.UNKNOWN_TYPE_MESSAGE?.trim();
-    if (unknown) await deliver(msg.channel, msg.replyTo, contact.id, unknown);
+    if (unknown) await say(unknown);
     return { ok: true, unknown: true };
   }
 
@@ -158,22 +177,66 @@ export async function handleInbound(msg: Inbound) {
 
 Você se chama ${cfg.AGENT_NAME || "Assistente"} e conversa pelo ${msg.channel === "whatsapp" ? "WhatsApp" : "Instagram Direct"}.
 Agora: ${fmt(new Date(), tz)} (fuso ${tz}).
+${DATE_RULE}
 ${on(cfg.RESP_INCLUDE_NAME) && firstName ? `Chame o paciente pelo primeiro nome (${firstName}) de forma natural.` : ""}
 ${on(cfg.RESP_SINGLE_MESSAGE) ? "Responda em uma única mensagem curta." : "Se precisar, separe a resposta em até 3 mensagens curtas separadas por uma linha em branco."}
 Responda SEMPRE em JSON válido, em português do Brasil, mensagens naturais, sem markdown.
 REGRAS DE TRANSFERÊNCIA PARA HUMANO:
 ${handoffRules}`;
 
+  // ===== ChatGPT com ferramentas (agendar Meet, link de pagamento, mídias, humano) =====
+  if (cfg.OPENAI_API_KEY && cfg.AGENT_MODEL !== "gemini") {
+    const known = `Dados já conhecidos do cliente: nome="${contact.name}", telefone="${contact.phone}", e-mail="${contact.email}", interesse="${contact.procedure}", agendamento=${contact.appointmentAt ? fmt(contact.appointmentAt, tz) : "nenhum"}.
+${canSchedule ? `Horários LIVRES para agendar (ofereça 2 ou 3 por extenso; use o valor depois da seta em data_hora_inicio):\n${slotLines(slots, tz) || "(nenhum horário livre nos próximos dias)"}` : ""}
+${media.length ? `MÍDIAS disponíveis (use enviar_midia com o id):\n${media.map((m) => `- [${m.id}] ${m.type} – ${m.name}: ${m.description}`).join("\n")}` : ""}`;
+    const chat = history.map((m) => ({ role: m.author === "patient" ? ("user" as const) : ("assistant" as const), content: m.text || "" })).filter((m) => m.content);
+    let run;
+    try {
+      run = await runToolAgent({
+        cfg, modules, channel: msg.channel, canSchedule, media,
+        contact: { id: contact.id, name: contact.name, phone: contact.phone, email: contact.email, procedure: contact.procedure, tags: contact.tags },
+        system: `${system.replace("Responda SEMPRE em JSON válido, em português do Brasil, mensagens naturais, sem markdown.", "Responda em texto simples (não use JSON), em português do Brasil, mensagens naturais, sem markdown.")}\n\nREGRAS DE TRANSFERÊNCIA: use transferir_para_humano somente nestes casos:\n${handoffRules}\n\n${known}`,
+        history: chat,
+      });
+    } catch (e) {
+      await alert(`IA não conseguiu responder ${contact.name || contact.phone}: ${e instanceof Error ? e.message : e}`);
+      return { error: "IA indisponível" };
+    }
+    if (cfg.RESP_CANCEL_ON_NEW !== "off" && !run.scheduled && !run.paymentLink) {
+      const newer = await prisma.chatMessage.findFirst({ where: { organizationId, contactId: contact.id, direction: "in", createdAt: { gt: inMsg.createdAt } } });
+      if (newer) return { skipped: "nova mensagem chegou; respondendo tudo junto" };
+    }
+    if (run.handoff) await handoffToHuman(contact.id, cfg, msg.channel);
+    const audioOn2 = (on(cfg.AUDIO_ENABLED) || on(cfg.AGENT_AUDIO_REPLY)) && msg.channel === "whatsapp" && !msg.collect;
+    const mode2 = on(cfg.AGENT_AUDIO_REPLY) && !on(cfg.AUDIO_ENABLED) ? "replace" : cfg.AUDIO_MODE || "smart";
+    const useAudio2 = audioOn2 && (mode2 === "replace" || (mode2 === "smart" && isAudio));
+    const hasLink = Boolean(run.meetLink || run.paymentLink);
+    if (run.reply) {
+      if (useAudio2) await say(run.reply, { audio: true, alsoText: hasLink });
+      else for (const part of hasLink ? [run.reply] : splitReply(run.reply, on(cfg.RESP_SINGLE_MESSAGE))) await say(part);
+    }
+    for (const id of run.mediaIds) {
+      if (msg.collect) {
+        const m = media.find((x) => x.id === id);
+        if (m) msg.collect.media.push({ url: publicMediaUrl(id), type: m.type, name: m.name });
+        await addMessage(contact.id, { direction: "out", author: "ai", text: `📎 ${m?.name ?? "mídia"}`, type: "media" });
+      } else await sendLibraryMedia(msg.channel, msg.replyTo, contact.id, id).catch(() => {});
+    }
+    return { ok: true, scheduled: run.scheduled, actions: run.actions };
+  }
+
   const prompt = `Dados já conhecidos do paciente: nome="${contact.name}", telefone="${contact.phone}", procedimento="${contact.procedure}", agendamento=${contact.appointmentAt ? fmt(contact.appointmentAt, tz) : "nenhum"}.
-${canSchedule ? `Horários LIVRES para agendar (use somente estes, valor ISO entre colchetes):\n${slots.map((s) => `- ${fmt(new Date(s.start), tz)} [${s.start}]`).join("\n") || "(nenhum horário livre nos próximos dias)"}` : "Agendamento automático indisponível: colete os dados e diga que a equipe confirmará o horário."}
+${canSchedule ? `Horários LIVRES para agendar (use somente estes, valor ISO entre colchetes):\n${slots.map((s) => `- ${fmt(new Date(s.start), tz)} [${s.start}]`).join("\n") || "(nenhum horário livre nos próximos dias)"}\nA reunião é por Google Meet: peça o e-mail do cliente para enviar o convite.` : "Agendamento automático indisponível: colete os dados e diga que a equipe confirmará o horário."}
 ${media.length ? `MÍDIAS que você pode enviar quando fizer sentido (cardápio, fotos, PDFs, links de pagamento). Use o id em "send_media":\n${media.map((m) => `- [${m.id}] ${m.type} – ${m.name}: ${m.description}`).join("\n")}` : ""}
 
 Conversa até agora:
 ${transcript}
 
 Retorne JSON:
-{"reply":"sua resposta ao paciente","patient_name":"nome se souber","procedure":"procedimento/especialidade se souber","action":"none|schedule|handoff","appointment_start":"ISO de um horário livre (apenas se action=schedule)","tags":["etiquetas curtas"],"send_media":["ids das mídias a enviar, ou vazio"]}
-Use action="schedule" só quando o paciente CONFIRMAR um dos horários livres e você souber o nome.`;
+{"reply":"sua resposta ao paciente","patient_name":"nome se souber","procedure":"procedimento/especialidade se souber","client_email":"e-mail se o cliente informou","action":"none|schedule|handoff","appointment_start":"ISO de um horário livre (apenas se action=schedule)","tags":["etiquetas curtas"],"send_media":["ids das mídias a enviar, ou vazio"]}
+Use action="schedule" assim que o paciente escolher um dos horários livres e informar o e-mail (sem pedir autorização adicional).
+${msg.channel === "instagram" ? INSTAGRAM_RULE : ""}
+${canSchedule ? MEET_TOOL_RULE.replace("chame IMEDIATAMENTE a função agendar_reuniao_meet", 'use IMEDIATAMENTE action="schedule"') : ""}`;
 
   let d: Decision;
   try {
@@ -191,6 +254,7 @@ Use action="schedule" só quando o paciente CONFIRMAR um dos horários livres e 
 
   const updates: Record<string, unknown> = {};
   if (d.patient_name && !contact.name) updates.name = d.patient_name.slice(0, 80);
+  if (d.client_email && /^\S+@\S+\.\S+$/.test(d.client_email)) updates.email = d.client_email.toLowerCase();
   if (d.procedure) updates.procedure = d.procedure.slice(0, 80);
   if (d.tags?.length) updates.tags = mergeTags(contact.tags, await ensureTags(d.tags));
   if (Object.keys(updates).length) contact = await prisma.contact.update({ where: { id: contact.id }, data: updates });
@@ -205,19 +269,16 @@ Use action="schedule" só quando o paciente CONFIRMAR um dos horários livres e 
       reply = "Esse horário acabou de ser ocupado 😕 Posso te oferecer outro? " + (slots[0] ? `Tenho ${fmt(new Date(slots[0].start), tz)}.` : "");
     } else {
       try {
-        const ev = await createEvent({
-          title: `${contact.procedure || "Consulta"} – ${contact.name || contact.phone}`,
-          start: slot.start,
-          end: slot.end,
-          description: `Paciente: ${contact.name}\nTelefone: ${contact.phone}\nCanal: ${msg.channel}\nOrigem: ${contact.origin}\nProcedimento: ${contact.procedure}\nAgendado automaticamente pela IA.`,
-        });
-        contact = await prisma.contact.update({ where: { id: contact.id }, data: { appointmentAt: new Date(slot.start), appointmentEventId: ev.id } });
-        await moveToStage(contact.id, "scheduled");
-        await alert(`Novo agendamento confirmado: ${contact.name || contact.phone} – ${fmt(new Date(slot.start), tz)}`, "agenda");
+        if (!contact.email) throw new Error("sem e-mail");
+        const r = await scheduleMeeting({ contactId: contact.id, name: contact.name || contact.phone, email: contact.email, start: slot.start, summary: contact.procedure, channel: msg.channel, phone: contact.phone });
+        contact = await prisma.contact.findUniqueOrThrow({ where: { id: contact.id } });
+        if (r.meetLink && !reply.includes(r.meetLink)) reply += `\n\nLink do Google Meet: ${r.meetLink}\nO convite também foi enviado para ${r.email}.`;
         scheduled = true;
       } catch (e) {
         // não transfere: a IA continua atendendo e oferece outro horário
-        reply = "Tive um probleminha para confirmar esse horário agora 😕 Pode escolher outro horário ou tentar de novo em instantes?";
+        reply = (e as Error).message === "sem e-mail"
+          ? "Perfeito! Para eu enviar o convite com o link do Google Meet, qual é o seu e-mail?"
+          : "Tive um probleminha para confirmar esse horário agora 😕 Pode escolher outro horário ou tentar de novo em instantes?";
         await alert(`Falha ao agendar ${contact.name}: ${e instanceof Error ? e.message : e}`);
       }
     }
@@ -232,14 +293,17 @@ Use action="schedule" só quando o paciente CONFIRMAR um dos horários livres e 
 
   if (reply) {
     if (useAudio) {
-      await deliver(msg.channel, msg.replyTo, contact.id, reply, { audio: true, alsoText: scheduled });
+      await say(reply, { audio: !msg.collect, alsoText: scheduled });
     } else {
-      for (const part of splitReply(reply, on(cfg.RESP_SINGLE_MESSAGE))) await deliver(msg.channel, msg.replyTo, contact.id, part);
+      for (const part of splitReply(reply, on(cfg.RESP_SINGLE_MESSAGE))) await say(part);
     }
   }
   if (d.send_media?.length && media.length) {
     for (const id of d.send_media.slice(0, 3)) {
-      if (media.some((m) => m.id === id)) await sendLibraryMedia(msg.channel, msg.replyTo, contact.id, id).catch(() => {});
+      const m = media.find((x) => x.id === id);
+      if (!m) continue;
+      if (msg.collect) msg.collect.media.push({ url: publicMediaUrl(id), type: m.type, name: m.name });
+      else await sendLibraryMedia(msg.channel, msg.replyTo, contact.id, id).catch(() => {});
     }
   }
   return { ok: true, scheduled };
@@ -284,7 +348,9 @@ export async function sendLibraryMedia(channel: Channel, to: string, contactId: 
   const m = await prisma.agentMedia.findUnique({ where: { id: mediaId } });
   if (!m) return;
   let externalId: string | undefined;
-  if (m.type === "link" || !m.data) {
+  if (to.startsWith("mc_")) {
+    externalId = await sendManyChat(to.slice(3), `${caption ?? m.name}\n${m.url || (m.data ? publicMediaUrl(m.id) : "")}`.trim());
+  } else if (m.type === "link" || !m.data) {
     const text = `${caption ?? m.name}\n${m.url ?? ""}`.trim();
     externalId = channel === "whatsapp" ? await sendText(to, text) : (await sendDirect(to, text))?.message_id;
   } else if (channel === "whatsapp") {
@@ -327,7 +393,7 @@ export async function deliver(
       if (!opts.alsoText) return;
     }
   }
-  await send("text", async () => (channel === "whatsapp" ? sendText(to, text) : (await sendDirect(to, text))?.message_id));
+  await send("text", async () => (channel === "whatsapp" ? sendText(to, text) : to.startsWith("mc_") ? sendManyChat(to.slice(3), text) : (await sendDirect(to, text))?.message_id));
 }
 
 // Resposta em grupos quando a IA é mencionada

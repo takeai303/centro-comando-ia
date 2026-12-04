@@ -7,6 +7,7 @@ import { testEmail } from "@/lib/email";
 import { testCalendar } from "@/lib/calendar";
 import { testElevenLabs } from "@/lib/elevenlabs";
 import { testBrevo } from "@/lib/brevo";
+import { testManyChat } from "@/lib/manychat";
 
 export const maxDuration = 30;
 
@@ -22,6 +23,7 @@ export const POST = api(async (req) => {
     outlook: () => testEmail("outlook"),
     calendar: testCalendar,
     brevo: testBrevo,
+    manychat: testManyChat,
     elevenlabs: async () => (await testElevenLabs(apiKey)).message,
   };
   const fn = tests[target];

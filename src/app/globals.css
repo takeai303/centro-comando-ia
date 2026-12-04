@@ -128,17 +128,17 @@ body {
   --color-panel-2: rgba(255, 255, 255, 0.07);
   --color-accent: #22e58f;
   --color-accent-2: #b794ff;
-  background: linear-gradient(185deg, rgba(36, 14, 78, 0.97) 0%, rgba(27, 10, 58, 0.97) 55%, rgba(16, 32, 44, 0.97) 100%) !important;
+  background: linear-gradient(185deg, var(--side-a, rgba(36, 14, 78, 0.97)) 0%, var(--side-b, rgba(27, 10, 58, 0.97)) 55%, var(--side-c, rgba(16, 32, 44, 0.97)) 100%) !important;
   color: var(--color-ink);
   box-shadow: 8px 0 40px rgba(31, 12, 61, 0.18) !important;
 }
 .sidebar-premium .logo-light-only { display: none !important; }
 .sidebar-premium .logo-dark-only { display: block !important; }
 .sidebar-premium .nav-active {
-  background: linear-gradient(90deg, rgba(34, 229, 143, 0.22), rgba(34, 229, 143, 0.06));
-  color: #7dffc4;
-  border-color: rgba(34, 229, 143, 0.35);
-  box-shadow: inset 3px 0 0 #22e58f;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--side-accent, #22e58f) 24%, transparent), color-mix(in srgb, var(--side-accent, #22e58f) 6%, transparent));
+  color: var(--side-accent, #7dffc4);
+  border-color: color-mix(in srgb, var(--side-accent, #22e58f) 40%, transparent);
+  box-shadow: inset 3px 0 0 var(--side-accent, #22e58f);
 }
 
 /* Cartões de vidro */
@@ -152,7 +152,7 @@ body {
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 10px 30px rgba(76, 38, 160, 0.08), 0 2px 6px rgba(31, 12, 61, 0.04);
 }
 :root[data-theme="dark"] section.rounded-xl {
-  background: rgba(24, 14, 46, 0.72);
+  background: color-mix(in srgb, var(--color-panel) 82%, transparent);
   border-color: rgba(255, 255, 255, 0.07);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 12px 36px rgba(0, 0, 0, 0.35);
 }
@@ -197,3 +197,31 @@ section.rounded-xl { border-radius: 1rem; }
   pointer-events: none;
 }
 @keyframes sale-pop { 0% { transform: translateY(-16px) scale(.9); opacity: 0 } 100% { transform: none; opacity: 1 } }
+/* ===== Temas de cor por segmento (Configurações → Minha marca & tema) ===== */
+.app-shell { --side-a: rgba(36,14,78,.97); --side-b: rgba(27,10,58,.97); --side-c: rgba(16,32,44,.97); --side-accent: #7dffc4; background-color: var(--color-bg);
+  background-image: radial-gradient(900px 520px at 100% -5%, color-mix(in srgb, var(--color-accent) 20%, transparent), transparent 60%), radial-gradient(800px 600px at 0% 0%, color-mix(in srgb, var(--color-accent-2) 20%, transparent), transparent 55%), radial-gradient(900px 700px at 50% 120%, color-mix(in srgb, var(--color-accent-2) 14%, transparent), transparent 60%);
+  background-attachment: fixed; color: var(--color-ink); }
+:root[data-theme="light"] [data-palette="clinica"] { --color-bg: #f3f7fc; --color-panel: #ffffff; --color-panel-2: #eaf2fb; --color-line: #d6e3f3; --color-muted: #5b6b82; --color-ink: #0f2740; --color-accent: #1d6fe0; --color-accent-2: #0ea5e9; --color-on-accent: #ffffff; }
+:root[data-theme="dark"] [data-palette="clinica"] { --color-bg: #07111f; --color-panel: #0c1a2e; --color-panel-2: #11233d; --color-line: #1d3557; --color-muted: #8aa2c0; --color-ink: #e8f1ff; --color-accent: #3b8bff; --color-accent-2: #38bdf8; --color-on-accent: #ffffff; }
+[data-palette="clinica"] { --side-a: #0f2f5c; --side-b: #12407a; --side-c: #0b2a4c; --side-accent: #7cc0ff; }
+:root[data-theme="light"] [data-palette="odonto"] { --color-bg: #f1fafa; --color-panel: #ffffff; --color-panel-2: #e4f5f4; --color-line: #cfe9e8; --color-muted: #557378; --color-ink: #0b2e33; --color-accent: #0e9f99; --color-accent-2: #2563eb; --color-on-accent: #ffffff; }
+:root[data-theme="dark"] [data-palette="odonto"] { --color-bg: #061416; --color-panel: #0b2024; --color-panel-2: #102d32; --color-line: #1b4148; --color-muted: #86b3b5; --color-ink: #e6fbfa; --color-accent: #2dd4bf; --color-accent-2: #60a5fa; --color-on-accent: #04221f; }
+[data-palette="odonto"] { --side-a: #0b3c44; --side-b: #0e5560; --side-c: #0a2f3a; --side-accent: #7ff5e8; }
+:root[data-theme="light"] [data-palette="estetica"] { --color-bg: #fcf6f5; --color-panel: #ffffff; --color-panel-2: #f8ecec; --color-line: #f0dcdc; --color-muted: #8a6f74; --color-ink: #3a1d26; --color-accent: #c2577a; --color-accent-2: #b08d57; --color-on-accent: #ffffff; }
+:root[data-theme="dark"] [data-palette="estetica"] { --color-bg: #170c10; --color-panel: #22121a; --color-panel-2: #2c1822; --color-line: #44262f; --color-muted: #c4a2aa; --color-ink: #fbeef1; --color-accent: #f472b6; --color-accent-2: #e0b872; --color-on-accent: #2a0d18; }
+[data-palette="estetica"] { --side-a: #4a1f2e; --side-b: #5e2a3b; --side-c: #3a1822; --side-accent: #ffc2d6; }
+:root[data-theme="light"] [data-palette="pizzaria"] { --color-bg: #fffaf0; --color-panel: #ffffff; --color-panel-2: #fff2d9; --color-line: #f6e0b4; --color-muted: #8a6a3a; --color-ink: #3b1d06; --color-accent: #f97316; --color-accent-2: #eab308; --color-on-accent: #ffffff; }
+:root[data-theme="dark"] [data-palette="pizzaria"] { --color-bg: #160d04; --color-panel: #22140a; --color-panel-2: #2d1b0d; --color-line: #4a2e14; --color-muted: #d1ad7a; --color-ink: #fff4e0; --color-accent: #fb923c; --color-accent-2: #facc15; --color-on-accent: #2a1203; }
+[data-palette="pizzaria"] { --side-a: #7c2d12; --side-b: #9a3412; --side-c: #5c1f0b; --side-accent: #ffd166; }
+:root[data-theme="light"] [data-palette="marketing"] { --color-bg: #fbf5fb; --color-panel: #ffffff; --color-panel-2: #f7ebf5; --color-line: #efd9ec; --color-muted: #7a6080; --color-ink: #2a0f2e; --color-accent: #db2777; --color-accent-2: #0891b2; --color-on-accent: #ffffff; }
+:root[data-theme="dark"] [data-palette="marketing"] { --color-bg: #0d0614; --color-panel: #170b22; --color-panel-2: #20112e; --color-line: #3a1d4d; --color-muted: #b49bc6; --color-ink: #fbefff; --color-accent: #ff4fb8; --color-accent-2: #22d3ee; --color-on-accent: #2a0018; }
+[data-palette="marketing"] { --side-a: #1a0b2e; --side-b: #2b0d3d; --side-c: #0b2235; --side-accent: #ff8fd2; }
+:root[data-theme="light"] [data-palette="executivo"] { --color-bg: #f6f7fb; --color-panel: #ffffff; --color-panel-2: #eef1f8; --color-line: #dde3ef; --color-muted: #5f6b85; --color-ink: #0f1b3d; --color-accent: #b8901c; --color-accent-2: #1e3a8a; --color-on-accent: #ffffff; }
+:root[data-theme="dark"] [data-palette="executivo"] { --color-bg: #070c1a; --color-panel: #0e1630; --color-panel-2: #14203f; --color-line: #24345e; --color-muted: #96a3c4; --color-ink: #eef2ff; --color-accent: #e3bd3f; --color-accent-2: #6d8cff; --color-on-accent: #1a1300; }
+[data-palette="executivo"] { --side-a: #0f1b3d; --side-b: #162a5c; --side-c: #0b1530; --side-accent: #f5d77a; }
+:root[data-theme="light"] [data-palette="saude"] { --color-bg: #f3faf5; --color-panel: #ffffff; --color-panel-2: #e7f5ec; --color-line: #d0eadb; --color-muted: #56705f; --color-ink: #0d2b1a; --color-accent: #16a34a; --color-accent-2: #0d9488; --color-on-accent: #ffffff; }
+:root[data-theme="dark"] [data-palette="saude"] { --color-bg: #06140c; --color-panel: #0b2014; --color-panel-2: #102c1c; --color-line: #1c4430; --color-muted: #8fbca1; --color-ink: #e8fbef; --color-accent: #34d399; --color-accent-2: #2dd4bf; --color-on-accent: #03210f; }
+[data-palette="saude"] { --side-a: #0d3b26; --side-b: #14532d; --side-c: #0a2e1d; --side-accent: #86efac; }
+:root[data-theme] [data-palette]:not([data-palette="drb"]) .btn-primary { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); box-shadow: 0 6px 18px color-mix(in srgb, var(--color-accent) 35%, transparent); }
+:root[data-theme] [data-palette]:not([data-palette="drb"]) .btn-primary:hover { filter: brightness(1.06); }
+:root[data-theme] [data-palette]:not([data-palette="drb"]) .sidebar-premium { --color-accent: var(--side-accent); --color-accent-2: var(--side-accent); }

@@ -6,16 +6,20 @@ import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { SecretaryBar } from "@/components/Secretary";
 import { PaymentSound } from "@/components/PaymentSound";
 import { ContadorGuard } from "@/components/ContadorGuard";
+import { withOrg } from "@/lib/context";
+import { getConfig } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const app = await getContext();
   if (!app) redirect("/login");
+  // Tema de cores escolhido pela empresa (azul para clínicas, laranja para pizzarias...)
+  const palette = await withOrg(app.orgId, async () => (await getConfig()).APP_PALETTE || "drb").catch(() => "drb");
   return (
     <SessionProvider value={app}>
       {app.impersonating && <ImpersonationBanner orgName={app.orgName} />}
-      <div className="flex min-h-screen">
+      <div className="app-shell flex min-h-screen" data-palette={palette}>
         <Sidebar app={app} />
         <div className="min-w-0 flex-1">
           <MobileNav app={app} />

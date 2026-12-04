@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { Menu, X } from "lucide-react";
-import { LayoutDashboard, Wallet, Mail, CalendarDays, Settings, LogOut, CheckCircle2, AudioLines, Users, KanbanSquare, MessageCircle, BrainCircuit, BarChart3, CreditCard, Send, Megaphone, UserCog, FileSpreadsheet } from "lucide-react";
+import { LayoutDashboard, Wallet, Mail, CalendarDays, Settings, LogOut, AudioLines, Users, KanbanSquare, MessageCircle, BrainCircuit, BarChart3, CreditCard, Send, Instagram, Megaphone, UserCog, FileSpreadsheet } from "lucide-react";
 import { cn } from "@/lib/format";
 import type { AppContext } from "@/lib/auth";
 import { SidebarBrand } from "./Brand";
@@ -13,8 +13,8 @@ type Item = { href: string; label: string; icon: React.ElementType; module?: str
 
 const NAV: Item[] = [
   { href: "/", label: "Centro de Comando", icon: LayoutDashboard },
-  { href: "/aprovacoes", label: "Para Aprovar", icon: CheckCircle2 },
   { href: "/crm", label: "CRM Kanban", icon: KanbanSquare, module: "crm" },
+  { href: "/instagram", label: "Instagram Direct", icon: Instagram, module: "instagram" },
   { href: "/whatsapp", label: "Conexão WhatsApp", icon: MessageCircle, module: "whatsapp" },
   { href: "/treinamento", label: "Treinamento & Comando IA", icon: BrainCircuit, anyModule: ["whatsapp", "instagram"] },
   { href: "/metricas", label: "Métricas", icon: BarChart3, anyModule: ["whatsapp", "instagram", "crm"] },

@@ -4,6 +4,8 @@ import { Save, PlugZap, Copy, KeyRound, CheckCircle2, Link2, ShieldCheck, Eye, E
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, ErrorBox, Input, Label, Loading, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { useSession } from "@/components/SessionProvider";
+import { PALETTES } from "@/lib/palettes";
+import { cn } from "@/lib/format";
 import { LogoUpload } from "@/components/LogoUpload";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -17,6 +19,7 @@ const TESTS: Record<string, { id: string; label: string }[]> = {
   email: [{ id: "gmail", label: "Testar Gmail" }, { id: "outlook", label: "Testar Outlook" }],
   calendar: [{ id: "calendar", label: "Testar Google Calendar" }],
   brevo: [{ id: "brevo", label: "Testar E-mail" }],
+  manychat: [{ id: "manychat", label: "Testar ManyChat" }],
 };
 const PRIMARY: Record<string, string[]> = {
   ai: ["OPENAI_API_KEY", "GEMINI_API_KEY"], asaas: ["ASAAS_API_KEY"], instagram: ["META_ACCESS_TOKEN"], evolution: ["EVOLUTION_API_KEY"],
@@ -76,10 +79,47 @@ function BrandCard({ toast }: { toast: Toast }) {
     } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(false); }
   }
   return (
-    <Card title="Minha marca" icon={<ImageIcon className="h-4 w-4" />} actions={busy ? <Loading label="Salvando" /> : null}>
-      <p className="mb-3 text-xs text-muted">A logo aparece no topo do menu lateral do seu painel. Use PNG com fundo transparente para o melhor resultado.</p>
-      {logo === undefined ? <Loading /> : <LogoUpload value={logo} onChange={save} />}
+    <Card title="Minha marca & tema" icon={<ImageIcon className="h-4 w-4" />} actions={busy ? <Loading label="Salvando" /> : null}>
+      {!session.isMasterOrg && (
+        <div className="mb-5">
+          <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Logo da sua empresa</div>
+          <p className="mb-3 text-xs text-muted">Envie a foto/arquivo da sua logo (PNG com fundo transparente fica melhor). Ela aparece no topo do menu do painel.</p>
+          {logo === undefined ? <Loading /> : <LogoUpload value={logo} onChange={save} />}
+        </div>
+      )}
+      <PalettePicker toast={toast} />
     </Card>
+  );
+}
+
+function PalettePicker({ toast }: { toast: Toast }) {
+  const [cur, setCur] = useState<string | null>(null);
+  useEffect(() => { apiFetch<{ palette: string }>("/api/appearance").then((r) => setCur(r.palette)).catch(() => setCur("drb")); }, []);
+  async function pick(id: string) {
+    setCur(id);
+    document.querySelector(".app-shell")?.setAttribute("data-palette", id); // aplica na hora
+    try { await apiFetch("/api/appearance", { method: "POST", json: { palette: id } }); toast("Tema aplicado!"); }
+    catch (e) { toast((e as Error).message, "bad"); }
+  }
+  return (
+    <div>
+      <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Tema de cores do painel</div>
+      <p className="mb-3 text-xs text-muted">Escolha as cores que combinam com o seu negócio. Funciona com o modo claro e o escuro.</p>
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {PALETTES.map((p) => (
+          <button key={p.id} onClick={() => pick(p.id)} className={cn("flex items-center gap-3 rounded-xl border p-2.5 text-left text-sm transition", cur === p.id ? "border-accent bg-accent/10 ring-2 ring-accent/30" : "border-line hover:border-accent/40")}>
+            <span className="flex h-10 w-14 shrink-0 overflow-hidden rounded-lg border border-line">
+              <span className="w-1/3" style={{ background: "side" in p ? p.side : "#2a1257" }} />
+              <span className="flex w-2/3 flex-col" style={{ background: p.colors[2] }}>
+                <span className="m-1 h-2 rounded-full" style={{ background: p.colors[0] }} />
+                <span className="mx-1 h-2 w-2/3 rounded-full" style={{ background: p.colors[1] }} />
+              </span>
+            </span>
+            <span className="leading-tight">{p.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -180,6 +220,13 @@ function GenericGroup({ group, defs, values, urls, toast, onSaved, globalAllowed
       <div className="grid gap-3 md:grid-cols-2">{visible.map((d: any) => <Field key={d.key} d={d} form={form} setForm={setForm} values={values} />)}</div>
       {group.id === "asaas" && <div className="mt-4"><CopyField label="URL do webhook (Asaas > Integrações > Webhooks)" value={urls.asaasWebhook} toast={toast} /></div>}
       {group.id === "infinitepay" && <InfinitePaySync toast={toast} />}
+      {group.id === "manychat" && <ManyChatInfo toast={toast} />}
+      {group.id === "instagram" && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-accent/30 bg-accent/5 p-3 text-sm">
+          <span className="flex-1">Forma mais fácil: conecte com o login do Instagram em 1 clique (sem copiar tokens).</span>
+          <a href="/instagram"><Button size="sm">Conectar Instagram</Button></a>
+        </div>
+      )}
       {group.id === "instagram" && <div className="mt-4"><CopyField label="Callback URL do webhook (App Meta > Webhooks > Instagram > messages)" value={urls.instagramWebhook} toast={toast} /></div>}
       {group.id === "ai" && globalAllowed && <p className="mt-3 rounded-lg border border-accent/30 bg-accent/5 p-2.5 text-xs text-accent">Chaves globais liberadas: campos vazios usam automaticamente as chaves do administrador da plataforma.</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -214,6 +261,27 @@ function InfinitePaySync({ toast }: { toast: Toast }) {
       <CopyField label="Token (header Authorization: Bearer …)" value={d.token} toast={toast} />
       <details className="text-xs"><summary className="cursor-pointer text-muted">Exemplo de chamada</summary><pre className="mt-2 overflow-x-auto rounded-lg bg-bg/60 p-2 font-mono text-[11px]">{example}</pre></details>
       <Button size="sm" variant="ghost" onClick={rotate} loading={busy}><RefreshCw className="h-3.5 w-3.5" /> Gerar novo token</Button>
+    </div>
+  );
+}
+
+// ManyChat: URL do webhook pronta + passo a passo do bloco "External Request"
+function ManyChatInfo({ toast }: { toast: Toast }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => { apiFetch<{ url: string }>("/api/manychat").then((r) => setUrl(r.url)).catch(() => {}); }, []);
+  if (!url) return null;
+  const bodyJson = `{"subscriber_id":"{{user_id}}","name":"{{full_name}}","username":"{{ig_username}}","message":"{{last_input_text}}","email":"{{email}}"}`;
+  return (
+    <div className="mt-5 space-y-3 rounded-xl border border-accent/25 bg-accent/5 p-3 text-xs">
+      <CopyField label="URL do Webhook ManyChat (External Request → POST)" value={url} toast={toast} />
+      <CopyField label="Body (JSON) do External Request" value={bodyJson} toast={toast} />
+      <ol className="list-decimal space-y-1 pl-4 text-muted">
+        <li>No ManyChat, crie um fluxo com gatilho “Mensagem padrão / Default Reply” do Instagram.</li>
+        <li>Adicione uma ação <b>External Request</b> → método POST → cole a URL acima.</li>
+        <li>Em Body, escolha JSON e cole o body acima (os campos {"{{...}}"} são inseridos pelo botão “+ Add a Variable”).</li>
+        <li>Em <b>Response mapping</b> marque “Dynamic Content” (a IA devolve no formato v2) e publique o fluxo.</li>
+      </ol>
+      <p className="text-muted">O ManyChat aguarda a resposta por até 10 s; respostas com agendamento podem levar alguns segundos.</p>
     </div>
   );
 }
@@ -358,7 +426,7 @@ export default function Page() {
       {loading ? <Loading /> : error ? <ErrorBox error={error} /> : (
         <div className="grid gap-4 xl:grid-cols-2">
           {!session.impersonating && <div className="xl:col-span-2"><Account toast={toast} /></div>}
-          {!session.isMasterOrg && <div className="xl:col-span-2"><BrandCard toast={toast} /></div>}
+          {session.role !== "contador" && <div className="xl:col-span-2"><BrandCard toast={toast} /></div>}
           {data.groups.map((g: any) => {
             const defs = data.defs.filter((d: any) => d.group === g.id);
             const common = { group: g, defs, values: data.values, urls: data.urls, oauth: data.oauth, isSuperAdmin: data.isSuperAdmin, globalAllowed: data.globalAllowed, toast, onSaved, reload };

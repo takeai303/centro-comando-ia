@@ -10,7 +10,7 @@ import { sendBrevo, textToEmailHtml } from "./brevo";
 import { sendText } from "./whatsapp";
 import { addMessage, alert, ensureStages, stageFor } from "./crm";
 import { createCheckoutLink, infinitePaySummary } from "./infinitepay";
-import { brl } from "./format";
+import { brl, dataCompleta } from "./format";
 import type { AppContext } from "./auth";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -46,7 +46,7 @@ function toDate(v: string, tz: string) {
   if (Number.isNaN(d.getTime())) throw new Error(`Data inválida: ${v}`);
   return d;
 }
-const fmt = (d: string | Date, tz: string) => new Date(d).toLocaleString("pt-BR", { timeZone: tz, weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const fmt = (d: string | Date, tz: string) => dataCompleta(d, tz);
 
 async function internalContext(app: AppContext, cfg: Record<string, string>) {
   const organizationId = currentOrgId();
@@ -74,6 +74,7 @@ async function internalContext(app: AppContext, cfg: Record<string, string>) {
 function instructions(ctx: unknown, name: string) {
   return `Você é ${name}, assistente executivo(a) por VOZ deste painel, conversando em tempo real (estilo ChatGPT por voz). Fale em português do Brasil, natural, simpático e direto.
 - Respostas curtas (1 a 3 frases), sem markdown, sem listas, sem links, sem citar fontes entre colchetes.
+- Ao falar datas, diga SEMPRE por extenso: dia da semana completo, dia, mês e horário (ex.: "sexta-feira, 5 de dezembro, às 15 horas"). Nunca abrevie ("sex", "12/05").
 - Você EXECUTA comandos usando as ferramentas: agendar/cancelar reuniões, consultar agenda e horários livres, enviar e-mail, enviar WhatsApp, buscar/criar/mover leads, criar link de pagamento e consultar o financeiro. Quando o usuário mandar fazer algo, FAÇA com a ferramenta e depois confirme em uma frase o que foi feito.
 - Se faltar um dado essencial (ex.: horário da reunião, destinatário do e-mail), pergunte só o que falta. Para e-mails, escreva você mesmo um texto profissional a partir do que o usuário pediu.
 - Datas: use o fuso ${"${fuso}"}; "amanhã", "sexta" etc. são relativos a "agora". Envie datas no formato AAAA-MM-DDTHH:MM (hora local).
@@ -104,11 +105,11 @@ function buildTools(app: AppContext, cfg: Record<string, string>): Tool[] {
     {
       name: "agendar_reuniao", module: "agenda",
       description: "Cria um evento/reunião no Google Calendar.",
-      parameters: S({ titulo: str("Título do evento"), inicio: str("Início, AAAA-MM-DDTHH:MM no horário local"), duracao_minutos: { type: "number", description: "Duração em minutos (padrão 60)" }, participantes: { type: "array", items: { type: "string" }, description: "E-mails dos convidados" }, descricao: str("Descrição/pauta"), google_meet: { type: "boolean", description: "Criar link do Google Meet" } }, ["titulo", "inicio"]),
+      parameters: S({ titulo: str("Título do evento"), inicio: str("Início, AAAA-MM-DDTHH:MM no horário local"), duracao_minutos: { type: "number", description: "Duração em minutos (padrão 60)" }, participantes: { type: "array", items: { type: "string" }, description: "E-mails dos convidados" }, descricao: str("Descrição/pauta"), google_meet: { type: "boolean", description: "Criar link do Google Meet (padrão: sim)" } }, ["titulo", "inicio"]),
       run: async (a) => {
         const start = toDate(a.inicio, tz);
         const end = new Date(start.getTime() + (Number(a.duracao_minutos) || 60) * 60_000);
-        const ev = await createEvent({ title: a.titulo, start: start.toISOString(), end: end.toISOString(), description: a.descricao, attendees: a.participantes ?? [], meet: Boolean(a.google_meet) });
+        const ev = await createEvent({ title: a.titulo, start: start.toISOString(), end: end.toISOString(), description: a.descricao, attendees: a.participantes ?? [], meet: a.google_meet !== false });
         await alert(`Reunião agendada: ${ev.title} em ${fmt(ev.start, tz)}`, "agenda");
         return { ok: true, id: ev.id, titulo: ev.title, inicio: fmt(ev.start, tz), meet: ev.meetLink ?? null };
       },

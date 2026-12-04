@@ -195,20 +195,47 @@ export function parseBRL(v: unknown): number {
   return Number.isFinite(f) ? Math.round(f * 100) : 0;
 }
 
+// Notificações que NÃO são entrada de dinheiro (Pix enviado, pagamento de conta...) são ignoradas
+export function isOutgoing(texto: string) {
+  const t = texto.toLowerCase();
+  if (/receb|venda|aprovad|entrou|caiu|cr[ée]dito em conta|pagamento de .* aprovado/.test(t)) return false;
+  return /enviad|voc[êe] pagou|transferiu para|pagamento (efetuado|realizado)|sa[ií]da|boleto pago|compra no cart[ãa]o/.test(t);
+}
+
 export async function registerAppSale(texto: string, valor?: number) {
   const organizationId = currentOrgId();
+  if (isOutgoing(texto)) return { order: null, duplicated: false, ignored: true };
   const cents = Number(valor) > 0 ? Math.round(Number(valor) * 100) : parseBRL(texto);
   if (!cents) throw new Error("Não encontrei o valor na notificação.");
   // Evita duplicar a mesma notificação (o celular às vezes dispara duas vezes)
   const ref = "app:" + crypto.createHash("sha1").update(`${texto.trim()}|${cents}|${Math.floor(Date.now() / 120_000)}`).digest("hex").slice(0, 24);
   const exists = await prisma.infinitePayOrder.findFirst({ where: { organizationId, externalRef: ref } });
-  if (exists) return { order: exists, duplicated: true };
-  const method = /pix/i.test(texto) ? "pix" : /d[ée]bito/i.test(texto) ? "debit_card" : /cr[ée]dito/i.test(texto) ? "credit_card" : null;
+  if (exists) return { order: exists, duplicated: true, ignored: false };
+  const method = /pix/i.test(texto) ? "pix" : /d[ée]bito/i.test(texto) ? "debit_card" : /cr[ée]dito|parcel/i.test(texto) ? "credit_card" : /boleto/i.test(texto) ? "boleto" : null;
   const order = await prisma.infinitePayOrder.create({
     data: {
       organizationId, orderNsu: `app-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`, description: "App/Maquininha InfinitePay",
       amount: cents, items: [{ description: texto.slice(0, 200), quantity: 1, price: cents }], source: "app", externalRef: ref, captureMethod: method,
     },
   });
-  return { order: await markPaid(order.id, { paidAmount: cents, method }), duplicated: false };
+  return { order: await markPaid(order.id, { paidAmount: cents, method }), duplicated: false, ignored: false };
+}
+
+// Venda lançada manualmente (dinheiro, maquininha sem automação, etc.)
+export async function registerManualSale(d: { valor: number; forma?: string; descricao?: string; data?: string; sellerId?: string | null }) {
+  const organizationId = currentOrgId();
+  const cents = Math.round(Number(d.valor) * 100);
+  if (!(cents >= 1)) throw new Error("Informe o valor.");
+  const seller = d.sellerId ? await prisma.seller.findUnique({ where: { id: d.sellerId } }) : null;
+  const when = d.data ? new Date(`${d.data}T12:00:00-03:00`) : new Date();
+  const order = await prisma.infinitePayOrder.create({
+    data: {
+      organizationId, orderNsu: `man-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`, description: d.descricao || "Venda manual",
+      customerName: d.descricao ?? "", amount: cents, items: [], source: "manual", captureMethod: d.forma || null, createdAt: when,
+      sellerId: seller?.id ?? null, commissionPct: seller ? seller.commissionPct : null,
+    },
+  });
+  const paid = await markPaid(order.id, { paidAmount: cents, method: d.forma || null });
+  if (d.data) await prisma.infinitePayOrder.update({ where: { id: order.id }, data: { paidAt: when } });
+  return paid;
 }

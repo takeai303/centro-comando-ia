@@ -36,7 +36,18 @@ export function EyeToggle() {
 }
 
 // Som de caixa registradora (sintetizado no navegador, sem arquivo externo)
+// Som tradicional de caixa registradora ("ka-ching" + gaveta + moedas) – arquivo em /public/sounds
+let cashAudio: HTMLAudioElement | null = null;
 export function playCashRegister() {
+  try {
+    if (!cashAudio) { cashAudio = new Audio("/sounds/caixa-registradora.mp3"); cashAudio.preload = "auto"; cashAudio.volume = 1; }
+    const a = cashAudio.cloneNode(true) as HTMLAudioElement;
+    a.volume = 1;
+    a.play().catch(() => synthCash());
+  } catch { synthCash(); }
+}
+
+function synthCash() {
   try {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new AC();

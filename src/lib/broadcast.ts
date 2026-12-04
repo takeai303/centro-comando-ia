@@ -10,7 +10,33 @@ export const ANTI_BAN_PROMPT =
   "Reescreva esta mensagem de WhatsApp de forma natural, cordial e persuasiva mantendo exatamente a mesma oferta e links, mas variando a saudação e a estrutura das palavras para que nenhuma mensagem seja idêntica à anterior. Retorne apenas o texto final.";
 
 const firstName = (n: string) => (n || "").trim().split(/\s+/)[0] ?? "";
-export const fillName = (t: string, name: string) => t.replace(/\{nome\}/gi, firstName(name)).replace(/\s+([,!.?])/g, "$1").replace(/Olá\s*,/g, "Olá,");
+// Variáveis: {nome} = primeiro nome do contato, {empresa} = nome da empresa (ou "sua empresa")
+export const fillName = (t: string, name: string, company = "") =>
+  t.replace(/\{nome\}/gi, firstName(name)).replace(/\{empresa\}/gi, company.trim() || "sua empresa").replace(/\s+([,!.?])/g, "$1").replace(/Olá\s*,/g, "Olá,");
+
+// Gera 3 mensagens diferentes com {nome} e {empresa} a partir do objetivo do disparo
+export async function generateVariants(objetivo: string, tom = "amigável e profissional") {
+  const cfg = await getConfig();
+  if (!cfg.OPENAI_API_KEY) throw new Error("Cadastre a OpenAI API Key em Configurações de IA.");
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "gpt-4o-mini", temperature: 0.9, response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: "Você cria mensagens curtas de prospecção para WhatsApp em português do Brasil. Use as variáveis {nome} (primeiro nome da pessoa) e {empresa} (nome da empresa dela) de forma natural. Cada mensagem deve ter abertura, estrutura e chamada para ação DIFERENTES, 2 a 4 frases, no máximo 1 emoji, sem parecer spam. Mantenha exatamente a mesma oferta e links informados. Responda em JSON no formato {'variacoes': ['mensagem 1', 'mensagem 2', 'mensagem 3']} usando aspas duplas." },
+        { role: "user", content: `Objetivo/oferta do disparo: ${objetivo}
+Tom: ${tom}` },
+      ],
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`ChatGPT: ${data.error?.message ?? res.statusText}`);
+  const parsed = JSON.parse(data.choices?.[0]?.message?.content ?? "{}");
+  const v: string[] = (parsed.variacoes ?? []).map((x: unknown) => String(x).trim()).filter(Boolean).slice(0, 3);
+  if (v.length < 3) throw new Error("A IA não gerou as 3 variações. Tente de novo.");
+  return v;
+}
 
 // ChatGPT (gpt-4o-mini) reescreve a mensagem para cada contato
 export async function varyMessage(text: string, previous?: string) {
@@ -35,21 +61,24 @@ export async function varyMessage(text: string, previous?: string) {
   return out || text;
 }
 
-export type CampaignInput = { name?: string; message: string; useAi?: boolean; audioText?: string; minDelay?: number; maxDelay?: number; recipients: { name?: string; phone: string }[] };
+export type CampaignInput = { name?: string; message: string; variants?: string[]; useAi?: boolean; audioText?: string; minDelay?: number; maxDelay?: number; quantity?: number; recipients: { name?: string; phone: string; company?: string }[] };
 
 export async function createCampaign(b: CampaignInput) {
   const organizationId = currentOrgId();
-  if (!b.message?.trim() && !b.audioText?.trim()) throw new Error("Escreva a mensagem base (ou o texto do áudio).");
+  const variants = (b.variants ?? []).map((v) => String(v ?? "").trim()).filter(Boolean).slice(0, 3);
+  if (!b.message?.trim() && !variants.length && !b.audioText?.trim()) throw new Error("Escreva a mensagem base, gere as variações com IA ou o texto do áudio.");
   const seen = new Set<string>();
-  const recipients = (b.recipients ?? []).map((r) => ({ name: String(r.name ?? "").slice(0, 120), phone: normalizePhone(r.phone) })).filter((r) => r.phone && !seen.has(r.phone) && seen.add(r.phone)) as { name: string; phone: string }[];
+  let recipients = (b.recipients ?? []).map((r) => ({ name: String(r.name ?? "").slice(0, 120), company: String(r.company ?? "").slice(0, 120), phone: normalizePhone(r.phone) })).filter((r) => r.phone && !seen.has(r.phone) && seen.add(r.phone)) as { name: string; company: string; phone: string }[];
+  const qty = Math.round(Number(b.quantity ?? 0));
+  if (qty > 0) recipients = recipients.slice(0, qty); // quantidade de disparos desejada
   if (!recipients.length) throw new Error("Selecione pelo menos um contato com telefone válido.");
   if (recipients.length > 5000) throw new Error("Máximo de 5.000 contatos por campanha.");
   const minDelay = Math.max(10, Math.round(Number(b.minDelay ?? 35)));
   const maxDelay = Math.max(minDelay, Math.round(Number(b.maxDelay ?? 90)));
   const c = await prisma.broadcastCampaign.create({
-    data: { organizationId, name: b.name?.trim() || `Campanha ${new Date().toLocaleDateString("pt-BR")}`, message: b.message ?? "", useAi: b.useAi !== false, audioText: b.audioText ?? "", minDelay, maxDelay },
+    data: { organizationId, name: b.name?.trim() || `Campanha ${new Date().toLocaleDateString("pt-BR")}`, message: b.message ?? "", variants, useAi: b.useAi !== false, audioText: b.audioText ?? "", minDelay, maxDelay },
   });
-  await prisma.broadcastItem.createMany({ data: recipients.map((r, i) => ({ organizationId, campaignId: c.id, position: i, name: r.name, phone: r.phone })) });
+  await prisma.broadcastItem.createMany({ data: recipients.map((r, i) => ({ organizationId, campaignId: c.id, position: i, name: r.name, company: r.company, phone: r.phone })) });
   return c;
 }
 
@@ -73,8 +102,10 @@ export async function tickCampaign(campaignId: string) {
   }
   try {
     let text = "";
-    if (c.message.trim()) {
-      const base = fillName(c.message, item.name);
+    const variants = Array.isArray(c.variants) ? (c.variants as string[]).filter(Boolean) : [];
+    const template = variants.length ? variants[item.position % variants.length] : c.message; // rodízio das 3 variações
+    if (template.trim()) {
+      const base = fillName(template, item.name, item.company);
       if (c.useAi) {
         const prev = await prisma.broadcastItem.findFirst({ where: { campaignId: c.id, status: "SENT" }, orderBy: { sentAt: "desc" }, select: { text: true } });
         text = await varyMessage(base, prev?.text).catch(() => base);
@@ -82,14 +113,14 @@ export async function tickCampaign(campaignId: string) {
       await sendText(item.phone, text);
     }
     if (c.audioText.trim()) {
-      const personal = /\{nome\}/i.test(c.audioText);
+      const personal = /\{nome\}|\{empresa\}/i.test(c.audioText);
       let b64 = personal ? null : c.audioBase64;
       if (!b64) {
-        b64 = (await generateSpeech(fillName(c.audioText, item.name), c.organizationId)).toString("base64");
+        b64 = (await generateSpeech(fillName(c.audioText, item.name, item.company), c.organizationId)).toString("base64");
         if (!personal) await prisma.broadcastCampaign.update({ where: { id: c.id }, data: { audioBase64: b64 } });
       }
       await sendAudio(item.phone, b64);
-      if (!text) text = `🎤 Áudio: ${fillName(c.audioText, item.name)}`;
+      if (!text) text = `🎤 Áudio: ${fillName(c.audioText, item.name, item.company)}`;
     }
     await prisma.broadcastItem.update({ where: { id: item.id }, data: { status: "SENT", text, sentAt: new Date(), error: null } });
     return { sent: true, itemId: item.id };

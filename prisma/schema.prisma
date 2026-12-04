@@ -349,6 +349,7 @@ model BroadcastCampaign {
   useAi          Boolean         @default(true)
   audioText      String          @default("")
   audioBase64    String?
+  variants       Json            @default("[]")
   minDelay       Int             @default(35)
   maxDelay       Int             @default(90)
   status         String          @default("draft")
@@ -367,6 +368,7 @@ model BroadcastItem {
   campaign       BroadcastCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   position       Int               @default(0)
   name           String            @default("")
+  company        String            @default("")
   phone          String
   status         String            @default("PENDING")
   text           String            @default("")

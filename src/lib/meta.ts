@@ -1,8 +1,11 @@
 // Instagram Direct (Graph API) — sem anúncios
 import { getConfig, requireKeys, type Config } from "./settings";
+import { igToken } from "./instagram-login";
 
 async function graph(cfg: Config, path: string, method: "GET" | "POST" = "GET", params: Record<string, unknown> = {}) {
-  const base = `https://graph.facebook.com/${cfg.META_API_VERSION || "v23.0"}`;
+  // Conectado pelo botão "Conectar Instagram" (login do Instagram) → graph.instagram.com
+  const base = cfg.IG_LOGIN_MODE === "instagram" ? "https://graph.instagram.com/v23.0" : `https://graph.facebook.com/${cfg.META_API_VERSION || "v23.0"}`;
+  if (cfg.IG_LOGIN_MODE === "instagram") cfg = { ...cfg, META_ACCESS_TOKEN: await igToken() };
   const form = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
     if (v === undefined || v === null) continue;
@@ -27,7 +30,7 @@ async function igCfg() {
 
 export async function testInstagram() {
   const cfg = await igCfg();
-  const me = await graph(cfg, cfg.INSTAGRAM_BUSINESS_ID, "GET", { fields: "username,name" });
+  const me = await graph(cfg, cfg.IG_LOGIN_MODE === "instagram" ? "me" : cfg.INSTAGRAM_BUSINESS_ID, "GET", { fields: "username,name" });
   return `Instagram conectado: @${me.username ?? me.name ?? cfg.INSTAGRAM_BUSINESS_ID}`;
 }
 

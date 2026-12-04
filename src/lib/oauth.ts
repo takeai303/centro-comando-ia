@@ -13,8 +13,9 @@ export function redirectUri(provider: OAuthProvider, req?: Request) {
   return `${appUrl(req)}/api/oauth/${provider}/callback`;
 }
 
-export function googleCreds() {
-  const c = GLOBAL_OAUTH.google();
+export function googleCreds(cfg?: Config) {
+  const env = GLOBAL_OAUTH.google();
+  const c = { clientId: env.clientId || cfg?.GOOGLE_CLIENT_ID || "", clientSecret: env.clientSecret || cfg?.GOOGLE_CLIENT_SECRET || "" };
   if (!c.clientId || !c.clientSecret) {
     throw new Error("Google OAuth não configurado no servidor: o Super Admin precisa definir GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET nas variáveis de ambiente da Netlify.");
   }
@@ -113,7 +114,8 @@ export async function exchangeCode(provider: OAuthProvider, code: string, req: R
   const email = emailFromIdToken(data.id_token);
   // Salvo somente na organização do usuário logado (contexto da requisição)
   if (provider === "google") {
-    await saveSettings({ GOOGLE_REFRESH_TOKEN: data.refresh_token, GOOGLE_ACCOUNT_EMAIL: email || "conta Google" });
+    await saveSettings({ GOOGLE_REFRESH_TOKEN: data.refresh_token, GOOGLE_ACCOUNT_EMAIL: email || "conta Google", GOOGLE_ACCESS_TOKEN: "", GOOGLE_TOKEN_EXPIRES_AT: "" });
+    googleTokenCache.delete(currentOrgId());
     googleTokenCache.delete(currentOrgId());
   } else {
     await saveSettings({ MS_REFRESH_TOKEN: data.refresh_token, MS_ACCOUNT_EMAIL: email || "conta Microsoft" });
@@ -128,7 +130,7 @@ export async function disconnect(provider: OAuthProvider) {
     await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(cfg.GOOGLE_REFRESH_TOKEN)}`, { method: "POST" }).catch(() => {});
   }
   if (provider === "google") {
-    await saveSettings({ GOOGLE_REFRESH_TOKEN: "", GOOGLE_ACCOUNT_EMAIL: "" });
+    await saveSettings({ GOOGLE_REFRESH_TOKEN: "", GOOGLE_ACCOUNT_EMAIL: "", GOOGLE_ACCESS_TOKEN: "", GOOGLE_TOKEN_EXPIRES_AT: "" });
     googleTokenCache.delete(currentOrgId());
   } else {
     await saveSettings({ MS_REFRESH_TOKEN: "", MS_ACCOUNT_EMAIL: "" });
@@ -140,27 +142,48 @@ export async function disconnect(provider: OAuthProvider) {
 export const googleTokenCache = new Map<string, { token: string; exp: number }>();
 const msTokenCache = new Map<string, { token: string; exp: number }>();
 
-export async function googleAccessToken() {
+// Access Token do Google expira em ~1 h: guardamos o token e a validade no banco e renovamos
+// automaticamente com o Refresh Token (POST https://oauth2.googleapis.com/token, grant_type=refresh_token)
+// antes de qualquer consulta de horários ou criação de evento.
+export async function googleAccessToken(force = false) {
   const org = currentOrgId();
   const c = googleTokenCache.get(org);
-  if (c && c.exp > Date.now() + 60_000) return c.token;
+  if (!force && c && c.exp > Date.now() + 5 * 60_000) return c.token;
   const cfg = await getConfig();
+  const savedExp = Number(cfg.GOOGLE_TOKEN_EXPIRES_AT || 0);
+  if (!force && cfg.GOOGLE_ACCESS_TOKEN && savedExp > Date.now() + 5 * 60_000) {
+    googleTokenCache.set(org, { token: cfg.GOOGLE_ACCESS_TOKEN, exp: savedExp });
+    return cfg.GOOGLE_ACCESS_TOKEN;
+  }
   if (!cfg.GOOGLE_REFRESH_TOKEN) throw new Error("Google Calendar: desconectado. Vá em Configurações e clique em 'Conectar Google Calendar'.");
-  const { clientId, clientSecret } = googleCreds();
-  const res = await fetch("https://oauth2.googleapis.com/token", {
+  const { clientId, clientSecret } = googleCreds(cfg);
+  const res = await fetch(process.env.GOOGLE_TOKEN_URL || "https://oauth2.googleapis.com/token", {
     method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: cfg.GOOGLE_REFRESH_TOKEN, client_id: clientId, client_secret: clientSecret }),
   });
-  const data = await res.json();
-  if (!res.ok) {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) {
     throw new Error(
       data.error === "invalid_grant"
         ? "Google Calendar: a autorização expirou ou foi revogada. Clique em 'Conectar Google Calendar' novamente."
-        : `Google OAuth: ${data.error_description || data.error}`
+        : data.error === "invalid_client" || data.error === "unauthorized_client"
+          ? "Google OAuth: o Refresh Token foi gerado com outro Client ID/Secret. Confira GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET e reconecte o Google Calendar."
+          : `Google OAuth: ${data.error_description || data.error || res.statusText}`
     );
   }
-  googleTokenCache.set(org, { token: data.access_token, exp: Date.now() + data.expires_in * 1000 });
+  const exp = Date.now() + Number(data.expires_in || 3600) * 1000;
+  googleTokenCache.set(org, { token: data.access_token, exp });
+  await saveSettings({
+    GOOGLE_ACCESS_TOKEN: data.access_token,
+    GOOGLE_TOKEN_EXPIRES_AT: String(exp),
+    ...(data.refresh_token && data.refresh_token !== cfg.GOOGLE_REFRESH_TOKEN ? { GOOGLE_REFRESH_TOKEN: data.refresh_token } : {}),
+  }).catch(() => {});
   return data.access_token as string;
+}
+
+export function forgetGoogleToken() {
+  googleTokenCache.delete(currentOrgId());
 }
 
 export async function microsoftAccessToken() {

@@ -23,3 +23,11 @@ export function cn(...c: (string | false | null | undefined)[]) {
 export function errMsg(e: unknown) {
   return e instanceof Error ? e.message : String(e);
 }
+
+// Data por extenso para a IA ler/falar certo: "sexta-feira, 5 de dezembro de 2026, às 15:00"
+export function dataCompleta(d: Date | string, tz = "America/Sao_Paulo", withYear = true) {
+  const date = new Date(d);
+  const dia = date.toLocaleDateString("pt-BR", { timeZone: tz, weekday: "long", day: "numeric", month: "long", ...(withYear ? { year: "numeric" } : {}) });
+  const hora = date.toLocaleTimeString("pt-BR", { timeZone: tz, hour: "2-digit", minute: "2-digit" });
+  return `${dia}, às ${hora}`;
+}

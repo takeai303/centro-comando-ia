@@ -1,18 +1,24 @@
 // Google Calendar API — usa o refresh_token da organização (OAuth centralizado)
 import { getConfig } from "./settings";
-import { googleAccessToken } from "./oauth";
+import { googleAccessToken, forgetGoogleToken } from "./oauth";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-async function gcal(path: string, init: { method?: string; body?: unknown; query?: Record<string, string> } = {}) {
+async function gcal(path: string, init: { method?: string; body?: unknown; query?: Record<string, string> } = {}, retry = true): Promise<any> {
   const token = await googleAccessToken();
   const qs = new URLSearchParams(init.query ?? {});
-  const res = await fetch(`https://www.googleapis.com/calendar/v3${path}${qs.size ? `?${qs}` : ""}`, {
+  const res = await fetch(`${process.env.GOOGLE_CALENDAR_API_BASE || "https://www.googleapis.com/calendar/v3"}${path}${qs.size ? `?${qs}` : ""}`, {
     method: init.method ?? "GET",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: init.body ? JSON.stringify(init.body) : undefined,
     cache: "no-store",
   });
+  // Token recusado (expirado/revogado antes da hora): renova com o Refresh Token e tenta de novo uma vez
+  if (res.status === 401 && retry) {
+    forgetGoogleToken();
+    await googleAccessToken(true);
+    return gcal(path, init, false);
+  }
   if (res.status === 204) return {};
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`Google Calendar: ${data.error?.message || res.statusText}`);
@@ -67,19 +73,29 @@ export async function listEvents(from: Date, to: Date): Promise<CalEvent[]> {
 
 export type EventInput = { title: string; start: string; end: string; description?: string; location?: string; attendees?: string[]; meet?: boolean };
 
+// Cria o evento SEMPRE com ?conferenceDataVersion=1&sendUpdates=all: o Google gera o link do Meet
+// e envia o convite oficial por e-mail para os convidados.
 export async function createEvent(e: EventInput) {
   const cfg = await getConfig();
   const tz = cfg.TIMEZONE || "America/Sao_Paulo";
+  const meet = e.meet !== false;
   const body: any = {
     summary: e.title,
     description: e.description,
     location: e.location,
     start: { dateTime: new Date(e.start).toISOString(), timeZone: tz },
     end: { dateTime: new Date(e.end).toISOString(), timeZone: tz },
-    attendees: (e.attendees ?? []).filter(Boolean).map((email) => ({ email })),
+    attendees: (e.attendees ?? []).filter((x) => /^\S+@\S+\.\S+$/.test(x ?? "")).map((email) => ({ email: email.trim().toLowerCase() })),
+    reminders: { useDefault: true },
   };
-  if (e.meet) body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } };
-  const d = await gcal(`/calendars/${await calId()}/events`, { method: "POST", body, query: { sendUpdates: "all", ...(e.meet ? { conferenceDataVersion: "1" } : {}) } });
+  if (meet) body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } };
+  const cal = await calId();
+  let d = await gcal(`/calendars/${cal}/events`, { method: "POST", body, query: { conferenceDataVersion: "1", sendUpdates: "all" } });
+  // O Meet às vezes fica "pending" por alguns instantes: consulta de novo até ter o hangoutLink
+  for (let i = 0; meet && !d.hangoutLink && i < 3; i++) {
+    await new Promise((r) => setTimeout(r, 1200));
+    d = await gcal(`/calendars/${cal}/events/${encodeURIComponent(d.id)}`).catch(() => d);
+  }
   return mapEvent(d);
 }
 

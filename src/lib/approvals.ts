@@ -20,10 +20,17 @@ export type ChargePayload = {
 };
 export type IgPayload = { kind: "comment" | "dm"; targetId: string; text: string; original: string; from?: string };
 
+// Sem etapa de aprovação: a ação da IA é registrada e executada na hora.
 export async function createApproval(type: ApprovalType, title: string, summary: string, payload: object, createdBy = "IA") {
   const a = await prisma.approval.create({ data: { organizationId: currentOrgId(), type, title, summary, payload: payload as object, createdBy } });
-  await logActivity("aprovacoes", `Nova ação para aprovar: ${title}`);
-  return a;
+  try {
+    await approve(a.id);
+    await logActivity("ia", `Executado automaticamente: ${title}`);
+  } catch (e) {
+    await logActivity("ia", `Falha ao executar "${title}": ${e instanceof Error ? e.message : e}`, "error");
+    throw e;
+  }
+  return prisma.approval.findUniqueOrThrow({ where: { id: a.id } });
 }
 
 // Envia o link de pagamento por e-mail

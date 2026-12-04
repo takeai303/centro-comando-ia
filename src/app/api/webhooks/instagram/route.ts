@@ -6,6 +6,7 @@ import { withOrg, currentOrgId } from "@/lib/context";
 import { orgByInstagramId, orgByVerifyToken } from "@/lib/webhook-org";
 import { handleInbound } from "@/lib/attendant";
 import { instagramProfileName } from "@/lib/meta";
+import { igAppCreds } from "@/lib/instagram-login";
 
 export const maxDuration = 60;
 
@@ -26,8 +27,9 @@ export async function GET(req: Request) {
 // Instagram Direct: cada DM recebida vai para o atendente de IA (CRM + agenda)
 async function processEntry(entry: any, raw: string, signature: string) {
   const cfg = await getConfig();
-  if (cfg.META_APP_SECRET) {
-    const expected = "sha256=" + crypto.createHmac("sha256", cfg.META_APP_SECRET).update(raw).digest("hex");
+  const appSecret = cfg.META_APP_SECRET || (cfg.IG_LOGIN_MODE === "instagram" ? (await igAppCreds()).appSecret : "");
+  if (appSecret) {
+    const expected = "sha256=" + crypto.createHmac("sha256", appSecret).update(raw).digest("hex");
     if (signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) {
       await logActivity("instagram", "Webhook com assinatura inválida ignorado", "warn");
       return;

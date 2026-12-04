@@ -32,7 +32,7 @@ function Compose({ initial, onClose, toast }: { initial: any; onClose: () => voi
       <div className="mt-3"><Label>Mensagem</Label><Textarea rows={9} value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} /></div>
       <Button className="mt-3" onClick={send} loading={busy === "send"} disabled={!f.to || !f.subject}><Send className="h-4 w-4" /> Enviar agora</Button>
       <div className="mt-5 border-t border-line pt-4">
-        <Label>Ou peça para a IA escrever (vai para aprovação)</Label>
+        <Label>Ou peça para a IA escrever e enviar</Label>
         <div className="flex gap-2"><Input value={instr} onChange={(e) => setInstr(e.target.value)} placeholder="Ex.: follow-up da proposta enviada semana passada, oferecer call" /><Button variant="ghost" onClick={ai} loading={busy === "ai"} disabled={!f.to || !instr}><Sparkles className="h-4 w-4" /> Gerar</Button></div>
       </div>
     </Modal>
@@ -94,7 +94,7 @@ export default function Page() {
   return (
     <>
       {node}
-      <PageHeader title="Central de E-mails" subtitle="Gmail e Outlook unificados. A IA lê, sugere respostas e envia somente após sua aprovação."
+      <PageHeader title="Central de E-mails" subtitle="Gmail e Outlook unificados. A IA lê, responde e envia direto, sem etapa de aprovação."
         actions={<>
           <Button variant="ghost" onClick={runTriage} loading={triage}><Sparkles className="h-4 w-4" /> IA: analisar não lidos</Button>
           <Button onClick={() => setCompose({})}><PenLine className="h-4 w-4" /> Escrever</Button>

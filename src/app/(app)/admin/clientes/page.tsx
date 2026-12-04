@@ -68,7 +68,7 @@ function ClientForm({ initial, id, onClose, onSaved, toast }: { initial: Form; i
             </label>
           ))}
         </div>
-        <p className="mt-2 text-[11px] text-muted">Centro de Comando, Para Aprovar e Configurações aparecem sempre. “Treinamento & Comando da IA” aparece quando WhatsApp ou Instagram estiver liberado. “Usar Chaves Globais” faz o cliente usar as suas chaves de OpenAI, Gemini e ElevenLabs quando ele não cadastrar as próprias.</p>
+        <p className="mt-2 text-[11px] text-muted">Centro de Comando e Configurações aparecem sempre. “Treinamento & Comando da IA” aparece quando WhatsApp ou Instagram estiver liberado. “Usar Chaves Globais” faz o cliente usar as suas chaves de OpenAI, Gemini e ElevenLabs quando ele não cadastrar as próprias.</p>
       </div>
       <Button className="mt-5" onClick={save} loading={busy}><Save className="h-4 w-4" /> {id ? "Salvar alterações" : "Criar cliente"}</Button>
     </Modal>
