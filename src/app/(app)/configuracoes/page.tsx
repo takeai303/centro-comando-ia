@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Save, PlugZap, Copy, KeyRound, CheckCircle2, Link2, ShieldCheck, Eye, EyeOff, CalendarDays, Unplug, RefreshCw, AudioLines, AlertTriangle, Mail, ImageIcon } from "lucide-react";
+import { Save, PlugZap, Copy, KeyRound, CheckCircle2, Link2, ShieldCheck, Eye, EyeOff, CalendarDays, Unplug, RefreshCw, AudioLines, AlertTriangle, Mail, ImageIcon, MessageCircle, CreditCard, Send, Bot, Building2, Wallet, Instagram } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, ErrorBox, Input, Label, Loading, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { useSession } from "@/components/SessionProvider";
@@ -23,6 +23,7 @@ const TESTS: Record<string, { id: string; label: string }[]> = {
 };
 const PRIMARY: Record<string, string[]> = {
   ai: ["OPENAI_API_KEY", "GEMINI_API_KEY"], asaas: ["ASAAS_API_KEY"], instagram: ["META_ACCESS_TOKEN"], evolution: ["EVOLUTION_API_KEY"],
+  manychat: ["MANYCHAT_API_KEY"], instagram_app: ["INSTAGRAM_APP_ID"],
   email: ["GMAIL_APP_PASSWORD", "MS_REFRESH_TOKEN"], calendar: ["GOOGLE_REFRESH_TOKEN"], voice: ["ELEVENLABS_API_KEY"], infinitepay: ["INFINITEPAY_HANDLE"], brevo: ["BREVO_API_KEY"],
 };
 
@@ -123,10 +124,27 @@ function PalettePicker({ toast }: { toast: Toast }) {
   );
 }
 
-function StatusBadge({ ok }: { ok: boolean | null }) {
+// Selo de status no canto do card: verde quando conectado, cinza neutro quando falta (nunca vermelho)
+const OPTIONAL = new Set(["brevo", "manychat", "instagram", "instagram_app", "asaas", "email"]);
+function StatusBadge({ ok, id }: { ok: boolean | null; id?: string }) {
   if (ok === null) return null;
-  return ok ? <Badge tone="ok">conectado</Badge> : <Badge>pendente</Badge>;
+  if (ok) return <Badge tone="ok"><CheckCircle2 className="mr-1 inline h-3 w-3" />Conectado</Badge>;
+  return <Badge>{id && OPTIONAL.has(id) ? "Opcional · Aguardando chave" : "Não configurado"}</Badge>;
 }
+
+// Abas da área de APIs e Integrações
+const TABS: { id: string; label: string; icon: React.ElementType; groups: string[] }[] = [
+  { id: "principais", label: "Principais (WhatsApp & IA)", icon: MessageCircle, groups: ["evolution", "ai", "voice", "business"] },
+  { id: "pagamentos", label: "Pagamentos", icon: CreditCard, groups: ["infinitepay", "asaas"] },
+  { id: "agenda", label: "Agenda", icon: CalendarDays, groups: ["calendar"] },
+  { id: "extras", label: "Canais Extras", icon: Send, groups: ["brevo", "manychat", "instagram", "instagram_app", "email"] },
+];
+const tabOf = (groupId: string) => TABS.find((t) => t.groups.includes(groupId))?.id ?? "extras";
+const GROUP_ICON: Record<string, React.ElementType> = {
+  evolution: MessageCircle, ai: Bot, voice: AudioLines, business: Building2, infinitepay: CreditCard, asaas: Wallet,
+  calendar: CalendarDays, brevo: Send, manychat: Instagram, instagram: Instagram, instagram_app: Instagram, email: Mail,
+};
+const groupIcon = (id: string) => { const I = GROUP_ICON[id] ?? KeyRound; return <I className="h-4 w-4" />; };
 
 function useGroupForm(defs: any[], values: any) {
   return useState<Record<string, string>>(() => Object.fromEntries(defs.map((d: any) => [d.key, values[d.key]?.value ?? ""])));
@@ -215,7 +233,7 @@ function GenericGroup({ group, defs, values, urls, toast, onSaved, globalAllowed
   const { busy, result, save, test } = useSaveAndTest(defs, form, setForm, onSaved, toast);
   const configured = PRIMARY[group.id] ? PRIMARY[group.id].some((k) => values[k]?.set) : null;
   return (
-    <Card title={<span id={group.id}>{group.title}</span>} icon={<KeyRound className="h-4 w-4" />} actions={<StatusBadge ok={configured} />}>
+    <Card title={<span id={group.id}>{group.title}</span>} icon={groupIcon(group.id)} actions={<StatusBadge ok={configured} id={group.id} />}>
       <p className="mb-4 text-xs text-muted">{group.description}</p>
       <div className="grid gap-3 md:grid-cols-2">{visible.map((d: any) => <Field key={d.key} d={d} form={form} setForm={setForm} values={values} />)}</div>
       {group.id === "asaas" && <div className="mt-4"><CopyField label="URL do webhook (Asaas > Integrações > Webhooks)" value={urls.asaasWebhook} toast={toast} /></div>}
@@ -296,12 +314,12 @@ function CalendarGroup({ group, values, oauth, urls, isSuperAdmin, toast, reload
     catch (e) { setResult({ ok: false, text: (e as Error).message }); } finally { setBusy(false); }
   }
   return (
-    <Card title={<span id={group.id}>{group.title}</span>} icon={<CalendarDays className="h-4 w-4" />} actions={<StatusBadge ok={connected} />}>
+    <Card title={<span id={group.id}>{group.title}</span>} icon={groupIcon(group.id)} actions={<StatusBadge ok={connected} id={group.id} />}>
       <p className="mb-4 text-xs text-muted">{group.description}</p>
       {!oauth.googleReady ? (
-        <ErrorBox error={isSuperAdmin
-          ? "Defina GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET nas variáveis de ambiente da Netlify e faça um novo deploy. Depois disso, cada cliente só precisa clicar em Conectar."
-          : "A conexão com o Google ainda não foi habilitada pelo administrador do sistema."} />
+        <div className="rounded-lg border border-line bg-bg/40 p-3 text-xs text-muted">{isSuperAdmin
+          ? "Aguardando GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET nas variáveis de ambiente da Netlify (depois, novo deploy). Em seguida cada cliente só clica em Conectar."
+          : "Aguardando o administrador do sistema habilitar a conexão com o Google."}</div>
       ) : (
         <OAuthStatus connected={connected} email={values.GOOGLE_ACCOUNT_EMAIL?.value} provider="google" label="Google Calendar" onDisconnected={reload} toast={toast} />
       )}
@@ -320,7 +338,7 @@ function EmailGroup({ group, defs, values, oauth, urls, isSuperAdmin, toast, onS
   const { busy, result, save, test } = useSaveAndTest(defs, form, setForm, onSaved, toast);
   const configured = PRIMARY.email.some((k) => values[k]?.set);
   return (
-    <Card title={<span id={group.id}>{group.title}</span>} icon={<Mail className="h-4 w-4" />} actions={<StatusBadge ok={configured} />}>
+    <Card title={<span id={group.id}>{group.title}</span>} icon={groupIcon(group.id)} actions={<StatusBadge ok={configured} id={group.id} />}>
       <p className="mb-4 text-xs text-muted">{group.description}</p>
       <div className="grid gap-3 md:grid-cols-2">{gmailDefs.map((d: any) => <Field key={d.key} d={d} form={form} setForm={setForm} values={values} />)}</div>
       <div className="mt-5 border-t border-line pt-4">
@@ -355,7 +373,7 @@ function VoiceGroup({ group, defs, values, toast, onSaved }: any) {
   useEffect(() => { if (values.ELEVENLABS_API_KEY?.set) loadVoices(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
   const selected = voices?.find((v) => v.voice_id === form.ELEVENLABS_VOICE_ID);
   return (
-    <Card title={<span id={group.id}>{group.title}</span>} icon={<AudioLines className="h-4 w-4" />} actions={<StatusBadge ok={Boolean(values.ELEVENLABS_API_KEY?.set)} />}>
+    <Card title={<span id={group.id}>{group.title}</span>} icon={groupIcon(group.id)} actions={<StatusBadge ok={Boolean(values.ELEVENLABS_API_KEY?.set)} id={group.id} />}>
       <p className="mb-4 text-xs text-muted">{group.description}</p>
       <div className="grid gap-3 md:grid-cols-2">
         <Field d={keyDef} form={form} setForm={setForm} values={values} />
@@ -415,26 +433,64 @@ export default function Page() {
     const sp = new URLSearchParams(window.location.search);
     if (sp.get("ok")) toast(sp.get("ok")!);
     setErrs({ gerr: sp.get("gerr") ?? undefined, merr: sp.get("merr") ?? undefined });
-    if (sp.toString()) window.history.replaceState(null, "", "/configuracoes" + (sp.get("gerr") ? "#calendar" : sp.get("merr") ? "#email" : ""));
+    if (sp.toString()) window.history.replaceState(null, "", "/configuracoes" + (sp.get("gerr") || sp.get("ok")?.toLowerCase().includes("google") ? "#calendar" : sp.get("merr") ? "#email" : ""));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const onSaved = (values: any) => setData({ ...data, values: { ...data.values, ...values } });
+  const [tab, setTab] = useState("principais");
+  // Links como /configuracoes#infinitepay ou #brevo abrem a aba certa e rolam até o card
+  const hasData = Boolean(data);
+  useEffect(() => {
+    if (!hasData) return;
+    const go = () => {
+      const h = window.location.hash.slice(1);
+      if (!h) return;
+      const t = TABS.some((x) => x.id === h) ? h : tabOf(h);
+      setTab(t);
+      if (!TABS.some((x) => x.id === h)) setTimeout(() => document.getElementById(h)?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+  }, [hasData]);
   return (
     <>
       {node}
       <PageHeader title="Configurações e Conexões" subtitle={`Chaves de ${session.orgName}, salvas no banco com criptografia AES-256 e isoladas por organização.`} />
       {loading ? <Loading /> : error ? <ErrorBox error={error} /> : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {!session.impersonating && <div className="xl:col-span-2"><Account toast={toast} /></div>}
-          {session.role !== "contador" && <div className="xl:col-span-2"><BrandCard toast={toast} /></div>}
-          {data.groups.map((g: any) => {
-            const defs = data.defs.filter((d: any) => d.group === g.id);
-            const common = { group: g, defs, values: data.values, urls: data.urls, oauth: data.oauth, isSuperAdmin: data.isSuperAdmin, globalAllowed: data.globalAllowed, toast, onSaved, reload };
-            if (g.id === "calendar") return <CalendarGroup key={g.id} {...common} oauthError={errs.gerr} />;
-            if (g.id === "email") return <EmailGroup key={g.id} {...common} oauthError={errs.merr} />;
-            if (g.id === "voice") return <VoiceGroup key={g.id} {...common} />;
-            return <GenericGroup key={g.id} {...common} />;
-          })}
+        <div className="space-y-4">
+          {!session.impersonating && <Account toast={toast} />}
+          {session.role !== "contador" && <BrandCard toast={toast} />}
+
+          <section className="rounded-2xl">
+            <div className="mb-1 flex items-center gap-2 text-sm font-semibold"><KeyRound className="h-4 w-4 text-accent" /> APIs e Integrações</div>
+            <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl border border-line bg-panel/60 p-1 backdrop-blur">
+              {TABS.map((t) => {
+                const gs = data.groups.filter((g: any) => tabOf(g.id) === t.id);
+                if (!gs.length) return null;
+                const I = t.icon;
+                return (
+                  <button key={t.id} onClick={() => { setTab(t.id); history.replaceState(null, "", `#${t.id}`); }}
+                    className={cn("flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-sm transition", tab === t.id ? "bg-accent/15 font-semibold text-accent ring-1 ring-accent/30" : "text-muted hover:bg-panel-2/60 hover:text-ink")}>
+                    <I className="h-4 w-4" /> {t.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+              {data.groups.filter((g: any) => tabOf(g.id) === tab)
+                .sort((a: any, b: any) => { const o = TABS.find((t) => t.id === tab)!.groups; return (o.indexOf(a.id) + 99) % 99 - (o.indexOf(b.id) + 99) % 99; })
+                .map((g0: any) => {
+                const g = g0.id === "calendar" ? { ...g0, title: "Google Calendar & Google Meet" } : g0;
+                const defs = data.defs.filter((d: any) => d.group === g.id);
+                const common = { group: g, defs, values: data.values, urls: data.urls, oauth: data.oauth, isSuperAdmin: data.isSuperAdmin, globalAllowed: data.globalAllowed, toast, onSaved, reload };
+                if (g.id === "calendar") return <CalendarGroup key={g.id} {...common} oauthError={errs.gerr} />;
+                if (g.id === "email") return <EmailGroup key={g.id} {...common} oauthError={errs.merr} />;
+                if (g.id === "voice") return <VoiceGroup key={g.id} {...common} />;
+                return <GenericGroup key={g.id} {...common} />;
+              })}
+            </div>
+          </section>
         </div>
       )}
     </>
