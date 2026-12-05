@@ -554,3 +554,16 @@ model MediaChunk {
 
   @@unique([mediaId, idx])
 }
+
+model PushSubscription {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String   @default("")
+  endpoint       String   @unique
+  p256dh         String   @default("")
+  auth           String   @default("")
+  userAgent      String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId], map: "PushSubscription_org_idx")
+}

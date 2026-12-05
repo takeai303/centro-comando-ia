@@ -8,11 +8,11 @@ export const DEFAULT_ADMIN = { email: "admin@sistema.com", password: "senha123" 
 export const MASTER_ORG_ID = "org_matriz";
 // Perfil Contador: só enxerga o financeiro e o relatório contábil, sem poder alterar nada
 export const CONTADOR_MODULES: ModuleId[] = ["financeiro", "escritorio"];
-export const CONTADOR_API = ["/api/finance/summary", "/api/finance/payments", "/api/contabil", "/api/sellers", "/api/me", "/api/org/logo", "/api/alerts", "/api/team"];
+export const CONTADOR_API = ["/api/finance/summary", "/api/finance/payments", "/api/contabil", "/api/sellers", "/api/me", "/api/org/logo", "/api/alerts", "/api/push", "/api/team"];
 // Escrita permitida a perfis restritos: presença online e chat interno da equipe
-export const TEAM_WRITE_API = ["/api/team"];
+export const TEAM_WRITE_API = ["/api/team", "/api/push"];
 // Perfil Vendedor: só o painel dele (faturamento, comissão e links) e o Escritório Virtual
-export const VENDEDOR_API = ["/api/me", "/api/seller/me", "/api/team", "/api/org/logo", "/api/alerts"];
+export const VENDEDOR_API = ["/api/me", "/api/seller/me", "/api/team", "/api/org/logo", "/api/alerts", "/api/push"];
 
 export type AppContext = {
   userId: string;

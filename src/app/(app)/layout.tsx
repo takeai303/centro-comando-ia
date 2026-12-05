@@ -28,7 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {app.role === "vendedor" && <ContadorGuard role="vendedor" />}
           <PresenceBeat />
           {app.modules.includes("secretario") && app.role !== "contador" && app.role !== "vendedor" && <SecretaryBar />}
-          {(app.modules.includes("financeiro") || app.modules.includes("sites")) && <PaymentSound />}
+          <PaymentSound />
           <main className="mx-auto max-w-[1500px] p-3 pb-28 sm:p-4 sm:pb-28 md:p-7 md:pb-28">{children}</main>
         </div>
       </div>

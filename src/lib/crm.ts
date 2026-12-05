@@ -51,6 +51,8 @@ export function mergeTags(current: unknown, add: string[]) {
 // Alertas falados pelo Secretário. O texto antes de ":" é a versão sem nome (privacidade).
 export async function alert(message: string, kind: "lead" | "agenda" | "pagamento" | "geral" = "geral") {
   await logActivity(`alerta:${kind}`, message);
+  // Pagamento recebido: avisa também no celular/PC/tablet com o app fechado (notificação push)
+  if (kind === "pagamento") await import("./push").then((m) => m.pushToOrg()).catch(() => {});
 }
 
 export async function moveToStage(contactId: string, key: SystemKey) {

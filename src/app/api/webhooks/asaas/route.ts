@@ -37,7 +37,9 @@ export async function POST(req: Request) {
       if (event === "PAYMENT_RECEIVED" || event === "PAYMENT_CONFIRMED") {
         await logActivity("financeiro", `💰 Pagamento ${event === "PAYMENT_RECEIVED" ? "recebido" : "confirmado"}: ${brl(payment.value)} (${payment.billingType})${site ? ` – Site ${site.name}` : ""}`);
         if (site) await prisma.siteClient.update({ where: { id: site.id }, data: { status: "active" } });
-        await alert(site ? `Venda aprovada: ${brl(payment.value)} – Site ${site.name} ativado` : `Venda aprovada: ${brl(payment.value)} – Asaas`, "pagamento");
+        // Cartão gera CONFIRMED e depois RECEIVED para o mesmo pagamento: avisa (som + notificação) só uma vez
+        const seen = await prisma.webhookEvent.count({ where: { organizationId: currentOrgId(), source: "ASAAS", event: { in: ["PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"] }, payload: { path: ["payment", "id"], equals: payment.id } } }).catch(() => 1);
+        if (seen <= 1) await alert(site ? `Venda aprovada: ${brl(payment.value)} – Site ${site.name} ativado` : `Venda aprovada: ${brl(payment.value)}${payment.description ? ` – ${String(payment.description).slice(0, 60)}` : " – Asaas"}`, "pagamento");
         // Vendedor pelo código no externalReference (ex.: "src=JOAO") + aviso para a equipe
         const ref = String((payment as AsaasPayment & { externalReference?: string }).externalReference ?? "");
         // Conexão de WhatsApp adicional (vendida pela Matriz): libera +1 QR Code para o cliente (máx. 4).
@@ -61,7 +63,7 @@ export async function POST(req: Request) {
           const seller = await attributeSeller(code, "", "");
           if (seller) await prisma.payment.update({ where: { id: payment.id }, data: { sellerId: seller.id, commissionPct: seller.commissionPct } }).catch(() => {});
         }
-        await announceSale(`💰 Venda aprovada (Asaas): ${brl(payment.value)}${site ? ` – Site ${site.name}` : payment.description ? ` – ${payment.description}` : ""}`).catch(() => {});
+        if (seen <= 1) await announceSale(`💰 Venda aprovada (Asaas): ${brl(payment.value)}${site ? ` – Site ${site.name}` : payment.description ? ` – ${payment.description}` : ""}`).catch(() => {});
       } else if (event === "PAYMENT_OVERDUE") {
         await logActivity("financeiro", `Cobrança vencida: ${brl(payment.value)}${site ? ` – Site ${site.name}` : ""}`, "warn");
         if (site) await prisma.siteClient.update({ where: { id: site.id }, data: { status: "overdue" } });

@@ -38,13 +38,20 @@ export function EyeToggle() {
 // Som de caixa registradora (sintetizado no navegador, sem arquivo externo)
 // Som tradicional de caixa registradora ("ka-ching" + gaveta + moedas) – arquivo em /public/sounds
 let cashAudio: HTMLAudioElement | null = null;
+function cashEl() {
+  if (!cashAudio) { cashAudio = new Audio("/sounds/caixa-registradora.mp3"); cashAudio.preload = "auto"; cashAudio.volume = 1; }
+  return cashAudio;
+}
 export function playCashRegister() {
   try {
-    if (!cashAudio) { cashAudio = new Audio("/sounds/caixa-registradora.mp3"); cashAudio.preload = "auto"; cashAudio.volume = 1; }
-    const a = cashAudio.cloneNode(true) as HTMLAudioElement;
-    a.volume = 1;
+    const a = cashEl(); // o mesmo elemento já liberado no 1º toque (necessário no iPhone/Android)
+    a.muted = false; a.volume = 1; a.currentTime = 0;
     a.play().catch(() => synthCash());
   } catch { synthCash(); }
+}
+// Libera o áudio no primeiro toque/clique na tela (navegadores bloqueiam som sem interação)
+export function primeCashRegister() {
+  try { const a = cashEl(); a.muted = true; a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); } catch { /* ignore */ }
 }
 
 function synthCash() {
