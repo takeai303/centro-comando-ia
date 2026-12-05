@@ -385,3 +385,22 @@ section.rounded-xl { border-radius: 1rem; }
 .ia-fab:hover { transform: scale(1.07); }
 .ia-fab.ia-live::before { content: ""; position: absolute; inset: -6px; border-radius: 9999px; border: 3px solid rgba(37, 211, 102, 0.55); animation: ia-pulse 1.4s ease-out infinite; }
 @keyframes ia-pulse { from { transform: scale(.92); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+
+/* ===== Menu lateral BRANCO (tema claro): tudo branco com os ícones coloridos em destaque ===== */
+.sb-logo-on-light { display: none; }
+:root[data-theme="light"][data-sidebar="light"] .sb-logo-on-light { display: block; }
+:root[data-theme="light"][data-sidebar="light"] .sb-logo-on-dark { display: none; }
+:root[data-theme="light"][data-sidebar="light"] [data-palette="scala"] .sidebar-premium {
+  background: linear-gradient(180deg, #ffffff 0%, #f7fbff 100%) !important;
+  box-shadow: 1px 0 0 #e3ecf6, 8px 0 30px rgba(21, 101, 192, 0.06) !important;
+  --color-muted: #5b6b82; --color-ink: #0b2342; --color-line: #e3ecf6; --color-panel-2: #eef5fc; --color-accent: #0f7bd0;
+}
+:root[data-theme="light"][data-sidebar="light"] [data-palette="scala"] .sidebar-premium .nav-item { color: #2c3e57; }
+:root[data-theme="light"][data-sidebar="light"] [data-palette="scala"] .sidebar-premium .nav-item:hover { background: #eef5fc; }
+:root[data-theme="light"][data-sidebar="light"] [data-palette="scala"] .sidebar-premium .nav-active { color: #fff !important; }
+:root[data-theme="light"][data-sidebar="light"] [data-palette="scala"] .channel-rail { background: #f3f7fc; border-right: 1px solid #e3ecf6; }
+:root[data-theme="light"][data-sidebar="light"] [data-palette="scala"] .rail-btn { background: #ffffff; color: #0b2342; box-shadow: 0 2px 8px rgba(11, 35, 66, 0.08); }
+:root[data-theme="light"][data-sidebar="light"] [data-palette="scala"] .rail-btn:hover { background: #eef5fc; }
+:root[data-theme="light"][data-sidebar="light"] [data-palette="scala"] .rail-home { background: linear-gradient(145deg, #1e88e5, #22c55e); color: #fff; }
+.kpi-pink { background: linear-gradient(135deg, #be185d 0%, #ec4899 60%, #f9a8d4 100%); }
+.kpi-cyan { background: linear-gradient(135deg, #0e7490 0%, #0891b2 55%, #22d3ee 100%); }

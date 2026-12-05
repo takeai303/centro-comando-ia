@@ -1,3 +1,5 @@
+import { brl } from "./format";
+import { sendProductWhatsapp, listProductMedia } from "./product-media";
 import { loadAgent, withAgentVoice } from "./ai-agents";
 import { loadConnection } from "./wa-connections";
 // Atendente de IA para clínicas: responde pacientes no WhatsApp/Instagram, coleta dados,
@@ -248,6 +250,20 @@ ${media.length ? `MÍDIAS disponíveis (use enviar_midia com o id):\n${media.map
         if (m) msg.collect.media.push({ url: publicMediaUrl(id), type: m.type, name: m.name });
         await addMessage(contact.id, { direction: "out", author: "ai", text: `📎 ${m?.name ?? "mídia"}`, type: "media" });
       } else await sendLibraryMedia(msg.channel, msg.replyTo, contact.id, id).catch(() => {});
+    }
+    // Vitrine: fotos/vídeos + preço + link dos produtos escolhidos pela IA
+    for (const pid of run.productIds ?? []) {
+      const p = await prisma.product.findUnique({ where: { id: pid } }).catch(() => null);
+      if (!p) continue;
+      if (msg.channel === "whatsapp" && !msg.collect) {
+        const ext = await sendProductWhatsapp(msg.replyTo, pid).catch(() => undefined);
+        await addMessage(contact.id, { direction: "out", author: "ai", text: `🛍️ ${p.name} – ${brl(p.price)}${p.paymentLink ? ` – ${p.paymentLink}` : ""}`, type: "media", externalId: typeof ext === "string" ? ext : undefined });
+      } else {
+        const media = await listProductMedia([pid]);
+        const text = `${p.name} – ${brl(p.price)}${p.paymentLink ? `\n${p.paymentLink}` : ""}${media[0] ? `\n${media[0].url}` : ""}`;
+        if (msg.collect) { msg.collect.texts.push(text); await addMessage(contact.id, { direction: "out", author: "ai", text, type: "media" }); }
+        else await deliver(msg.channel, msg.replyTo, contact.id, text);
+      }
     }
     return { ok: true, scheduled: run.scheduled, actions: run.actions };
     }

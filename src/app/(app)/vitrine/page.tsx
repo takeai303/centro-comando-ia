@@ -1,14 +1,40 @@
 "use client";
 import { useState } from "react";
-import { Plus, Pencil, Trash2, Copy, Send, RefreshCw, ShoppingBag, Bot, Link2 } from "lucide-react";
+import { Plus, Pencil, Trash2, Copy, Send, RefreshCw, ShoppingBag, Bot, Link2, ImagePlus } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { IconTile } from "@/components/IconTile";
 import { brl, cn } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type P = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; paymentLink: string | null; billing: string; active: boolean };
-const EMPTY = { name: "", description: "", price: "", imageUrl: "", paymentLink: "", billing: "single", active: true };
+type Media = { id: string; kind: string; mime: string; name: string; url: string };
+type P = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; paymentLink: string | null; billing: string; active: boolean; keywords?: string; media?: Media[] };
+const EMPTY = { name: "", description: "", price: "", imageUrl: "", paymentLink: "", billing: "single", active: true, keywords: "", media: [] as Media[] };
+const CHUNK = 2 * 1024 * 1024;
+
+const readPart = (b: Blob) => new Promise<string>((ok, err) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] ?? ""); r.onerror = err; r.readAsDataURL(b); });
+// Foto: reduz para até 1600 px (JPEG). Vídeo: envia como está (até 16 MB, limite do WhatsApp)
+async function prepare(file: File): Promise<{ blob: Blob; mime: string; name: string }> {
+  if (!file.type.startsWith("image/") || file.type === "image/gif") return { blob: file, mime: file.type || "video/mp4", name: file.name };
+  const url = URL.createObjectURL(file);
+  const img = await new Promise<HTMLImageElement>((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = err; i.src = url; });
+  const r = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(url);
+  const blob = await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), "image/jpeg", 0.86));
+  return { blob, mime: "image/jpeg", name: file.name.replace(/\.\w+$/, "") + ".jpg" };
+}
+async function uploadMedia(productId: string, file: File, onPct: (n: number) => void) {
+  const { blob, mime, name } = await prepare(file);
+  const m = await apiFetch<any>(`/api/products/${productId}/media`, { method: "POST", json: { name, mime, size: blob.size } });
+  const parts = Math.max(1, Math.ceil(blob.size / CHUNK));
+  for (let i = 0; i < parts; i++) {
+    await apiFetch(`/api/products/media/${m.id}`, { method: "PUT", json: { idx: i, data: await readPart(blob.slice(i * CHUNK, (i + 1) * CHUNK)) } });
+    onPct(Math.round(((i + 1) / parts) * 100));
+  }
+  return apiFetch<any>(`/api/products/media/${m.id}`, { method: "POST", json: { chunks: parts } });
+}
 
 export default function Page() {
   const [v, setV] = useState(0);
@@ -17,18 +43,25 @@ export default function Page() {
   const [sendTo, setSendTo] = useState<P | null>(null);
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState("");
+  const [pending, setPending] = useState<File[]>([]);
+  const [pct, setPct] = useState<string>("");
   const { toast, node } = useToast();
   const reload = () => setV((x) => x + 1);
 
   async function save() {
     setBusy("save");
     try {
-      const payload = { ...form, price: Number(String(form.price).replace(",", ".")) || 0 };
-      if (form.id) await apiFetch(`/api/products/${form.id}`, { method: "PATCH", json: payload });
-      else await apiFetch("/api/products", { method: "POST", json: payload });
+      const payload = { ...form, media: undefined, price: Number(String(form.price).replace(",", ".")) || 0 };
+      const saved = form.id ? await apiFetch<any>(`/api/products/${form.id}`, { method: "PATCH", json: payload }) : await apiFetch<any>("/api/products", { method: "POST", json: payload });
+      for (const [i, f] of pending.entries()) await uploadMedia(saved.id, f, (n) => setPct(`Enviando ${i + 1}/${pending.length}: ${n}%`));
+      setPending([]); setPct("");
       toast(form.id ? "Produto atualizado." : "Produto criado na vitrine! ✅");
       setForm(null); reload();
-    } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); }
+    } catch (e) { toast((e as Error).message, "bad"); setPct(""); } finally { setBusy(""); }
+  }
+  async function removeMedia(m: Media) {
+    await apiFetch(`/api/products/media/${m.id}`, { method: "DELETE" }).catch((e) => toast((e as Error).message, "bad"));
+    setForm((f: any) => ({ ...f, media: (f.media ?? []).filter((x: Media) => x.id !== m.id) })); reload();
   }
   async function remove(p: P) {
     if (!confirm(`Excluir "${p.name}" da vitrine?`)) return;
@@ -52,7 +85,7 @@ export default function Page() {
     <>
       {node}
       <PageHeader title="Vitrine de Produtos" subtitle="Cadastre seus produtos com link de pagamento. Quando o cliente pedir, a IA do WhatsApp/Instagram/Facebook puxa da vitrine e envia foto, preço e link."
-        actions={<><Button variant="ghost" onClick={reload}><RefreshCw className="h-4 w-4" /> Atualizar</Button><Button onClick={() => setForm({ ...EMPTY })}><Plus className="h-4 w-4" /> Novo produto</Button></>} />
+        actions={<><Button variant="ghost" onClick={reload}><RefreshCw className="h-4 w-4" /> Atualizar</Button><Button onClick={() => { setPending([]); setForm({ ...EMPTY }); }}><Plus className="h-4 w-4" /> Novo produto</Button></>} />
 
       <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
         <div className="kpi-vivid kpi-green"><div className="text-sm font-medium opacity-90">Produtos na vitrine</div><div className="mt-1 text-3xl font-extrabold">{list.length}</div><div className="text-xs font-semibold opacity-90">{list.filter((p) => p.active).length} ativos para a IA</div></div>
@@ -75,6 +108,7 @@ export default function Page() {
                 {p.imageUrl ? <img src={p.imageUrl} alt={p.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center"><ShoppingBag className="h-16 w-16 text-white drop-shadow-lg" /></div>}
                 <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-sm font-extrabold text-green-700 shadow">{brl(p.price)}{p.billing === "monthly" ? "/mês" : ""}</span>
                 {!p.active && <span className="absolute right-3 top-3"><Badge tone="warn">inativo</Badge></span>}
+                {!!p.media?.length && <span className="absolute bottom-3 right-3 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">{p.media.filter((m) => m.kind === "image").length} 📷 · {p.media.filter((m) => m.kind === "video").length} 🎬</span>}
               </div>
               <div className="p-4">
                 <b className="block truncate text-base">{p.name}</b>
@@ -86,7 +120,7 @@ export default function Page() {
                   <Button size="sm" onClick={() => setSendTo(p)}><Send className="h-3.5 w-3.5" /> Enviar</Button>
                   {p.paymentLink && <Button size="sm" variant="ghost" onClick={() => { navigator.clipboard.writeText(p.paymentLink!); toast("Link copiado."); }}><Copy className="h-3.5 w-3.5" /></Button>}
                   <Button size="sm" variant="ghost" onClick={() => regen(p)} loading={busy === p.id} title="Gerar link Asaas"><RefreshCw className="h-3.5 w-3.5" /></Button>
-                  <Button size="sm" variant="ghost" onClick={() => setForm({ ...p, price: String(p.price), description: p.description ?? "", imageUrl: p.imageUrl ?? "", paymentLink: p.paymentLink ?? "" })}><Pencil className="h-3.5 w-3.5" /></Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setPending([]); setForm({ ...p, price: String(p.price), description: p.description ?? "", imageUrl: p.imageUrl ?? "", paymentLink: p.paymentLink ?? "", keywords: p.keywords ?? "", media: p.media ?? [] }); }}><Pencil className="h-3.5 w-3.5" /></Button>
                   <Button size="sm" variant="ghost" onClick={() => remove(p)}><Trash2 className="h-3.5 w-3.5" /></Button>
                 </div>
               </div>
@@ -104,10 +138,34 @@ export default function Page() {
               <div><Label>Preço (R$)</Label><Input type="number" step="0.01" min={0} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></div>
               <div><Label>Cobrança</Label><Select value={form.billing} onChange={(e) => setForm({ ...form, billing: e.target.value })}><option value="single">Pagamento único</option><option value="monthly">Assinatura mensal</option></Select></div>
             </div>
-            <div><Label hint="link público de uma imagem (jpg/png)">URL da foto</Label><Input value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} placeholder="https://…" /></div>
+            <div>
+              <Label hint="a IA envia estas fotos e vídeos ao cliente">Fotos e vídeos do produto</Label>
+              <div className="grid grid-cols-4 gap-2">
+                {(form.media ?? []).map((m: Media) => (
+                  <div key={m.id} className="group relative aspect-square overflow-hidden rounded-xl border border-line bg-panel-2">
+                    {m.kind === "video" ? <video src={m.url} className="h-full w-full object-cover" muted /> : <img src={m.url} alt="" className="h-full w-full object-cover" />}
+                    {m.kind === "video" && <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-[10px] text-white">🎬</span>}
+                    <button onClick={() => removeMedia(m)} className="absolute right-1 top-1 hidden rounded bg-red-500 px-1.5 text-xs font-bold text-white group-hover:block">✕</button>
+                  </div>
+                ))}
+                {pending.map((f, i) => (
+                  <div key={i} className="relative flex aspect-square flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed border-accent/50 bg-accent/5 p-1 text-center text-[10px]">
+                    {f.type.startsWith("image/") ? <img src={URL.createObjectURL(f)} alt="" className="absolute inset-0 h-full w-full object-cover opacity-60" /> : <span className="text-2xl">🎬</span>}
+                    <span className="relative truncate font-semibold">{f.name}</span>
+                    <button onClick={() => setPending(pending.filter((_, j) => j !== i))} className="absolute right-1 top-1 rounded bg-red-500 px-1.5 text-xs font-bold text-white">✕</button>
+                  </div>
+                ))}
+                <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-line text-xs text-muted transition hover:border-accent hover:text-accent">
+                  <ImagePlus className="h-6 w-6" /> Importar do computador
+                  <input type="file" accept="image/*,video/*" multiple className="hidden" onChange={(e) => { const fs = Array.from(e.target.files ?? []); const big = fs.find((f) => f.type.startsWith("video/") && f.size > 16 * 1024 * 1024); if (big) toast(`${big.name}: vídeo acima de 16 MB (limite do WhatsApp).`, "bad"); setPending([...pending, ...fs.filter((f) => !(f.type.startsWith("video/") && f.size > 16 * 1024 * 1024))]); e.target.value = ""; }} />
+                </label>
+              </div>
+              <p className="mt-1 text-[11px] text-muted">Fotos (JPG, PNG, WEBP) e vídeos (MP4 até 16 MB). São enviados ao salvar.</p>
+            </div>
+            <div><Label hint="ajuda a IA a reconhecer o produto">Palavras-chave</Label><Input value={form.keywords ?? ""} onChange={(e) => setForm({ ...form, keywords: e.target.value })} placeholder="Ex.: crédito, empréstimo pessoal, dinheiro rápido" /></div>
             <div><Label hint="deixe vazio para gerar automaticamente no Asaas">Link de pagamento</Label><Input value={form.paymentLink} onChange={(e) => setForm({ ...form, paymentLink: e.target.value })} placeholder="https://…" /></div>
             <div className="flex items-center gap-2 text-sm"><Switch checked={form.active} onChange={(x) => setForm({ ...form, active: x })} /> Ativo (a IA pode oferecer)</div>
-            <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setForm(null)}>Cancelar</Button><Button onClick={save} loading={busy === "save"} disabled={!form.name.trim()}>Salvar</Button></div>
+            <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setForm(null)}>Cancelar</Button>{pct && <span className="self-center text-xs text-accent">{pct}</span>}<Button onClick={save} loading={busy === "save"} disabled={!form.name.trim()}>Salvar</Button></div>
           </div>
         )}
       </Modal>

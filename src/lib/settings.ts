@@ -12,13 +12,14 @@ export type SettingDef = {
   help?: string;
   placeholder?: string;
   hidden?: boolean; // salvo por organização, mas não aparece como campo (ex.: tokens OAuth)
+  advanced?: boolean; // só o Super Admin vê (o cliente fica só com o essencial: chaves Gemini e GPT)
 };
 
 export type GroupDef = {
   id: string;
   title: string;
   description: string;
-  module?: ModuleId;
+  module?: ModuleId | ModuleId[];
   superAdminOnly?: boolean; // só o Super Admin vê e edita (ex.: Evolution API)
   page?: "treinamento" | "interno"; // grupos que não aparecem na tela de Configurações
 };
@@ -35,8 +36,8 @@ export const GROUPS: GroupDef[] = [
   { id: "instagram_app", title: "App do Instagram (login rápido – global)", description: "App da Meta usado pelo botão 'Conectar Instagram' de TODOS os clientes (Instagram API com login do Instagram). Os clientes só clicam em conectar.", superAdminOnly: true },
   { id: "facebook", title: "Facebook Messenger", description: "Conecte a Página do Facebook: as conversas do Messenger aparecem no painel e a IA responde. Pegue o ID da Página e um Token de acesso da Página no Meta Business (Configurações da Página → Acesso avançado / Graph API Explorer).", module: "instagram" },
   { id: "manychat", title: "Instagram / ManyChat", description: "Atendimento do Direct do Instagram pela IA usando o ManyChat (bloco External Request). A IA usa as mesmas funções: CRM, agendamento com Google Meet e links de pagamento (Asaas) e vitrine de produtos.", module: "instagram" },
-  { id: "places", title: "Google Meu Negócio Oficial (Google Places API)", description: "Busca empresas no Google Maps/Meu Negócio por nicho e cidade e identifica as que não têm site. Crie a chave em console.cloud.google.com → APIs → Places API (New)." },
-  { id: "comtele", title: "Disparo de SMS Brasil (Comtele)", description: "SMS para números brasileiros pela Comtele. A Auth-Key fica em comtele.com.br → Integrações/API." },
+  { id: "places", title: "Google Meu Negócio Oficial (Google Places API)", description: "Busca empresas no Google Maps/Meu Negócio por nicho e cidade e identifica as que não têm site. Crie a chave em console.cloud.google.com → APIs → Places API (New).", module: ["sites", "prospeccao"] },
+  { id: "comtele", title: "Disparo de SMS Brasil (Comtele)", description: "SMS para números brasileiros pela Comtele. A Auth-Key fica em comtele.com.br → Integrações/API.", module: "prospeccao" },
   { id: "brevo", title: "E-mail Marketing (Brevo)", description: "Envio de e-mails em massa pela Brevo. Crie a chave em Brevo → SMTP & API → API Keys (xkeysib-...).", module: "marketing" },
   { id: "agent", title: "Prompt e modelo", description: "Instruções do atendimento automático.", page: "treinamento" },
   { id: "resp", title: "Configurações de Resposta", description: "Como a IA responde no WhatsApp.", page: "treinamento" },
@@ -65,12 +66,12 @@ export const SETTINGS: SettingDef[] = [
 
   { key: "OPENAI_API_KEY", label: "OpenAI API Key", group: "ai", type: "password", placeholder: "sk-..." },
   { key: "GEMINI_API_KEY", label: "Google Gemini API Key", group: "ai", type: "password", placeholder: "AIza..." },
-  { key: "AI_TEXT_PROVIDER", label: "IA para textos, estratégias e análises", group: "ai", type: "select", options: AI_PROVIDERS, default: "openai" },
-  { key: "AI_IMAGE_PROVIDER", label: "IA para imagens", group: "ai", type: "select", options: AI_PROVIDERS, default: "openai" },
-  { key: "OPENAI_TEXT_MODEL", label: "Modelo de texto OpenAI", group: "ai", default: "gpt-4o" },
-  { key: "OPENAI_IMAGE_MODEL", label: "Modelo de imagem OpenAI", group: "ai", default: "gpt-image-1" },
-  { key: "GEMINI_TEXT_MODEL", label: "Modelo de texto Gemini", group: "ai", default: "gemini-2.5-flash", help: "Ex.: gemini-2.5-pro, gemini-2.5-flash, gemini-2.0-flash" },
-  { key: "GEMINI_IMAGE_MODEL", label: "Modelo de imagem Gemini (Imagen)", group: "ai", default: "imagen-4.0-generate-001" },
+  { key: "AI_TEXT_PROVIDER", label: "IA para textos, estratégias e análises", group: "ai", type: "select", options: AI_PROVIDERS, default: "openai" , advanced: true },
+  { key: "AI_IMAGE_PROVIDER", label: "IA para imagens", group: "ai", type: "select", options: AI_PROVIDERS, default: "openai" , advanced: true },
+  { key: "OPENAI_TEXT_MODEL", label: "Modelo de texto OpenAI", group: "ai", default: "gpt-4o" , advanced: true },
+  { key: "OPENAI_IMAGE_MODEL", label: "Modelo de imagem OpenAI", group: "ai", default: "gpt-image-1" , advanced: true },
+  { key: "GEMINI_TEXT_MODEL", label: "Modelo de texto Gemini", group: "ai", default: "gemini-2.5-flash", help: "Ex.: gemini-2.5-pro, gemini-2.5-flash, gemini-2.0-flash" , advanced: true },
+  { key: "GEMINI_IMAGE_MODEL", label: "Modelo de imagem Gemini (Imagen)", group: "ai", default: "imagen-4.0-generate-001" , advanced: true },
 
   { key: "ASAAS_API_KEY", label: "Asaas API Key", group: "asaas", type: "password", placeholder: "$aact_..." },
   { key: "ASAAS_ENV", label: "Ambiente", group: "asaas", type: "select", default: "sandbox", options: [ { value: "sandbox", label: "Sandbox (testes)" }, { value: "production", label: "Produção" } ] },

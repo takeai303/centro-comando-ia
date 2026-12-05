@@ -12,7 +12,7 @@ export function databaseUrl(): string {
 }
 
 // Tabelas isoladas por organização (também protegidas por RLS no Postgres)
-const TENANT_MODELS = new Set(["Setting", "Approval", "Campaign", "StoredImage", "Payment", "WebhookEvent", "ActivityLog", "CrmStage", "CrmTag", "Contact", "ChatMessage", "AgentMedia", "ScheduledPost", "InfinitePayOrder", "Seller", "ProspectLead", "BroadcastCampaign", "BroadcastItem", "SiteClient", "Product", "AiAgent", "WaConnection", "Sale", "TeamMessage"]);
+const TENANT_MODELS = new Set(["Setting", "Approval", "Campaign", "StoredImage", "Payment", "WebhookEvent", "ActivityLog", "CrmStage", "CrmTag", "Contact", "ChatMessage", "AgentMedia", "ScheduledPost", "InfinitePayOrder", "Seller", "ProspectLead", "BroadcastCampaign", "BroadcastItem", "SiteClient", "Product", "AiAgent", "WaConnection", "Sale", "TeamMessage", "ProductMedia", "MediaChunk"]);
 const NO_WHERE = new Set(["create", "createMany", "createManyAndReturn"]);
 
 function scopeArgs(operation: string, args: any, orgId: string) {

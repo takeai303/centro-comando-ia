@@ -42,6 +42,8 @@ model Organization {
   waConnections WaConnection[]
   sales        Sale[]
   teamMessages TeamMessage[]
+  productMedia ProductMedia[]
+  mediaChunks  MediaChunk[]
   prospects    ProspectLead[]
   broadcasts   BroadcastCampaign[]
   broadcastItems BroadcastItem[]
@@ -455,6 +457,7 @@ model Product {
   billing        String       @default("single")
   active         Boolean      @default(true)
   position       Int          @default(0)
+  keywords       String       @default("")
   createdAt      DateTime     @default(now())
 
   @@index([organizationId])
@@ -521,4 +524,30 @@ model TeamMessage {
   role           String       @default("")
   text           String
   createdAt      DateTime     @default(now())
+}
+
+model ProductMedia {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  productId      String
+  kind           String       @default("image")
+  mime           String       @default("image/jpeg")
+  name           String       @default("")
+  size           Int          @default(0)
+  chunks         Int          @default(0)
+  ready          Boolean      @default(false)
+  position       Int          @default(0)
+  createdAt      DateTime     @default(now())
+}
+
+model MediaChunk {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  mediaId        String
+  idx            Int
+  data           String
+
+  @@unique([mediaId, idx])
 }

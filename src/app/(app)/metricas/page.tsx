@@ -20,17 +20,18 @@ function range(p: string, cf: string, ct: string) {
   return { from: null, to: new Date() };
 }
 
+const KPI: Record<string, string> = { sky: "kpi-blue", emerald: "kpi-green", violet: "kpi-purple", amber: "kpi-orange", pink: "kpi-pink", cyan: "kpi-cyan", orange: "kpi-orange" };
 function Metric({ label, value, sub, icon, tint }: { label: string; value: any; sub: string; icon: React.ReactNode; tint: string }) {
+  const key = Object.keys(KPI).find((k) => tint.includes(`from-${k}-`)) ?? "sky";
   return (
-    <div className="relative overflow-hidden rounded-xl border border-line bg-panel p-4 shadow-sm">
-      <div className={`pointer-events-none absolute inset-0 opacity-[0.12] ${tint}`} />
-      <div className="relative flex items-start justify-between gap-2">
+    <div className={`kpi-vivid ${KPI[key]}`}>
+      <div className="relative z-10 flex items-start justify-between gap-2">
         <div>
-          <div className="text-sm text-muted">{label}</div>
-          <div className="mt-1 text-3xl font-bold">{value}</div>
-          <div className="mt-1 text-xs text-muted">{sub}</div>
+          <div className="text-sm font-medium opacity-90">{label}</div>
+          <div className="mt-1 text-3xl font-extrabold">{value}</div>
+          <div className="mt-1 text-xs font-semibold opacity-90">{sub}</div>
         </div>
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-panel-2 text-accent">{icon}</span>
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20 text-white backdrop-blur">{icon}</span>
       </div>
     </div>
   );

@@ -9,4 +9,4 @@ export const POST = api(async (req) => {
   if (b.kind === "asaas") await prisma.payment.update({ where: { id: b.id }, data });
   else await prisma.sale.update({ where: { id: b.id }, data });
   return { ok: true };
-}, { module: "financeiro" });
+}, { module: ["financeiro", "equipe"] });

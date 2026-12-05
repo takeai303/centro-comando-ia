@@ -24,18 +24,18 @@ export const POST = api(async (req, ctx, app) => {
   });
   if (!seller.email) await prisma.seller.update({ where: { id }, data: { email } });
   return { email, password };
-}, { module: "financeiro" });
+}, { module: ["financeiro", "equipe"] });
 
 export const GET = api(async (_req, ctx) => {
   const { id } = await ctx.params;
   const organizationId = currentOrgId();
   const u = await withSystem(() => prisma.user.findFirst({ where: { organizationId, role: "vendedor", sellerId: id }, select: { email: true, createdAt: true } }));
   return { login: u };
-}, { module: "financeiro" });
+}, { module: ["financeiro", "equipe"] });
 
 export const DELETE = api(async (_req, ctx) => {
   const { id } = await ctx.params;
   const organizationId = currentOrgId();
   await withSystem(() => prisma.user.deleteMany({ where: { organizationId, role: "vendedor", sellerId: id } }));
   return { ok: true };
-}, { module: "financeiro" });
+}, { module: ["financeiro", "equipe"] });

@@ -11,11 +11,11 @@ export const PATCH = api(async (req, ctx) => {
   if (b.voiceId !== undefined) data.voiceId = String(b.voiceId);
   if (b.active !== undefined) data.active = Boolean(b.active);
   return prisma.aiAgent.update({ where: { id }, data });
-});
+}, { module: "agentes" });
 
 export const DELETE = api(async (_req, ctx) => {
   const { id } = await ctx.params;
   await prisma.waConnection.updateMany({ where: { agentId: id }, data: { agentId: null } });
   await prisma.aiAgent.delete({ where: { id } });
   return { ok: true };
-});
+}, { module: "agentes" });

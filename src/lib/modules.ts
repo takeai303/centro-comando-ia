@@ -13,6 +13,9 @@ export const MODULES = [
   { id: "prospeccao", label: "Prospecção & Disparo em Massa" },
   { id: "sites", label: "Clientes de Sites (Google sem site)" },
   { id: "vitrine", label: "Vitrine de Produtos" },
+  { id: "agentes", label: "Agentes de IA (Estúdio + Gerador de Prompt)" },
+  { id: "escritorio", label: "Escritório Virtual & Chat da Equipe" },
+  { id: "equipe", label: "Equipe, Vendedores & Comissões (Hotmart/PerfectPay)" },
 ] as const;
 export type ModuleId = (typeof MODULES)[number]["id"];
 export const ALL_MODULES: ModuleId[] = MODULES.map((m) => m.id);

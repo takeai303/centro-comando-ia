@@ -17,7 +17,12 @@ export const DrbLogo = ScalaLogo;
 
 // Topo da barra lateral: painel principal → logo Scala AI; clientes → a logo da empresa deles (ou vazio até enviarem)
 export function SidebarBrand({ app }: { app: AppContext }) {
-  if (app.isMasterOrg) return <div className="flex justify-center py-1"><ScalaLogo variant="dark" className="h-24" /></div>;
+  if (app.isMasterOrg) return (
+    <div className="flex justify-center py-1">
+      <img src="/brand/scala-logo-dark.png" alt="Scala AI" className="sb-logo-on-dark h-24 w-auto object-contain" />
+      <img src="/brand/scala-logo.png" alt="Scala AI" className="sb-logo-on-light h-24 w-auto object-contain" />
+    </div>
+  );
   if (app.hasLogo) {
     return (
       <div className="flex flex-col items-start gap-1.5">

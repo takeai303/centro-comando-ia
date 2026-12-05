@@ -13,7 +13,8 @@ function visibleGroups(app: AppContext, page?: string) {
     if (g.page === "interno") return false;
     if (page ? g.page !== page : g.page) return false;
     if (g.superAdminOnly) return isSA(app);
-    return !g.module || app.modules.includes(g.module);
+    const mods = g.module ? (Array.isArray(g.module) ? g.module : [g.module]) : [];
+    return !mods.length || mods.some((m) => app.modules.includes(m));
   });
 }
 
@@ -23,7 +24,7 @@ export const GET = api(async (req, _ctx, app) => {
   const groups = visibleGroups(app, page);
   const msEnv = Boolean(GLOBAL_OAUTH.microsoft().clientId && GLOBAL_OAUTH.microsoft().clientSecret);
   const defs = SETTINGS.filter((d) => groups.some((g) => g.id === d.group)).map((d) =>
-    msEnv && ["MS_CLIENT_ID", "MS_CLIENT_SECRET", "MS_TENANT"].includes(d.key) ? { ...d, hidden: true } : d
+    (msEnv && ["MS_CLIENT_ID", "MS_CLIENT_SECRET", "MS_TENANT"].includes(d.key)) || (d.advanced && !isSA(app)) ? { ...d, hidden: true } : d
   );
   const pub = await getPublicSettings();
   const values = Object.fromEntries(Object.entries(pub.values).filter(([k]) => defs.some((d) => d.key === k)));
@@ -57,7 +58,7 @@ export const POST = api(async (req, _ctx, app) => {
         const g = GROUPS.find((x) => x.id === d.group);
         if (!g || g.page === "interno") return false;
         if (g.superAdminOnly) return isSA(app);
-        return !g.module || app.modules.includes(g.module);
+        return !g.module || (Array.isArray(g.module) ? g.module : [g.module]).some((m) => app.modules.includes(m));
       })
       .map((d) => d.key)
   );

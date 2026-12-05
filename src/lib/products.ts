@@ -4,7 +4,7 @@ import { currentOrgId } from "./context";
 import { getConfig } from "./settings";
 import { createPaymentLink, deletePaymentLink } from "./asaas";
 
-export type ProductInput = { name: string; description?: string; price: number; imageUrl?: string; paymentLink?: string; billing?: "single" | "monthly"; active?: boolean };
+export type ProductInput = { name: string; description?: string; price: number; imageUrl?: string; paymentLink?: string; billing?: "single" | "monthly"; active?: boolean; keywords?: string };
 
 async function asaasLink(name: string, description: string, price: number, billing: string) {
   const cfg = await getConfig();
@@ -25,13 +25,13 @@ export async function createProduct(b: ProductInput) {
     if (l) { paymentLink = l.url; asaasLinkId = l.id; }
   }
   const count = await prisma.product.count({ where: { organizationId: currentOrgId() } });
-  return prisma.product.create({ data: { organizationId: currentOrgId(), name: b.name.trim(), description: b.description ?? "", price, imageUrl: b.imageUrl ?? "", paymentLink, asaasLinkId, billing, position: count } });
+  return prisma.product.create({ data: { organizationId: currentOrgId(), name: b.name.trim(), description: b.description ?? "", price, imageUrl: b.imageUrl ?? "", paymentLink, asaasLinkId, billing, position: count, keywords: (b.keywords ?? "").slice(0, 500) } });
 }
 
 export async function updateProduct(id: string, b: Partial<ProductInput> & { regenerateLink?: boolean }) {
   const cur = await prisma.product.findUniqueOrThrow({ where: { id } });
   const data: Record<string, unknown> = {};
-  for (const k of ["name", "description", "imageUrl", "paymentLink", "billing", "active"] as const) if (b[k] !== undefined) data[k] = b[k];
+  for (const k of ["name", "description", "imageUrl", "paymentLink", "billing", "active", "keywords"] as const) if (b[k] !== undefined) data[k] = b[k];
   if (b.price !== undefined) data.price = Number(String(b.price).replace(",", "."));
   const priceChanged = data.price !== undefined && data.price !== cur.price;
   if ((b.regenerateLink || priceChanged) && cur.asaasLinkId) {

@@ -6,7 +6,7 @@
 export type OfficeMember = { id: string; name: string; sector: "diretoria" | "comercial" | "contabilidade"; role: string; status: "online" | "atendimento" | "offline"; x?: number | null; y?: number | null; talking?: boolean };
 
 const T = 32; // tamanho do tile
-const P = 2; // tamanho do "pixel"
+const P = 3; // tamanho do "pixel" dos personagens
 const COLS = 46;
 const ROWS = 30;
 export const MAP_W = COLS * T;
@@ -19,11 +19,12 @@ const rnd = (i: number) => { const s = Math.sin(i * 12.9898) * 43758.5453; retur
 // ---------- pisos ----------
 function wood(c: Ctx, tx: number, ty: number) {
   const x = tx * T, y = ty * T;
-  px(c, x, y, T, T, "#f3e3cb");
+  px(c, x, y, T, T, "#f2e2cc");
   for (let r = 0; r < 4; r++) {
-    px(c, x, y + r * 8 + 7, T, 1, "#e6d0b0");
-    const off = ((tx * 3 + r * 5 + ty) % 4) * 8;
-    px(c, x + off, y + r * 8, 1, 8, "#e6d0b0");
+    px(c, x, y + r * 8 + 7, T, 1, "#e4cfb2");
+    const off = (r + ty * 4) % 2 ? 0 : 8;
+    for (let k = off; k < T; k += 16) px(c, x + k, y + r * 8, 1, 7, "#e4cfb2");
+    if ((tx + r + ty) % 5 === 0) px(c, x + 3, y + r * 8 + 2, 6, 2, "#f7ebd9");
   }
 }
 function carpet(c: Ctx, tx: number, ty: number, a: string, b: string) {
@@ -50,13 +51,14 @@ function grass(c: Ctx, tx: number, ty: number) {
 
 // ---------- paredes ----------
 function wallTop(c: Ctx, x: number, y: number, w: number) {
-  px(c, x, y, w, 10, "#7c80a6"); px(c, x, y, w, 3, "#9a9ec4"); px(c, x, y + 10, w, 22, "#5d6189"); px(c, x, y + 30, w, 2, "#4a4e74");
+  px(c, x, y, w, 12, "#a7abd0"); px(c, x, y, w, 3, "#c3c6e6"); px(c, x, y + 12, w, 20, "#62668f"); px(c, x, y + 12, w, 2, "#7d82ad"); px(c, x, y + 30, w, 2, "#474b70");
+  for (let i = 8; i < w; i += 64) px(c, x + i, y + 16, 2, 12, "#575b83");
 }
 function windowOn(c: Ctx, x: number, y: number, w: number) {
   px(c, x, y + 6, w, 22, "#3a3f63");
   for (let i = 0; i < w / 18; i++) { px(c, x + 3 + i * 18, y + 9, 14, 16, "#8fe3ef"); px(c, x + 4 + i * 18, y + 10, 5, 3, "#d6f8fc"); }
 }
-function wallSide(c: Ctx, x: number, y: number, h: number) { px(c, x, y, 6, h, "#9a9ec4"); px(c, x + 6, y, 2, h, "#6d7199"); }
+function wallSide(c: Ctx, x: number, y: number, h: number) { px(c, x - 2, y, 10, h, "#a7abd0"); px(c, x - 2, y, 2, h, "#c3c6e6"); px(c, x + 8, y, 3, h, "#6d7199"); }
 
 // ---------- móveis ----------
 function shadow(c: Ctx, x: number, y: number, w: number) { c.fillStyle = "rgba(0,0,0,.12)"; c.fillRect(x + 2, y, w - 4, 4); }
@@ -64,7 +66,11 @@ function desk(c: Ctx, x: number, y: number, w = 64, kind = 0) {
   shadow(c, x, y + 30, w);
   px(c, x, y, w, 26, "#f7f7f9"); px(c, x, y + 26, w, 4, "#cfd2dc"); px(c, x + 2, y + 30, 4, 4, "#6b6f84"); px(c, x + w - 6, y + 30, 4, 4, "#6b6f84");
   // monitores
-  const mon = (mx: number, color: string) => { px(c, mx, y - 10, 22, 16, "#2b2f45"); px(c, mx + 2, y - 8, 18, 11, color); px(c, mx + 3, y - 7, 6, 2, "rgba(255,255,255,.45)"); px(c, mx + 9, y + 6, 4, 4, "#2b2f45"); };
+  const mon = (mx: number, color: string) => {
+    px(c, mx + 7, y + 4, 8, 4, "#22263a"); px(c, mx + 9, y + 2, 4, 4, "#2b2f45");
+    px(c, mx - 1, y - 13, 24, 17, "#1d2134"); px(c, mx + 1, y - 11, 20, 12, color);
+    px(c, mx + 2, y - 10, 7, 2, "rgba(255,255,255,.5)"); px(c, mx + 3, y - 6, 12, 1, "rgba(255,255,255,.25)"); px(c, mx + 3, y - 4, 9, 1, "rgba(255,255,255,.25)");
+  };
   const screens = ["#58b4ff", "#ff7ab6", "#7ee0a5", "#ffd36b"];
   mon(x + 8, screens[kind % 4]);
   if (w >= 64) mon(x + 34, screens[(kind + 1) % 4]);
@@ -74,7 +80,11 @@ function desk(c: Ctx, x: number, y: number, w = 64, kind = 0) {
   if (kind % 3 === 2) { px(c, x + w - 12, y + 3, 6, 6, "#ffffff"); px(c, x + w - 11, y + 4, 4, 2, "#8a5a3c"); }
 }
 function chair(c: Ctx, x: number, y: number, color = "#3b3f55") {
-  px(c, x + 4, y + 18, 16, 4, "#2a2d3e"); px(c, x + 2, y, 20, 18, color); px(c, x + 4, y + 2, 16, 3, "rgba(255,255,255,.15)"); px(c, x, y + 6, 3, 10, color); px(c, x + 21, y + 6, 3, 10, color);
+  c.fillStyle = "rgba(0,0,0,.15)"; c.beginPath(); c.ellipse(x + 12, y + 24, 12, 4, 0, 0, Math.PI * 2); c.fill();
+  px(c, x + 2, y + 20, 4, 4, "#1f2130"); px(c, x + 18, y + 20, 4, 4, "#1f2130"); px(c, x + 10, y + 22, 4, 3, "#1f2130");
+  px(c, x + 3, y + 8, 18, 12, color); px(c, x + 3, y + 8, 18, 3, shade(color, 25));
+  px(c, x + 5, y, 14, 9, shade(color, -12)); px(c, x + 6, y + 1, 12, 2, shade(color, 18));
+  px(c, x, y + 10, 3, 8, shade(color, -20)); px(c, x + 21, y + 10, 3, 8, shade(color, -20));
 }
 function plant(c: Ctx, x: number, y: number, big = false) {
   const s = big ? 1.5 : 1;
@@ -337,12 +347,12 @@ export function drawAvatar(c: Ctx, name: string, cx: number, cy: number, opts: {
   const x0 = Math.round(cx - w / 2), y0 = Math.round(cy - hgt);
   c.save();
   if (opts.faded) c.globalAlpha = 0.45;
-  c.fillStyle = "rgba(0,0,0,.18)"; c.beginPath(); c.ellipse(cx, cy, 11, 4, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "rgba(0,0,0,.2)"; c.beginPath(); c.ellipse(cx, cy, 15, 5, 0, 0, Math.PI * 2); c.fill();
   const bob = opts.step ? Math.round(Math.sin(opts.step) * 1) : 0;
   SPRITE.forEach((row, y) => [...row].forEach((ch, x) => {
     if (ch === ".") return;
     let dy = y < 13 ? bob : 0;
-    if (opts.step && y >= 13) dy = (x < 7 ? 1 : -1) * Math.round(Math.sin(opts.step) * 1);
+    if (opts.step && y >= 13) dy = (x < 7 ? 1 : -1) * Math.round(Math.sin(opts.step) * 2);
     c.fillStyle = opts.faded && ch !== "E" ? grey(pal[ch]) : pal[ch];
     c.fillRect(x0 + x * P, y0 + y * P + dy, P, P);
   }));

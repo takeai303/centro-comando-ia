@@ -5,11 +5,14 @@ import Link from "next/link";
 import { Plus, QrCode, Trash2, Save, RefreshCw, Bot } from "lucide-react";
 import { apiFetch, Badge, Button, Card, Input, Label, Select } from "@/components/ui";
 import { WhatsAppLogo } from "@/components/BrandLogos";
+import { useSession } from "@/components/SessionProvider";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Toast = (t: string, tone?: "ok" | "bad") => void;
 
 function ConnRow({ c, agents, toast, reload }: { c: any; agents: any[]; toast: Toast; reload: () => void }) {
+  const session = useSession();
+  const admin = session.isSuperAdmin; // servidor Evolution próprio: só o administrador da plataforma configura
   const [f, setF] = useState({ name: c.name, url: c.url, apiKey: c.apiKey, agentId: c.agentId ?? "" });
   const [st, setSt] = useState<any>(null);
   const [busy, setBusy] = useState("");
@@ -46,9 +49,11 @@ function ConnRow({ c, agents, toast, reload }: { c: any; agents: any[]; toast: T
       <div className="grid gap-2 sm:grid-cols-2">
         <div><Label>Nome da conexão</Label><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ex.: Comercial" /></div>
         <div><Label>Agente de IA que atende</Label><Select value={f.agentId} onChange={(e) => setF({ ...f, agentId: e.target.value })}><option value="">Prompt padrão (Treinamento)</option>{agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</Select></div>
-        <div><Label hint="vazio = servidor da plataforma">URL da Evolution API</Label><Input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://evolution.seudominio.com" /></div>
-        <div><Label>API Key</Label><Input type="password" value={f.apiKey} onChange={(e) => setF({ ...f, apiKey: e.target.value })} /></div>
-        <div className="sm:col-span-2"><Label>Instância</Label><Input value={c.instance} readOnly className="font-mono text-xs opacity-70" /></div>
+        {admin && <>
+          <div><Label hint="vazio = servidor da plataforma">URL da Evolution API</Label><Input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://evolution.seudominio.com" /></div>
+          <div><Label>API Key</Label><Input type="password" value={f.apiKey} onChange={(e) => setF({ ...f, apiKey: e.target.value })} /></div>
+          <div className="sm:col-span-2"><Label>Instância</Label><Input value={c.instance} readOnly className="font-mono text-xs opacity-70" /></div>
+        </>}
       </div>
       <div className="mt-2 flex flex-wrap gap-2">
         <Button size="sm" onClick={save} loading={busy === "save"}><Save className="h-3.5 w-3.5" /> Salvar</Button>
@@ -95,7 +100,7 @@ export function WaConnections({ toast }: { toast: Toast }) {
             {d.connections.map((c: any) => <ConnRow key={c.id} c={c} agents={agents} toast={toast} reload={reload} />)}
           </div>
           {d.connections.length < 3 && <Button variant="ghost" onClick={add}><Plus className="h-4 w-4" /> Adicionar Conexão {[2, 3, 4].find((s) => !d.connections.some((c: any) => c.slot === s))}</Button>}
-          <p className="text-[11px] text-muted">Cada número pode usar o servidor Evolution da plataforma (deixe URL e API Key vazios) ou um servidor próprio. As conversas mostram no CRM por qual conexão o cliente entrou, e a IA responde pelo mesmo número.</p>
+          <p className="text-[11px] text-muted">Para conectar é só clicar em “Gerar QR Code” e ler com o WhatsApp do número. As conversas mostram no CRM por qual conexão o cliente entrou, e a IA responde pelo mesmo número.</p>
         </div>
       )}
     </Card>

@@ -9,7 +9,7 @@ import { WhatsAppLogo, InstagramLogo, FacebookLogo } from "./BrandLogos";
 import { cn } from "@/lib/format";
 import type { AppContext } from "@/lib/auth";
 import { SidebarBrand } from "./Brand";
-import { ThemeToggle } from "./ThemeToggle";
+import { ThemeToggle, SidebarStyleToggle } from "./ThemeToggle";
 
 type Item = { href: string; label: string; icon: React.ElementType; color?: string; module?: string; anyModule?: string[]; superAdmin?: boolean; contador?: boolean; ownerOnly?: boolean; vendedor?: boolean; vendedorOnly?: boolean };
 
@@ -25,9 +25,9 @@ const NAV: Item[] = [
   { href: "/financeiro", label: "Financeiro Asaas", icon: Wallet, color: "yellow", module: "financeiro", contador: true },
   { href: "/contabil", label: "Relatório Contábil", icon: FileSpreadsheet, color: "lime", anyModule: ["financeiro"], contador: true },
   { href: "/vendedor", label: "Meu Painel de Vendas", icon: Trophy, color: "yellow", vendedorOnly: true },
-  { href: "/agentes", label: "Agentes de IA", icon: Bot, color: "indigo", anyModule: ["whatsapp", "instagram"] },
-  { href: "/escritorio", label: "Escritório Virtual & Equipe", icon: Building, color: "teal", contador: true, vendedor: true },
-  { href: "/equipe", label: "Equipe & Comissões", icon: UserCog, color: "cyan", anyModule: ["financeiro"], ownerOnly: true },
+  { href: "/agentes", label: "Agentes de IA", icon: Bot, color: "indigo", module: "agentes" },
+  { href: "/escritorio", label: "Escritório Virtual & Equipe", icon: Building, color: "teal", module: "escritorio", contador: true, vendedor: true },
+  { href: "/equipe", label: "Equipe & Comissões", icon: UserCog, color: "cyan", anyModule: ["financeiro", "equipe"], ownerOnly: true },
   { href: "/metricas", label: "Métricas", icon: BarChart3, color: "red", anyModule: ["whatsapp", "instagram", "crm"] },
   { href: "/emails", label: "E-mails", icon: Mail, color: "red", module: "emails" },
   { href: "/email-marketing", label: "E-mail Marketing", icon: Send, color: "sky", module: "marketing" },
@@ -102,6 +102,7 @@ export function Sidebar({ app }: { app: AppContext }) {
           <div className="truncate text-muted">{app.email}</div>
         </div>
         <ThemeToggle className="w-full" />
+        <SidebarStyleToggle className="w-full" />
         <button onClick={logout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel-2 hover:text-bad">
           <LogOut className="h-4 w-4" /> Sair
         </button>
@@ -148,6 +149,7 @@ export function MobileNav({ app }: { app: AppContext }) {
             <div className="border-t border-line p-3">
               <div className="mb-2 px-2 text-xs"><div className="font-medium">{app.name}</div><div className="truncate text-muted">{app.email}</div></div>
               <ThemeToggle className="w-full" />
+        <SidebarStyleToggle className="w-full" />
               <button onClick={logout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:text-bad"><LogOut className="h-4 w-4" /> Sair</button>
             </div>
           </div>

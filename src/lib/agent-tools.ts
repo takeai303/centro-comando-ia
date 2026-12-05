@@ -11,7 +11,7 @@ import { brl, dataCompleta } from "./format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-export type AgentRun = { reply: string; mediaIds: string[]; handoff: boolean; scheduled: boolean; meetLink?: string | null; paymentLink?: string | null; actions: string[] };
+export type AgentRun = { reply: string; mediaIds: string[]; productIds?: string[]; handoff: boolean; scheduled: boolean; meetLink?: string | null; paymentLink?: string | null; actions: string[] };
 
 type Ctx = {
   cfg: Config;
@@ -66,12 +66,13 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
   const products = c.modules.includes("vitrine") ? await prisma.product.findMany({ where: { organizationId: currentOrgId(), active: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 40 }) : [];
   if (products.length) {
     tools.push({
-      def: { type: "function", function: { name: "enviar_produto", description: "Envia ao cliente um produto da vitrine (nome, preço e link de pagamento).", parameters: S({ produto_id: str("id do produto da vitrine") }, ["produto_id"]) } },
+      def: { type: "function", function: { name: "enviar_produto", description: "Envia ao cliente um produto da vitrine: as fotos/vídeos do produto com nome, preço e link de pagamento vão automaticamente logo após a sua resposta.", parameters: S({ produto_id: str("id do produto da vitrine") }, ["produto_id"]) } },
       run: async (a) => {
         const p = products.find((x) => x.id === a.produto_id);
         if (!p) return { sucesso: false, erro: "produto não encontrado" };
         if (p.paymentLink) out.paymentLink = p.paymentLink;
-        return { sucesso: true, nome: p.name, preco: brl(p.price), cobranca: p.billing === "monthly" ? "mensal" : "única", link: p.paymentLink || null, descricao: p.description };
+        out.productIds = [...new Set([...(out.productIds ?? []), p.id])].slice(0, 3);
+        return { sucesso: true, nome: p.name, preco: brl(p.price), cobranca: p.billing === "monthly" ? "mensal" : "única", link: p.paymentLink || null, descricao: p.description, observacao: "As fotos/vídeos, o preço e o link do produto serão enviados automaticamente em seguida. Na sua resposta, apresente o produto em 1-2 frases e convide para comprar; não repita o link." };
       },
     });
   }
@@ -119,7 +120,7 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
 ${DATE_RULE}
 ${c.canSchedule ? MEET_TOOL_RULE : "Agendamento automático indisponível no momento: colete nome, e-mail e o melhor horário e diga que a equipe confirmará."}
 ${tools.some((t) => t.def.function.name === "gerar_link_pagamento") ? PAYMENT_TOOL_RULE : ""}
-${products.length ? `VITRINE DE PRODUTOS (quando o cliente pedir um produto/serviço, chame enviar_produto com o id e envie nome, preço e link):\n${products.map((p) => `- [${p.id}] ${p.name} – ${brl(p.price)}${p.billing === "monthly" ? "/mês" : ""}${p.description ? ` – ${p.description.slice(0, 120)}` : ""}`).join("\n")}` : ""}
+${products.length ? `VITRINE DE PRODUTOS – você conhece estes produtos. Sempre que o cliente perguntar, demonstrar interesse, pedir foto/vídeo, preço, catálogo ou citar algo parecido com um produto (mesmo com outras palavras), chame enviar_produto com o id certo: as fotos e vídeos do produto, o preço e o link de pagamento são enviados automaticamente. Se pedir o catálogo, envie até 3 produtos mais relevantes.\n${products.map((p) => `- [${p.id}] ${p.name} – ${brl(p.price)}${p.billing === "monthly" ? "/mês" : ""}${p.description ? ` – ${p.description.slice(0, 160)}` : ""}${p.keywords ? ` (palavras-chave: ${p.keywords.slice(0, 160)})` : ""}`).join("\n")}` : ""}
 ${site ? `CLIENTE DE SITE: este contato é a empresa "${site.name}". Já criamos o site dela: ${siteUrl(site.slug)} (status: ${site.status}). Quando o cliente quiser ativar o site de R$ ${site.price.toFixed(2).replace(".", ",")}/mês, peça apenas o CPF ou CNPJ e o e-mail${site.document ? " (CPF/CNPJ já cadastrado: " + site.document + ")" : ""}${site.email ? " (e-mail já cadastrado: " + site.email + ")" : ""}, chame IMEDIATAMENTE ativar_site e envie o link de pagamento do Asaas na conversa.` : ""}
 ${c.channel !== "whatsapp" ? INSTAGRAM_RULE : ""}
 Responda em português do Brasil, sem markdown (sem **, #, listas com -).`;

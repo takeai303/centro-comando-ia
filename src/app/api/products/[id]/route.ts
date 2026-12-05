@@ -1,8 +1,9 @@
 import { api, body } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { updateProduct, type ProductInput } from "@/lib/products";
-import { sendText, sendMedia } from "@/lib/whatsapp";
-import { brl } from "@/lib/format";
+import { sendProductWhatsapp } from "@/lib/product-media";
+
+export const maxDuration = 26;
 
 export const PATCH = api(async (req, ctx) => {
   const { id } = await ctx.params;
@@ -23,8 +24,6 @@ export const POST = api(async (req, ctx) => {
   let to = String(phone ?? "").replace(/\D/g, "");
   if (to.length === 10 || to.length === 11) to = `55${to}`;
   if (to.length < 12) throw new Error("Telefone inválido.");
-  const text = `*${p.name}*\n${p.description ? `${p.description}\n` : ""}💰 ${brl(p.price)}${p.billing === "monthly" ? "/mês" : ""}${p.paymentLink ? `\n\n👉 Pague aqui (Pix, cartão ou boleto): ${p.paymentLink}` : ""}`;
-  if (/^https?:\/\//.test(p.imageUrl)) await sendMedia(to, { mediatype: "image", mimetype: "image/jpeg", base64: p.imageUrl, fileName: "produto.jpg", caption: text }).catch(() => sendText(to, text));
-  else await sendText(to, text);
+  await sendProductWhatsapp(to, p.id);
   return { ok: true };
 }, { module: "vitrine" });

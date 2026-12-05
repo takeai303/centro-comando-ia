@@ -19,7 +19,7 @@ export const GET = api(async () => {
     await prisma.seller.update({ where: { id: s.id }, data: { code } }).catch(() => {});
   }
   return list;
-}, { module: "financeiro" });
+}, { module: ["financeiro", "equipe"] });
 
 export const POST = api(async (req) => {
   const b = await body<SellerInput>(req);
@@ -31,4 +31,4 @@ export const POST = api(async (req) => {
   let code = base;
   for (let i = 2; used.has(code); i++) code = `${base}${i}`;
   return prisma.seller.create({ data: { organizationId, ...d, code } });
-}, { module: "financeiro" });
+}, { module: ["financeiro", "equipe"] });

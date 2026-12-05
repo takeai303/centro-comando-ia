@@ -49,7 +49,7 @@ export function OfficeCanvas({ members, me, logoUrl, orgName }: { members: Offic
   const boxRef = useRef<HTMLDivElement>(null);
   const membersRef = useRef(members);
   const meRef = useRef(me);
-  const [zoom, setZoom] = useState(0.8);
+  const [zoom, setZoom] = useState(1);
   const zoomRef = useRef(zoom);
   const st = useRef<{ map?: { canvas: HTMLCanvasElement; blocked: boolean[][] }; pos: Record<string, { x: number; y: number; walk: number }>; mine?: { x: number; y: number }; keys: Set<string>; target?: { x: number; y: number }; path?: { x: number; y: number }[]; marker?: { x: number; y: number }; lastSent: number; dirty: boolean; centered: boolean }>({ pos: {}, keys: new Set(), lastSent: 0, dirty: false, centered: false });
   useEffect(() => { membersRef.current = members; }, [members]);
@@ -163,10 +163,10 @@ export function OfficeCanvas({ members, me, logoUrl, orgName }: { members: Offic
       people.sort((a, b) => a.y - b.y);
       for (const p of people) drawAvatar(c, p.m.name, p.x, p.y, { faded: p.m.status === "offline", step: p.walk || undefined });
       for (const p of people) {
-        const top = p.y - 34;
+        const top = p.y - 50;
         if (p.mine) drawTag(c, p.x, top, `Você · ${shortName(p.m.name)}`, DOT[p.m.status === "offline" ? "online" : p.m.status]);
         else drawTag(c, p.x, top, shortName(p.m.name), DOT[p.m.status], p.m.status === "atendimento" ? "🎧" : undefined);
-        if (p.m.talking && p.m.status !== "offline") drawBubble(c, p.x + 26, top - 30);
+        if (p.m.talking && p.m.status !== "offline") drawBubble(c, p.x + 30, top - 30);
       }
       raf = requestAnimationFrame(loop);
     };

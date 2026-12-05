@@ -22,4 +22,4 @@ export const GET = api(async (req) => {
     ...sales.map((s) => ({ kind: "sale", id: s.id, platform: s.platform === "hotmart" ? "Hotmart" : "PerfectPay", value: s.value, product: s.product, buyer: s.buyerName || s.buyerEmail, sellerId: s.sellerId, at: (s.paidAt ?? s.createdAt).toISOString(), status: s.status })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 50);
   return { stats, recent, sellers };
-}, { module: "financeiro" });
+}, { module: ["financeiro", "equipe"] });
