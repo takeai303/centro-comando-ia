@@ -25,7 +25,13 @@ export async function POST(req: Request) {
       await mirrorPayment(payment);
       // Clientes de Sites: assinatura paga ativa o site; vencida marca inadimplente
       const subId = (payment as AsaasPayment & { subscription?: string }).subscription;
-      const site = subId ? await prisma.siteClient.findFirst({ where: { organizationId: currentOrgId(), asaasSubscriptionId: subId } }) : null;
+      const linkId = (payment as AsaasPayment & { paymentLink?: string }).paymentLink;
+      let site = subId ? await prisma.siteClient.findFirst({ where: { organizationId: currentOrgId(), asaasSubscriptionId: subId } }) : null;
+      // Pagamento feito pelo link recorrente de ativação (Passo 2): vincula a assinatura criada pelo Asaas ao site
+      if (!site && linkId) {
+        site = await prisma.siteClient.findFirst({ where: { organizationId: currentOrgId(), asaasLinkId: linkId } });
+        if (site && subId && !site.asaasSubscriptionId) site = await prisma.siteClient.update({ where: { id: site.id }, data: { asaasSubscriptionId: subId, ...(payment.invoiceUrl ? { invoiceUrl: payment.invoiceUrl } : {}) } });
+      }
       if (event === "PAYMENT_RECEIVED" || event === "PAYMENT_CONFIRMED") {
         await logActivity("financeiro", `💰 Pagamento ${event === "PAYMENT_RECEIVED" ? "recebido" : "confirmado"}: ${brl(payment.value)} (${payment.billingType})${site ? ` – Site ${site.name}` : ""}`);
         if (site) await prisma.siteClient.update({ where: { id: site.id }, data: { status: "active" } });

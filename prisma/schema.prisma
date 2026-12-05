@@ -409,6 +409,14 @@ model SiteClient {
   price               Float        @default(39.90)
   asaasCustomerId     String?
   asaasSubscriptionId String?
+  niche               String       @default("")
+  format              String       @default("site")
+  content             Json         @default("{}")
+  images              Json         @default("[]")
+  logoUrl             String       @default("")
+  instagram           String       @default("")
+  asaasLinkId         String?
+  asaasLinkUrl        String?
   invoiceUrl          String?
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @default(now()) @updatedAt

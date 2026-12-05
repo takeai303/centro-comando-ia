@@ -1,0 +1,132 @@
+// Biblioteca de nichos do Gerador de Sites: paleta, serviços com preço sugerido, textos e prompt de foto.
+// Usada como padrão (funciona sem OpenAI e sem Google Places) e como base para a IA.
+export type NicheService = { name: string; description: string; price: string };
+export type Niche = {
+  id: string; label: string; emoji: string;
+  palette: { primary: string; secondary: string; accent: string };
+  headline: string; subtitle: string; services: NicheService[];
+  testimonial: { name: string; text: string };
+  hours: string[]; highlights: string[]; photo: string; cta: string;
+};
+
+const H_COM = ["Segunda a sexta: 09:00 – 19:00", "Sábado: 09:00 – 14:00", "Domingo: fechado"];
+const H_FOOD = ["Terça a quinta: 18:00 – 23:00", "Sexta e sábado: 18:00 – 00:00", "Domingo: 18:00 – 23:00", "Segunda: fechado"];
+const H_SAUDE = ["Segunda a sexta: 08:00 – 18:00", "Sábado: 08:00 – 12:00", "Domingo: fechado"];
+
+const n = (id: string, label: string, emoji: string, primary: string, secondary: string, accent: string, headline: string, subtitle: string,
+  services: [string, string, string][], testimonial: [string, string], hours: string[], highlights: string[], photo: string, cta = "Agendar no WhatsApp"): Niche => ({
+  id, label, emoji, palette: { primary, secondary, accent }, headline, subtitle,
+  services: services.map(([name, description, price]) => ({ name, description, price })),
+  testimonial: { name: testimonial[0], text: testimonial[1] }, hours, highlights, photo, cta,
+});
+
+export const NICHES: Niche[] = [
+  n("barbearia", "Barbearia", "💈", "#c8a15a", "#141414", "#e8d3a3", "Seu estilo, no corte perfeito", "Cortes modernos, barba alinhada e um ambiente feito para você relaxar.",
+    [["Corte masculino", "Tesoura ou máquina, finalizado com pomada.", "R$ 45"], ["Barba completa", "Toalha quente, navalha e hidratação.", "R$ 35"], ["Corte + barba", "O combo mais pedido da casa.", "R$ 70"], ["Pigmentação", "Disfarce de falhas no cabelo e barba.", "R$ 30"]],
+    ["Rafael M.", "Melhor barbearia da região! Atendimento top, ambiente massa e o corte ficou exatamente como eu queria."], H_COM, ["+5.000 cortes realizados", "Barbeiros certificados", "Agendamento sem fila"], "modern barbershop interior, barber cutting hair of a client, warm moody lighting, leather chairs"),
+  n("odontologia", "Odontologia", "🦷", "#0ea5e9", "#0c4a6e", "#7dd3fc", "Seu sorriso merece o melhor cuidado", "Tratamentos odontológicos modernos, sem dor e com atendimento humanizado.",
+    [["Avaliação completa", "Consulta com diagnóstico e plano de tratamento.", "Agendar"], ["Limpeza e profilaxia", "Remoção de tártaro e polimento.", "R$ 150"], ["Clareamento dental", "Dentes até 4 tons mais brancos.", "R$ 690"], ["Implantes", "Reabilitação com segurança e tecnologia.", "Sob avaliação"]],
+    ["Juliana R.", "Tinha muito medo de dentista e fui super bem tratada. Fiz o clareamento e amei o resultado!"], H_SAUDE, ["Equipamentos de última geração", "Atendimento sem dor", "Parcelamento facilitado"], "modern bright dental clinic, smiling patient in dental chair, clean white and light blue tones"),
+  n("pizzaria", "Pizzaria", "🍕", "#dc2626", "#1c1917", "#f59e0b", "A pizza que a sua noite merece", "Massa de fermentação natural, ingredientes selecionados e forno a lenha.",
+    [["Pizza Margherita", "Molho artesanal, muçarela de búfala e manjericão.", "R$ 59"], ["Pizza Calabresa", "Calabresa fatiada, cebola roxa e azeitonas.", "R$ 55"], ["Pizza Quatro Queijos", "Muçarela, provolone, parmesão e gorgonzola.", "R$ 65"], ["Pizza Doce", "Chocolate com morangos frescos.", "R$ 49"]],
+    ["Carla S.", "Melhor pizza da cidade, chegou quentinha e muito bem recheada. Já virou tradição de sexta aqui em casa!"], H_FOOD, ["Forno a lenha", "Entrega rápida", "Massa artesanal"], "rustic artisan pizza coming out of a wood fired oven, melted mozzarella, dark moody food photography", "Pedir no WhatsApp"),
+  n("estetica", "Clínica Estética", "✨", "#b76e79", "#2b1b1f", "#f3d1d6", "Realce sua beleza natural", "Procedimentos estéticos com tecnologia, segurança e resultados visíveis.",
+    [["Limpeza de pele", "Higienização profunda e hidratação.", "R$ 180"], ["Harmonização facial", "Equilíbrio e contorno com naturalidade.", "Sob avaliação"], ["Botox", "Suavize linhas de expressão.", "R$ 890"], ["Drenagem linfática", "Redução de inchaço e bem-estar.", "R$ 140"]],
+    ["Fernanda L.", "Profissionais incríveis! Fiz harmonização e ficou super natural, exatamente como eu queria."], H_SAUDE, ["Profissionais especializados", "Produtos certificados", "Resultados naturais"], "luxury aesthetic clinic room, soft pink and gold tones, woman receiving facial treatment, elegant"),
+  n("advocacia", "Advocacia", "⚖️", "#b08d57", "#0f172a", "#e2c99a", "Seus direitos defendidos com excelência", "Assessoria jurídica estratégica, ética e próxima de você.",
+    [["Direito Trabalhista", "Rescisões, horas extras e acordos.", "Consulta"], ["Direito de Família", "Divórcio, guarda e pensão.", "Consulta"], ["Direito Previdenciário", "Aposentadorias e benefícios do INSS.", "Consulta"], ["Direito Civil", "Contratos, cobranças e indenizações.", "Consulta"]],
+    ["Marcos A.", "Fui muito bem orientado do início ao fim. Profissionais sérios e que realmente se importam com o cliente."], H_COM, ["+10 anos de experiência", "Atendimento online em todo o Brasil", "Sigilo absoluto"], "elegant law office with books, wooden desk, scales of justice, navy and gold tones", "Falar com um advogado"),
+  n("oficina", "Oficina Mecânica", "🔧", "#f97316", "#111827", "#fdba74", "Seu carro em boas mãos", "Mecânica de confiança, diagnóstico preciso e preço justo.",
+    [["Revisão completa", "Checklist de 40 itens.", "R$ 199"], ["Troca de óleo", "Óleo e filtro com mão de obra.", "R$ 149"], ["Freios", "Pastilhas, discos e fluido.", "Orçamento"], ["Diagnóstico eletrônico", "Scanner de última geração.", "R$ 90"]],
+    ["Paulo H.", "Honestos e rápidos. Explicaram tudo o que precisava ser feito e o preço foi justo. Recomendo!"], H_COM, ["Garantia nos serviços", "Peças originais", "Orçamento sem compromisso"], "professional auto repair shop, mechanic working on car engine, clean garage, dramatic lighting", "Pedir orçamento"),
+  n("academia", "Academia", "🏋️", "#84cc16", "#0a0a0a", "#d9f99d", "Transforme seu corpo, eleve sua energia", "Estrutura completa, professores qualificados e planos que cabem no seu bolso.",
+    [["Plano mensal", "Musculação com acompanhamento.", "R$ 99/mês"], ["Plano anual", "Economize com fidelidade.", "R$ 79/mês"], ["Aulas coletivas", "Funcional, spinning e dança.", "Incluso"], ["Avaliação física", "Bioimpedância e treino personalizado.", "R$ 50"]],
+    ["Bruna C.", "Ambiente incrível e os professores estão sempre por perto. Em 3 meses já vi muita diferença!"], ["Segunda a sexta: 06:00 – 23:00", "Sábado: 08:00 – 14:00", "Domingo: 08:00 – 12:00"], ["Equipamentos novos", "Professores qualificados", "Aula experimental grátis"], "modern gym interior with weights and machines, athletic person training, neon accent lighting", "Agendar aula grátis"),
+  n("imobiliaria", "Imobiliária", "🏠", "#1d4ed8", "#0b1530", "#93c5fd", "Encontre o imóvel dos seus sonhos", "Compra, venda e locação com segurança e atendimento personalizado.",
+    [["Venda de imóveis", "Casas e apartamentos selecionados.", "Consultar"], ["Locação", "Aluguel sem burocracia.", "Consultar"], ["Avaliação gratuita", "Saiba quanto vale seu imóvel.", "Grátis"], ["Financiamento", "Assessoria completa com os bancos.", "Consultar"]],
+    ["Renata e Diego", "Conseguimos nosso primeiro apartamento graças à equipe. Cuidaram de toda a documentação!"], H_COM, ["Creci ativo", "+500 imóveis negociados", "Atendimento personalizado"], "beautiful modern house exterior with garden at golden hour, real estate photography", "Falar com um corretor"),
+  n("petshop", "Pet Shop", "🐾", "#f59e0b", "#1f2937", "#fde68a", "Carinho e cuidado para o seu melhor amigo", "Banho, tosa, produtos e muito amor pelo seu pet.",
+    [["Banho", "Shampoo especial e secagem.", "R$ 50"], ["Banho e tosa", "Tosa higiênica ou na tesoura.", "R$ 80"], ["Leva e traz", "Buscamos e entregamos seu pet.", "R$ 15"], ["Ração e acessórios", "As melhores marcas.", "Consultar"]],
+    ["Ana P.", "Meu cachorro volta sempre cheiroso e feliz! Equipe super carinhosa."], H_COM, ["Profissionais apaixonados por pets", "Produtos hipoalergênicos", "Leva e traz"], "happy groomed dog in a bright pet shop, cute, colorful and clean"),
+  n("salao", "Salão de Beleza", "💇‍♀️", "#db2777", "#1f1020", "#fbcfe8", "Beleza que valoriza você", "Cabelo, unhas e maquiagem com profissionais que entendem o que você quer.",
+    [["Corte feminino", "Corte com lavagem e finalização.", "R$ 80"], ["Coloração", "Cor, mechas e luzes.", "A partir de R$ 150"], ["Escova progressiva", "Cabelo liso e sem frizz.", "R$ 220"], ["Manicure e pedicure", "Esmaltação tradicional ou gel.", "R$ 60"]],
+    ["Patrícia M.", "Amei o resultado das mechas! Ambiente lindo e todas as meninas são muito atenciosas."], H_COM, ["Profissionais especializadas", "Produtos profissionais", "Ambiente climatizado"], "elegant beauty salon interior, hairdresser styling woman hair, pink and gold tones"),
+  n("restaurante", "Restaurante", "🍽️", "#b45309", "#1c1917", "#fcd34d", "Sabor que reúne pessoas", "Pratos preparados com carinho, ingredientes frescos e ambiente acolhedor.",
+    [["Prato executivo", "Almoço completo com bebida.", "R$ 35"], ["Rodízio de massas", "À vontade, todas as noites.", "R$ 69"], ["Sobremesas", "Feitas na casa.", "R$ 18"], ["Eventos", "Reserve para aniversários e confraternizações.", "Consultar"]],
+    ["Lucas F.", "Comida maravilhosa e atendimento impecável. Virou nosso lugar preferido!"], ["Segunda a sábado: 11:30 – 15:00 e 19:00 – 23:00", "Domingo: 11:30 – 16:00"], ["Ingredientes frescos", "Ambiente familiar", "Reservas pelo WhatsApp"], "cozy upscale restaurant interior with warm lights, beautifully plated dish on table", "Reservar mesa"),
+  n("hamburgueria", "Hamburgueria", "🍔", "#ea580c", "#0c0a09", "#facc15", "O burger artesanal que você não esquece", "Blend da casa, pão brioche e muito sabor em cada mordida.",
+    [["Classic Burger", "Blend 180g, queijo cheddar e molho da casa.", "R$ 32"], ["Bacon Supreme", "Duplo blend, bacon crocante e cebola caramelizada.", "R$ 42"], ["Combo + batata", "Burger, fritas e refri.", "R$ 49"], ["Milkshake", "Ovomaltine, Nutella ou morango.", "R$ 22"]],
+    ["Gabriel T.", "Melhor hambúrguer que já comi! Suculento, bem servido e a entrega foi super rápida."], H_FOOD, ["Blend artesanal", "Delivery rápido", "Pão brioche da casa"], "juicy gourmet burger with melted cheese and bacon, fries, dark background food photography", "Pedir no WhatsApp"),
+  n("solar", "Energia Solar", "☀️", "#eab308", "#0b2545", "#fde047", "Reduza sua conta de luz em até 95%", "Projetos de energia solar sob medida, com instalação rápida e garantia.",
+    [["Projeto residencial", "Dimensionado para o seu consumo.", "Orçamento grátis"], ["Projeto empresarial", "Economia para o seu negócio.", "Orçamento grátis"], ["Financiamento solar", "Parcela menor que a conta de luz.", "Consultar"], ["Manutenção e limpeza", "Mantenha a máxima geração.", "Consultar"]],
+    ["Sérgio D.", "Minha conta de luz caiu de R$ 680 para R$ 60. Instalação rápida e equipe muito profissional!"], H_COM, ["Até 25 anos de garantia", "Homologação inclusa", "Financiamento facilitado"], "solar panels on a modern house roof under bright blue sky, clean energy", "Simular economia"),
+  n("clinica", "Clínica Médica", "🩺", "#0d9488", "#042f2e", "#99f6e4", "Cuidado completo para a sua saúde", "Consultas e exames com médicos especialistas e atendimento humanizado.",
+    [["Clínico geral", "Consulta e check-up.", "R$ 180"], ["Cardiologia", "Consulta com especialista.", "R$ 250"], ["Exames laboratoriais", "Resultados rápidos.", "Consultar"], ["Telemedicina", "Atendimento online.", "R$ 120"]],
+    ["Helena B.", "Fui muito bem atendida, sem demora e com muito cuidado. Recomendo a todos."], H_SAUDE, ["Especialistas qualificados", "Exames no local", "Telemedicina"], "modern bright medical clinic reception, doctor talking with patient, teal tones"),
+  n("psicologia", "Psicologia", "🧠", "#7c3aed", "#1e1b3a", "#c4b5fd", "Um espaço seguro para você se cuidar", "Atendimento psicológico acolhedor, presencial e online.",
+    [["Psicoterapia individual", "Sessões de 50 minutos.", "R$ 150"], ["Terapia de casal", "Comunicação e reconexão.", "R$ 220"], ["Atendimento online", "De qualquer lugar.", "R$ 130"], ["Avaliação", "Primeira conversa sem compromisso.", "Agendar"]],
+    ["Paciente (identidade preservada)", "Encontrei acolhimento e ferramentas para lidar com a ansiedade. Mudou minha vida."], H_COM, ["CRP ativo", "Sigilo profissional", "Online e presencial"], "calm cozy therapy room with armchair and plants, soft natural light"),
+  n("fisioterapia", "Fisioterapia", "🦵", "#2563eb", "#0b1b3f", "#bfdbfe", "Volte a se movimentar sem dor", "Reabilitação, pilates e tratamento personalizado.",
+    [["Fisioterapia ortopédica", "Lesões, coluna e articulações.", "R$ 120"], ["Pilates", "Aulas individuais ou em dupla.", "R$ 280/mês"], ["RPG", "Correção postural.", "R$ 130"], ["Atendimento domiciliar", "No conforto da sua casa.", "Consultar"]],
+    ["Cláudio N.", "Cheguei com muita dor na coluna e hoje treino normalmente. Profissionais excelentes!"], H_SAUDE, ["Atendimento individual", "Equipamentos modernos", "Planos mensais"], "physiotherapist treating patient in bright modern clinic"),
+  n("nutricao", "Nutricionista", "🥗", "#16a34a", "#052e16", "#bbf7d0", "Alimentação saudável sem sofrimento", "Plano alimentar personalizado para você alcançar seus objetivos.",
+    [["Consulta nutricional", "Avaliação e plano alimentar.", "R$ 200"], ["Retorno", "Ajustes e acompanhamento.", "R$ 120"], ["Consulta online", "De qualquer lugar.", "R$ 170"], ["Pacote 3 meses", "Acompanhamento completo.", "R$ 490"]],
+    ["Mariana G.", "Perdi 12 kg comendo bem e sem passar fome. Atendimento incrível!"], H_SAUDE, ["Plano 100% personalizado", "Suporte no WhatsApp", "Bioimpedância"], "healthy colorful food bowl, fresh vegetables, nutritionist office bright"),
+  n("contabilidade", "Contabilidade", "📊", "#0f766e", "#0b1f1d", "#5eead4", "Contabilidade que faz sua empresa crescer", "Abertura de empresa, impostos e gestão com quem entende do assunto.",
+    [["Abertura de empresa", "CNPJ rápido e sem burocracia.", "Consultar"], ["Contabilidade mensal", "Para MEI, Simples e Lucro Presumido.", "A partir de R$ 199"], ["Imposto de Renda", "Declaração de pessoa física.", "R$ 150"], ["Consultoria tributária", "Pague menos impostos legalmente.", "Consultar"]],
+    ["Roberto K.", "Economizei muito em impostos e finalmente tenho tudo organizado. Equipe nota 10."], H_COM, ["CRC ativo", "100% digital", "Atendimento consultivo"], "modern accounting office, professional analyzing financial charts on laptop"),
+  n("construcao", "Construção e Reformas", "🏗️", "#f59e0b", "#1c1917", "#fcd34d", "Sua obra no prazo e sem dor de cabeça", "Construção, reformas e acabamentos com qualidade e garantia.",
+    [["Reformas completas", "Do projeto à entrega.", "Orçamento"], ["Pintura", "Residencial e comercial.", "Orçamento"], ["Elétrica e hidráulica", "Instalações e reparos.", "Orçamento"], ["Acabamentos", "Pisos, gesso e drywall.", "Orçamento"]],
+    ["Eduardo P.", "Entregaram a reforma no prazo e com acabamento impecável. Super recomendo."], H_COM, ["Orçamento grátis", "Equipe própria", "Garantia de obra"], "home renovation in progress, modern living room being finished, professional builder"),
+  n("autoescola", "Autoescola", "🚗", "#2563eb", "#0f172a", "#fde047", "Sua CNH com quem mais aprova", "Aulas práticas e teóricas com instrutores pacientes e carros novos.",
+    [["Categoria B", "Carro – pacote completo.", "Consultar"], ["Categoria A", "Moto – pacote completo.", "Consultar"], ["A + B", "Moto e carro juntos.", "Consultar"], ["Aulas avulsas", "Para habilitados.", "R$ 90"]],
+    ["Larissa V.", "Passei de primeira! Instrutor muito paciente e didático."], H_COM, ["Alto índice de aprovação", "Carros novos", "Parcelamento"], "driving school car with instructor and student, sunny city street"),
+  n("escola", "Escola e Cursos", "🎓", "#4f46e5", "#1e1b4b", "#a5b4fc", "Educação que transforma futuros", "Cursos e aulas com metodologia moderna e professores experientes.",
+    [["Reforço escolar", "Todas as matérias.", "R$ 250/mês"], ["Inglês", "Do básico à fluência.", "R$ 220/mês"], ["Cursos profissionalizantes", "Certificado reconhecido.", "Consultar"], ["Aula experimental", "Conheça nossa metodologia.", "Grátis"]],
+    ["Mãe de aluno", "Meu filho melhorou muito as notas e agora gosta de estudar. Obrigada!"], H_COM, ["Turmas reduzidas", "Material incluso", "Certificado"], "bright modern classroom with students learning, colorful and inspiring"),
+  n("fotografia", "Fotografia", "📸", "#111827", "#0a0a0a", "#f472b6", "Momentos que viram memórias eternas", "Ensaios, eventos e casamentos com olhar artístico.",
+    [["Ensaio individual", "1h de sessão + 20 fotos editadas.", "R$ 390"], ["Ensaio gestante/família", "Externo ou em estúdio.", "R$ 490"], ["Eventos", "Aniversários e corporativos.", "Consultar"], ["Casamentos", "Cobertura completa.", "Consultar"]],
+    ["Aline e Pedro", "As fotos do nosso casamento ficaram perfeitas, choramos vendo o álbum!"], H_COM, ["Entrega rápida", "Edição profissional", "Estúdio próprio"], "professional photographer with camera at golden hour, artistic photography studio"),
+  n("eventos", "Buffet e Eventos", "🎉", "#c026d3", "#1a0b1f", "#f0abfc", "Eventos inesquecíveis do início ao fim", "Buffet, decoração e organização para todas as ocasiões.",
+    [["Aniversários", "Pacotes completos.", "Consultar"], ["Casamentos", "Do cardápio à decoração.", "Consultar"], ["Corporativo", "Coffee break e confraternizações.", "Consultar"], ["Decoração", "Temas personalizados.", "Consultar"]],
+    ["Tatiane O.", "A festa da minha filha ficou um sonho! Comida deliciosa e organização impecável."], H_COM, ["Cardápio personalizado", "Equipe completa", "Espaço climatizado"], "elegant event hall decorated for a party, warm lights, banquet table"),
+  n("moda", "Loja de Roupas", "👗", "#be123c", "#1a1a1a", "#fda4af", "Moda que combina com você", "Peças selecionadas, tendências da estação e atendimento personalizado.",
+    [["Coleção feminina", "Novidades toda semana.", "A partir de R$ 59"], ["Coleção masculina", "Estilo e conforto.", "A partir de R$ 69"], ["Acessórios", "Bolsas, bijuterias e cintos.", "A partir de R$ 29"], ["Provador em casa", "Levamos as peças até você.", "Consultar"]],
+    ["Camila R.", "Amo as peças, qualidade excelente e o atendimento pelo WhatsApp é super rápido!"], H_COM, ["Envio para todo o Brasil", "Troca fácil", "Parcelamento em 6x"], "stylish fashion boutique interior with clothes on racks, chic lighting", "Comprar no WhatsApp"),
+  n("confeitaria", "Confeitaria", "🎂", "#ec4899", "#3b0a24", "#fbcfe8", "Doces que adoçam seus melhores momentos", "Bolos, doces e encomendas feitos com ingredientes de qualidade.",
+    [["Bolo de festa", "Massa e recheio à escolha.", "A partir de R$ 120"], ["Docinhos", "Cento de brigadeiros gourmet.", "R$ 110"], ["Bolo no pote", "Vários sabores.", "R$ 15"], ["Cestas de presente", "Café da manhã e datas especiais.", "R$ 149"]],
+    ["Vanessa L.", "O bolo estava lindo e delicioso, todos os convidados elogiaram!"], H_COM, ["Encomendas personalizadas", "Ingredientes nobres", "Entrega no dia"], "beautiful decorated cake with pastel colors in a bakery, sweets, soft light", "Encomendar no WhatsApp"),
+  n("veterinaria", "Clínica Veterinária", "🐶", "#059669", "#022c22", "#a7f3d0", "Saúde e bem-estar para o seu pet", "Consultas, vacinas e exames com veterinários dedicados.",
+    [["Consulta veterinária", "Clínico geral.", "R$ 150"], ["Vacinas", "V10, antirrábica e gripe.", "Consultar"], ["Exames", "Laboratório e imagem.", "Consultar"], ["Castração", "Com segurança e acompanhamento.", "Consultar"]],
+    ["Felipe S.", "Salvaram meu gato! Atendimento rápido, carinhoso e muito competente."], H_SAUDE, ["Atendimento humanizado", "Exames no local", "Emergência"], "veterinarian examining a happy dog in a modern clinic"),
+  n("limpeza", "Limpeza e Serviços", "🧽", "#0891b2", "#082f49", "#a5f3fc", "Ambientes limpos, vida mais leve", "Limpeza residencial e comercial com equipe treinada e de confiança.",
+    [["Limpeza residencial", "Diarista ou faxina completa.", "A partir de R$ 180"], ["Pós-obra", "Remoção de sujeira pesada.", "Orçamento"], ["Comercial", "Escritórios e lojas.", "Orçamento"], ["Higienização de estofados", "Sofás e colchões.", "A partir de R$ 150"]],
+    ["Sônia A.", "Equipe pontual e caprichosa, minha casa ficou brilhando!"], H_COM, ["Equipe verificada", "Produtos inclusos", "Agendamento flexível"], "professional cleaning team in a bright modern living room"),
+  n("outro", "Outro / Serviços em geral", "⭐", "#16a34a", "#0f172a", "#86efac", "Qualidade e confiança em cada atendimento", "Soluções sob medida com atendimento rápido pelo WhatsApp.",
+    [["Atendimento personalizado", "Entendemos sua necessidade.", "Consultar"], ["Orçamento sem compromisso", "Rápido e transparente.", "Grátis"], ["Suporte pelo WhatsApp", "Resposta em minutos.", "Incluso"], ["Garantia de qualidade", "Sua satisfação em primeiro lugar.", "Incluso"]],
+    ["Cliente satisfeito", "Atendimento excelente, rápido e muito profissional. Recomendo!"], H_COM, ["Atendimento rápido", "Preço justo", "Garantia"], "modern professional small business storefront, welcoming, bright"),
+];
+
+export const NICHE_BY_ID: Record<string, Niche> = Object.fromEntries(NICHES.map((x) => [x.id, x]));
+
+// Descobre o nicho a partir da categoria do Google (ex.: "Pizzaria", "Dentista")
+export function guessNiche(category: string): Niche {
+  const c = category.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const rules: [RegExp, string][] = [
+    [/barbear/, "barbearia"], [/odont|dentis/, "odontologia"], [/pizz/, "pizzaria"], [/estetic|harmoniz|depila/, "estetica"], [/advog|juridic/, "advocacia"],
+    [/oficina|mecan|auto ?center|pneu|funilar/, "oficina"], [/academ|fitness|crossfit|gym/, "academia"], [/imobili|corretor/, "imobiliaria"], [/veterin/, "veterinaria"],
+    [/pet/, "petshop"], [/salao|cabele|beleza|manicure|unha/, "salao"], [/hamburg|burger|lanchon/, "hamburgueria"], [/restaur|bistro|churrasc|sushi|comida/, "restaurante"],
+    [/solar|fotovolt/, "solar"], [/psicolog/, "psicologia"], [/fisiot|pilates/, "fisioterapia"], [/nutri/, "nutricao"], [/contab|contador/, "contabilidade"],
+    [/constru|reforma|pintor|eletric|encanad/, "construcao"], [/autoescola|auto escola|cfc/, "autoescola"], [/escola|curso|idioma|ingles/, "escola"], [/fotograf/, "fotografia"],
+    [/buffet|evento|festa/, "eventos"], [/roupa|moda|boutique|vestu/, "moda"], [/confeit|doce|bolo|padaria/, "confeitaria"], [/limpeza|diarista/, "limpeza"],
+    [/clinic|medic|saude|laborat/, "clinica"],
+  ];
+  const hit = rules.find(([r]) => r.test(c));
+  return NICHE_BY_ID[hit?.[1] ?? "outro"];
+}
+
+export const SITE_FORMATS = [
+  { id: "site", label: "Site Completo", desc: "Página institucional com hero, serviços, avaliações, endereço e WhatsApp flutuante." },
+  { id: "bio", label: "Link na Bio (Instagram)", desc: "Página mobile-first com logo, botões rápidos, serviços e pagamento." },
+  { id: "vendas", label: "Página de Vendas", desc: "Oferta única, benefícios, garantia e botão direto para o checkout." },
+] as const;

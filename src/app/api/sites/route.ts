@@ -1,17 +1,22 @@
 import { api, body } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { currentOrgId } from "@/lib/context";
-import { createSiteManual, siteUrl } from "@/lib/sites";
+import { createSiteManual, siteUrl, stepOneMessage, type ManualSiteInput } from "@/lib/sites";
+import { contentOf } from "@/lib/site-ai";
 
 export const dynamic = "force-dynamic";
 
 export const GET = api(async () => {
   const list = await prisma.siteClient.findMany({ where: { organizationId: currentOrgId() }, orderBy: { createdAt: "desc" }, take: 2000 });
-  return list.map((s) => ({ ...s, url: siteUrl(s.slug) }));
+  return list.map((s) => ({ ...s, content: contentOf(s), url: siteUrl(s.slug), step1: stepOneMessage(s) }));
 }, { module: "sites" });
 
+export const maxDuration = 26;
+
+// Gerador de Sites Manual (nicho + formato + IA)
 export const POST = api(async (req) => {
-  const b = await body<{ name: string; category?: string; phone?: string; email?: string; address?: string; city?: string }>(req);
+  const b = await body<ManualSiteInput>(req);
   if (!b.name?.trim()) throw new Error("Informe o nome da empresa.");
-  return createSiteManual(b);
+  const s = await createSiteManual(b);
+  return { ...s, url: siteUrl(s.slug) };
 }, { module: "sites" });

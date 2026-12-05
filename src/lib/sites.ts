@@ -2,7 +2,9 @@
 import { prisma } from "./db";
 import { currentOrgId, withSystem } from "./context";
 import { getConfig, appUrl } from "./settings";
-import { findOrCreateCustomer, createSubscription, subscriptionPayments } from "./asaas";
+import { findOrCreateCustomer, createSubscription, subscriptionPayments, createPaymentLink } from "./asaas";
+import { guessNiche } from "./site-niches";
+import { defaultContent, generateSiteContent, nicheOf } from "./site-ai";
 import type { PlaceResult } from "./places";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -57,28 +59,68 @@ export async function createSiteFromPlace(p: PlaceResult, city = "") {
     if (ex) return { site: ex, created: false };
   }
   const cfg = await getConfig();
-  const copy = defaultCopy(p.name, p.category, city);
+  const niche = guessNiche(p.category);
+  const content = defaultContent(niche, p.name, city);
   const site = await prisma.siteClient.create({
     data: {
-      organizationId, slug: await uniqueSlug(p.name), name: p.name, category: p.category, description: copy.description, services: copy.services,
+      organizationId, slug: await uniqueSlug(p.name), name: p.name, category: p.category, description: content.about, services: content.services.map((x) => x.name),
+      niche: niche.id, format: "site", content,
       phone: p.phone, whatsapp: p.whatsapp, address: p.address, city, rating: p.rating, ratingCount: p.ratingCount, hours: p.hours,
-      placeId: p.placeId || null, color: COLORS[Math.floor(Math.random() * COLORS.length)], price: Number(cfg.SITE_MONTHLY_PRICE || 39.9) || 39.9,
+      placeId: p.placeId || null, color: niche.id === "outro" ? COLORS[Math.floor(Math.random() * COLORS.length)] : niche.palette.primary, price: Number(cfg.SITE_MONTHLY_PRICE || 39.9) || 39.9,
     },
   });
   return { site, created: true };
 }
 
-export async function createSiteManual(d: { name: string; category?: string; phone?: string; email?: string; address?: string; city?: string }) {
+export type ManualSiteInput = {
+  name: string; niche?: string; format?: string; category?: string; phone?: string; email?: string; address?: string; city?: string;
+  instagram?: string; info?: string; contactName?: string; paymentLink?: string; useAi?: boolean; hours?: string[];
+};
+
+// Gerador de Sites Manual: nicho + formato; a IA (gpt-4o-mini) escreve tudo. Sem chave OpenAI usa o modelo do nicho.
+export async function createSiteManual(d: ManualSiteInput) {
   const cfg = await getConfig();
-  const copy = defaultCopy(d.name, d.category ?? "", d.city ?? "");
+  const niche = nicheOf(d.niche ?? "", d.category ?? "");
+  const format = ["site", "bio", "vendas"].includes(String(d.format)) ? String(d.format) : "site";
+  const gen = d.useAi === false ? { content: defaultContent(niche, d.name, d.city), ai: false } : await generateSiteContent({ niche, name: d.name, city: d.city, info: d.info, format });
+  const content = { ...gen.content, contactName: d.contactName?.trim() ?? "", offer: { ...gen.content.offer, checkoutUrl: d.paymentLink?.trim() ?? "" } };
   const wa = String(d.phone ?? "").replace(/\D/g, "");
-  return prisma.siteClient.create({
+  const site = await prisma.siteClient.create({
     data: {
-      organizationId: currentOrgId(), slug: await uniqueSlug(d.name), name: d.name, category: d.category ?? "", description: copy.description, services: copy.services,
+      organizationId: currentOrgId(), slug: await uniqueSlug(d.name), name: d.name.trim(), category: d.category?.trim() || niche.label, niche: niche.id, format,
+      description: content.about, services: content.services.map((x) => x.name), content, color: content.palette.primary,
+      hours: d.hours?.length ? d.hours : niche.hours, instagram: (d.instagram ?? "").replace(/^@/, "").trim(), paymentLink: d.paymentLink?.trim() || undefined,
       phone: d.phone ?? "", whatsapp: wa && !wa.startsWith("55") ? `55${wa}` : wa, email: d.email ?? "", address: d.address ?? "", city: d.city ?? "",
       price: Number(cfg.SITE_MONTHLY_PRICE || 39.9) || 39.9,
     },
   });
+  return { ...site, ai: gen.ai };
+}
+
+// Passo 1 da abordagem: pedir permissão antes de mandar o link
+export function stepOneMessage(site: { name: string; content: unknown }) {
+  const c = (site.content ?? {}) as { contactName?: string };
+  const nome = c.contactName?.trim() || "";
+  return `Olá${nome ? ` ${nome}` : ""}! Vi o perfil da ${site.name} e montei uma prévia exclusiva do site de vocês já no ar. Posso te mandar o link para você ver como ficou?`;
+}
+
+// Link recorrente do Asaas (R$ 39,90/mês) – não precisa de CPF/CNPJ: o cliente preenche no checkout
+export async function ensureActivationLink(siteId: string) {
+  const site = await prisma.siteClient.findUniqueOrThrow({ where: { id: siteId } });
+  if (site.asaasLinkUrl) return site;
+  const cfg = await getConfig();
+  if (!cfg.ASAAS_API_KEY) throw new Error("Cadastre a chave do Asaas em Configurações → Pagamentos para gerar o link de ativação.");
+  const l = (await createPaymentLink({
+    name: `Site ${site.name}`.slice(0, 80), description: "Assinatura Mensal - Site Profissional + Hospedagem", value: site.price || 39.9,
+    billingType: "UNDEFINED", chargeType: "RECURRENT", subscriptionCycle: "MONTHLY",
+  })) as { id: string; url: string };
+  return prisma.siteClient.update({ where: { id: siteId }, data: { asaasLinkId: l.id, asaasLinkUrl: l.url, status: site.status === "active" ? "active" : "pending" } });
+}
+
+// Passo 2: link do site + link de ativação Asaas
+export function stepTwoMessage(site: { name: string; slug: string; price: number; asaasLinkUrl: string | null; invoiceUrl: string | null }) {
+  const pay = site.asaasLinkUrl || site.invoiceUrl;
+  return `Aqui está a prévia do site da ${site.name} 👇\n${siteUrl(site.slug)}\n\nPara deixar ele no ar definitivamente, com hospedagem, domínio no ar 24h e botão de WhatsApp para seus clientes, é só R$ ${(site.price || 39.9).toFixed(2).replace(".", ",")}/mês.${pay ? `\n\nAtive por aqui (Pix, cartão ou boleto):\n${pay}` : ""}\n\nQualquer ajuste no texto, fotos ou serviços é só me pedir! 😉`;
 }
 
 // Assinatura mensal no Asaas (Pix, cartão ou boleto) e link da 1ª cobrança

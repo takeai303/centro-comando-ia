@@ -148,11 +148,11 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="py-6 text-center text-sm text-muted">{children}</div>;
 }
 
-export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean }) {
+export function Modal({ open, onClose, title, children, wide, full }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean; full?: boolean }) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
-      <div className={cn("mt-10 w-full rounded-xl border border-line bg-panel shadow-2xl", wide ? "max-w-4xl" : "max-w-xl")} onClick={(e) => e.stopPropagation()}>
+      <div className={cn("mt-10 w-full rounded-xl border border-line bg-panel shadow-2xl", full ? "max-w-6xl" : wide ? "max-w-4xl" : "max-w-xl")} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-line px-5 py-3">
           <h3 className="font-semibold">{title}</h3>
           <button onClick={onClose} className="text-muted hover:text-ink">✕</button>

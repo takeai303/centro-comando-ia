@@ -1,11 +1,14 @@
 import { api, body } from "@/lib/api";
 import { prisma } from "@/lib/db";
-import { createSiteSubscription, siteUrl, siteWhatsappMessage } from "@/lib/sites";
+import { createSiteSubscription, siteUrl, siteWhatsappMessage, stepOneMessage, stepTwoMessage, ensureActivationLink } from "@/lib/sites";
+import { aiEditSite, generateSitePhoto, generateSiteContent, addSiteImage, contentOf, sanitizeContent, nicheOf } from "@/lib/site-ai";
 import { sendText } from "@/lib/whatsapp";
 
 export const maxDuration = 26;
 
-const EDITABLE = ["name", "category", "description", "phone", "whatsapp", "email", "document", "address", "city", "color", "paymentLink", "status", "price"] as const;
+type Action = "subscribe" | "whatsapp" | "send_invoice" | "step1" | "step2" | "step2_text" | "ai_edit" | "ai_regen" | "ai_photo" | "upload";
+
+const EDITABLE = ["name", "category", "description", "phone", "whatsapp", "email", "document", "address", "city", "color", "paymentLink", "status", "price", "niche", "format", "logoUrl", "instagram"] as const;
 
 export const PATCH = api(async (req, ctx) => {
   const { id } = await ctx.params;
@@ -14,6 +17,17 @@ export const PATCH = api(async (req, ctx) => {
   for (const k of EDITABLE) if (b[k] !== undefined) data[k] = k === "price" ? Number(b[k]) || 39.9 : typeof b[k] === "string" ? String(b[k]).trim() : b[k];
   if (Array.isArray(b.services)) data.services = (b.services as unknown[]).map(String).filter(Boolean).slice(0, 12);
   if (Array.isArray(b.hours)) data.hours = (b.hours as unknown[]).map(String).filter(Boolean).slice(0, 7);
+  if (Array.isArray(b.images)) data.images = (b.images as unknown[]).map(String).filter(Boolean).slice(0, 12);
+  if (data.format !== undefined && !["site", "bio", "vendas"].includes(String(data.format))) delete data.format;
+  if (typeof data.instagram === "string") data.instagram = (data.instagram as string).replace(/^@/, "");
+  if (b.content && typeof b.content === "object") {
+    const site = await prisma.siteClient.findUniqueOrThrow({ where: { id } });
+    const c = sanitizeContent(b.content, contentOf({ ...site, ...(data as object) } as typeof site));
+    if (typeof data.color === "string" && /^#[0-9a-f]{6}$/i.test(data.color as string)) c.palette.primary = data.color as string;
+    data.content = c;
+    data.description = c.about;
+    data.services = c.services.map((x) => x.name);
+  }
   if (typeof data.whatsapp === "string") { const w = (data.whatsapp as string).replace(/\D/g, ""); data.whatsapp = w && !w.startsWith("55") ? `55${w}` : w; }
   return prisma.siteClient.update({ where: { id }, data });
 }, { module: "sites" });
@@ -27,9 +41,34 @@ export const DELETE = api(async (_req, ctx) => {
 // subscribe: gera a assinatura Asaas R$ 39,90 · whatsapp: envia a abordagem com o link do site
 export const POST = api(async (req, ctx) => {
   const { id } = await ctx.params;
-  const b = await body<{ action: "subscribe" | "whatsapp" | "send_invoice"; document?: string; email?: string; text?: string }>(req);
+  const b = await body<{ action: Action; document?: string; email?: string; text?: string; instruction?: string; prompt?: string; data?: string; mime?: string; kind?: "hero" | "gallery" | "logo"; info?: string }>(req);
   const site = await prisma.siteClient.findUniqueOrThrow({ where: { id } });
   if (b.action === "subscribe") return createSiteSubscription(id, { document: b.document, email: b.email });
+  if (b.action === "ai_edit") return aiEditSite(id, b.instruction ?? "");
+  if (b.action === "ai_photo") return generateSitePhoto(id, b.prompt ?? "");
+  if (b.action === "upload") return addSiteImage(id, String(b.data ?? "").replace(/^data:[^,]+,/, ""), b.mime ?? "image/jpeg", b.kind ?? "gallery");
+  if (b.action === "ai_regen") {
+    const cur = contentOf(site);
+    const g = await generateSiteContent({ niche: nicheOf(site.niche, site.category), name: site.name, city: site.city, info: b.info, format: site.format });
+    if (!g.ai) throw new Error("Cadastre a OpenAI API Key em Configurações para gerar os textos com IA.");
+    const content = { ...g.content, contactName: cur.contactName, offer: { ...g.content.offer, checkoutUrl: cur.offer.checkoutUrl } };
+    return prisma.siteClient.update({ where: { id }, data: { content, color: content.palette.primary, description: content.about, services: content.services.map((x) => x.name) } });
+  }
+  if (b.action === "step2_text") {
+    const s2 = await ensureActivationLink(id);
+    return { text: stepTwoMessage(s2), link: s2.asaasLinkUrl, url: siteUrl(s2.slug) };
+  }
+  if (b.action === "step1") {
+    if (!site.whatsapp) throw new Error("Esta empresa não tem WhatsApp cadastrado.");
+    await sendText(site.whatsapp, b.text?.trim() || stepOneMessage(site));
+    return { ok: true };
+  }
+  if (b.action === "step2") {
+    if (!site.whatsapp) throw new Error("Esta empresa não tem WhatsApp cadastrado.");
+    const s2 = await ensureActivationLink(id);
+    await sendText(site.whatsapp, stepTwoMessage(s2));
+    return { ok: true, link: s2.asaasLinkUrl };
+  }
   if (!site.whatsapp) throw new Error("Esta empresa não tem WhatsApp cadastrado.");
   if (b.action === "send_invoice") {
     if (!site.invoiceUrl) throw new Error("Gere o link Asaas primeiro.");
