@@ -2,7 +2,8 @@ import { attributeSeller, announceSale } from "@/lib/sales";
 import { NextResponse } from "next/server";
 import { prisma, logActivity } from "@/lib/db";
 import { getConfig } from "@/lib/settings";
-import { withOrg, currentOrgId } from "@/lib/context";
+import { withOrg, withSystem, currentOrgId } from "@/lib/context";
+import { WA_MAX } from "@/lib/wa-connections";
 import { orgFromQuery } from "@/lib/webhook-org";
 import { mirrorPayment, type AsaasPayment } from "@/lib/asaas";
 import { brl } from "@/lib/format";
@@ -39,6 +40,22 @@ export async function POST(req: Request) {
         await alert(site ? `Venda aprovada: ${brl(payment.value)} – Site ${site.name} ativado` : `Venda aprovada: ${brl(payment.value)} – Asaas`, "pagamento");
         // Vendedor pelo código no externalReference (ex.: "src=JOAO") + aviso para a equipe
         const ref = String((payment as AsaasPayment & { externalReference?: string }).externalReference ?? "");
+        // Conexão de WhatsApp adicional (vendida pela Matriz): libera +1 QR Code para o cliente (máx. 4).
+        // Cada assinatura libera só uma vez — as renovações mensais não somam novas conexões.
+        if (ref.startsWith("ADDON_WA_")) {
+          const target = ref.slice("ADDON_WA_".length);
+          const key = subId || payment.id;
+          const msg = await withSystem(async () => {
+            const org = await prisma.organization.findUnique({ where: { id: target }, select: { name: true, waLimit: true, waAddonSubs: true } });
+            if (!org) return `Conexão WhatsApp adicional paga, mas o cliente ${target} não foi encontrado.`;
+            const subs = Array.isArray(org.waAddonSubs) ? (org.waAddonSubs as string[]) : [];
+            if (subs.includes(key)) return "";
+            const waLimit = Math.min(WA_MAX, (org.waLimit ?? 1) + 1);
+            await prisma.organization.update({ where: { id: target }, data: { waLimit, waAddonSubs: [...subs, key] } });
+            return `📲 Conexão WhatsApp adicional liberada para ${org.name}: agora ${waLimit} de ${WA_MAX} conexões.`;
+          });
+          if (msg) { await logActivity("financeiro", msg); await alert(msg, "pagamento").catch(() => {}); }
+        }
         const code = ref.match(/src=([\w-]+)/i)?.[1] ?? "";
         if (code) {
           const seller = await attributeSeller(code, "", "");

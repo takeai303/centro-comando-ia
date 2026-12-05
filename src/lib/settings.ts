@@ -62,6 +62,7 @@ export const SETTINGS: SettingDef[] = [
 
   { key: "EVOLUTION_API_URL", label: "URL do servidor Evolution API", group: "evolution", placeholder: "https://evolution.seudominio.com" },
   { key: "EVOLUTION_API_KEY", label: "Global API Key (AUTHENTICATION_API_KEY)", group: "evolution", type: "password" },
+  { key: "WA_ADDON_PRICE", label: "Valor Mensal por Conexão WhatsApp Adicional (R$)", group: "evolution", type: "number", default: "49.90", help: "Preço do upsell “+1 Conexão WhatsApp” cobrado pelo Asaas da Matriz (assinatura mensal)." },
   { key: "EVOLUTION_DELAY_SECONDS", label: "Tempo de Delay (em segundos)", group: "evolution", type: "number", default: "5", help: "Espera humanizada (\"digitando...\") antes de cada mensagem e áudio enviados. Vale para todas as clínicas que não definirem um valor próprio." },
 
   { key: "OPENAI_API_KEY", label: "OpenAI API Key", group: "ai", type: "password", placeholder: "sk-..." },
@@ -128,6 +129,7 @@ SETTINGS.push(
   { key: "WA_WEBHOOK_SECRET", label: "Segredo do webhook WhatsApp", group: "internal", type: "password", hidden: true },
   { key: "VOICE_ALERTS", label: "Alertas por voz", group: "internal", default: "off", hidden: true },
   { key: "WA_MAIN_AGENT_ID", label: "Agente da conexão principal", group: "internal", hidden: true },
+  { key: "WA_MAIN_NAME", label: "Nome da conexão principal", group: "internal", hidden: true },
   { key: "TEAM_SALES_GROUP", label: "Grupo do WhatsApp para avisos de vendas", group: "internal", hidden: true },
   { key: "EXTERNAL_SALES_TOKEN", label: "Token do webhook de vendas externas", group: "internal", hidden: true },
   { key: "EXTERNAL_CHECKOUT_LINKS", label: "Links de checkout (Hotmart/PerfectPay)", group: "internal", hidden: true },

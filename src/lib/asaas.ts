@@ -250,12 +250,12 @@ export const receiveInCash = (id: string, value: number, paymentDate: string) =>
 export const restoreCharge = (id: string) => asaas(`/payments/${id}/restore`, { method: "POST" });
 
 // ---------------- Assinaturas ----------------
-export type SubscriptionInput = { customerId: string; billingType: ChargeInput["billingType"]; value: number; nextDueDate: string; cycle: string; description?: string };
+export type SubscriptionInput = { customerId: string; billingType: ChargeInput["billingType"]; value: number; nextDueDate: string; cycle: string; description?: string; externalReference?: string };
 export async function listSubscriptions() {
   return ((await asaas("/subscriptions", { query: { limit: 100 } })).data ?? []) as any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 export const createSubscription = (s: SubscriptionInput) =>
-  asaas("/subscriptions", { method: "POST", body: { customer: s.customerId, billingType: s.billingType, value: s.value, nextDueDate: s.nextDueDate, cycle: s.cycle, description: s.description } });
+  asaas("/subscriptions", { method: "POST", body: { customer: s.customerId, billingType: s.billingType, value: s.value, nextDueDate: s.nextDueDate, cycle: s.cycle, description: s.description, externalReference: s.externalReference } });
 export const cancelSubscription = (id: string) => asaas(`/subscriptions/${id}`, { method: "DELETE" });
 
 // ---------------- Links de pagamento ----------------

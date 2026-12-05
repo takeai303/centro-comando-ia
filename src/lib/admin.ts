@@ -10,6 +10,7 @@ export type ClientInput = {
   password?: string;
   status?: "ACTIVE" | "BLOCKED";
   modules?: ModuleId[];
+  waLimit?: number;
   logo?: string | null; // data URL
 };
 
@@ -36,6 +37,7 @@ export async function listClients() {
     email: o.users[0]?.email ?? "",
     status: o.status,
     modules: cleanModules(o.modules as string[]),
+    waLimit: o.waLimit,
     users: o.users.length,
     hasLogo: Boolean(o.logo),
     logoVersion: o.updatedAt.getTime().toString(36),
@@ -55,6 +57,7 @@ export async function createClient(input: ClientInput) {
       contactName: input.name.trim(),
       status: input.status === "BLOCKED" ? "BLOCKED" : "ACTIVE",
       modules: cleanModules(input.modules),
+      waLimit: Math.max(1, Math.min(4, Number(input.waLimit) || 1)),
       logo: validLogo(input.logo) ?? null,
       users: { create: { email, name: input.name.trim(), role: "cliente", passwordHash: await bcrypt.hash(input.password, 10) } },
     },
@@ -80,6 +83,7 @@ export async function updateClient(id: string, input: ClientInput) {
       ...(input.name !== undefined ? { contactName: input.name.trim() } : {}),
       ...(input.status ? { status: input.status === "BLOCKED" ? "BLOCKED" : "ACTIVE" } : {}),
       ...(input.modules ? { modules: cleanModules(input.modules) } : {}),
+      ...(input.waLimit !== undefined ? { waLimit: Math.max(1, Math.min(4, Number(input.waLimit) || 1)) } : {}),
       ...(input.logo !== undefined ? { logo: validLogo(input.logo) } : {}),
     },
   });

@@ -144,11 +144,11 @@ export async function aiEditSite(siteId: string, instruction: string) {
 }
 
 // Foto profissional gerada por IA: tenta Google Gemini (Nano Banana / Imagen) e depois os modelos de imagem da OpenAI
-async function geminiPhoto(key: string, prompt: string, model: string) {
+async function geminiPhoto(key: string, prompt: string, model: string, aspect = "16:9") {
   const base = "https://generativelanguage.googleapis.com/v1beta/models";
   const headers = { "x-goog-api-key": key, "Content-Type": "application/json" };
   if (model.startsWith("imagen")) {
-    const res = await fetch(`${base}/${model}:predict`, { method: "POST", headers, body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1, aspectRatio: "16:9" } }), signal: AbortSignal.timeout(22000) });
+    const res = await fetch(`${base}/${model}:predict`, { method: "POST", headers, body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1, aspectRatio: aspect } }), signal: AbortSignal.timeout(22000) });
     const d: any = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(d.error?.message ?? res.statusText);
     const p = d.predictions?.[0];
@@ -157,7 +157,7 @@ async function geminiPhoto(key: string, prompt: string, model: string) {
   }
   const res = await fetch(`${base}/${model}:generateContent`, {
     method: "POST", headers,
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "16:9" } } }),
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: aspect } } }),
     signal: AbortSignal.timeout(22000),
   });
   const d: any = await res.json().catch(() => ({}));
@@ -167,13 +167,13 @@ async function geminiPhoto(key: string, prompt: string, model: string) {
   return { b64: part.inlineData.data as string, mime: (part.inlineData.mimeType as string) || "image/png" };
 }
 
-async function openaiPhoto(key: string, prompt: string, model: string) {
+async function openaiPhoto(key: string, prompt: string, model: string, square = false) {
   const res = await fetch(`${process.env.DRB_TEST_OPENAI_URL || "https://api.openai.com"}/v1/images/generations`, {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify(model.startsWith("dall-e")
-      ? { model, prompt, n: 1, size: "1792x1024", response_format: "b64_json" }
-      : { model, prompt, n: 1, size: "1536x1024", quality: "low", output_format: "jpeg", output_compression: 82 }),
+      ? { model, prompt, n: 1, size: square ? "1024x1024" : "1792x1024", response_format: "b64_json" }
+      : { model, prompt, n: 1, size: square ? "1024x1024" : "1536x1024", quality: "low", output_format: "jpeg", output_compression: 82 }),
     signal: AbortSignal.timeout(22000),
   });
   const d: any = await res.json().catch(() => ({}));
@@ -210,6 +210,30 @@ export async function generateSitePhoto(siteId: string, extra = "") {
     } catch (e) { errors.push(`${label}: ${(e as Error).message.slice(0, 120)}`); }
   }
   throw new Error(`Não foi possível gerar a foto. ${errors.slice(0, 3).join(" · ")}${cfg.GEMINI_API_KEY ? "" : " — Dica: cadastre a chave do Google Gemini (aistudio.google.com) em Configurações → IA."}`);
+}
+
+// Rosto realista para um Agente de IA (foto de perfil quadrada) — mesma cadeia de modelos Gemini → OpenAI
+export async function generatePortrait(prompt: string) {
+  const cfg = await getConfig();
+  if (!cfg.GEMINI_API_KEY && !cfg.OPENAI_API_KEY) throw new Error("Cadastre a chave do Google Gemini ou da OpenAI em Configurações → IA para gerar o rosto.");
+  const tries: [string, () => Promise<{ b64: string; mime: string }>][] = [];
+  if (cfg.GEMINI_API_KEY) {
+    const g = cfg.GEMINI_API_KEY.trim();
+    const pref = cfg.GEMINI_IMAGE_MODEL?.trim();
+    for (const m of [...new Set(["gemini-2.5-flash-image", pref, "imagen-4.0-fast-generate-001", "imagen-4.0-generate-001"].filter(Boolean) as string[])]) tries.push([`Gemini ${m}`, () => geminiPhoto(g, prompt, m, "1:1")]);
+  }
+  if (cfg.OPENAI_API_KEY) {
+    const k = cfg.OPENAI_API_KEY.trim();
+    const pref = cfg.OPENAI_IMAGE_MODEL?.trim();
+    for (const m of [...new Set([pref, "gpt-image-1.5", "gpt-image-1", "gpt-image-1-mini", "dall-e-3"].filter((x) => x && !x.startsWith("dall-e-2")) as string[])]) tries.push([`OpenAI ${m}`, () => openaiPhoto(k, prompt, m, true)]);
+  }
+  const started = Date.now();
+  const errors: string[] = [];
+  for (const [label, run] of tries) {
+    if (Date.now() - started > 21000) break;
+    try { return await run(); } catch (e) { errors.push(`${label}: ${(e as Error).message.slice(0, 120)}`); }
+  }
+  throw new Error(`Não foi possível gerar o rosto. ${errors.slice(0, 3).join(" · ")}`);
 }
 
 export async function addSiteImage(siteId: string, base64: string, mime: string, kind: "hero" | "gallery" | "logo", prompt = "upload") {

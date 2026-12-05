@@ -19,6 +19,8 @@ model Organization {
   modules     Json     @default("[\"trafego\",\"financeiro\",\"agenda\",\"emails\",\"voz\"]")
   isMaster    Boolean  @default(false)
   logo        String?
+  waLimit     Int      @default(1)
+  waAddonSubs Json     @default("[]")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -471,6 +473,7 @@ model AiAgent {
   type           String       @default("receptivo")
   prompt         String       @default("")
   voiceId        String       @default("")
+  avatarUrl      String       @default("")
   active         Boolean      @default(true)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @default(now()) @updatedAt

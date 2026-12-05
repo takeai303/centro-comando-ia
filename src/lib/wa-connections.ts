@@ -18,3 +18,15 @@ export async function listConnections() {
 }
 
 export const encKey = (k: string) => (k ? encrypt(k) : "");
+
+// ── Limite de conexões (QR Codes) contratado por cliente + venda de conexões adicionais ──
+export const WA_MAX = 4;
+export async function waLimitInfo(orgId: string, unlimited = false) {
+  const { withSystem } = await import("@/lib/context");
+  const { getMasterConfig } = await import("@/lib/settings");
+  const org = await withSystem(() => prisma.organization.findUnique({ where: { id: orgId }, select: { waLimit: true, isMaster: true } }));
+  const master = await getMasterConfig();
+  const price = Number(String(master.WA_ADDON_PRICE || "49.90").replace(",", ".")) || 49.9;
+  const limit = unlimited || org?.isMaster ? WA_MAX : Math.min(WA_MAX, Math.max(1, org?.waLimit ?? 1));
+  return { limit, price, canBuy: !!master.ASAAS_API_KEY && limit < WA_MAX };
+}

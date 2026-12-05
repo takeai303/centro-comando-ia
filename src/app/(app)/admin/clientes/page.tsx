@@ -7,10 +7,10 @@ import { MODULES, type ModuleId } from "@/lib/modules";
 import { dateBR } from "@/lib/format";
 import { LogoUpload } from "@/components/LogoUpload";
 
-type Client = { id: string; company: string; name: string; email: string; status: "ACTIVE" | "BLOCKED"; modules: ModuleId[]; users: number; hasLogo: boolean; logoVersion: string; createdAt: string };
-type Form = { company: string; name: string; email: string; password: string; status: "ACTIVE" | "BLOCKED"; modules: ModuleId[]; logo?: string | null };
+type Client = { id: string; company: string; name: string; email: string; status: "ACTIVE" | "BLOCKED"; modules: ModuleId[]; waLimit?: number; users: number; hasLogo: boolean; logoVersion: string; createdAt: string };
+type Form = { company: string; name: string; email: string; password: string; status: "ACTIVE" | "BLOCKED"; modules: ModuleId[]; logo?: string | null; waLimit: number };
 
-const EMPTY: Form = { company: "", name: "", email: "", password: "", status: "ACTIVE", modules: MODULES.map((m) => m.id).filter((m) => m !== "global_keys"), logo: null };
+const EMPTY: Form = { company: "", name: "", email: "", password: "", status: "ACTIVE", modules: MODULES.map((m) => m.id).filter((m) => m !== "global_keys"), logo: null, waLimit: 1 };
 
 function ClientForm({ initial, id, onClose, onSaved, toast }: { initial: Form; id?: string; onClose: () => void; onSaved: () => void; toast: (t: string, tone?: "ok" | "bad") => void }) {
   const [f, setF] = useState<Form>(initial);
@@ -52,6 +52,11 @@ function ClientForm({ initial, id, onClose, onSaved, toast }: { initial: Form; i
         <div><Label>Status</Label>
           <Select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as Form["status"] })}>
             <option value="ACTIVE">Ativo</option><option value="BLOCKED">Bloqueado</option>
+          </Select>
+        </div>
+        <div><Label>Limite de Conexões WhatsApp (QR Codes)</Label>
+          <Select value={String(f.waLimit ?? 1)} onChange={(e) => setF({ ...f, waLimit: Number(e.target.value) })}>
+            <option value="1">1 conexão (Padrão)</option><option value="2">2 conexões</option><option value="3">3 conexões</option><option value="4">4 conexões</option>
           </Select>
         </div>
       </div>
@@ -142,7 +147,7 @@ export default function Page() {
                     <td>
                       <div className="flex justify-end gap-1.5">
                         <Button size="sm" onClick={() => impersonate(c)} loading={busy === c.id + "imp"} title="Acessar como cliente"><LogIn className="h-3.5 w-3.5" /> Acessar</Button>
-                        <Button size="sm" variant="ghost" title="Editar" onClick={() => setForm({ id: c.id, initial: { company: c.company, name: c.name, email: c.email, password: "", status: c.status, modules: c.modules, logo: c.hasLogo ? undefined : null } })}><Pencil className="h-3.5 w-3.5" /></Button>
+                        <Button size="sm" variant="ghost" title="Editar" onClick={() => setForm({ id: c.id, initial: { company: c.company, name: c.name, email: c.email, password: "", status: c.status, modules: c.modules, logo: c.hasLogo ? undefined : null, waLimit: c.waLimit ?? 1 } })}><Pencil className="h-3.5 w-3.5" /></Button>
                         {c.status === "ACTIVE"
                           ? <Button size="sm" variant="ghost" title="Suspender" loading={busy === c.id + "st"} onClick={() => setStatus(c, "BLOCKED")}><Ban className="h-3.5 w-3.5" /></Button>
                           : <Button size="sm" variant="success" title="Reativar" loading={busy === c.id + "st"} onClick={() => setStatus(c, "ACTIVE")}><CheckCircle className="h-3.5 w-3.5" /></Button>}

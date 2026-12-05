@@ -1,9 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
-import { Bot, Plus, Sparkles, Save, Trash2, Wand2, Target, Headphones, Copy } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Bot, Plus, Sparkles, Save, Trash2, Wand2, Target, Headphones, Copy, Upload, ImageIcon } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
-import { IconTile } from "@/components/IconTile";
+import { AgentFace, FACES, faceIndex } from "@/components/AgentFace";
 import { cn } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -11,7 +11,22 @@ const TYPES: Record<string, { label: string; icon: React.ElementType; color: str
   sdr: { label: "SDR / Técnicas de Vendas", icon: Target, color: "orange" },
   receptivo: { label: "Atendimento Receptivo", icon: Headphones, color: "blue" },
 };
-const NEW = { id: "", name: "", type: "sdr", prompt: "", voiceId: "", active: true };
+const NEW = { id: "", name: "", type: "sdr", prompt: "", voiceId: "", active: true, avatarUrl: "" };
+
+// Reduz a foto no navegador (256×256, recorte central) antes de salvar
+function shrinkPhoto(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas"); c.width = c.height = 256;
+      const s = Math.min(img.width, img.height);
+      c.getContext("2d")!.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256);
+      resolve(c.toDataURL("image/jpeg", 0.85)); URL.revokeObjectURL(img.src);
+    };
+    img.onerror = () => reject(new Error("Não foi possível ler a imagem."));
+    img.src = URL.createObjectURL(file);
+  });
+}
 
 export default function Page() {
   const { data, loading, error, reload } = useApi<any[]>("/api/agents");
@@ -24,10 +39,13 @@ export default function Page() {
   useEffect(() => { apiFetch<any>("/api/elevenlabs/voices", { method: "POST", json: {} }).then((r) => setVoices(r.voices ?? [])).catch(() => setVoices([])); }, []);
   useEffect(() => { if (data && !cur) setCur(data[0] ?? { ...NEW }); }, [data, cur]);
 
+  const fileRef = useRef<HTMLInputElement>(null);
   async function save() {
     setBusy("save");
     try {
-      const r = cur.id ? await apiFetch<any>(`/api/agents/${cur.id}`, { method: "PATCH", json: cur }) : await apiFetch<any>("/api/agents", { method: "POST", json: cur });
+      // Sem foto escolhida: fixa o rosto da galeria (não muda se o nome for editado depois)
+      const payload = { ...cur, avatarUrl: cur.avatarUrl || `face:${faceIndex("", cur.name)}` };
+      const r = cur.id ? await apiFetch<any>(`/api/agents/${cur.id}`, { method: "PATCH", json: payload }) : await apiFetch<any>("/api/agents", { method: "POST", json: payload });
       setCur(r); toast("Agente salvo ✅"); reload();
     } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); }
   }
@@ -35,6 +53,17 @@ export default function Page() {
     if (!cur.id || !confirm(`Excluir o agente "${cur.name}"?`)) return;
     await apiFetch(`/api/agents/${cur.id}`, { method: "DELETE" }).catch((e) => toast((e as Error).message, "bad"));
     setCur(null); reload();
+  }
+  async function aiFace() {
+    if (!cur.id) { toast("Salve o agente primeiro e depois gere o rosto com IA.", "bad"); return; }
+    setBusy("face");
+    try { const r = await apiFetch<any>(`/api/agents/${cur.id}/avatar`, { method: "POST", json: {} }); setCur({ ...cur, avatarUrl: r.avatarUrl }); toast("Rosto gerado com IA ✨"); reload(); }
+    catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); }
+  }
+  async function upload(file?: File) {
+    if (!file) return;
+    try { setCur({ ...cur, avatarUrl: await shrinkPhoto(file) }); toast("Foto carregada. Clique em Salvar agente."); }
+    catch (e) { toast((e as Error).message, "bad"); }
   }
   async function generate() {
     setBusy("gen");
@@ -58,7 +87,7 @@ export default function Page() {
                 const T = TYPES[a.type] ?? TYPES.receptivo;
                 return (
                   <button key={a.id} onClick={() => setCur(a)} className={cn("flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition", cur?.id === a.id ? "border-accent bg-accent/8 shadow" : "border-line hover:border-accent/40")}>
-                    <IconTile icon={T.icon} color={T.color} size={38} />
+                    <AgentFace name={a.name} avatarUrl={a.avatarUrl} size={44} />
                     <span className="min-w-0 flex-1"><b className="block truncate">{a.name}</b><span className="text-[11px] text-muted">{T.label}</span></span>
                     {!a.active && <Badge>pausado</Badge>}
                   </button>
@@ -82,6 +111,25 @@ export default function Page() {
                   </div>
                 </div>
                 <div className="mt-3 flex items-center gap-2 text-sm"><Switch checked={cur.active} onChange={(v) => setCur({ ...cur, active: v })} /> Agente ativo</div>
+                <div className="mt-4 flex flex-wrap items-start gap-4 rounded-2xl border border-line p-3">
+                  <AgentFace name={cur.name} avatarUrl={cur.avatarUrl} size={96} />
+                  <div className="min-w-0 flex-1">
+                    <Label>Rosto do agente</Label>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {FACES.map((_, i) => (
+                        <button key={i} type="button" title={`Rosto ${i + 1}`} onClick={() => setCur({ ...cur, avatarUrl: `face:${i}` })}
+                          className={cn("rounded-full transition hover:scale-110", (cur.avatarUrl || `face:${faceIndex("", cur.name)}`) === `face:${i}` ? "ring-2 ring-accent ring-offset-2" : "")}>
+                          <AgentFace avatarUrl={`face:${i}`} size={34} ring={false} badge={false} />
+                        </button>
+                      ))}
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
+                      <Button size="sm" variant="ghost" onClick={() => fileRef.current?.click()}><Upload className="h-3.5 w-3.5" /> Enviar foto</Button>
+                      <Button size="sm" variant="ghost" onClick={aiFace} loading={busy === "face"}><ImageIcon className="h-3.5 w-3.5" /> Gerar rosto realista com IA</Button>
+                    </div>
+                  </div>
+                </div>
               </Card>
 
               <Card title={<span className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-accent" /> Gerar Prompt Profissional com IA</span>}>
