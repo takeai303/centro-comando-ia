@@ -70,7 +70,7 @@ function Sellers({ toast }: { toast: Toast }) {
           </table>
         </div>
       )}
-      <p className="mt-3 text-xs text-muted">Atribua o vendedor ao criar um link ou direto na tabela de vendas da <Link href="/infinitepay" className="text-accent">InfinitePay</Link>. A comissão é calculada sobre o valor pago, com o percentual do vendedor no momento da atribuição.</p>
+      <p className="mt-3 text-xs text-muted">Atribua o vendedor ao criar um link ou direto no <Link href="/financeiro" className="text-accent">Financeiro Asaas</Link>. A comissão é calculada sobre o valor pago, com o percentual do vendedor no momento da atribuição.</p>
       {edit && <SellerModal seller={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} toast={toast} />}
     </Card>
   );

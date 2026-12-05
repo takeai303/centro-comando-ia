@@ -2,6 +2,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { KanbanSquare, Plus, Settings2, Tags, Search, Phone, CalendarClock, Bot, UserRound, Send, Trash2, ArrowUp, ArrowDown, X, RefreshCw, Hand, Instagram, MessageCircle, Mic, MessageSquareText, Mail, Video } from "lucide-react";
 import { sendSmsBr } from "@/lib/channels-client";
+import { useSearchParams, useRouter } from "next/navigation";
+import { WhatsAppLogo, InstagramLogo, FacebookLogo } from "@/components/BrandLogos";
+import { brl } from "@/lib/format";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Textarea, useToast } from "@/components/ui";
 import { cn, dateTimeBR } from "@/lib/format";
@@ -10,24 +13,27 @@ import { cn, dateTimeBR } from "@/lib/format";
 type Stage = { id: string; name: string; color: string; position: number; systemKey: string | null };
 type Tag = { id: string; name: string; color: string };
 type Contact = {
-  id: string; name: string; phone: string; email?: string; channel: "whatsapp" | "instagram" | "manual"; stageId: string | null; procedure: string;
+  id: string; name: string; phone: string; email?: string; channel: "whatsapp" | "instagram" | "facebook" | "manual"; dealValue?: number; stageId: string | null; procedure: string;
   appointmentAt: string | null; tags: string[]; aiPaused: boolean; origin: string; notes: string; unread: number; lastMessageAt: string | null; lastMessagePreview: string; createdAt: string;
 };
 type Board = { stages: Stage[]; contacts: Contact[]; tags: Tag[] };
 type Toast = (t: string, tone?: "ok" | "bad") => void;
 
-function ChannelIcon({ c }: { c: Contact["channel"] }) {
-  if (c === "whatsapp") return <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />;
-  if (c === "instagram") return <Instagram className="h-3.5 w-3.5 text-[#E1306C]" />;
-  return <UserRound className="h-3.5 w-3.5 text-muted" />;
+function ChannelIcon({ c, size = "h-3.5 w-3.5" }: { c: Contact["channel"]; size?: string }) {
+  if (c === "whatsapp") return <WhatsAppLogo className={size} />;
+  if (c === "instagram") return <InstagramLogo className={size} />;
+  if (c === "facebook") return <FacebookLogo className={size} />;
+  return <UserRound className={cn(size, "text-muted")} />;
 }
-const ORIGINS = ["Anúncios", "Instagram", "Site", "Orgânico / Direto"];
-const ORIGIN_COLORS: Record<string, string> = { "Anúncios": "#f97316", Instagram: "#e1306c", Site: "#0ea5e9", "Orgânico / Direto": "#16a34a" };
+const ORIGINS = ["Anúncios", "Instagram", "Facebook", "Site", "Orgânico / Direto"];
+const ORIGIN_COLORS: Record<string, string> = { "Anúncios": "#f97316", Instagram: "#e1306c", Facebook: "#1877f2", Site: "#0ea5e9", "Orgânico / Direto": "#16a34a" };
 function OriginChip({ origin }: { origin: string }) {
   const c = ORIGIN_COLORS[origin] ?? "#8b5cf6";
   return <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: c + "1f", color: `color-mix(in srgb, ${c} 75%, var(--color-ink))`, border: `1px solid ${c}55` }}>📍 {origin}</span>;
 }
-const channelName = (c: string) => (c === "whatsapp" ? "WhatsApp" : c === "instagram" ? "Instagram" : "Manual");
+const channelName = (c: string) => (c === "whatsapp" ? "WhatsApp" : c === "instagram" ? "Instagram" : c === "facebook" ? "Facebook" : "Manual");
+const AVATAR_COLORS = ["#16a34a", "#7c3aed", "#2563eb", "#ea580c", "#db2777", "#0891b2", "#ca8a04"];
+const avatarColor = (s: string) => AVATAR_COLORS[[...s].reduce((a, ch) => a + ch.charCodeAt(0), 0) % AVATAR_COLORS.length];
 
 function TagChip({ name, tags, onRemove }: { name: string; tags: Tag[]; onRemove?: () => void }) {
   const color = tags.find((t) => t.name === name)?.color ?? "#8b5cf6";
@@ -58,7 +64,7 @@ function CardItem({ c, tags, onOpen, onDragStart }: { c: Contact; tags: Tag[]; o
     <div draggable onDragStart={onDragStart} onClick={onOpen}
       className="kanban-card group cursor-grab rounded-xl border border-line bg-panel-2/80 p-3 shadow-sm transition hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-lg active:cursor-grabbing">
       <div className="flex items-center gap-2">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-2 text-[11px] font-bold text-white">{initials}</span>
+        <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white" style={{ background: avatarColor(name) }}>{initials}<span className="absolute -bottom-0.5 -right-0.5 rounded-full bg-panel p-px"><ChannelIcon c={c.channel} size="h-3 w-3" /></span></span>
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-semibold leading-tight">{name}</div>
           <div className="flex items-center gap-1 text-[10px] text-muted"><ChannelIcon c={c.channel} />{channelName(c.channel)}{c.phone ? ` · ${c.phone}` : ""}</div>
@@ -68,7 +74,12 @@ function CardItem({ c, tags, onOpen, onDragStart }: { c: Contact; tags: Tag[]; o
       {c.procedure && <div className="mt-2 text-[13px] font-medium">{c.procedure}</div>}
       {c.lastMessagePreview && <div className="mt-1 line-clamp-3 text-[12px] leading-snug text-muted">{c.lastMessagePreview}</div>}
       {c.appointmentAt && <div className="mt-2 flex items-center gap-1 text-[11px] font-medium text-[#38bdf8]"><CalendarClock className="h-3 w-3" /> {dateTimeBR(c.appointmentAt)}</div>}
-      <div className="mt-2 text-[10px] text-muted">{ago(c.lastMessageAt ?? c.createdAt)}</div>
+      <div className="mt-2 flex items-center gap-2">
+        <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-600">● {c.aiPaused ? "Humano" : "Atendendo"}</span>
+        <span className={cn("text-[11px] font-semibold", c.dealValue ? "text-accent" : "text-muted")}>{c.dealValue ? brl(c.dealValue) : "Sem valor"}</span>
+        <button onClick={(e) => { e.stopPropagation(); onOpen(); }} className="btn-primary ml-auto rounded-lg px-2.5 py-1 text-[11px] font-semibold">👁 Abrir</button>
+      </div>
+      <div className="mt-1.5 text-[10px] text-muted">{ago(c.lastMessageAt ?? c.createdAt)}</div>
       <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-line pt-2">
         <OriginChip origin={c.origin || "Orgânico / Direto"} />
         {c.tags.map((t) => <TagChip key={t} name={t} tags={tags} />)}
@@ -259,6 +270,7 @@ function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; b
                 <div><Label>Telefone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
                 <div><Label>Procedimento</Label><Input value={form.procedure} onChange={(e) => setForm({ ...form, procedure: e.target.value })} /></div>
                 <div><Label>E-mail</Label><Input type="email" value={form.email ?? ""} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="usado no E-mail Marketing" /></div>
+                <div><Label>Valor do negócio (R$)</Label><Input type="number" step="0.01" min={0} value={form.dealValue ?? ""} onChange={(e) => setForm({ ...form, dealValue: e.target.value })} placeholder="0,00" /></div>
                 <div><Label>Agendamento</Label><Input type="datetime-local" value={form.appointmentAt} onChange={(e) => setForm({ ...form, appointmentAt: e.target.value })} /></div>
                 <div><Label>Origem</Label>
                   <Select value={form.origin || "Orgânico / Direto"} onChange={(e) => setForm({ ...form, origin: e.target.value })}>{ORIGINS.map((o) => <option key={o}>{o}</option>)}</Select>
@@ -279,7 +291,7 @@ function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; b
                 </div>
                 <div><Label>Observações</Label><Textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
                 <Button className="w-full" loading={busy === "save"} onClick={() => patch({
-                  name: form.name, phone: form.phone, email: form.email ?? "", procedure: form.procedure, notes: form.notes, stageId: form.stageId, tags: form.tags, origin: form.origin,
+                  name: form.name, phone: form.phone, email: form.email ?? "", dealValue: form.dealValue ?? 0, procedure: form.procedure, notes: form.notes, stageId: form.stageId, tags: form.tags, origin: form.origin,
                   appointmentAt: form.appointmentAt ? new Date(form.appointmentAt).toISOString() : null,
                 }, "Lead atualizado.")}>Salvar</Button>
                 <Button className="w-full" variant="danger" size="sm" onClick={remove}><Trash2 className="h-3.5 w-3.5" /> Excluir lead</Button>
@@ -379,7 +391,69 @@ function NewLeadModal({ board, onClose, onChanged, toast }: { board: Board; onCl
   );
 }
 
+function KpiRow({ board }: { board: Board }) {
+  const week = Date.now() - 7 * 86400_000;
+  const novos = board.contacts.filter((c) => Date.parse(c.createdAt) > week).length;
+  const valor = board.contacts.reduce((t, c) => t + (Number(c.dealValue) || 0), 0);
+  const comValor = board.contacts.filter((c) => Number(c.dealValue) > 0).length;
+  const agendados = board.contacts.filter((c) => c.appointmentAt && Date.parse(c.appointmentAt) > Date.now() - 3600_000).length;
+  const humano = board.contacts.filter((c) => c.aiPaused).length;
+  return (
+    <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="kpi-vivid kpi-green"><div className="text-sm font-medium opacity-90">Leads no funil</div><div className="mt-1 text-3xl font-extrabold">{board.contacts.length}</div><div className="text-xs font-semibold opacity-90">{novos} novos nos últimos 7 dias</div></div>
+      <div className="kpi-vivid kpi-blue"><div className="text-sm font-medium opacity-90">Valor em negociação</div><div className="mt-1 text-3xl font-extrabold">{brl(valor)}</div><div className="text-xs font-semibold opacity-90">{comValor} leads com valor</div></div>
+      <div className="kpi-vivid kpi-purple"><div className="text-sm font-medium opacity-90">Reuniões agendadas</div><div className="mt-1 text-3xl font-extrabold">{agendados}</div><div className="text-xs font-semibold opacity-90">com Google Meet</div></div>
+      <div className="kpi-vivid kpi-lime"><div className="text-sm font-medium opacity-90">Atendimento</div><div className="mt-1 text-3xl font-extrabold">{board.contacts.length - humano} IA</div><div className="text-xs font-semibold opacity-90">{humano} com atendente humano</div></div>
+    </div>
+  );
+}
+
+// "Todas as conversas": caixa de entrada unificada (WhatsApp, Instagram e Facebook)
+function Conversations({ board, onOpen }: { board: Board; onOpen: (id: string) => void }) {
+  const [ch, setCh] = useState("");
+  const list = [...board.contacts].filter((c) => !ch || c.channel === ch).sort((a, b) => Date.parse(b.lastMessageAt ?? b.createdAt) - Date.parse(a.lastMessageAt ?? a.createdAt));
+  return (
+    <Card>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <b className="mr-2 text-lg">Todas as conversas</b>
+        {[["", "Todas", null], ["whatsapp", "WhatsApp", WhatsAppLogo], ["instagram", "Instagram", InstagramLogo], ["facebook", "Facebook", FacebookLogo]].map(([k, l, L]) => {
+          const Logo = L as React.ElementType | null;
+          return <button key={String(k)} onClick={() => setCh(String(k))} className={cn("flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition", ch === k ? "border-accent bg-accent text-on-accent shadow" : "border-line hover:border-accent/50")}>{Logo && <Logo className="h-4 w-4" />}{String(l)}</button>;
+        })}
+        <span className="ml-auto text-xs text-muted">{list.length} conversas</span>
+      </div>
+      <div className="divide-y divide-line">
+        {!list.length && <Empty>Nenhuma conversa.</Empty>}
+        {list.map((c) => {
+          const name = c.name || c.phone || "Sem nome";
+          return (
+            <button key={c.id} onClick={() => onOpen(c.id)} className="flex w-full items-center gap-3 px-1 py-3 text-left transition hover:bg-panel-2/60">
+              <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: avatarColor(name) }}>
+                {name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("")}
+                <span className="absolute -bottom-0.5 -right-0.5 rounded-full bg-panel p-0.5"><ChannelIcon c={c.channel} size="h-4 w-4" /></span>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2"><b className="truncate">{name}</b><span className="ml-auto shrink-0 text-[11px] text-muted">{dateTimeBR(c.lastMessageAt ?? c.createdAt)}</span></span>
+                <span className="block truncate text-sm text-muted">{c.lastMessagePreview || "—"}</span>
+                <span className="mt-1 flex flex-wrap gap-1">
+                  <OriginChip origin={c.origin || "Orgânico / Direto"} />
+                  {c.tags.slice(0, 3).map((t) => <TagChip key={t} name={t} tags={board.tags} />)}
+                  {c.aiPaused && <Badge tone="warn">humano</Badge>}
+                </span>
+              </span>
+              {c.unread > 0 && <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-on-accent">{c.unread}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
 export default function Page() {
+  const sp = useSearchParams();
+  const router = useRouter();
+  const view = sp.get("view") === "conversas" ? "conversas" : "kanban";
   const [filters, setFilters] = useState({ q: "", tag: "", stage: "", channel: "", origin: "", dateField: "created", from: "", to: "" });
   const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -412,8 +486,12 @@ export default function Page() {
   return (
     <>
       {node}
-      <PageHeader title="CRM Kanban" subtitle="Leads do WhatsApp e Instagram entram e se movem sozinhos conforme a IA atende e agenda. Arraste os cards para mudar de coluna."
+      <PageHeader title={view === "conversas" ? "Todas as conversas" : "CRM Kanban"} subtitle="Leads do WhatsApp, Instagram e Facebook entram e se movem sozinhos conforme a IA atende e agenda. Arraste os cards para mudar de etapa."
         actions={<>
+          <div className="flex rounded-xl border border-line bg-panel p-1">
+            <button onClick={() => router.push("/crm")} className={cn("rounded-lg px-3 py-1.5 text-sm font-semibold", view === "kanban" ? "bg-accent text-on-accent shadow" : "text-muted")}>Kanban</button>
+            <button onClick={() => router.push("/crm?view=conversas")} className={cn("rounded-lg px-3 py-1.5 text-sm font-semibold", view === "conversas" ? "bg-accent text-on-accent shadow" : "text-muted")}>Conversas</button>
+          </div>
           <Button variant="ghost" onClick={() => setModal("tags")}><Tags className="h-4 w-4" /> Etiquetas</Button>
           <Button variant="ghost" onClick={() => setModal("stages")}><Settings2 className="h-4 w-4" /> Colunas</Button>
           <Button onClick={() => setModal("new")} disabled={!board}><Plus className="h-4 w-4" /> Novo lead</Button>
@@ -424,7 +502,7 @@ export default function Page() {
           <div className="relative min-w-48 flex-1"><Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" /><Input value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} placeholder="Buscar nome, telefone, procedimento" className="pl-8" /></div>
           <div><Label>Etiqueta</Label><Select value={filters.tag} onChange={(e) => setFilters({ ...filters, tag: e.target.value })} className="py-1.5"><option value="">Todas</option>{board?.tags.map((t) => <option key={t.id}>{t.name}</option>)}</Select></div>
           <div><Label>Status</Label><Select value={filters.stage} onChange={(e) => setFilters({ ...filters, stage: e.target.value })} className="py-1.5"><option value="">Todas as colunas</option>{board?.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></div>
-          <div><Label>Canal</Label><Select value={filters.channel} onChange={(e) => setFilters({ ...filters, channel: e.target.value })} className="py-1.5"><option value="">Todos</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="manual">Manual</option></Select></div>
+          <div><Label>Canal</Label><Select value={filters.channel} onChange={(e) => setFilters({ ...filters, channel: e.target.value })} className="py-1.5"><option value="">Todos</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="manual">Manual</option></Select></div>
           <div><Label>Origem</Label><Select value={filters.origin} onChange={(e) => setFilters({ ...filters, origin: e.target.value })} className="py-1.5"><option value="">Todas</option>{ORIGINS.map((o) => <option key={o}>{o}</option>)}</Select></div>
           <div><Label>Data de</Label><Select value={filters.dateField} onChange={(e) => setFilters({ ...filters, dateField: e.target.value })} className="py-1.5"><option value="created">Entrada</option><option value="appointment">Agendamento</option></Select></div>
           <div><Label>De</Label><Input type="date" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} className="py-1.5" /></div>
@@ -433,18 +511,23 @@ export default function Page() {
           <Button variant="ghost" onClick={load} title="Atualizar"><RefreshCw className="h-4 w-4" /></Button>
         </div>
       </Card>
-      {error ? <ErrorBox error={error} /> : !board ? <Loading /> : (
+      {board && <KpiRow board={board} />}
+      {error ? <ErrorBox error={error} /> : !board ? <Loading /> : view === "conversas" ? <Conversations board={board} onOpen={setOpen} /> : (
         <div className="flex gap-3 overflow-x-auto pb-4">
           {visibleStages.map((s, idx) => {
             const cards = board.contacts.filter((c) => c.stageId === s.id || (!c.stageId && s.position === 0));
             return (
               <div key={s.id} onDragOver={(e) => { e.preventDefault(); setDragOver(s.id); }} onDragLeave={() => setDragOver(null)} onDrop={(e) => drop(s.id, e)}
-                className={cn("glass flex w-72 shrink-0 flex-col rounded-2xl border transition", dragOver === s.id ? "border-accent/60 bg-accent/5" : "border-line bg-panel/55")}>
+                className={cn("flex w-[300px] shrink-0 flex-col rounded-2xl border transition", dragOver === s.id ? "border-accent/60 bg-accent/5" : "border-line bg-panel/70")}>
                 <div className="p-2 pb-1">
-                  <div className={cn("stage-arrow flex items-center gap-2", idx === 0 && "first")} style={{ background: `linear-gradient(90deg, ${s.color}, color-mix(in srgb, ${s.color} 72%, #1f0c3d))` }}>
-                    <span className="stage-dot h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color }} />
-                    <span className="truncate text-sm font-semibold">{s.name}</span>
-                    <span className="ml-auto rounded-full bg-white/25 px-2 font-mono text-xs">{cards.length}</span>
+                  <div className="stage-card" style={{ background: `linear-gradient(135deg, ${s.color}, color-mix(in srgb, ${s.color} 70%, #0b1b14))` }}>
+                    <div className="relative flex items-center gap-2">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/20"><Tags className="h-4 w-4" /></span>
+                      <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{s.name}</div><div className="text-[10px] font-semibold uppercase tracking-wider opacity-80">Etapa {idx + 1} de {visibleStages.length}</div></div>
+                      <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold" style={{ color: s.color }}>{cards.length}</span>
+                    </div>
+                    <div className="relative mt-2 flex items-center justify-between text-xs"><span className="opacity-85">Valor da etapa</span><b>{brl(cards.reduce((t, c) => t + (Number(c.dealValue) || 0), 0))}</b></div>
+                    <div className="relative mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-white" style={{ width: `${board.contacts.length ? Math.max(4, (cards.length / board.contacts.length) * 100) : 0}%` }} /></div>
                   </div>
                   <div className="mt-1.5 px-1 text-[11px] text-muted">{cards.length} {cards.length === 1 ? "lead" : "leads"}{cards.filter((c) => c.unread > 0).length ? ` · ${cards.filter((c) => c.unread > 0).length} não lidas` : ""}</div>
                 </div>

@@ -12,4 +12,4 @@ export const POST = api(async (req) => {
   const text = await accountingSummaryText(Number(month), Number(year));
   await sendText(to, `Olá${cfg.ACCOUNTANT_NAME ? `, ${cfg.ACCOUNTANT_NAME.split(" ")[0]}` : ""}! Segue o resumo:\n\n${text}`);
   return { ok: true, to };
-}, { module: ["infinitepay", "financeiro"] });
+}, { module: "financeiro" });

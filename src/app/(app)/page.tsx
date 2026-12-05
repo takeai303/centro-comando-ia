@@ -98,14 +98,16 @@ function CrmWidget() {
   );
 }
 
-function SalesWidget() {
-  const { data, loading, error } = useApi<any>("/api/infinitepay/summary");
+function SitesWidget() {
+  const { data, loading, error } = useApi<any[]>("/api/sites");
+  const n = (st: string) => (data ?? []).filter((s) => s.status === st).length;
+  const mrr = (data ?? []).filter((s) => s.status === "active").reduce((t, s) => t + (Number(s.price) || 0), 0);
   return (
-    <Card title="Vendas InfinitePay" icon={<Wallet className="h-4 w-4" />} actions={<Link href="/infinitepay" className="text-xs text-accent hover:underline">abrir</Link>}>
-      {loading ? <Loading /> : error ? <ErrorBox error={error} /> : data && (
+    <Card title="Clientes de Sites (Asaas)" icon={<Wallet className="h-4 w-4" />} actions={<Link href="/sites" className="text-xs text-accent hover:underline">abrir</Link>}>
+      {loading ? <Loading /> : error ? <ErrorBox error={error} /> : (
         <div className="grid grid-cols-2 gap-2">
-          <Stat label="Hoje" value={<Money value={data.today.value} />} sub={`${data.today.count} vendas`} tone="ok" />
-          <Stat label="No mês" value={<Money value={data.month.value} />} sub={`${data.month.count} vendas`} tone="ok" />
+          <Stat label="Receita mensal" value={<Money value={mrr} />} sub={`${n("active")} ativos`} tone="ok" />
+          <Stat label="Prévias no ar" value={n("preview")} sub={`${n("pending")} aguardando · ${n("overdue")} inadimplentes`} />
         </div>
       )}
     </Card>
@@ -146,7 +148,7 @@ export default function Dashboard() {
           {has("financeiro") && <FinanceWidget />}
         </div>
         <div className="space-y-4">
-          {has("infinitepay") && <SalesWidget />}
+          {has("sites") && <SitesWidget />}
           {has("agenda") && <AgendaWidget />}
         </div>
         <div className="space-y-4">

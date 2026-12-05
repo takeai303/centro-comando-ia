@@ -13,6 +13,7 @@ export const PATCH = api(async (req, ctx) => {
   const b = await body<Patch>(req);
   const data: Record<string, unknown> = {};
   for (const k of ["name", "phone", "email", "procedure", "notes", "stageId", "origin"] as const) if (b[k] !== undefined) data[k] = b[k];
+  if ((b as { dealValue?: unknown }).dealValue !== undefined) data.dealValue = Math.max(0, Number(String((b as { dealValue?: unknown }).dealValue).replace(",", ".")) || 0);
   if (b.tags) data.tags = await ensureTags(b.tags);
   if (b.appointmentAt !== undefined) data.appointmentAt = b.appointmentAt ? new Date(b.appointmentAt) : null;
   if (b.action === "takeover") {

@@ -9,6 +9,7 @@ import { testElevenLabs } from "@/lib/elevenlabs";
 import { testBrevo } from "@/lib/brevo";
 import { testManyChat } from "@/lib/manychat";
 import { testComtele } from "@/lib/comtele";
+import { testFacebook } from "@/lib/facebook";
 
 export const maxDuration = 30;
 
@@ -26,6 +27,7 @@ export const POST = api(async (req) => {
     brevo: testBrevo,
     manychat: testManyChat,
     comtele: testComtele,
+    facebook: testFacebook,
     elevenlabs: async () => (await testElevenLabs(apiKey)).message,
   };
   const fn = tests[target];

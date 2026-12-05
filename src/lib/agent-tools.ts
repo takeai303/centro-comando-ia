@@ -1,10 +1,11 @@
 // Atendimento com ChatGPT + Function Calling (WhatsApp, Instagram Direct e ManyChat):
-// agenda reunião com Google Meet, gera link de pagamento InfinitePay, envia mídias, salva dados e transfere para humano.
+// agenda reunião com Google Meet, gera link de pagamento Asaas, vitrine de produtos, ativação de sites, envia mídias, salva dados e transfere para humano.
 import { prisma } from "./db";
 import { currentOrgId } from "./context";
 import type { Config } from "./settings";
 import { scheduleMeeting } from "./meeting";
-import { createCheckoutLink } from "./infinitepay";
+import { createPaymentLink } from "./asaas";
+import { createSiteSubscription, siteUrl } from "./sites";
 import { ensureTags, mergeTags } from "./crm";
 import { brl, dataCompleta } from "./format";
 
@@ -16,7 +17,7 @@ type Ctx = {
   cfg: Config;
   modules: string[];
   contact: { id: string; name: string; phone: string; email?: string; procedure: string; tags: unknown };
-  channel: "whatsapp" | "instagram";
+  channel: "whatsapp" | "instagram" | "facebook";
   canSchedule: boolean;
   media: { id: string; name: string; description: string; type: string }[];
   system: string;
@@ -25,11 +26,11 @@ type Ctx = {
 
 export const MEET_TOOL_RULE = `AGENDAMENTO COM GOOGLE MEET: assim que o cliente escolher o horário e informar o e-mail dele, chame IMEDIATAMENTE a função agendar_reuniao_meet sem pedir autorização adicional (você já está autorizado). Se faltar o e-mail, peça o e-mail. Após a função retornar sucesso, envie ao cliente a confirmação em português contendo a data completa (dia da semana, dia, mês e horário), o link do Google Meet (hangoutLink) e avise que o convite também foi enviado para o e-mail dele. Se a função retornar erro, explique de forma simples e ofereça outro horário.`;
 
-export const PAYMENT_TOOL_RULE = `PAGAMENTO: quando o cliente quiser pagar/fechar, chame gerar_link_pagamento com a descrição e o valor combinados e envie o link retornado na resposta.`;
+export const PAYMENT_TOOL_RULE = `PAGAMENTO: quando o cliente quiser pagar/fechar, chame gerar_link_pagamento (Asaas) com a descrição e o valor combinados e envie o link retornado na resposta.`;
 
 export const DATE_RULE = `DATAS: escreva sempre por extenso – dia da semana completo, dia, mês e horário (ex.: "sexta-feira, 5 de dezembro, às 15:00"). Nunca abrevie como "sex" ou "05/12".`;
 
-export const INSTAGRAM_RULE = `CANAL INSTAGRAM DIRECT: responda de forma objetiva, persuasiva e natural para Direct, apenas texto claro (sem áudios), frases curtas e no máximo 1 emoji. Conduza o cliente para o fechamento: gere o link de pagamento InfinitePay quando ele quiser comprar, ou peça o e-mail para agendar a reunião no Google Meet.`;
+export const INSTAGRAM_RULE = `CANAL INSTAGRAM DIRECT: responda de forma objetiva, persuasiva e natural para Direct, apenas texto claro (sem áudios), frases curtas e no máximo 1 emoji. Conduza o cliente para o fechamento: gere o link de pagamento quando ele quiser comprar, ou peça o e-mail para agendar a reunião no Google Meet.`;
 
 export async function runToolAgent(c: Ctx): Promise<AgentRun> {
   const { cfg } = c;
@@ -51,13 +52,38 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
       },
     });
   }
-  if (c.modules.includes("infinitepay") && cfg.INFINITEPAY_HANDLE) {
+  if (cfg.ASAAS_API_KEY) {
     tools.push({
-      def: { type: "function", function: { name: "gerar_link_pagamento", description: "Gera um link de pagamento InfinitePay (Pix ou cartão em até 12x).", parameters: S({ descricao: str("O que está sendo pago"), valor: { type: "number", description: "Valor em reais" } }, ["descricao", "valor"]) } },
+      def: { type: "function", function: { name: "gerar_link_pagamento", description: "Gera um link de pagamento Asaas (Pix, cartão ou boleto).", parameters: S({ descricao: str("O que está sendo pago"), valor: { type: "number", description: "Valor em reais" } }, ["descricao", "valor"]) } },
       run: async (a) => {
-        const o = await createCheckoutLink({ description: a.descricao, value: Number(a.valor), customer: { name: c.contact.name || undefined, phone_number: c.channel === "whatsapp" ? c.contact.phone : undefined, email: c.contact.email || undefined } });
-        out.paymentLink = o.linkUrl;
-        return { sucesso: true, link: o.linkUrl, valor: brl(Number(a.valor)) };
+        const l: any = await createPaymentLink({ name: String(a.descricao).slice(0, 80), description: a.descricao, value: Number(a.valor), billingType: "UNDEFINED", chargeType: "DETACHED" });
+        out.paymentLink = l.url;
+        return { sucesso: true, link: l.url, valor: brl(Number(a.valor)) };
+      },
+    });
+  }
+  // Vitrine: produtos com link de pagamento
+  const products = c.modules.includes("vitrine") ? await prisma.product.findMany({ where: { organizationId: currentOrgId(), active: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 40 }) : [];
+  if (products.length) {
+    tools.push({
+      def: { type: "function", function: { name: "enviar_produto", description: "Envia ao cliente um produto da vitrine (nome, preço e link de pagamento).", parameters: S({ produto_id: str("id do produto da vitrine") }, ["produto_id"]) } },
+      run: async (a) => {
+        const p = products.find((x) => x.id === a.produto_id);
+        if (!p) return { sucesso: false, erro: "produto não encontrado" };
+        if (p.paymentLink) out.paymentLink = p.paymentLink;
+        return { sucesso: true, nome: p.name, preco: brl(p.price), cobranca: p.billing === "monthly" ? "mensal" : "única", link: p.paymentLink || null, descricao: p.description };
+      },
+    });
+  }
+  // Clientes de Sites: ativação da assinatura mensal do site
+  const site = c.modules.includes("sites") && c.channel === "whatsapp" ? await prisma.siteClient.findFirst({ where: { organizationId: currentOrgId(), whatsapp: c.contact.phone } }) : null;
+  if (site && cfg.ASAAS_API_KEY) {
+    tools.push({
+      def: { type: "function", function: { name: "ativar_site", description: `Ativa o site ${siteUrl(site.slug)} do cliente: cria a assinatura mensal de R$ ${site.price.toFixed(2)} no Asaas e devolve o link de pagamento.`, parameters: S({ cpf_cnpj: str("CPF ou CNPJ do cliente"), email: str("E-mail do cliente") }, ["cpf_cnpj", "email"]) } },
+      run: async (a) => {
+        const r = await createSiteSubscription(site.id, { document: a.cpf_cnpj, email: a.email });
+        if (r.invoiceUrl) out.paymentLink = r.invoiceUrl;
+        return { sucesso: true, link_pagamento: r.invoiceUrl, valor: brl(site.price), site: siteUrl(site.slug) };
       },
     });
   }
@@ -93,7 +119,9 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
 ${DATE_RULE}
 ${c.canSchedule ? MEET_TOOL_RULE : "Agendamento automático indisponível no momento: colete nome, e-mail e o melhor horário e diga que a equipe confirmará."}
 ${tools.some((t) => t.def.function.name === "gerar_link_pagamento") ? PAYMENT_TOOL_RULE : ""}
-${c.channel === "instagram" ? INSTAGRAM_RULE : ""}
+${products.length ? `VITRINE DE PRODUTOS (quando o cliente pedir um produto/serviço, chame enviar_produto com o id e envie nome, preço e link):\n${products.map((p) => `- [${p.id}] ${p.name} – ${brl(p.price)}${p.billing === "monthly" ? "/mês" : ""}${p.description ? ` – ${p.description.slice(0, 120)}` : ""}`).join("\n")}` : ""}
+${site ? `CLIENTE DE SITE: este contato é a empresa "${site.name}". Já criamos o site dela: ${siteUrl(site.slug)} (status: ${site.status}). Quando o cliente quiser ativar o site de R$ ${site.price.toFixed(2).replace(".", ",")}/mês, peça apenas o CPF ou CNPJ e o e-mail${site.document ? " (CPF/CNPJ já cadastrado: " + site.document + ")" : ""}${site.email ? " (e-mail já cadastrado: " + site.email + ")" : ""}, chame IMEDIATAMENTE ativar_site e envie o link de pagamento do Asaas na conversa.` : ""}
+${c.channel !== "whatsapp" ? INSTAGRAM_RULE : ""}
 Responda em português do Brasil, sem markdown (sem **, #, listas com -).`;
 
   const messages: any[] = [{ role: "system", content: system }, ...c.history];

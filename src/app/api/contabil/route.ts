@@ -10,4 +10,4 @@ export const GET = api(async (req) => {
   const year = Number(sp.get("year") ?? now.getFullYear());
   if (!(month >= 1 && month <= 12) || !(year > 2000 && year < 2100)) throw new Error("Mês/ano inválidos.");
   return accountingReport(month, year);
-}, { module: ["infinitepay", "financeiro"] });
+}, { module: "financeiro" });

@@ -15,7 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const app = await getContext();
   if (!app) redirect("/login");
   // Tema de cores escolhido pela empresa (azul para clínicas, laranja para pizzarias...)
-  const palette = await withOrg(app.orgId, async () => (await getConfig()).APP_PALETTE || "midnight").catch(() => "midnight");
+  const palette = await withOrg(app.orgId, async () => (await getConfig()).APP_PALETTE || "zaapo").catch(() => "zaapo");
   return (
     <SessionProvider value={app}>
       {app.impersonating && <ImpersonationBanner orgName={app.orgName} />}
@@ -25,7 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <MobileNav app={app} />
           {app.role === "contador" && <ContadorGuard />}
           {app.modules.includes("secretario") && app.role !== "contador" && <SecretaryBar />}
-          {(app.modules.includes("financeiro") || app.modules.includes("infinitepay")) && <PaymentSound />}
+          {(app.modules.includes("financeiro") || app.modules.includes("sites")) && <PaymentSound />}
           <main className="mx-auto max-w-[1500px] p-3 pb-28 sm:p-4 sm:pb-28 md:p-7 md:pb-28">{children}</main>
         </div>
       </div>

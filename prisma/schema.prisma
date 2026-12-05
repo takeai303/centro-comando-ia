@@ -41,6 +41,8 @@ model Organization {
   prospects    ProspectLead[]
   broadcasts   BroadcastCampaign[]
   broadcastItems BroadcastItem[]
+  siteClients    SiteClient[]
+  products       Product[]
 }
 
 model User {
@@ -211,6 +213,7 @@ model Contact {
   lastInboundAt      DateTime?
   aiPausedUntil      DateTime?
   email              String        @default("")
+  dealValue          Float         @default(0)
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
   messages           ChatMessage[]
@@ -335,6 +338,7 @@ model ProspectLead {
   city           String       @default("")
   uf             String       @default("")
   source         String       @default("manual")
+  extra          Json         @default("{}")
   createdAt      DateTime     @default(now())
 
   @@unique([organizationId, phone])
@@ -370,6 +374,7 @@ model BroadcastItem {
   position       Int               @default(0)
   name           String            @default("")
   company        String            @default("")
+  vars           Json              @default("{}")
   phone          String
   status         String            @default("PENDING")
   text           String            @default("")
@@ -377,4 +382,55 @@ model BroadcastItem {
   sentAt         DateTime?
 
   @@index([campaignId, status, position])
+}
+
+model SiteClient {
+  id                  String       @id @default(cuid())
+  organizationId      String
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  slug                String       @unique
+  name                String
+  category            String       @default("")
+  description         String       @default("")
+  phone               String       @default("")
+  whatsapp            String       @default("")
+  email               String       @default("")
+  document            String       @default("")
+  address             String       @default("")
+  city                String       @default("")
+  rating              Float?
+  ratingCount         Int?
+  hours               Json         @default("[]")
+  services            Json         @default("[]")
+  color               String       @default("#16a34a")
+  paymentLink         String       @default("")
+  placeId             String?
+  status              String       @default("preview")
+  price               Float        @default(39.90)
+  asaasCustomerId     String?
+  asaasSubscriptionId String?
+  invoiceUrl          String?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @default(now()) @updatedAt
+
+  @@index([organizationId])
+  @@index([asaasSubscriptionId])
+}
+
+model Product {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String       @default("")
+  price          Float        @default(0)
+  imageUrl       String       @default("")
+  paymentLink    String       @default("")
+  asaasLinkId    String?
+  billing        String       @default("single")
+  active         Boolean      @default(true)
+  position       Int          @default(0)
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
 }

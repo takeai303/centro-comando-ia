@@ -23,10 +23,10 @@ export const POST = api(async (_req, _ctx, app) => {
     else await prisma.user.create({ data: { email, passwordHash, name: c.ACCOUNTANT_NAME || "Contador", role: "contador", organizationId } });
   });
   return { email, password };
-}, { module: ["infinitepay", "financeiro"] });
+}, { module: "financeiro" });
 
 export const DELETE = api(async () => {
   const organizationId = currentOrgId();
   await withSystem(() => prisma.user.deleteMany({ where: { organizationId, role: "contador" } }));
   return { ok: true };
-}, { module: ["infinitepay", "financeiro"] });
+}, { module: "financeiro" });

@@ -4,7 +4,7 @@ import { PALETTES } from "@/lib/palettes";
 
 export const dynamic = "force-dynamic";
 
-export const GET = api(async () => ({ palette: (await getConfig()).APP_PALETTE || "midnight" }));
+export const GET = api(async () => ({ palette: (await getConfig()).APP_PALETTE || "zaapo" }));
 
 export const POST = api(async (req) => {
   const { palette } = await body<{ palette: string }>(req);

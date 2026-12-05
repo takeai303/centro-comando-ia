@@ -53,7 +53,7 @@ export default function Page() {
   return (
     <>
       {node}
-      <PageHeader title="Relatório Contábil" subtitle="Faturamento bruto, taxas, líquido e formas de pagamento do mês (InfinitePay + Asaas)."
+      <PageHeader title="Relatório Contábil" subtitle="Faturamento bruto, taxas, líquido e formas de pagamento do mês (Asaas)."
         actions={<>
           <Select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="w-36">{MESES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</Select>
           <Select value={year} onChange={(e) => setYear(Number(e.target.value))} className="w-24">{Array.from({ length: 6 }, (_, i) => now.getFullYear() - i).map((y) => <option key={y}>{y}</option>)}</Select>
@@ -81,7 +81,7 @@ export default function Page() {
                 <Button variant="ghost" onClick={() => exportFile("csv")} loading={busy === "csv"}><Download className="h-4 w-4" /> CSV</Button>
                 {session.role !== "contador" && <Button variant="success" onClick={whatsapp} loading={busy === "wa"}><MessageCircle className="h-4 w-4" /> Enviar Resumo por WhatsApp</Button>}
               </div>
-              <p className="mt-2 text-[11px] text-muted">Taxas: valor informado pela venda/planilha; quando não houver, usa as taxas cadastradas em Configurações → InfinitePay.</p>
+              <p className="mt-2 text-[11px] text-muted">Taxas: valor informado pela venda/planilha; quando não houver, usa as taxas cadastradas em Configurações → Asaas.</p>
             </Card>
             <Card title={`Vendas de ${MESES[month - 1]}/${year}`}>
               {!r.sales.length ? <Empty>Nenhuma venda aprovada neste mês.</Empty> : (

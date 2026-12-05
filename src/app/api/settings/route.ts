@@ -38,6 +38,7 @@ export const GET = api(async (req, _ctx, app) => {
     isSuperAdmin: isSA(app),
     urls: {
       asaasWebhook: `${base}/api/webhooks/asaas?org=${app.orgId}`,
+      asaasFunction: `${base}/.netlify/functions/asaas-webhook?org=${app.orgId}`,
       instagramWebhook: `${base}/api/webhooks/instagram?org=${app.orgId}`,
       googleRedirect: redirectUri("google", req),
       microsoftRedirect: redirectUri("microsoft", req),

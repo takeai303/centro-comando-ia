@@ -12,8 +12,12 @@ export const ANTI_BAN_PROMPT =
 
 const firstName = (n: string) => (n || "").trim().split(/\s+/)[0] ?? "";
 // Variáveis: {nome} = primeiro nome do contato, {empresa} = nome da empresa (ou "sua empresa")
-export const fillName = (t: string, name: string, company = "") =>
-  t.replace(/\{nome\}/gi, firstName(name)).replace(/\{empresa\}/gi, company.trim() || "sua empresa").replace(/\s+([,!.?])/g, "$1").replace(/Olá\s*,/g, "Olá,");
+// Variáveis extras por contato (ex.: {cidade}, {nota}, {link_site} dos leads do Google sem site)
+export const fillName = (t: string, name: string, company = "", vars: Record<string, unknown> = {}) =>
+  t.replace(/\{nome\}/gi, firstName(name)).replace(/\{empresa\}/gi, company.trim() || "sua empresa")
+    .replace(/\{(cidade|nota|link_site|telefone)\}/gi, (_m, k: string) => String(vars[k.toLowerCase()] ?? (k.toLowerCase() === "cidade" ? "sua cidade" : "")))
+    .replace(/\(parabéns pela nota de\s+estrelas!\)\s*/g, "")
+    .replace(/\s+([,!.?])/g, "$1").replace(/Olá\s*,/g, "Olá,");
 
 // Gera 3 mensagens diferentes com {nome} e {empresa} a partir do objetivo do disparo
 export async function generateVariants(objetivo: string, tom = "amigável e profissional") {
@@ -62,14 +66,14 @@ export async function varyMessage(text: string, previous?: string) {
   return out || text;
 }
 
-export type CampaignInput = { channel?: "whatsapp" | "sms"; name?: string; message: string; variants?: string[]; useAi?: boolean; audioText?: string; minDelay?: number; maxDelay?: number; quantity?: number; recipients: { name?: string; phone: string; company?: string }[] };
+export type CampaignInput = { channel?: "whatsapp" | "sms"; name?: string; message: string; variants?: string[]; useAi?: boolean; audioText?: string; minDelay?: number; maxDelay?: number; quantity?: number; recipients: { name?: string; phone: string; company?: string; vars?: Record<string, string> }[] };
 
 export async function createCampaign(b: CampaignInput) {
   const organizationId = currentOrgId();
   const variants = (b.variants ?? []).map((v) => String(v ?? "").trim()).filter(Boolean).slice(0, 3);
   if (!b.message?.trim() && !variants.length && !b.audioText?.trim()) throw new Error("Escreva a mensagem base, gere as variações com IA ou o texto do áudio.");
   const seen = new Set<string>();
-  let recipients = (b.recipients ?? []).map((r) => ({ name: String(r.name ?? "").slice(0, 120), company: String(r.company ?? "").slice(0, 120), phone: normalizePhone(r.phone) })).filter((r) => r.phone && !seen.has(r.phone) && seen.add(r.phone)) as { name: string; company: string; phone: string }[];
+  let recipients = (b.recipients ?? []).map((r) => ({ name: String(r.name ?? "").slice(0, 120), company: String(r.company ?? "").slice(0, 120), vars: r.vars ?? {}, phone: normalizePhone(r.phone) })).filter((r) => r.phone && !seen.has(r.phone) && seen.add(r.phone)) as { name: string; company: string; phone: string; vars: Record<string, string> }[];
   const qty = Math.round(Number(b.quantity ?? 0));
   if (qty > 0) recipients = recipients.slice(0, qty); // quantidade de disparos desejada
   if (!recipients.length) throw new Error("Selecione pelo menos um contato com telefone válido.");
@@ -79,7 +83,7 @@ export async function createCampaign(b: CampaignInput) {
   const c = await prisma.broadcastCampaign.create({
     data: { organizationId, name: b.name?.trim() || `Campanha ${new Date().toLocaleDateString("pt-BR")}`, message: b.message ?? "", variants, channel: b.channel === "sms" ? "sms" : "whatsapp", useAi: b.useAi !== false, audioText: b.audioText ?? "", minDelay, maxDelay },
   });
-  await prisma.broadcastItem.createMany({ data: recipients.map((r, i) => ({ organizationId, campaignId: c.id, position: i, name: r.name, company: r.company, phone: r.phone })) });
+  await prisma.broadcastItem.createMany({ data: recipients.map((r, i) => ({ organizationId, campaignId: c.id, position: i, name: r.name, company: r.company, vars: r.vars, phone: r.phone })) });
   return c;
 }
 
@@ -106,7 +110,7 @@ export async function tickCampaign(campaignId: string) {
     const variants = Array.isArray(c.variants) ? (c.variants as string[]).filter(Boolean) : [];
     const template = variants.length ? variants[item.position % variants.length] : c.message; // rodízio das 3 variações
     if (template.trim()) {
-      const base = fillName(template, item.name, item.company);
+      const base = fillName(template, item.name, item.company, (item.vars ?? {}) as Record<string, unknown>);
       if (c.useAi) {
         const prev = await prisma.broadcastItem.findFirst({ where: { campaignId: c.id, status: "SENT" }, orderBy: { sentAt: "desc" }, select: { text: true } });
         text = await varyMessage(base, prev?.text).catch(() => base);

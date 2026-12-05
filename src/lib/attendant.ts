@@ -11,13 +11,15 @@ import { scheduleMeeting } from "./meeting";
 import { runToolAgent, slotLines, MEET_TOOL_RULE, DATE_RULE, INSTAGRAM_RULE } from "./agent-tools";
 import { dataCompleta } from "./format";
 import { sendManyChat } from "./manychat";
+import { sendMessenger } from "./facebook";
 import { sendText, sendAudio, sendMedia, markAsRead } from "./whatsapp";
 import { sendDirect, sendDirectAttachment } from "./meta";
 import { speechForReply } from "./tts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-export type Channel = "whatsapp" | "instagram";
+export type Channel = "whatsapp" | "instagram" | "facebook";
+export const channelLabel = (c: string) => (c === "whatsapp" ? "WhatsApp" : c === "facebook" ? "Facebook Messenger" : "Instagram");
 
 export type Inbound = {
   channel: Channel;
@@ -38,7 +40,7 @@ export type Inbound = {
 
 export async function orgModules(): Promise<string[]> {
   const org = await prisma.organization.findUnique({ where: { id: currentOrgId() }, select: { modules: true, isMaster: true } });
-  if (org?.isMaster) return ["whatsapp", "instagram", "agenda", "crm", "voz", "secretario", "financeiro", "infinitepay"];
+  if (org?.isMaster) return ["whatsapp", "instagram", "agenda", "crm", "voz", "secretario", "financeiro", "prospeccao", "sites", "vitrine", "marketing"];
   return Array.isArray(org?.modules) ? (org!.modules as string[]) : [];
 }
 
@@ -108,7 +110,7 @@ export async function handleInbound(msg: Inbound) {
         origin: detectOrigin(text, { fromAd: msg.fromAd, channel: msg.channel }),
       },
     });
-    await alert(`Novo lead no ${msg.channel === "whatsapp" ? "WhatsApp" : "Instagram"}: ${contact.name || contact.phone || "contato"}`, "lead");
+    await alert(`Novo lead no ${channelLabel(msg.channel)}: ${contact.name || contact.phone || "contato"}`, "lead");
   } else if (!contact.name && msg.name) {
     contact = await prisma.contact.update({ where: { id: contact.id }, data: { name: msg.name } });
   }
@@ -175,7 +177,7 @@ export async function handleInbound(msg: Inbound) {
 
   const system = `${cfg.AGENT_PROMPT || DEFAULT_PROMPT}
 
-Você se chama ${cfg.AGENT_NAME || "Assistente"} e conversa pelo ${msg.channel === "whatsapp" ? "WhatsApp" : "Instagram Direct"}.
+Você se chama ${cfg.AGENT_NAME || "Assistente"} e conversa pelo ${msg.channel === "instagram" ? "Instagram Direct" : channelLabel(msg.channel)}.
 Agora: ${fmt(new Date(), tz)} (fuso ${tz}).
 ${DATE_RULE}
 ${on(cfg.RESP_INCLUDE_NAME) && firstName ? `Chame o paciente pelo primeiro nome (${firstName}) de forma natural.` : ""}
@@ -237,7 +239,7 @@ ${transcript}
 Retorne JSON:
 {"reply":"sua resposta ao paciente","patient_name":"nome se souber","procedure":"procedimento/especialidade se souber","client_email":"e-mail se o cliente informou","action":"none|schedule|handoff","appointment_start":"ISO de um horário livre (apenas se action=schedule)","tags":["etiquetas curtas"],"send_media":["ids das mídias a enviar, ou vazio"]}
 Use action="schedule" assim que o paciente escolher um dos horários livres e informar o e-mail (sem pedir autorização adicional).
-${msg.channel === "instagram" ? INSTAGRAM_RULE : ""}
+${msg.channel !== "whatsapp" ? INSTAGRAM_RULE : ""}
 ${canSchedule ? MEET_TOOL_RULE.replace("chame IMEDIATAMENTE a função agendar_reuniao_meet", 'use IMEDIATAMENTE action="schedule"') : ""}`;
 
   let d: Decision;
@@ -332,7 +334,7 @@ export async function handoffToHuman(contactId: string, cfg: Config, channel: Ch
         temperature: 0.2,
       }).catch(() => "");
     }
-    const text = `🔔 *Atendimento humano solicitado*\nCliente: ${contact.name || "—"}\nTelefone: ${contact.phone || "—"}\nCanal: ${channel === "whatsapp" ? "WhatsApp" : "Instagram"}\nOrigem: ${contact.origin}${summary ? `\n\n📝 Resumo: ${summary}` : ""}`;
+    const text = `🔔 *Atendimento humano solicitado*\nCliente: ${contact.name || "—"}\nTelefone: ${contact.phone || "—"}\nCanal: ${channelLabel(channel)}\nOrigem: ${contact.origin}${summary ? `\n\n📝 Resumo: ${summary}` : ""}`;
     for (const n of cfg.HANDOFF_ALERT_NUMBERS.split(/[,;\s]+/).map((x) => x.replace(/\D/g, "")).filter(Boolean)) {
       await sendText(n, text).catch(() => {});
     }
@@ -350,7 +352,9 @@ export async function sendLibraryMedia(channel: Channel, to: string, contactId: 
   const m = await prisma.agentMedia.findUnique({ where: { id: mediaId } });
   if (!m) return;
   let externalId: string | undefined;
-  if (to.startsWith("mc_")) {
+  if (channel === "facebook") {
+    externalId = await sendMessenger(to, `${caption ?? m.name}\n${m.url || (m.data ? publicMediaUrl(m.id) : "")}`.trim());
+  } else if (to.startsWith("mc_")) {
     externalId = await sendManyChat(to.slice(3), `${caption ?? m.name}\n${m.url || (m.data ? publicMediaUrl(m.id) : "")}`.trim());
   } else if (m.type === "link" || !m.data) {
     const text = `${caption ?? m.name}\n${m.url ?? ""}`.trim();
@@ -395,7 +399,7 @@ export async function deliver(
       if (!opts.alsoText) return;
     }
   }
-  await send("text", async () => (channel === "whatsapp" ? sendText(to, text) : to.startsWith("mc_") ? sendManyChat(to.slice(3), text) : (await sendDirect(to, text))?.message_id));
+  await send("text", async () => (channel === "whatsapp" ? sendText(to, text) : channel === "facebook" ? sendMessenger(to, text) : to.startsWith("mc_") ? sendManyChat(to.slice(3), text) : (await sendDirect(to, text))?.message_id));
 }
 
 // Resposta em grupos quando a IA é mencionada

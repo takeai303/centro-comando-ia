@@ -15,6 +15,7 @@ const TESTS: Record<string, { id: string; label: string }[]> = {
   ai: [{ id: "openai", label: "Testar OpenAI" }, { id: "gemini", label: "Testar Gemini" }],
   asaas: [{ id: "asaas", label: "Testar Asaas" }],
   instagram: [{ id: "instagram", label: "Testar Instagram" }],
+  facebook: [{ id: "facebook", label: "Testar Facebook" }],
   evolution: [{ id: "evolution", label: "Testar Evolution API" }],
   email: [{ id: "gmail", label: "Testar Gmail" }, { id: "outlook", label: "Testar Outlook" }],
   calendar: [{ id: "calendar", label: "Testar Google Calendar" }],
@@ -25,7 +26,7 @@ const TESTS: Record<string, { id: string; label: string }[]> = {
 const PRIMARY: Record<string, string[]> = {
   ai: ["OPENAI_API_KEY", "GEMINI_API_KEY"], asaas: ["ASAAS_API_KEY"], instagram: ["META_ACCESS_TOKEN"], evolution: ["EVOLUTION_API_KEY"],
   manychat: ["MANYCHAT_API_KEY"], instagram_app: ["INSTAGRAM_APP_ID"], comtele: ["COMTELE_AUTH_KEY"],
-  email: ["GMAIL_APP_PASSWORD", "MS_REFRESH_TOKEN"], calendar: ["GOOGLE_REFRESH_TOKEN"], voice: ["ELEVENLABS_API_KEY"], infinitepay: ["INFINITEPAY_HANDLE"], brevo: ["BREVO_API_KEY"],
+  email: ["GMAIL_APP_PASSWORD", "MS_REFRESH_TOKEN"], calendar: ["GOOGLE_REFRESH_TOKEN"], voice: ["ELEVENLABS_API_KEY"], places: ["GOOGLE_PLACES_API_KEY"], facebook: ["FB_PAGE_TOKEN"], brevo: ["BREVO_API_KEY"],
 };
 
 function CopyField({ label, value, toast }: { label: string; value: string; toast: Toast }) {
@@ -96,7 +97,7 @@ function BrandCard({ toast }: { toast: Toast }) {
 
 function PalettePicker({ toast }: { toast: Toast }) {
   const [cur, setCur] = useState<string | null>(null);
-  useEffect(() => { apiFetch<{ palette: string }>("/api/appearance").then((r) => setCur(r.palette)).catch(() => setCur("midnight")); }, []);
+  useEffect(() => { apiFetch<{ palette: string }>("/api/appearance").then((r) => setCur(r.palette)).catch(() => setCur("zaapo")); }, []);
   async function pick(id: string) {
     setCur(id);
     document.querySelector(".app-shell")?.setAttribute("data-palette", id); // aplica na hora
@@ -126,7 +127,7 @@ function PalettePicker({ toast }: { toast: Toast }) {
 }
 
 // Selo de status no canto do card: verde quando conectado, cinza neutro quando falta (nunca vermelho)
-const OPTIONAL = new Set(["comtele", "brevo", "manychat", "instagram", "instagram_app", "asaas", "email"]);
+const OPTIONAL = new Set(["comtele", "brevo", "manychat", "instagram", "instagram_app", "asaas", "email", "places", "facebook"]);
 function StatusBadge({ ok, id }: { ok: boolean | null; id?: string }) {
   if (ok === null) return null;
   if (ok) return <Badge tone="ok"><CheckCircle2 className="mr-1 inline h-3 w-3" />Conectado</Badge>;
@@ -136,13 +137,13 @@ function StatusBadge({ ok, id }: { ok: boolean | null; id?: string }) {
 // Abas da área de APIs e Integrações
 const TABS: { id: string; label: string; icon: React.ElementType; groups: string[] }[] = [
   { id: "principais", label: "Principais (WhatsApp & IA)", icon: MessageCircle, groups: ["evolution", "ai", "voice", "business"] },
-  { id: "pagamentos", label: "Pagamentos", icon: CreditCard, groups: ["infinitepay", "asaas"] },
+  { id: "pagamentos", label: "Pagamentos", icon: CreditCard, groups: ["asaas"] },
   { id: "agenda", label: "Agenda", icon: CalendarDays, groups: ["calendar"] },
-  { id: "extras", label: "Canais Extras", icon: Send, groups: ["comtele", "brevo", "manychat", "instagram", "instagram_app", "email"] },
+  { id: "extras", label: "Canais Extras", icon: Send, groups: ["places", "facebook", "comtele", "brevo", "manychat", "instagram", "instagram_app", "email"] },
 ];
 const tabOf = (groupId: string) => TABS.find((t) => t.groups.includes(groupId))?.id ?? "extras";
 const GROUP_ICON: Record<string, React.ElementType> = {
-  evolution: MessageCircle, ai: Bot, voice: AudioLines, business: Building2, infinitepay: CreditCard, asaas: Wallet,
+  evolution: MessageCircle, ai: Bot, voice: AudioLines, business: Building2, asaas: Wallet, places: Building2, facebook: MessageCircle,
   calendar: CalendarDays, comtele: MessageSquareText, brevo: Send, manychat: Instagram, instagram: Instagram, instagram_app: Instagram, email: Mail,
 };
 const groupIcon = (id: string) => { const I = GROUP_ICON[id] ?? KeyRound; return <I className="h-4 w-4" />; };
@@ -237,8 +238,9 @@ function GenericGroup({ group, defs, values, urls, toast, onSaved, globalAllowed
     <Card title={<span id={group.id}>{group.title}</span>} icon={groupIcon(group.id)} actions={<StatusBadge ok={configured} id={group.id} />}>
       <p className="mb-4 text-xs text-muted">{group.description}</p>
       <div className="grid gap-3 md:grid-cols-2">{visible.map((d: any) => <Field key={d.key} d={d} form={form} setForm={setForm} values={values} />)}</div>
-      {group.id === "asaas" && <div className="mt-4"><CopyField label="URL do webhook (Asaas > Integrações > Webhooks)" value={urls.asaasWebhook} toast={toast} /></div>}
-      {group.id === "infinitepay" && <InfinitePaySync toast={toast} />}
+      {group.id === "asaas" && <div className="mt-4 space-y-2"><CopyField label="URL do webhook (Asaas > Integrações > Webhooks) – cobranças e assinaturas de sites R$ 39,90/mês" value={urls.asaasFunction ?? urls.asaasWebhook} toast={toast} /><p className="text-xs text-muted">Marque os eventos PAYMENT_CONFIRMED, PAYMENT_RECEIVED e PAYMENT_OVERDUE. Quando o cliente pagar, o site fica “Ativo – R$ 39,90/mês”, a receita entra no Financeiro e toca o som de caixa.</p></div>}
+      {group.id === "places" && <p className="mt-3 text-xs text-muted">Google Cloud Console → APIs e serviços → ative <b>Places API (New)</b> → Credenciais → Criar chave de API. Usada na Prospecção (aba Google Meu Negócio) e em Clientes de Sites.</p>}
+      {group.id === "facebook" && <p className="mt-3 text-xs text-muted">Use o ID da Página e um token de acesso da Página (permissões pages_messaging, pages_manage_metadata). No App Meta, assine o webhook “page → messages” usando a mesma Callback URL do Instagram: <span className="break-all font-mono">{urls.instagramWebhook}</span></p>}
       {group.id === "manychat" && <ManyChatInfo toast={toast} />}
       {group.id === "instagram" && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-accent/30 bg-accent/5 p-3 text-sm">
@@ -257,32 +259,6 @@ function GenericGroup({ group, defs, values, urls, toast, onSaved, globalAllowed
   );
 }
 
-// Webhook + sincronização com o app/maquininha InfinitePay (URL e token com botão Copiar)
-function InfinitePaySync({ toast }: { toast: Toast }) {
-  const [d, setD] = useState<{ syncUrl: string; token: string; webhookUrl: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { apiFetch<any>("/api/infinitepay/sync-token").then(setD).catch(() => {}); }, []);
-  async function rotate() {
-    if (!confirm("Gerar um novo token? O token antigo para de funcionar.")) return;
-    setBusy(true);
-    try { setD(await apiFetch<any>("/api/infinitepay/sync-token", { method: "POST" })); toast("Novo token gerado."); }
-    catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(false); }
-  }
-  if (!d) return null;
-  const example = `curl -X POST "${d.syncUrl}" \\\n  -H "Authorization: Bearer ${d.token}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"texto_notificacao":"Você recebeu R$ 150,00 via Pix","valor":0}'`;
-  return (
-    <div className="mt-5 space-y-3 rounded-xl border border-accent/25 bg-accent/5 p-3">
-      <div className="text-xs font-semibold uppercase tracking-wider text-accent">Confirmação automática de vendas</div>
-      <CopyField label="Webhook dos links (já enviado automaticamente em cada link criado)" value={d.webhookUrl} toast={toast} />
-      <div className="border-t border-line pt-3 text-xs font-semibold uppercase tracking-wider text-accent">Sincronização com o App / Maquininha</div>
-      <p className="text-xs text-muted">Use num automatizador do celular (ex.: MacroDroid/Tasker no Android, Atalhos no iPhone) que lê a notificação de venda do app InfinitePay e faz um POST com o texto. O valor é lido de “R$ 150,00” e a venda entra como Paga com origem “App/Maquininha InfinitePay”.</p>
-      <CopyField label="URL de sincronização" value={d.syncUrl} toast={toast} />
-      <CopyField label="Token (header Authorization: Bearer …)" value={d.token} toast={toast} />
-      <details className="text-xs"><summary className="cursor-pointer text-muted">Exemplo de chamada</summary><pre className="mt-2 overflow-x-auto rounded-lg bg-bg/60 p-2 font-mono text-[11px]">{example}</pre></details>
-      <Button size="sm" variant="ghost" onClick={rotate} loading={busy}><RefreshCw className="h-3.5 w-3.5" /> Gerar novo token</Button>
-    </div>
-  );
-}
 
 // ManyChat: URL do webhook pronta + passo a passo do bloco "External Request"
 function ManyChatInfo({ toast }: { toast: Toast }) {
@@ -439,7 +415,7 @@ export default function Page() {
   }, []);
   const onSaved = (values: any) => setData({ ...data, values: { ...data.values, ...values } });
   const [tab, setTab] = useState("principais");
-  // Links como /configuracoes#infinitepay ou #brevo abrem a aba certa e rolam até o card
+  // Links como /configuracoes#asaas ou #brevo abrem a aba certa e rolam até o card
   const hasData = Boolean(data);
   useEffect(() => {
     if (!hasData) return;

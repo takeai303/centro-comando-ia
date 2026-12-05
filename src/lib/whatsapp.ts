@@ -202,3 +202,19 @@ export async function mediaBase64(messageId: string): Promise<string | null> {
     return null;
   }
 }
+
+// Verifica quais números realmente têm WhatsApp (Evolution: /chat/whatsappNumbers)
+export async function checkWhatsappNumbers(numbers: string[]) {
+  const instance = await instanceOrThrow();
+  const out: { number: string; exists: boolean }[] = [];
+  for (let i = 0; i < numbers.length; i += 50) {
+    const chunk = numbers.slice(i, i + 50);
+    const { data } = await evo(`/chat/whatsappNumbers/${instance}`, { method: "POST", body: { numbers: chunk } });
+    const list: { exists?: boolean; number?: string; jid?: string }[] = Array.isArray(data) ? data : [];
+    for (const n of chunk) {
+      const hit = list.find((x) => String(x.number ?? x.jid ?? "").replace(/\D/g, "").includes(n.slice(-8)));
+      out.push({ number: n, exists: Boolean(hit?.exists) });
+    }
+  }
+  return out;
+}

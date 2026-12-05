@@ -321,3 +321,8 @@ export const pixTransfer = (t: { value: number; pixAddressKey: string; pixAddres
 
 export const createCustomer = (c: CustomerInput) => findOrCreateCustomer(c);
 export const deleteCustomer = (id: string) => asaas(`/customers/${id}`, { method: "DELETE" });
+
+// Cobranças geradas por uma assinatura (a 1ª traz o invoiceUrl para o cliente pagar)
+export async function subscriptionPayments(id: string) {
+  return ((await asaas(`/subscriptions/${id}/payments`, { query: { limit: 10 } })).data ?? []) as AsaasPayment[];
+}

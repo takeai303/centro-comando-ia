@@ -1,7 +1,9 @@
+type MethodKind = "pix" | "debito" | "credito" | "outro";
+const METHOD_LABEL: Record<MethodKind, string> = { pix: "Pix", debito: "Cartão de Débito", credito: "Cartão de Crédito", outro: "Outro" };
+
 // Relatório contábil mensal: faturamento bruto, taxas, líquido, Pix x Cartão e vendas aprovadas.
 import { prisma } from "./db";
 import { currentOrgId } from "./context";
-import { feeFor, methodKind, METHOD_LABEL, type MethodKind } from "./infinitepay";
 import { getConfig } from "./settings";
 import { brl } from "./format";
 
@@ -13,21 +15,6 @@ export async function accountingReport(month: number, year: number) {
   const to = new Date(Date.UTC(year, month, 1, 3));
   const sales: ContabilSale[] = [];
   const kinds: Record<MethodKind | "boleto", { bruto: number; count: number }> = { pix: { bruto: 0, count: 0 }, debito: { bruto: 0, count: 0 }, credito: { bruto: 0, count: 0 }, boleto: { bruto: 0, count: 0 }, outro: { bruto: 0, count: 0 } };
-
-  const orders = await prisma.infinitePayOrder.findMany({
-    where: { organizationId, status: "PAID", paidAt: { gte: from, lt: to } },
-    include: { seller: { select: { name: true } } }, orderBy: { paidAt: "asc" },
-  });
-  for (const o of orders) {
-    const gross = o.paidAmount ?? o.amount;
-    const fee = o.feeAmount ?? (await feeFor(o.captureMethod, gross));
-    const k = methodKind(o.captureMethod);
-    kinds[k].bruto += gross; kinds[k].count++;
-    sales.push({
-      date: o.paidAt!.toISOString(), origem: o.source === "app" ? "App/Maquininha InfinitePay" : o.source === "import" ? "Histórico importado" : "Link InfinitePay",
-      descricao: o.customerName || o.description, forma: METHOD_LABEL[k], bruto: gross / 100, taxa: fee / 100, liquido: (o.netAmount ?? gross - fee) / 100, vendedor: o.seller?.name ?? "",
-    });
-  }
 
   // Cobranças Asaas recebidas (espelhadas no painel)
   const pays = await prisma.payment.findMany({ where: { organizationId, status: { in: ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"] }, paymentDate: { gte: from.toISOString().slice(0, 10), lt: to.toISOString().slice(0, 10) } } });

@@ -8,10 +8,11 @@ export const MODULES = [
   { id: "secretario", label: "Secretário por Voz" },
   { id: "global_keys", label: "Usar Chaves Globais do Admin" },
   { id: "financeiro", label: "Financeiro (Asaas)" },
-  { id: "infinitepay", label: "Financeiro InfinitePay" },
   { id: "emails", label: "E-mails" },
   { id: "marketing", label: "E-mail Marketing (Brevo)" },
   { id: "prospeccao", label: "Prospecção & Disparo em Massa" },
+  { id: "sites", label: "Clientes de Sites (Google sem site)" },
+  { id: "vitrine", label: "Vitrine de Produtos" },
 ] as const;
 export type ModuleId = (typeof MODULES)[number]["id"];
 export const ALL_MODULES: ModuleId[] = MODULES.map((m) => m.id);

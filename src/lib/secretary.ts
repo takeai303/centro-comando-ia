@@ -9,7 +9,7 @@ import { sendEmail, configuredAccounts, escapeHtml } from "./email";
 import { sendBrevo, textToEmailHtml } from "./brevo";
 import { sendText } from "./whatsapp";
 import { addMessage, alert, ensureStages, stageFor } from "./crm";
-import { createCheckoutLink, infinitePaySummary } from "./infinitepay";
+import { createPaymentLink } from "./asaas";
 import { brl, dataCompleta } from "./format";
 import type { AppContext } from "./auth";
 
@@ -211,11 +211,12 @@ function buildTools(app: AppContext, cfg: Record<string, string>): Tool[] {
       },
     },
     {
-      name: "criar_link_pagamento", module: "infinitepay",
-      description: "Cria um link de pagamento InfinitePay (Pix/cartão) e, se informado, envia pelo WhatsApp do contato.",
+      name: "criar_link_pagamento", module: "financeiro",
+      description: "Cria um link de pagamento Asaas (Pix/cartão/boleto) e, se informado, envia pelo WhatsApp do contato.",
       parameters: S({ descricao: str("O que está sendo cobrado"), valor: { type: "number", description: "Valor em reais" }, enviar_para: str("Nome ou telefone do contato para enviar o link (opcional)") }, ["descricao", "valor"]),
       run: async (a) => {
-        const o = await createCheckoutLink({ description: a.descricao, value: Number(a.valor) });
+        const l: any = await createPaymentLink({ name: String(a.descricao).slice(0, 80), description: a.descricao, value: Number(a.valor), billingType: "UNDEFINED", chargeType: "DETACHED" });
+        const o = { linkUrl: l.url as string };
         let enviado: string | null = null;
         if (a.enviar_para && o.linkUrl) {
           const c = await findContact(a.enviar_para);
@@ -228,11 +229,10 @@ function buildTools(app: AppContext, cfg: Record<string, string>): Tool[] {
     },
     {
       name: "resumo_financeiro",
-      description: "Resumo do faturamento: vendas InfinitePay (hoje/mês/ano) e saldo/recebimentos do Asaas.",
+      description: "Resumo do faturamento: saldo e recebimentos do Asaas.",
       parameters: S({}),
       run: async () => {
         const out: Record<string, unknown> = {};
-        if (has("infinitepay")) out.infinitepay = await infinitePaySummary().then((s) => ({ hoje: brl(s.today.value), mes: brl(s.month.value), ano: brl(s.year.value), vendas_mes: s.month.count, pendente: brl(s.pending.value) })).catch((e) => (e as Error).message);
         if (has("financeiro") && cfg.ASAAS_API_KEY) out.asaas = await financeSummary().then((f) => ({ saldo: brl(f.balance), recebido_mes: brl(f.receivedMonth), pendentes: brl(f.pendingTotal), vencidas: brl(f.overdueTotal) })).catch((e) => (e as Error).message);
         return out;
       },

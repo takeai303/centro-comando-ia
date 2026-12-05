@@ -3,32 +3,41 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { Menu, X } from "lucide-react";
-import { LayoutDashboard, Wallet, Mail, CalendarDays, Settings, LogOut, AudioLines, Users, KanbanSquare, MessageCircle, BrainCircuit, BarChart3, CreditCard, Send, Instagram, Megaphone, UserCog, FileSpreadsheet } from "lucide-react";
+import { LayoutDashboard, Wallet, Mail, CalendarDays, Settings, LogOut, AudioLines, Users, KanbanSquare, BrainCircuit, BarChart3, Send, Megaphone, UserCog, FileSpreadsheet, Globe, Store, MessagesSquare, LayoutGrid } from "lucide-react";
+import { IconTile } from "./IconTile";
+import { WhatsAppLogo, InstagramLogo, FacebookLogo } from "./BrandLogos";
 import { cn } from "@/lib/format";
 import type { AppContext } from "@/lib/auth";
 import { SidebarBrand } from "./Brand";
 import { ThemeToggle } from "./ThemeToggle";
 
-type Item = { href: string; label: string; icon: React.ElementType; module?: string; anyModule?: string[]; superAdmin?: boolean; contador?: boolean; ownerOnly?: boolean };
+type Item = { href: string; label: string; icon: React.ElementType; color?: string; module?: string; anyModule?: string[]; superAdmin?: boolean; contador?: boolean; ownerOnly?: boolean };
 
 const NAV: Item[] = [
-  { href: "/", label: "Centro de Comando", icon: LayoutDashboard },
-  { href: "/crm", label: "CRM Kanban", icon: KanbanSquare, module: "crm" },
-  { href: "/instagram", label: "Instagram Direct", icon: Instagram, module: "instagram" },
-  { href: "/whatsapp", label: "Conexão WhatsApp", icon: MessageCircle, module: "whatsapp" },
-  { href: "/treinamento", label: "Treinamento & Comando IA", icon: BrainCircuit, anyModule: ["whatsapp", "instagram"] },
-  { href: "/metricas", label: "Métricas", icon: BarChart3, anyModule: ["whatsapp", "instagram", "crm"] },
-  { href: "/agenda", label: "Agenda", icon: CalendarDays, module: "agenda" },
-  { href: "/financeiro", label: "Financeiro", icon: Wallet, module: "financeiro", contador: true },
-  { href: "/infinitepay", label: "InfinitePay", icon: CreditCard, module: "infinitepay", contador: true },
-  { href: "/contabil", label: "Relatório Contábil", icon: FileSpreadsheet, anyModule: ["infinitepay", "financeiro"], contador: true },
-  { href: "/equipe", label: "Equipe & Comissões", icon: UserCog, anyModule: ["infinitepay", "financeiro"], ownerOnly: true },
-  { href: "/emails", label: "E-mails", icon: Mail, module: "emails" },
-  { href: "/email-marketing", label: "E-mail Marketing", icon: Send, module: "marketing" },
-  { href: "/prospeccao", label: "Prospecção & Disparo", icon: Megaphone, module: "prospeccao" },
-  { href: "/voz", label: "Voz & Áudio IA", icon: AudioLines, module: "voz" },
-  { href: "/configuracoes", label: "Configurações", icon: Settings },
-  { href: "/admin/clientes", label: "Gerenciar Clientes", icon: Users, superAdmin: true },
+  { href: "/", label: "Centro de Comando", icon: LayoutDashboard, color: "green" },
+  { href: "/crm", label: "CRM Kanban", icon: KanbanSquare, color: "purple", module: "crm" },
+  { href: "/crm?view=conversas", label: "Todas as conversas", icon: MessagesSquare, color: "teal", module: "crm" },
+  { href: "/treinamento", label: "Agente IA & Treinamento", icon: BrainCircuit, color: "indigo", anyModule: ["whatsapp", "instagram"] },
+  { href: "/vitrine", label: "Vitrine de Produtos", icon: Store, color: "orange", module: "vitrine" },
+  { href: "/sites", label: "Clientes de Sites", icon: Globe, color: "sky", module: "sites" },
+  { href: "/prospeccao", label: "Prospecção & Disparo", icon: Megaphone, color: "pink", module: "prospeccao" },
+  { href: "/agenda", label: "Google Agenda", icon: CalendarDays, color: "blue", module: "agenda" },
+  { href: "/financeiro", label: "Financeiro Asaas", icon: Wallet, color: "yellow", module: "financeiro", contador: true },
+  { href: "/contabil", label: "Relatório Contábil", icon: FileSpreadsheet, color: "lime", anyModule: ["financeiro"], contador: true },
+  { href: "/equipe", label: "Equipe & Comissões", icon: UserCog, color: "cyan", anyModule: ["financeiro"], ownerOnly: true },
+  { href: "/metricas", label: "Métricas", icon: BarChart3, color: "red", anyModule: ["whatsapp", "instagram", "crm"] },
+  { href: "/emails", label: "E-mails", icon: Mail, color: "red", module: "emails" },
+  { href: "/email-marketing", label: "E-mail Marketing", icon: Send, color: "sky", module: "marketing" },
+  { href: "/voz", label: "Voz & Áudio IA", icon: AudioLines, color: "purple", module: "voz" },
+  { href: "/configuracoes", label: "Configurações", icon: Settings, color: "slate" },
+  { href: "/admin/clientes", label: "Gerenciar Clientes", icon: Users, color: "indigo", superAdmin: true },
+];
+
+// Barra de canais (logos reais) – conexão rápida de WhatsApp, Instagram e Facebook
+const CHANNELS = [
+  { href: "/whatsapp", label: "WhatsApp", Logo: WhatsAppLogo, module: "whatsapp" },
+  { href: "/instagram", label: "Instagram", Logo: InstagramLogo, module: "instagram" },
+  { href: "/facebook", label: "Facebook", Logo: FacebookLogo, module: "instagram" },
 ];
 
 function visible(app: AppContext) {
@@ -39,7 +48,21 @@ function visible(app: AppContext) {
   );
 }
 
-const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+const isActive = (path: string, href: string) => (href === "/" ? path === "/" : href.includes("?") ? false : path.startsWith(href));
+
+function ChannelRail({ app, path }: { app: AppContext; path: string }) {
+  const has = (m: string) => app.modules.includes(m as AppContext["modules"][number]);
+  if (app.role === "contador") return null;
+  return (
+    <div className="channel-rail flex w-[68px] shrink-0 flex-col items-center gap-3 py-4">
+      <Link href="/" title="Centro de Comando" className={cn("rail-btn rail-home", path === "/" && "rail-active")}><LayoutGrid className="h-6 w-6" /></Link>
+      <div className="h-px w-8 bg-white/10" />
+      {CHANNELS.filter((c) => has(c.module)).map(({ href, label, Logo }) => (
+        <Link key={href} href={href} title={`Conectar ${label}`} className={cn("rail-btn", path.startsWith(href) && "rail-active")}><Logo className="h-7 w-7" /></Link>
+      ))}
+    </div>
+  );
+}
 
 export function Sidebar({ app }: { app: AppContext }) {
   const path = usePathname();
@@ -48,18 +71,20 @@ export function Sidebar({ app }: { app: AppContext }) {
     window.location.href = "/login";
   }
   return (
-    <aside className="sidebar-premium sticky top-0 flex h-screen w-64 shrink-0 flex-col max-md:hidden">
-      <div className="border-b border-line px-5 py-4">
+    <aside className="sidebar-premium sticky top-0 flex h-screen shrink-0 max-md:hidden">
+      <ChannelRail app={app} path={path} />
+      <div className="flex w-60 flex-col">
+      <div className="border-b border-line px-4 py-4">
         <SidebarBrand app={app} />
       </div>
-      <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-        {visible(app).map(({ href, label, icon: Icon, superAdmin }) => (
+      <nav className="flex-1 space-y-0.5 overflow-y-auto p-2.5">
+        {visible(app).map(({ href, label, icon: Icon, color, superAdmin }) => (
           <Link key={href} href={href} className={cn(
-            "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition",
-            isActive(path, href) ? "nav-active border font-medium" : "border border-transparent text-muted hover:bg-panel-2 hover:text-ink",
+            "nav-item flex items-center gap-3 rounded-xl px-2.5 py-2 text-[13.5px] transition",
+            isActive(path, href) ? "nav-active border font-semibold" : "border border-transparent text-muted hover:bg-panel-2 hover:text-ink",
             superAdmin && !isActive(path, href) && "text-accent-2"
           )}>
-            <Icon className="h-4 w-4" /> {label}
+            <IconTile icon={Icon} color={color} size={30} /> {label}
           </Link>
         ))}
       </nav>
@@ -76,6 +101,7 @@ export function Sidebar({ app }: { app: AppContext }) {
         <button onClick={logout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel-2 hover:text-bad">
           <LogOut className="h-4 w-4" /> Sair
         </button>
+      </div>
       </div>
     </aside>
   );
@@ -103,10 +129,15 @@ export function MobileNav({ app }: { app: AppContext }) {
               <SidebarBrand app={app} />
               <button onClick={() => setOpen(false)} className="text-muted"><X className="h-5 w-5" /></button>
             </div>
-            <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-              {visible(app).map(({ href, label, icon: Icon }) => (
-                <Link key={href} href={href} className={cn("flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm", isActive(path, href) ? "nav-active border font-medium" : "border border-transparent text-muted")}>
-                  <Icon className="h-4 w-4" /> {label}
+            <div className="flex gap-2 border-b border-line px-3 py-2.5">
+              {CHANNELS.filter((c) => app.modules.includes(c.module as AppContext["modules"][number])).map(({ href, label, Logo }) => (
+                <Link key={href} href={href} title={label} className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10"><Logo className="h-7 w-7" /></Link>
+              ))}
+            </div>
+            <nav className="flex-1 space-y-0.5 overflow-y-auto p-2.5">
+              {visible(app).map(({ href, label, icon: Icon, color }) => (
+                <Link key={href} href={href} className={cn("nav-item flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm", isActive(path, href) ? "nav-active border font-semibold" : "border border-transparent text-muted")}>
+                  <IconTile icon={Icon} color={color} size={30} /> {label}
                 </Link>
               ))}
             </nav>

@@ -1,8 +1,14 @@
 // Temas de cor por segmento (gerado)
 export const PALETTES = [
   {
+    "id": "zaapo",
+    "label": "Verde Neon Brilhante (padrão)",
+    "colors": ["#0fb95b", "#b8f53a", "#f1fbf5"],
+    "side": "#043526"
+  },
+  {
     "id": "midnight",
-    "label": "Preto Premium – Azul (padrão)",
+    "label": "Preto Premium – Azul",
     "colors": ["#3b6cff", "#f5a524", "#14141b"],
     "side": "#08080c"
   },

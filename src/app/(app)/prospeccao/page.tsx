@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Upload, Search, Building2, Download, Play, Pause, Trash2, Megaphone, Sparkles, Users, ClipboardPaste, RotateCcw, AudioLines, MessageCircle, MessageSquareText, CheckCircle2, XCircle, Clock, Loader2, Plus } from "lucide-react";
+import { Upload, Search, Building2, Download, Play, Pause, Trash2, Megaphone, Sparkles, Users, ClipboardPaste, RotateCcw, MapPin, ShieldCheck, AudioLines, MessageCircle, MessageSquareText, CheckCircle2, XCircle, Clock, Loader2, Plus } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { cn, dateTimeBR } from "@/lib/format";
 import { readSheetFile, guessColumn, exportSheet } from "@/lib/sheet";
+import { GooglePlacesSearch } from "@/components/GooglePlacesSearch";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Toast = (t: string, tone?: "ok" | "bad") => void;
@@ -29,14 +30,17 @@ const fmtPhone = (p: string) => p.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, "+55 ($
 
 // ================= Captar / Importar Leads =================
 function CaptureModal({ onClose, onImported, toast }: { onClose: () => void; onImported: () => void; toast: Toast }) {
-  const [tab, setTab] = useState<"file" | "cnae">("file");
+  const [tab, setTab] = useState<"file" | "cnae" | "google">("file");
   return (
     <Modal open onClose={onClose} title="Captar / Importar Leads" wide>
       <div className="mb-4 flex gap-1">
         <button onClick={() => setTab("file")} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", tab === "file" ? "border-accent/40 bg-accent/10 text-accent" : "border-line text-muted")}><Upload className="h-4 w-4" /> Planilha / Colar números</button>
-        <button onClick={() => setTab("cnae")} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", tab === "cnae" ? "border-accent/40 bg-accent/10 text-accent" : "border-line text-muted")}><Building2 className="h-4 w-4" /> Extrator por CNAE</button>
+        <button onClick={() => setTab("cnae")} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", tab === "cnae" ? "border-accent/40 bg-accent/10 text-accent" : "border-line text-muted")}><Building2 className="h-4 w-4" /> Extrator CNPJ / CNAE</button>
+        <button onClick={() => setTab("google")} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", tab === "google" ? "border-accent/40 bg-accent/10 text-accent" : "border-line text-muted")}><MapPin className="h-4 w-4" /> Google Meu Negócio</button>
       </div>
-      {tab === "file" ? <FileTab onImported={onImported} toast={toast} /> : <CnaeTab onImported={onImported} toast={toast} />}
+      {tab === "file" ? <FileTab onImported={onImported} toast={toast} /> : tab === "cnae" ? <CnaeTab onImported={onImported} toast={toast} /> : (
+        <div><p className="mb-3 text-xs text-muted">Busca oficial no Google (Places API). Empresas <b className="text-red-600">SEM SITE NO GOOGLE</b> ganham um site pronto (prévia no ar) em Clientes de Sites e viram leads com as variáveis {"{cidade}"}, {"{nota}"} e {"{link_site}"}.</p><GooglePlacesSearch toast={toast} onImported={onImported} /></div>
+      )}
     </Modal>
   );
 }
@@ -94,67 +98,98 @@ function CnaeTab({ onImported, toast }: { onImported: () => void; toast: Toast }
   const [uf, setUf] = useState("SP");
   const [city, setCity] = useState("");
   const [cities, setCities] = useState<{ id: string; nome: string }[]>([]);
-  const [onlyActive, setOnlyActive] = useState(true);
+  const [situacao, setSituacao] = useState("ativa");
+  const [limit, setLimit] = useState(200);
+  const [f, setF] = useState<Record<string, any>>({ comTelefone: true });
   const [res, setRes] = useState<any[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   useEffect(() => { setCity(""); if (!uf) return setCities([]); apiFetch<any[]>(`/api/prospect/cities?uf=${uf}`).then(setCities).catch(() => setCities([])); }, [uf]);
+  const set = (k: string, v: any) => setF((x) => {
+    const n = { ...x, [k]: v };
+    if (v && k === "somenteMei") n.excluirMei = false; if (v && k === "excluirMei") n.somenteMei = false;
+    if (v && k === "somenteFixo") n.somenteCelular = false; if (v && k === "somenteCelular") n.somenteFixo = false;
+    if (v && k === "somenteMatriz") n.somenteFilial = false; if (v && k === "somenteFilial") n.somenteMatriz = false;
+    return n;
+  });
   async function search(more = false) {
     setBusy(more ? "more" : "search"); setError("");
     try {
-      const qs = new URLSearchParams({ cnae, uf, ...(city ? { municipio: city } : {}), ativa: onlyActive ? "1" : "0", limit: "200", ...(more && cursor ? { cursor } : {}) });
-      const r = await apiFetch<any>(`/api/prospect/cnae?${qs}`);
-      const list = more ? [...res, ...r.companies] : r.companies;
+      const r = await apiFetch<any>("/api/prospect/cnae", { method: "POST", json: { cnae, uf, municipio: city || undefined, ativa: situacao === "ativa", limit, cursor: more ? cursor : undefined, filters: f } });
+      const list = more ? [...res, ...r.companies.filter((c: any) => !res.some((x) => x.cnpj === c.cnpj))] : r.companies;
       setRes(list); setCursor(r.cursor);
       if (!more) setSel(new Set(list.filter((c: any) => c.telefone).map((c: any) => c.cnpj)));
-      if (!r.companies.length) setError(r.totalRaw ? "Nenhuma empresa ATIVA nesta página. Tente \"Carregar mais\" ou desmarque o filtro." : "Nenhuma empresa encontrada para esse CNAE/região.");
+      if (!r.companies.length) setError(r.totalRaw ? "Nenhuma empresa com esses filtros nas páginas lidas. Tente \"Carregar mais\" ou afrouxe os filtros." : "Nenhuma empresa encontrada para esse CNAE/região.");
     } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
   }
   async function importSel() {
     const chosen = res.filter((c) => sel.has(c.cnpj) && c.telefone);
     setBusy("import");
     try {
-      const r = await apiFetch<any>("/api/prospect/leads", { method: "POST", json: { source: "cnae", leads: chosen.map((c) => ({ name: c.nomeFantasia || c.razaoSocial, company: c.razaoSocial, cnpj: c.cnpj, phone: c.telefone, email: c.email, city: c.cidade, uf: c.uf })) } });
+      const r = await apiFetch<any>("/api/prospect/leads", { method: "POST", json: { source: "cnae", leads: chosen.map((c) => ({ name: c.nomeFantasia || c.razaoSocial, company: c.nomeFantasia || c.razaoSocial, cnpj: c.cnpj, phone: c.telefone, email: c.email, city: c.cidade, uf: c.uf, extra: { cidade: c.cidade, empresa: c.nomeFantasia || c.razaoSocial } })) } });
       toast(`${r.created} empresa(s) importada(s) · ${r.duplicated} já existiam`);
       onImported();
     } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(null); }
   }
   const withPhone = res.filter((c) => c.telefone).length;
+  const withEmail = res.filter((c) => c.email).length;
+  const chk = (k: string, label: string) => (
+    <label key={k} className={cn("flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition", f[k] ? "border-accent bg-accent/12 text-accent" : "border-line text-muted hover:text-ink")}>
+      <input type="checkbox" className="accent-[var(--color-accent)]" checked={!!f[k]} onChange={(e) => set(k, e.target.checked)} /> {label}
+    </label>
+  );
+  const exportRows = () => res.map((c) => ({ "Nome Fantasia": c.nomeFantasia, "Razão Social": c.razaoSocial, CNPJ: c.cnpj, "Telefone 1": c.telefone, "Telefone 2": c.telefone2, "E-mail": c.email, Bairro: c.bairro, CEP: c.cep, Cidade: c.cidade, UF: c.uf, Abertura: c.abertura, MEI: c.mei ? "Sim" : "Não", Tipo: c.matriz ? "Matriz" : "Filial", Situação: c.situacao }));
   return (
     <div className="space-y-3 text-sm">
       <div className="flex flex-wrap gap-1.5">{SHORTCUTS.map((s) => <button key={s.label} onClick={() => setCnae(s.cnae)} className={cn("rounded-full border px-2.5 py-1 text-xs", cnae === s.cnae ? "border-accent/50 bg-accent/15 text-accent" : "border-line text-muted hover:text-ink")}>{s.label}</button>)}</div>
-      <div className="grid gap-2 sm:grid-cols-[1fr_90px_1fr]">
-        <div><Label>Código CNAE</Label><Input value={cnae} onChange={(e) => setCnae(e.target.value)} placeholder="ex.: 5611201 (vários: separe por vírgula)" /></div>
-        <div><Label>UF</Label><Select value={uf} onChange={(e) => setUf(e.target.value)}><option value="">—</option>{UFS.map((u) => <option key={u}>{u}</option>)}</Select></div>
-        <div><Label>Cidade (IBGE)</Label><Select value={city} onChange={(e) => setCity(e.target.value)}><option value="">Todas</option>{cities.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</Select></div>
+      <div className="grid gap-2 sm:grid-cols-4">
+        <div className="sm:col-span-2"><Label>CNAE</Label><Input value={cnae} onChange={(e) => setCnae(e.target.value)} placeholder="ex.: 5611201 (vários: separe por vírgula)" /></div>
+        <div><Label>UF</Label><Select value={uf} onChange={(e) => setUf(e.target.value)}><option value="">Todas</option>{UFS.map((u) => <option key={u}>{u}</option>)}</Select></div>
+        <div><Label>Município</Label><Select value={city} onChange={(e) => setCity(e.target.value)}><option value="">Todos</option>{cities.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</Select></div>
+        <div><Label>Bairro</Label><Input value={f.bairro ?? ""} onChange={(e) => set("bairro", e.target.value)} placeholder="ex.: Centro" /></div>
+        <div><Label>CEP</Label><Input value={f.cep ?? ""} onChange={(e) => set("cep", e.target.value)} placeholder="início do CEP, ex.: 01310" /></div>
+        <div><Label>DDD</Label><Input value={f.ddd ?? ""} onChange={(e) => set("ddd", e.target.value.replace(/\D/g, "").slice(0, 2))} placeholder="ex.: 11" /></div>
+        <div><Label>Situação Cadastral</Label><Select value={situacao} onChange={(e) => setSituacao(e.target.value)}><option value="ativa">Ativa</option><option value="todas">Todas</option></Select></div>
+        <div><Label>Data de Abertura – de</Label><Input type="date" value={f.aberturaDe ?? ""} onChange={(e) => set("aberturaDe", e.target.value)} /></div>
+        <div><Label>Data de Abertura – até</Label><Input type="date" value={f.aberturaAte ?? ""} onChange={(e) => set("aberturaAte", e.target.value)} /></div>
+        <div><Label>Limite</Label><Select value={String(limit)} onChange={(e) => setLimit(Number(e.target.value))}>{[50, 100, 200, 500, 1000].map((n) => <option key={n} value={n}>{n} empresas</option>)}</Select></div>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2"><Switch checked={onlyActive} onChange={setOnlyActive} /> Somente situação ATIVA</label>
+      <div className="flex flex-wrap gap-1.5">
+        {chk("secundaria", "Incluir atividade secundária")}
+        {chk("somenteMei", "Somente MEI")}{chk("excluirMei", "Excluir MEI")}
+        {chk("comTelefone", "Com telefone")}{chk("somenteFixo", "Somente fixo")}{chk("somenteCelular", "Somente celular")}
+        {chk("somenteMatriz", "Somente Matriz")}{chk("somenteFilial", "Somente Filial")}
+        {chk("comEmail", "Com e-mail")}
+      </div>
+      <div className="flex items-center gap-3">
         <Button onClick={() => search(false)} loading={busy === "search"} disabled={!cnae.trim()}><Search className="h-4 w-4" /> Buscar empresas</Button>
+        <p className="text-[11px] text-muted">Dados públicos da Receita Federal, sem custo. E-mail aparece quando a empresa informou à Receita.</p>
       </div>
-      <p className="text-[11px] text-muted">Dados públicos da Receita Federal (Minha Receita / BrasilAPI), sem custo. Filtre por UF e cidade para buscas mais rápidas. E-mail aparece quando a empresa informou à Receita.</p>
       {error && <ErrorBox error={error} />}
       {res.length > 0 && (
         <>
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <Badge tone="accent">{res.length} empresas</Badge><Badge tone="ok">{withPhone} com telefone</Badge><Badge>{sel.size} selecionadas</Badge>
+            <Badge tone="accent">{res.length} empresas</Badge><Badge tone="ok">{withPhone} com telefone</Badge><Badge tone="violet">{withEmail} com e-mail</Badge><Badge>{sel.size} selecionadas</Badge>
             <Button size="sm" variant="ghost" onClick={() => setSel(new Set(res.filter((c) => c.telefone).map((c) => c.cnpj)))}>Selecionar com telefone</Button>
             <Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>Limpar</Button>
           </div>
-          <div className="max-h-80 overflow-auto rounded-xl border border-line">
-            <table className="w-full min-w-[720px] text-xs">
-              <thead className="sticky top-0 bg-panel text-left text-muted"><tr><th className="p-2" /><th>Nome Fantasia</th><th>Razão Social</th><th>CNPJ</th><th>Telefone</th><th>E-mail</th><th>Cidade</th></tr></thead>
+          <div className="max-h-96 overflow-auto rounded-xl border border-line">
+            <table className="w-full min-w-[980px] text-xs">
+              <thead className="sticky top-0 bg-panel-2 text-left text-[11px] uppercase text-muted"><tr><th className="p-2" /><th>Empresa</th><th>CNPJ</th><th>Telefone 1</th><th>Telefone 2</th><th>E-mail</th><th>Bairro</th><th>Cidade</th><th>Abertura</th><th>Tipo</th></tr></thead>
               <tbody>{res.map((c) => (
                 <tr key={c.cnpj} className={cn("border-t border-line", !c.telefone && "opacity-50")}>
                   <td className="p-2"><input type="checkbox" disabled={!c.telefone} checked={sel.has(c.cnpj)} onChange={(e) => { const s = new Set(sel); if (e.target.checked) s.add(c.cnpj); else s.delete(c.cnpj); setSel(s); }} /></td>
-                  <td className="max-w-[150px] truncate font-medium">{c.nomeFantasia || "—"}</td>
-                  <td className="max-w-[170px] truncate">{c.razaoSocial}</td>
-                  <td className="font-mono">{c.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5")}</td>
-                  <td className="font-mono">{c.telefone ? fmtPhone(c.telefone) : "—"}</td>
-                  <td className="max-w-[150px] truncate">{c.email || "—"}</td>
-                  <td>{c.cidade}/{c.uf}</td>
+                  <td className="max-w-[200px] py-1.5"><div className="truncate font-semibold">{c.nomeFantasia || c.razaoSocial}</div>{c.nomeFantasia && <div className="truncate text-[10px] text-muted">{c.razaoSocial}</div>}</td>
+                  <td className="whitespace-nowrap font-mono">{c.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5")}</td>
+                  <td className="whitespace-nowrap font-mono">{c.telefone ? <>{fmtPhone(c.telefone)}{c.celular && <span className="ml-1 rounded bg-green-500/15 px-1 text-[9px] font-bold text-green-600">CEL</span>}</> : "—"}</td>
+                  <td className="whitespace-nowrap font-mono">{c.telefone2 ? fmtPhone(c.telefone2) : "—"}</td>
+                  <td className="max-w-[180px] truncate">{c.email ? <a href={`mailto:${c.email}`} className="text-accent">{c.email}</a> : "—"}</td>
+                  <td className="max-w-[110px] truncate">{c.bairro || "—"}</td>
+                  <td className="whitespace-nowrap">{c.cidade}/{c.uf}</td>
+                  <td className="whitespace-nowrap">{c.abertura ? c.abertura.split("-").reverse().join("/") : "—"}</td>
+                  <td className="whitespace-nowrap">{c.matriz ? "Matriz" : "Filial"}{c.mei ? " · MEI" : ""}</td>
                 </tr>
               ))}</tbody>
             </table>
@@ -162,7 +197,10 @@ function CnaeTab({ onImported, toast }: { onImported: () => void; toast: Toast }
           <div className="flex flex-wrap gap-2">
             <Button onClick={importSel} loading={busy === "import"} disabled={!sel.size}><Plus className="h-4 w-4" /> Importar {sel.size} selecionada(s)</Button>
             {cursor && <Button variant="ghost" onClick={() => search(true)} loading={busy === "more"}>Carregar mais</Button>}
-            <Button variant="ghost" onClick={() => exportSheet(res.map((c) => ({ "Nome Fantasia": c.nomeFantasia, "Razão Social": c.razaoSocial, CNPJ: c.cnpj, Telefone: c.telefone, "E-mail": c.email, Cidade: c.cidade, UF: c.uf, Situação: c.situacao })), `empresas-cnae-${cnae.split(",")[0]}`, "csv")}><Download className="h-4 w-4" /> CSV</Button>
+            <Button variant="ghost" onClick={() => exportSheet(exportRows(), `empresas-cnae-${cnae.split(",")[0]}`, "xlsx")}><Download className="h-4 w-4" /> Excel</Button>
+            <Button variant="ghost" onClick={() => exportSheet(exportRows(), `empresas-cnae-${cnae.split(",")[0]}`, "csv")}><Download className="h-4 w-4" /> CSV</Button>
+            <Button variant="ghost" onClick={() => { navigator.clipboard.writeText(res.filter((c) => c.email).map((c) => c.email).join("\n")); toast(`${withEmail} e-mails copiados.`); }}>Copiar e-mails</Button>
+            <Button variant="ghost" onClick={() => { navigator.clipboard.writeText(res.flatMap((c) => [c.telefone, c.telefone2]).filter(Boolean).join("\n")); toast("Números copiados."); }}>Copiar números</Button>
           </div>
         </>
       )}
@@ -171,14 +209,31 @@ function CnaeTab({ onImported, toast }: { onImported: () => void; toast: Toast }
 }
 
 // ================= Nova campanha de disparo =================
+const VARS = [["{nome}", "Nome"], ["{empresa}", "Empresa"], ["{cidade}", "Cidade"], ["{nota}", "Nota Google"], ["{link_site}", "Link do site"], ["{telefone}", "Telefone"]];
+const GOOGLE_TEMPLATE = "Olá {nome}! Tudo bem? Encontrei o perfil da sua empresa no Google Meu Negócio aqui em {cidade} (parabéns pela nota de {nota} estrelas!), mas vi que no botão 'Site' do Google vocês ainda não têm nenhum link — e muita gente acaba fechando com o concorrente por não encontrar um site antes de chamar. Para mostrar na prática como fica, já criamos e colocamos no ar uma página profissional para vocês: {link_site}. Dá uma olhada! Se quiser atualizar qualquer dado que não estava no Google, me avisa. Para manter ele ativo no ar com hospedagem e botão de pagamento direto para seus clientes, custa só R$ 39,90/mês. Quer que eu já te mande o link de ativação?";
+
+// Números avulsos: "Nome, número" ou só o número (um por linha), sem precisar importar
+function parseLoose(t: string) {
+  return t.split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l, i) => {
+    const phone = normPhone(l.match(/\+?[\d\s().-]{10,}/)?.[0] ?? "");
+    const name = l.replace(/\+?[\d\s().-]{10,}/, "").replace(/[,;|\t-]+/g, " ").trim();
+    return { id: `avulso-${i}-${phone}`, name, company: "", phone, extra: {} };
+  }).filter((x) => x.phone);
+}
+
 function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: any[]; onCreated: (id: string) => void; toast: Toast }) {
   const [source, setSource] = useState<"leads" | "crm">("leads");
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
   const [name, setName] = useState("");
-  const [message, setMessage] = useState("Olá {nome}! Tudo bem? ");
+  const [avulsos, setAvulsos] = useState("");
+  const [invalid, setInvalid] = useState<Set<string>>(new Set());
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [checking, setChecking] = useState(false);
+  const [focus, setFocus] = useState(0);
+  const boxes = useRef<(HTMLTextAreaElement | null)[]>([]);
   const [objetivo, setObjetivo] = useState("");
-  const [variants, setVariants] = useState<string[]>(["", "", ""]);
+  const [variants, setVariants] = useState<string[]>(["Olá {nome}! Tudo bem? ", "", ""]);
   const [genBusy, setGenBusy] = useState(false);
   const [quantity, setQuantity] = useState(0);
   const [channel, setChannel] = useState<"whatsapp" | "sms">("whatsapp");
@@ -191,10 +246,42 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
   const base = source === "leads" ? leads : crm;
   const shown = base.filter((c) => !q || `${c.name} ${c.company ?? ""} ${c.phone} ${c.city ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   useEffect(() => setSel(new Set()), [source]);
-  useEffect(() => setQuantity(sel.size), [sel.size]);
-  const useVariants = variants.some((v) => v.trim());
-  const chosen = base.filter((c) => sel.has(c.id)).slice(0, quantity > 0 ? quantity : undefined);
-  const fill = (t: string, c: any) => t.replace(/\{nome\}/gi, String(c.name || c.company || "").split(" ")[0]).replace(/\{empresa\}/gi, c.company || "sua empresa");
+  const filled = variants.filter((v) => v.trim());
+  const useVariants = filled.length > 1;
+  const message = filled[0] ?? "";
+  const loose = useMemo(() => parseLoose(avulsos), [avulsos]);
+  const chosen = [...base.filter((c) => sel.has(c.id)), ...loose.filter((l) => !base.some((c) => sel.has(c.id) && c.phone === l.phone))]
+    .filter((c) => !invalid.has(c.phone)).slice(0, quantity > 0 ? quantity : undefined);
+  useEffect(() => setQuantity(sel.size + loose.length), [sel.size, loose.length]);
+  const fill = (t: string, c: any) => {
+    const x = c.extra ?? {};
+    return t.replace(/\{nome\}/gi, String(c.name || c.company || "").split(" ")[0]).replace(/\{empresa\}/gi, c.company || x.empresa || "sua empresa")
+      .replace(/\{cidade\}/gi, x.cidade || c.city || "sua cidade").replace(/\{nota\}/gi, x.nota || "").replace(/\{link_site\}/gi, x.link_site || "").replace(/\{telefone\}/gi, c.phone || "")
+      .replace(/\(parabéns pela nota de\s+estrelas!\)\s*/g, "");
+  };
+  function insertVar(v: string) {
+    const el = boxes.current[focus];
+    const cur = variants[focus] ?? "";
+    const at = el ? el.selectionStart ?? cur.length : cur.length;
+    const end = el ? el.selectionEnd ?? at : at;
+    setVariants(variants.map((x, j) => (j === focus ? cur.slice(0, at) + v + cur.slice(end) : x)));
+    requestAnimationFrame(() => { if (el) { el.focus(); el.setSelectionRange(at + v.length, at + v.length); } });
+  }
+  async function validate() {
+    const phones = [...new Set([...base.filter((c) => sel.has(c.id)).map((c) => c.phone), ...loose.map((l) => l.phone)])];
+    if (!phones.length) return toast("Selecione contatos ou digite números avulsos.", "bad");
+    setChecking(true);
+    try {
+      const bad = new Set(invalid); const ok = new Set(checked);
+      for (let i = 0; i < phones.length; i += 500) {
+        const r = await apiFetch<any>("/api/prospect/validate", { method: "POST", json: { phones: phones.slice(i, i + 500) } });
+        for (const x of r.results) { ok.add(x.number); if (!x.exists) bad.add(x.number); else bad.delete(x.number); }
+      }
+      setInvalid(bad); setChecked(ok);
+      const nBad = phones.filter((p) => bad.has(p)).length;
+      toast(`${phones.length - nBad} números têm WhatsApp · ${nBad} não existem (removidos do disparo)`);
+    } catch (e) { toast((e as Error).message, "bad"); } finally { setChecking(false); }
+  }
   async function generate() {
     setGenBusy(true);
     try { const r = await apiFetch<{ variacoes: string[] }>("/api/broadcast/generate", { method: "POST", json: { objetivo } }); setVariants(r.variacoes); }
@@ -203,7 +290,7 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
   async function create(start: boolean) {
     setBusy(true);
     try {
-      const recipients = chosen.map((c) => ({ name: c.name || c.company || "", company: c.company || "", phone: c.phone }));
+      const recipients = chosen.map((c) => ({ name: c.name || c.company || "", company: c.company || c.extra?.empresa || "", phone: c.phone, vars: { ...(c.city ? { cidade: c.city } : {}), ...(c.extra ?? {}) } }));
       const c = await apiFetch<any>("/api/broadcast", { method: "POST", json: { channel, name, message: useVariants ? "" : message, variants: useVariants ? variants : [], useAi, audioText: audio && channel === "whatsapp" ? audioText : "", minDelay, maxDelay, quantity, recipients } });
       if (start) await apiFetch(`/api/broadcast/${c.id}`, { method: "POST", json: { action: "start" } });
       toast(start ? "Disparo iniciado!" : "Campanha criada.");
@@ -239,10 +326,23 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
               <label key={c.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm hover:bg-panel-2/60">
                 <input type="checkbox" checked={sel.has(c.id)} onChange={(e) => { const s = new Set(sel); if (e.target.checked) s.add(c.id); else s.delete(c.id); setSel(s); }} />
                 <span className="min-w-0 flex-1 truncate">{c.name || c.company || "—"}</span>
-                <span className="font-mono text-xs text-muted">{fmtPhone(c.phone)}</span>
+                <span className={cn("font-mono text-xs", invalid.has(c.phone) ? "text-bad line-through" : "text-muted")}>{fmtPhone(c.phone)}</span>
+                {checked.has(c.phone) && (invalid.has(c.phone) ? <XCircle className="h-3.5 w-3.5 text-bad" /> : <CheckCircle2 className="h-3.5 w-3.5 text-ok" />)}
               </label>
             ))}
           </div>
+          <div className="mt-3">
+            <Label hint="um por linha: “Nome, número” ou só o número">Números avulsos (sem importar)</Label>
+            <Textarea rows={4} value={avulsos} onChange={(e) => setAvulsos(e.target.value)} placeholder={"João, 11 98888-7777\n21 99999-0000"} />
+            <div className="mt-1 flex flex-wrap gap-1">{loose.map((l) => <span key={l.id} className={cn("rounded-full border px-2 py-0.5 font-mono text-[10px]", invalid.has(l.phone) ? "border-bad/40 text-bad line-through" : checked.has(l.phone) ? "border-ok/40 text-ok" : "border-line text-muted")}>{l.name ? `${l.name} · ` : ""}{fmtPhone(l.phone)}</span>)}</div>
+          </div>
+          {channel === "whatsapp" && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-panel-2/40 p-2.5">
+              <Button size="sm" onClick={validate} loading={checking}><ShieldCheck className="h-4 w-4" /> Verificar números no WhatsApp</Button>
+              {checked.size > 0 && <span className="text-xs"><b className="text-ok">{[...checked].filter((p) => !invalid.has(p)).length} válidos</b> · <b className="text-bad">{invalid.size} sem WhatsApp</b> (não recebem o disparo)</span>}
+              {invalid.size > 0 && <Button size="sm" variant="ghost" onClick={() => { setSel(new Set([...sel].filter((id) => !invalid.has(base.find((c) => c.id === id)?.phone)))); setAvulsos(avulsos.split("\n").filter((l) => !invalid.has(normPhone(l.match(/\+?[\d\s().-]{10,}/)?.[0] ?? ""))).join("\n")); }}><Trash2 className="h-3.5 w-3.5" /> Remover inválidos da lista</Button>}
+            </div>
+          )}
         </div>
         <div className="space-y-3">
           <div><Label>Nome da campanha</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Promoção de dezembro" /></div>
@@ -254,7 +354,6 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
             </div>
             <p className="mt-1 text-[11px] text-muted">Cria 3 mensagens diferentes com as variáveis <b>{"{nome}"}</b> e <b>{"{empresa}"}</b>. Elas se alternam a cada contato novo.</p>
           </div>
-          {!useVariants && <div><Label hint="— {nome} = primeiro nome · {empresa} = nome da empresa">Mensagem base</Label><Textarea rows={5} value={message} onChange={(e) => setMessage(e.target.value)} /></div>}
           <div className="flex items-start gap-3 rounded-xl border border-accent/30 bg-accent/5 p-3">
             <Switch checked={useAi} onChange={setUseAi} />
             <div className="text-sm"><b className="flex items-center gap-1.5"><Sparkles className="h-4 w-4 text-accent" /> Variar mensagens automaticamente com ChatGPT (Anti-Banimento)</b><p className="text-xs text-muted">Antes de cada envio o gpt-4o-mini reescreve a mensagem mantendo a mesma oferta e links, variando saudação e estrutura — nenhuma mensagem fica idêntica.</p></div>
@@ -269,23 +368,28 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
             <div><Label>Intervalo máximo (s)</Label><Input type="number" min={10} value={maxDelay} onChange={(e) => setMaxDelay(Number(e.target.value))} /></div>
           </div>
           <p className="text-[11px] text-muted">Intervalo aleatório entre cada envio. A fila continua rodando no servidor mesmo com o painel fechado (verificação a cada minuto).</p>
-          {useVariants && <Button size="sm" variant="ghost" onClick={() => setVariants(["", "", ""])}>Usar mensagem única em vez das 3 variações</Button>}
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => create(true)} loading={busy} disabled={!chosen.length || (!message.trim() && !useVariants && !audioText.trim())}><Play className="h-4 w-4" /> {channel === "sms" ? "Iniciar SMS" : "Iniciar disparo"} ({chosen.length})</Button>
-            <Button variant="ghost" onClick={() => create(false)} loading={busy} disabled={!sel.size}>Salvar sem iniciar</Button>
+            <Button variant="ghost" onClick={() => create(false)} loading={busy} disabled={!chosen.length}>Salvar sem iniciar</Button>
           </div>
         </div>
       </div>
-      {useVariants && (
-        <div className="mt-4 grid gap-3 lg:grid-cols-3">
+      <div className="mt-4 rounded-2xl border border-accent/30 bg-accent/5 p-3">
+        <div className="mb-2 flex flex-wrap items-center gap-1.5">
+          <b className="mr-1 text-sm">Mensagens (até 3, alternadas a cada contato)</b>
+          <span className="text-[11px] text-muted">Clique numa variável para inserir onde está o cursor:</span>
+          {VARS.map(([v, l]) => <button key={v} type="button" onClick={() => insertVar(v)} className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-bold text-on-accent shadow-sm transition hover:scale-105">{l} <span className="font-mono opacity-80">{v}</span></button>)}
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setVariants([GOOGLE_TEMPLATE, variants[1], variants[2]])}>📍 Modelo Google sem site</Button>
+        </div>
+        <div className="grid gap-3 lg:grid-cols-3">
           {variants.map((v, i) => (
-            <div key={i}>
-              <Label>Variação {String.fromCharCode(65 + i)} <span className="normal-case text-muted">(contatos {i + 1}, {i + 4}, {i + 7}…)</span></Label>
-              <Textarea rows={6} value={v} onChange={(e) => setVariants(variants.map((x, j) => (j === i ? e.target.value : x)))} />
+            <div key={i} className={cn("rounded-xl border bg-panel p-2 transition", focus === i ? "border-accent shadow-md" : "border-line")}>
+              <div className="mb-1 flex items-center gap-2 text-xs font-semibold"><span className="flex h-6 w-6 items-center justify-center rounded-lg bg-accent text-on-accent">{i + 1}</span> Mensagem {i + 1}{i > 0 && <span className="font-normal text-muted">(opcional)</span>}</div>
+              <textarea ref={(el) => { boxes.current[i] = el; }} onFocus={() => setFocus(i)} rows={6} value={v} onChange={(e) => setVariants(variants.map((x, j) => (j === i ? e.target.value : x)))} placeholder={i === 0 ? "Ex.: Bom dia {nome}! Falo com {nome} da empresa {empresa}?" : "Outra versão da mensagem…"} className="w-full resize-y rounded-lg border-0 bg-transparent p-1 text-sm outline-none" />
             </div>
           ))}
         </div>
-      )}
+      </div>
       {chosen.length > 0 && (useVariants || message.trim()) && (
         <div className="mt-4">
           <Label>Prévia ({Math.min(6, chosen.length)} de {chosen.length} disparos){useAi ? " — o ChatGPT ainda reescreve cada uma antes de enviar" : ""}</Label>
@@ -293,7 +397,7 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
             <table className="w-full min-w-[640px] text-xs">
               <thead className="bg-panel-2/60 text-left text-muted"><tr><th className="p-2">Nome</th><th>Empresa</th><th>Mensagem</th></tr></thead>
               <tbody>{chosen.slice(0, 6).map((c, i) => {
-                const t = useVariants ? variants.filter((x) => x.trim())[i % variants.filter((x) => x.trim()).length] : message;
+                const t = filled[i % Math.max(1, filled.length)] ?? "";
                 return <tr key={c.id} className="border-t border-line align-top"><td className="p-2 font-medium">{c.name || "—"}</td><td className="p-2">{c.company || "—"}</td><td className="whitespace-pre-wrap p-2">{fill(t, c)}</td></tr>;
               })}</tbody>
             </table>
@@ -404,15 +508,16 @@ export default function Page() {
           ) : (
             <div className="max-h-64 overflow-auto">
               <table className="w-full min-w-[640px] text-sm">
-                <thead className="sticky top-0 bg-panel text-left text-xs uppercase text-muted"><tr><th className="py-2"><input type="checkbox" checked={selLeads.size === leads.data.length} onChange={(e) => setSelLeads(e.target.checked ? new Set(leads.data!.map((l) => l.id)) : new Set())} /></th><th>Nome</th><th>Telefone</th><th>E-mail</th><th>Cidade</th><th>Origem</th></tr></thead>
+                <thead className="sticky top-0 bg-panel text-left text-xs uppercase text-muted"><tr><th className="py-2"><input type="checkbox" checked={selLeads.size === leads.data.length} onChange={(e) => setSelLeads(e.target.checked ? new Set(leads.data!.map((l) => l.id)) : new Set())} /></th><th>Nome</th><th>Empresa</th><th>Telefone</th><th>E-mail</th><th>Cidade</th><th>Origem</th></tr></thead>
                 <tbody>{leads.data.map((l) => (
                   <tr key={l.id} className="border-t border-line">
                     <td className="py-1.5"><input type="checkbox" checked={selLeads.has(l.id)} onChange={(e) => { const s = new Set(selLeads); if (e.target.checked) s.add(l.id); else s.delete(l.id); setSelLeads(s); }} /></td>
-                    <td className="max-w-[220px] truncate">{l.name || l.company || "—"}</td>
+                    <td className="max-w-[200px] truncate">{l.name || l.company || "—"}</td>
+                    <td className="max-w-[180px] truncate text-xs text-muted">{l.company || "—"}</td>
                     <td className="font-mono text-xs">{fmtPhone(l.phone)}</td>
                     <td className="max-w-[180px] truncate text-xs">{l.email || "—"}</td>
                     <td className="text-xs">{l.city ? `${l.city}/${l.uf}` : "—"}</td>
-                    <td><Badge>{l.source === "cnae" ? "CNAE" : l.source === "arquivo" ? "Planilha" : l.source === "colado" ? "Lista" : l.source}</Badge></td>
+                    <td><Badge>{l.source === "cnae" ? "CNAE" : l.source === "arquivo" ? "Planilha" : l.source === "colado" ? "Lista" : l.source === "google" ? "Google" : l.source}</Badge></td>
                   </tr>
                 ))}</tbody>
               </table>

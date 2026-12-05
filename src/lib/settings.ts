@@ -27,14 +27,15 @@ export const GROUPS: GroupDef[] = [
   { id: "evolution", title: "WhatsApp – Evolution API (global)", description: "Servidor Evolution API usado por TODAS as clínicas. Os clientes nunca veem estes dados: eles só clicam em 'Gerar QR Code'.", superAdminOnly: true },
   { id: "business", title: "Seu negócio", description: "Nome e contexto usados pela IA em respostas, e-mails e no Secretário." },
   { id: "ai", title: "Configurações de IA (OpenAI + Gemini)", description: "Use suas próprias chaves ou, se liberado pelo administrador, as chaves globais da plataforma." },
-  { id: "asaas", title: "Asaas (Financeiro)", description: "Chave da API v3 e ambiente. O webhook atualiza as cobranças automaticamente.", module: "financeiro" },
+  { id: "asaas", title: "Asaas (Financeiro + Assinaturas de Sites R$ 39,90/mês)", description: "Chave da API v3 ($aact_...), ambiente Produção (https://api.asaas.com/v3) ou Sandbox, e mensalidade padrão dos sites. O webhook atualiza cobranças e ativa os sites automaticamente.", module: "financeiro" },
   { id: "instagram", title: "Instagram Direct", description: "Conecte o Direct para a IA responder pacientes, agendar e vender automaticamente.", module: "instagram" },
   { id: "email", title: "E-mail (Gmail + Outlook)", description: "Gmail via IMAP/SMTP com senha de app. Outlook via conta Microsoft.", module: "emails" },
   { id: "calendar", title: "Google Calendar", description: "Conecte sua agenda do Google com um clique.", module: "agenda" },
   { id: "voice", title: "ElevenLabs (Voz & Áudio IA)", description: "Transforme respostas da IA em áudio com a sua voz/locutor preferido.", module: "voz" },
-  { id: "infinitepay", title: "InfinitePay (Checkout)", description: "Sua InfiniteTag e, se tiver, a chave da API (inchk_...). Usadas para gerar links de pagamento e confirmar vendas.", module: "infinitepay" },
   { id: "instagram_app", title: "App do Instagram (login rápido – global)", description: "App da Meta usado pelo botão 'Conectar Instagram' de TODOS os clientes (Instagram API com login do Instagram). Os clientes só clicam em conectar.", superAdminOnly: true },
-  { id: "manychat", title: "Instagram / ManyChat", description: "Atendimento do Direct do Instagram pela IA usando o ManyChat (bloco External Request). A IA usa as mesmas funções: CRM, agendamento com Google Meet e links InfinitePay.", module: "instagram" },
+  { id: "facebook", title: "Facebook Messenger", description: "Conecte a Página do Facebook: as conversas do Messenger aparecem no painel e a IA responde. Pegue o ID da Página e um Token de acesso da Página no Meta Business (Configurações da Página → Acesso avançado / Graph API Explorer).", module: "instagram" },
+  { id: "manychat", title: "Instagram / ManyChat", description: "Atendimento do Direct do Instagram pela IA usando o ManyChat (bloco External Request). A IA usa as mesmas funções: CRM, agendamento com Google Meet e links de pagamento (Asaas) e vitrine de produtos.", module: "instagram" },
+  { id: "places", title: "Google Meu Negócio Oficial (Google Places API)", description: "Busca empresas no Google Maps/Meu Negócio por nicho e cidade e identifica as que não têm site. Crie a chave em console.cloud.google.com → APIs → Places API (New)." },
   { id: "comtele", title: "Disparo de SMS Brasil (Comtele)", description: "SMS para números brasileiros pela Comtele. A Auth-Key fica em comtele.com.br → Integrações/API." },
   { id: "brevo", title: "E-mail Marketing (Brevo)", description: "Envio de e-mails em massa pela Brevo. Crie a chave em Brevo → SMTP & API → API Keys (xkeysib-...).", module: "marketing" },
   { id: "agent", title: "Prompt e modelo", description: "Instruções do atendimento automático.", page: "treinamento" },
@@ -73,6 +74,7 @@ export const SETTINGS: SettingDef[] = [
 
   { key: "ASAAS_API_KEY", label: "Asaas API Key", group: "asaas", type: "password", placeholder: "$aact_..." },
   { key: "ASAAS_ENV", label: "Ambiente", group: "asaas", type: "select", default: "sandbox", options: [ { value: "sandbox", label: "Sandbox (testes)" }, { value: "production", label: "Produção" } ] },
+  { key: "SITE_MONTHLY_PRICE", label: "Mensalidade padrão dos Sites (R$)", group: "asaas", type: "number", default: "39.90", help: "Valor da assinatura 'Site Profissional + Hospedagem' cobrada dos Clientes de Sites." },
   { key: "ASAAS_WEBHOOK_TOKEN", label: "Token do webhook (authToken)", group: "asaas", type: "password", help: "Invente um token e cole o mesmo valor no campo 'Token de autenticação' do webhook no Asaas." },
 
   { key: "META_ACCESS_TOKEN", label: "Token de acesso do Instagram", group: "instagram", type: "password", help: "Token da Página/Instagram com instagram_basic, instagram_manage_messages e pages_messaging (Meta for Developers)." },
@@ -128,7 +130,7 @@ SETTINGS.push(
   { key: "VOICE_ALERT_LEAD_NAME", label: "Falar o nome do lead", group: "internal", default: "on", hidden: true },
   { key: "VOICE_ALERT_AGENDA", label: "Anunciar agendamentos", group: "internal", default: "on", hidden: true },
   { key: "VOICE_WAKE_WORD", label: "Palavra de ativação", group: "internal", default: "", hidden: true },
-  { key: "APP_PALETTE", label: "Tema de cores do painel", group: "internal", default: "midnight", hidden: true },
+  { key: "APP_PALETTE", label: "Tema de cores do painel", group: "internal", default: "zaapo", hidden: true },
   { key: "SECRETARY_AVATAR_ID", label: "Rosto da Secretária (imagem)", group: "internal", hidden: true },
   { key: "SECRETARY_AVATAR_MOUTH", label: "Posição da boca no rosto", group: "internal", hidden: true },
   { key: "SECRETARY_AVATAR_JOB", label: "Geração do rosto em andamento", group: "internal", hidden: true },
@@ -197,15 +199,6 @@ SETTINGS.push(
   { key: "GROUP_REPLY", label: "Responder menções em grupos", group: "groupsChat", type: "switch", default: "off" },
   { key: "GROUP_KEYWORD", label: "Palavra-chave nos grupos", group: "groupsChat", placeholder: "@assistente", help: "A IA responde no grupo quando for mencionada (@número) ou quando a mensagem tiver esta palavra." },
 
-  // InfinitePay
-  { key: "INFINITEPAY_HANDLE", label: "InfiniteTag (sem o $)", group: "infinitepay", placeholder: "minhaloja" },
-  { key: "INFINITEPAY_API_KEY", label: "API Key do Checkout (opcional)", group: "infinitepay", type: "password", placeholder: "inchk_...", help: "Necessária só para opções avançadas (validade do link, formas de pagamento, parcelas garantidas)." },
-  { key: "INFINITEPAY_REDIRECT_URL", label: "Página de obrigado (opcional)", group: "infinitepay", placeholder: "https://seusite.com/obrigado" },
-  { key: "INFINITEPAY_FEE_PIX", label: "Taxa Pix (%)", group: "infinitepay", type: "number", default: "0", help: "Usada no relatório contábil quando a venda não informa a taxa. Confira suas taxas no app InfinitePay." },
-  { key: "INFINITEPAY_FEE_DEBIT", label: "Taxa Débito (%)", group: "infinitepay", type: "number", default: "1.37" },
-  { key: "INFINITEPAY_FEE_CREDIT", label: "Taxa Crédito (%)", group: "infinitepay", type: "number", default: "3.15" },
-  { key: "INFINITEPAY_SYNC_TOKEN", label: "Token de sincronização do app", group: "internal", type: "password", hidden: true },
-
   // App do Instagram (Super Admin)
   { key: "INSTAGRAM_APP_ID", label: "Instagram App ID", group: "instagram_app", help: "Meta for Developers → seu app → Instagram → Configuração da API com login do Instagram." },
   { key: "INSTAGRAM_APP_SECRET", label: "Instagram App Secret", group: "instagram_app", type: "password" },
@@ -213,10 +206,18 @@ SETTINGS.push(
   { key: "IG_USERNAME", label: "Instagram conectado", group: "internal", hidden: true },
   { key: "IG_TOKEN_EXPIRES_AT", label: "Validade do token do Instagram", group: "internal", hidden: true },
 
+  // Facebook Messenger
+  { key: "FB_PAGE_ID", label: "ID da Página do Facebook", group: "facebook" },
+  { key: "FB_PAGE_TOKEN", label: "Token de acesso da Página", group: "facebook", type: "password" },
+  { key: "FB_AI_ENABLED", label: "IA responde no Messenger", group: "facebook", type: "switch", default: "on" },
+
   // ManyChat
   { key: "MANYCHAT_AI_ENABLED", label: "Atendimento automático por IA no Instagram (ManyChat)", group: "manychat", type: "switch", default: "on" },
   { key: "MANYCHAT_API_KEY", label: "ManyChat API Key (opcional)", group: "manychat", type: "password", help: "ManyChat → Settings → API. Só é necessária para envios proativos (follow-up, resposta humana pelo CRM)." },
   { key: "MANYCHAT_WEBHOOK_KEY", label: "Chave do webhook ManyChat", group: "internal", type: "password", hidden: true },
+
+  // Google Places (New)
+  { key: "GOOGLE_PLACES_API_KEY", label: "Google Places API Key", group: "places", type: "password", placeholder: "AIzaSy..." },
 
   // SMS Brasil (Comtele)
   { key: "COMTELE_AUTH_KEY", label: "Comtele Auth-Key", group: "comtele", type: "password" },

@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 // Perfil Contador: só acessa o relatório contábil e as telas financeiras (somente leitura)
-const ALLOWED = ["/contabil", "/infinitepay", "/financeiro"];
+const ALLOWED = ["/contabil", "/financeiro"];
 export function ContadorGuard() {
   const path = usePathname();
   const router = useRouter();

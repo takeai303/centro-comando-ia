@@ -17,6 +17,12 @@ export async function orgByInstagramId(igId: string): Promise<string | null> {
   return row?.organizationId ?? null;
 }
 
+// Facebook Messenger: organização pela Página
+export async function orgByFacebookPageId(pageId: string): Promise<string | null> {
+  const row = await withSystem(() => prisma.setting.findFirst({ where: { key: "FB_PAGE_ID", value: pageId } }));
+  return row?.organizationId ?? null;
+}
+
 export async function orgByVerifyToken(token: string): Promise<string | null> {
   const rows = await withSystem(() => prisma.setting.findMany({ where: { key: "META_WEBHOOK_VERIFY_TOKEN" } }));
   for (const r of rows) {

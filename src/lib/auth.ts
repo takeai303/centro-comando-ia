@@ -7,8 +7,8 @@ import { ALL_MODULES, type ModuleId } from "./modules";
 export const DEFAULT_ADMIN = { email: "admin@sistema.com", password: "senha123" };
 export const MASTER_ORG_ID = "org_matriz";
 // Perfil Contador: só enxerga o financeiro e o relatório contábil, sem poder alterar nada
-export const CONTADOR_MODULES: ModuleId[] = ["infinitepay", "financeiro"];
-export const CONTADOR_API = ["/api/infinitepay/summary", "/api/infinitepay/orders", "/api/infinitepay/commissions", "/api/finance/summary", "/api/finance/payments", "/api/contabil", "/api/sellers", "/api/me", "/api/org/logo", "/api/alerts"];
+export const CONTADOR_MODULES: ModuleId[] = ["financeiro"];
+export const CONTADOR_API = ["/api/finance/summary", "/api/finance/payments", "/api/contabil", "/api/sellers", "/api/me", "/api/org/logo", "/api/alerts"];
 
 export type AppContext = {
   userId: string;

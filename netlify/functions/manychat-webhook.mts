@@ -1,6 +1,6 @@
 // Função pública da Netlify: /.netlify/functions/manychat-webhook
 // Recebe o "External Request" do ManyChat (Instagram Direct), salva o contato/conversa no CRM (origem Instagram),
-// responde com a IA (ChatGPT + agendamento Google Meet + link InfinitePay) e devolve no formato Dynamic Content v2.
+// responde com a IA (ChatGPT + agendamento Google Meet + link de pagamento Asaas) e devolve no formato Dynamic Content v2.
 export default async (req: Request) => {
   if (req.method !== "POST") return Response.json({ version: "v2", content: { messages: [] } });
   const url = new URL(req.url);

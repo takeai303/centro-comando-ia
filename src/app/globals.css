@@ -272,3 +272,65 @@ section.rounded-xl { border-radius: 1rem; }
 :root[data-theme] [data-palette="grafite"] .kpi-card::after { opacity: 0.5; }
 .stage-dot { display: none; }
 :root[data-theme] [data-palette="midnight"] .stage-dot, :root[data-theme] [data-palette="grafite"] .stage-dot { display: inline-block; }
+
+/* ======================================================================
+   TEMA VERDE NEON (padrão) – vivo e brilhante, sem fosco (estilo da referência)
+   ====================================================================== */
+:root[data-theme="light"] [data-palette="zaapo"] { --color-bg: #f1fbf5; --color-panel: #ffffff; --color-panel-2: #eefaf2; --color-line: #d5efdf; --color-muted: #4a6a59; --color-ink: #052a1c; --color-accent: #0fb95b; --color-accent-2: #2563eb; --color-on-accent: #ffffff; }
+:root[data-theme="dark"] [data-palette="zaapo"] { --color-bg: #03140d; --color-panel: #08231a; --color-panel-2: #0c2d22; --color-line: #164432; --color-muted: #8fc9ab; --color-ink: #ecfff4; --color-accent: #22e07a; --color-accent-2: #5b93ff; --color-on-accent: #03140d; }
+[data-palette="zaapo"] { --side-a: #021f15; --side-b: #043526; --side-c: #06513a; --side-accent: #b8f53a; }
+:root[data-theme="light"] [data-palette="zaapo"].app-shell {
+  background-color: #f1fbf5;
+  background-image:
+    radial-gradient(900px 480px at 100% -8%, rgba(184, 245, 58, 0.28), transparent 60%),
+    radial-gradient(800px 520px at 0% 0%, rgba(16, 185, 91, 0.18), transparent 55%),
+    radial-gradient(900px 600px at 60% 120%, rgba(37, 99, 235, 0.10), transparent 60%);
+}
+:root[data-theme="dark"] [data-palette="zaapo"].app-shell {
+  background-image: radial-gradient(900px 480px at 100% -8%, rgba(184, 245, 58, 0.14), transparent 60%), radial-gradient(800px 520px at 0% 0%, rgba(34, 224, 122, 0.16), transparent 55%);
+}
+/* cartões sólidos e nítidos (sem desfoque) */
+:root[data-theme] [data-palette="zaapo"] section.rounded-xl {
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  background: var(--color-panel); border-color: var(--color-line);
+  box-shadow: 0 1px 2px rgba(5, 42, 28, 0.04), 0 10px 28px rgba(15, 185, 91, 0.08);
+}
+:root[data-theme="dark"] [data-palette="zaapo"] section.rounded-xl { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(34, 224, 122, 0.05); }
+:root[data-theme] [data-palette="zaapo"] .btn-primary {
+  background: linear-gradient(135deg, #16d46c 0%, #0aa851 100%) !important; color: #fff !important; border-color: transparent !important;
+  box-shadow: 0 8px 22px rgba(16, 200, 100, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
+:root[data-theme] [data-palette="zaapo"] .btn-primary:hover { filter: brightness(1.07) saturate(1.1); }
+:root[data-theme] [data-palette="zaapo"] .title-premium { background: linear-gradient(90deg, var(--color-ink) 0%, #0fb95b 60%, #7cc317 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* barra lateral verde profunda com brilho neon */
+:root[data-theme] [data-palette="zaapo"] .sidebar-premium {
+  background:
+    radial-gradient(400px 300px at 0% 0%, rgba(184, 245, 58, 0.12), transparent 60%),
+    linear-gradient(180deg, #032a1c 0%, #04382a 50%, #032216 100%) !important;
+  box-shadow: 8px 0 40px rgba(3, 42, 28, 0.25) !important;
+}
+:root[data-theme] [data-palette="zaapo"] .sidebar-premium { --color-muted: #b9e6cc; --color-ink: #ffffff; --color-line: rgba(255, 255, 255, 0.08); --color-panel-2: rgba(255, 255, 255, 0.07); --color-accent: #b8f53a; }
+:root[data-theme] [data-palette="zaapo"] .sidebar-premium .nav-active {
+  background: linear-gradient(90deg, rgba(184, 245, 58, 0.95), rgba(124, 195, 23, 0.9)); color: #052a1c !important; border-color: transparent; box-shadow: 0 6px 18px rgba(184, 245, 58, 0.35);
+}
+/* trilho de canais */
+.channel-rail { background: rgba(0, 0, 0, 0.18); border-right: 1px solid rgba(255, 255, 255, 0.06); }
+.rail-btn { display: flex; height: 48px; width: 48px; align-items: center; justify-content: center; border-radius: 16px; background: rgba(255, 255, 255, 0.08); color: #fff; transition: transform .15s, box-shadow .15s, background .15s; }
+.rail-btn:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.16); }
+.rail-btn.rail-active { background: rgba(255, 255, 255, 0.2); box-shadow: 0 0 0 2px var(--side-accent, #b8f53a); }
+.rail-home { background: linear-gradient(145deg, #d4ff5c, #8fd61a); color: #052a1c; box-shadow: 0 8px 22px rgba(184, 245, 58, 0.45); }
+.rail-home:hover { background: linear-gradient(145deg, #e0ff7a, #9be02a); }
+.nav-item { color: var(--color-muted); }
+
+/* Indicadores vivos (cartões de destaque coloridos) */
+.kpi-vivid { position: relative; overflow: hidden; border-radius: 20px; padding: 18px 20px; color: #fff; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.12); }
+.kpi-vivid::after { content: ""; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px; border-radius: 9999px; border: 18px solid rgba(255, 255, 255, 0.12); }
+.kpi-green { background: linear-gradient(135deg, #0e8f57 0%, #12b76a 60%, #3ddc84 100%); }
+.kpi-lime { background: linear-gradient(135deg, #5fa60f 0%, #8fd61a 60%, #c6f53d 100%); color: #10230a; }
+.kpi-blue { background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 60%, #4f8bff 100%); }
+.kpi-purple { background: linear-gradient(135deg, #5b21b6 0%, #7c3aed 60%, #a78bfa 100%); }
+.kpi-orange { background: linear-gradient(135deg, #ea580c 0%, #f97316 60%, #ffb347 100%); }
+
+/* Cabeçalho de etapa do funil (cartão colorido com valor da etapa) */
+.stage-card { position: relative; overflow: hidden; border-radius: 16px; padding: 12px 14px; color: #fff; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14); }
+.stage-card::after { content: ""; position: absolute; right: -24px; top: -24px; width: 90px; height: 90px; border-radius: 9999px; background: rgba(255, 255, 255, 0.12); }

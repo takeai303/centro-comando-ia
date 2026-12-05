@@ -79,6 +79,7 @@ export const ORIGINS = ["Anúncios", "Instagram", "Site", "Orgânico / Direto"] 
 export function detectOrigin(text: string, opts: { fromAd?: boolean; channel?: string } = {}): string {
   const t = (text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (opts.fromAd || /\banuncio/.test(t)) return "Anúncios";
+  if (opts.channel === "facebook") return "Facebook";
   if (opts.channel === "instagram" || /\binstagram\b|\binsta\b/.test(t)) return "Instagram";
   if (/\bsite\b/.test(t)) return "Site";
   return "Orgânico / Direto";

@@ -23,11 +23,16 @@ export async function POST(req: Request) {
     const payment = data.payment as AsaasPayment | undefined;
     if (payment?.id) {
       await mirrorPayment(payment);
+      // Clientes de Sites: assinatura paga ativa o site; vencida marca inadimplente
+      const subId = (payment as AsaasPayment & { subscription?: string }).subscription;
+      const site = subId ? await prisma.siteClient.findFirst({ where: { organizationId: currentOrgId(), asaasSubscriptionId: subId } }) : null;
       if (event === "PAYMENT_RECEIVED" || event === "PAYMENT_CONFIRMED") {
-        await logActivity("financeiro", `💰 Pagamento ${event === "PAYMENT_RECEIVED" ? "recebido" : "confirmado"}: ${brl(payment.value)} (${payment.billingType})`);
-        await alert(`Pagamento recebido no Asaas: ${brl(payment.value)}`, "pagamento");
+        await logActivity("financeiro", `💰 Pagamento ${event === "PAYMENT_RECEIVED" ? "recebido" : "confirmado"}: ${brl(payment.value)} (${payment.billingType})${site ? ` – Site ${site.name}` : ""}`);
+        if (site) await prisma.siteClient.update({ where: { id: site.id }, data: { status: "active" } });
+        await alert(site ? `Venda aprovada: ${brl(payment.value)} – Site ${site.name} ativado` : `Venda aprovada: ${brl(payment.value)} – Asaas`, "pagamento");
       } else if (event === "PAYMENT_OVERDUE") {
-        await logActivity("financeiro", `Cobrança vencida: ${brl(payment.value)}`, "warn");
+        await logActivity("financeiro", `Cobrança vencida: ${brl(payment.value)}${site ? ` – Site ${site.name}` : ""}`, "warn");
+        if (site) await prisma.siteClient.update({ where: { id: site.id }, data: { status: "overdue" } });
       }
     }
     // Asaas exige resposta 200 para não pausar a fila de webhooks

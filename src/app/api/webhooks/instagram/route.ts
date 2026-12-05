@@ -3,7 +3,8 @@ import crypto from "node:crypto";
 import { prisma, logActivity } from "@/lib/db";
 import { getConfig } from "@/lib/settings";
 import { withOrg, currentOrgId } from "@/lib/context";
-import { orgByInstagramId, orgByVerifyToken } from "@/lib/webhook-org";
+import { orgByInstagramId, orgByVerifyToken, orgByFacebookPageId } from "@/lib/webhook-org";
+import { messengerProfileName } from "@/lib/facebook";
 import { handleInbound } from "@/lib/attendant";
 import { instagramProfileName } from "@/lib/meta";
 import { igAppCreds } from "@/lib/instagram-login";
@@ -51,11 +52,38 @@ async function processEntry(entry: any, raw: string, signature: string) {
   }
 }
 
+// Facebook Messenger (object "page"): mensagens da Página vão para a mesma IA
+async function processPageEntry(entry: any, raw: string, signature: string) {
+  const cfg = await getConfig();
+  if (cfg.META_APP_SECRET) {
+    const expected = "sha256=" + crypto.createHmac("sha256", cfg.META_APP_SECRET).update(raw).digest("hex");
+    if (signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) {
+      await logActivity("facebook", "Webhook do Messenger com assinatura inválida ignorado", "warn");
+      return;
+    }
+  }
+  if (cfg.FB_AI_ENABLED === "off") return;
+  for (const m of entry.messaging ?? []) {
+    const sender = m.sender?.id;
+    if (!sender || sender === cfg.FB_PAGE_ID || m.message?.is_echo || !m.message?.text) continue;
+    await handleInbound({ channel: "facebook", externalId: sender, replyTo: sender, name: (await messengerProfileName(sender)) ?? undefined, text: m.message.text, messageId: m.message.mid })
+      .catch((e) => logActivity("facebook", `Erro ao responder: ${e instanceof Error ? e.message : e}`, "error"));
+  }
+}
+
 export async function POST(req: Request) {
   const raw = await req.text();
   const signature = req.headers.get("x-hub-signature-256") ?? "";
   const data = JSON.parse(raw || "{}");
   const orgParam = new URL(req.url).searchParams.get("org");
+  if (data.object === "page") {
+    for (const entry of data.entry ?? []) {
+      const orgId = orgParam || (await orgByFacebookPageId(String(entry.id)));
+      if (!orgId) continue;
+      await withOrg(orgId, () => processPageEntry(entry, raw, signature)).catch((e) => console.error("[messenger]", e));
+    }
+    return NextResponse.json({ ok: true });
+  }
   for (const entry of data.entry ?? []) {
     const orgId = orgParam || (await orgByInstagramId(String(entry.id)));
     if (!orgId) continue;
