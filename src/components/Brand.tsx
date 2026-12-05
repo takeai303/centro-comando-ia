@@ -1,33 +1,29 @@
 "use client";
 import type { AppContext } from "@/lib/auth";
 
-// Logo da plataforma (DRB Global Tech): cores originais no tema claro, versão clara no tema escuro
-export function DrbLogo({ className = "h-9" }: { className?: string }) {
+// Logo da plataforma Scala AI: cores originais no tema claro, versão clareada no tema escuro
+export function ScalaLogo({ className = "h-9", variant = "auto" }: { className?: string; variant?: "auto" | "dark" | "light" }) {
+  /* eslint-disable @next/next/no-img-element */
+  if (variant === "dark") return <img src="/brand/scala-logo-dark.png" alt="Scala AI" className={`w-auto object-contain ${className}`} />;
+  if (variant === "light") return <img src="/brand/scala-logo.png" alt="Scala AI" className={`w-auto object-contain ${className}`} />;
   return (
     <>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/drb-logo.png" alt="DRB Global Tech" className={`logo-light-only w-auto object-contain ${className}`} />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/drb-logo-dark.png" alt="DRB Global Tech" className={`logo-dark-only w-auto object-contain ${className}`} />
+      <img src="/brand/scala-logo.png" alt="Scala AI" className={`logo-light-only w-auto object-contain ${className}`} />
+      <img src="/brand/scala-logo-dark.png" alt="Scala AI" className={`logo-dark-only w-auto object-contain ${className}`} />
     </>
   );
 }
+export const DrbLogo = ScalaLogo;
 
-// Topo da barra lateral: logo do cliente (se enviada) ou a logo DRB
+// Topo da barra lateral: painel principal → logo Scala AI; clientes → a logo da empresa deles (ou vazio até enviarem)
 export function SidebarBrand({ app }: { app: AppContext }) {
-  if (app.hasLogo && !app.isMasterOrg) {
+  if (app.isMasterOrg) return <div className="flex justify-center py-1"><ScalaLogo variant="dark" className="h-24" /></div>;
+  if (app.hasLogo) {
     return (
       <div className="flex flex-col items-start gap-1.5">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/api/org/logo/${app.orgId}?v=${app.logoVersion}`} alt={app.orgName} className="max-h-12 w-auto max-w-[180px] object-contain" />
-        <span className="text-[10px] text-muted">por DRB Global Tech</span>
+        <img src={`/api/org/logo/${app.orgId}?v=${app.logoVersion}`} alt={app.orgName} className="max-h-14 w-auto max-w-[190px] object-contain" />
       </div>
     );
   }
-  return (
-    <div className="flex flex-col items-start gap-1">
-      <DrbLogo className="h-10" />
-      {!app.isMasterOrg && <span className="truncate text-[10px] text-muted">{app.orgName}</span>}
-    </div>
-  );
+  return <div className="min-h-10" aria-label={app.orgName} />;
 }

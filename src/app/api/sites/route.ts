@@ -1,17 +1,19 @@
 import { api, body } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { currentOrgId } from "@/lib/context";
-import { createSiteManual, siteUrl, stepOneMessage, type ManualSiteInput } from "@/lib/sites";
+import { createSiteManual, siteUrl, stepOneMessage, previewMessage, type ManualSiteInput } from "@/lib/sites";
+import { nichePhotos, guessNiche } from "@/lib/site-niches";
 import { contentOf } from "@/lib/site-ai";
 
 export const dynamic = "force-dynamic";
 
 export const GET = api(async () => {
   const list = await prisma.siteClient.findMany({ where: { organizationId: currentOrgId() }, orderBy: { createdAt: "desc" }, take: 2000 });
-  return list.map((s) => ({ ...s, content: contentOf(s), url: siteUrl(s.slug), step1: stepOneMessage(s) }));
+  return list.map((s) => ({ ...s, content: contentOf(s), url: siteUrl(s.slug), step1: stepOneMessage(s), preview: previewMessage(s), cover: (s.images as string[])?.[0] || nichePhotos(contentNiche(s))[0] || "" }));
 }, { module: "sites" });
 
 export const maxDuration = 26;
+const contentNiche = (s: { niche: string; category: string }) => s.niche || guessNiche(s.category).id;
 
 // Gerador de Sites Manual (nicho + formato + IA)
 export const POST = api(async (req) => {

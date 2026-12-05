@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Centro de Comando IA · DRB Global Tech",
+  title: "Scala AI · Centro de Comando",
   description: "Atendimento com IA, CRM, agenda e finanças para clínicas",
 };
 

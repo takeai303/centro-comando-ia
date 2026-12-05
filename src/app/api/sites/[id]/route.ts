@@ -1,12 +1,12 @@
 import { api, body } from "@/lib/api";
 import { prisma } from "@/lib/db";
-import { createSiteSubscription, siteUrl, siteWhatsappMessage, stepOneMessage, stepTwoMessage, ensureActivationLink } from "@/lib/sites";
+import { createSiteSubscription, siteUrl, siteWhatsappMessage, stepOneMessage, stepTwoMessage, ensureActivationLink, previewMessage, markContacted, sendPreview } from "@/lib/sites";
 import { aiEditSite, generateSitePhoto, generateSiteContent, addSiteImage, contentOf, sanitizeContent, nicheOf } from "@/lib/site-ai";
 import { sendText } from "@/lib/whatsapp";
 
 export const maxDuration = 26;
 
-type Action = "subscribe" | "whatsapp" | "send_invoice" | "step1" | "step2" | "step2_text" | "ai_edit" | "ai_regen" | "ai_photo" | "upload";
+type Action = "subscribe" | "whatsapp" | "send_invoice" | "step1" | "step2" | "step2_text" | "ai_edit" | "ai_regen" | "ai_photo" | "upload" | "preview_text" | "preview_send" | "mark_contacted";
 
 const EDITABLE = ["name", "category", "description", "phone", "whatsapp", "email", "document", "address", "city", "color", "paymentLink", "status", "price", "niche", "format", "logoUrl", "instagram"] as const;
 
@@ -45,6 +45,9 @@ export const POST = api(async (req, ctx) => {
   const site = await prisma.siteClient.findUniqueOrThrow({ where: { id } });
   if (b.action === "subscribe") return createSiteSubscription(id, { document: b.document, email: b.email });
   if (b.action === "ai_edit") return aiEditSite(id, b.instruction ?? "");
+  if (b.action === "preview_text") return { text: previewMessage(site), wa: site.whatsapp ? `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(previewMessage(site))}` : null };
+  if (b.action === "mark_contacted") return markContacted(id);
+  if (b.action === "preview_send") return sendPreview(id, b.text);
   if (b.action === "ai_photo") return generateSitePhoto(id, b.prompt ?? "");
   if (b.action === "upload") return addSiteImage(id, String(b.data ?? "").replace(/^data:[^,]+,/, ""), b.mime ?? "image/jpeg", b.kind ?? "gallery");
   if (b.action === "ai_regen") {

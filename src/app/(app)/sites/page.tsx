@@ -4,6 +4,7 @@ import { Plus, RefreshCw, ExternalLink, Pencil, Wallet, Send, Search, Trash2, Co
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { GooglePlacesSearch } from "@/components/GooglePlacesSearch";
+import { SiteRadar, SiteBatches } from "@/components/SiteRadar";
 import { WhatsAppLogo } from "@/components/BrandLogos";
 import { NICHES, NICHE_BY_ID, SITE_FORMATS, guessNiche } from "@/lib/site-niches";
 import { brl, cn } from "@/lib/format";
@@ -68,6 +69,8 @@ export default function Page() {
   const [v, setV] = useState(0);
   const { data, loading, error } = useApi<any[]>(`/api/sites?v=${v}`);
   const [q, setQ] = useState("");
+  const [tab, setTab] = useState<"radar" | "remessas" | "clientes">("radar");
+  const [batch, setBatch] = useState("");
   const [st, setSt] = useState("");
   const [google, setGoogle] = useState(false);
   const [create, setCreate] = useState<any>(null);
@@ -178,7 +181,16 @@ export default function Page() {
         <div className="kpi-vivid kpi-purple"><div className="text-sm font-medium opacity-90">Inadimplentes</div><div className="mt-1 text-3xl font-extrabold">{count("overdue")}</div><div className="text-xs font-semibold opacity-90">cobrança vencida</div></div>
       </div>
 
-      <Card>
+      <div className="mb-4 flex flex-wrap gap-1 rounded-2xl border border-line bg-panel p-1">
+        {([["radar", "📡 Radar – achar quem não tem site"], ["remessas", "🗂️ Remessas – mandar para cada dono"], ["clientes", "👥 Todos os clientes & cobrança"]] as const).map(([k, l]) => (
+          <button key={k} onClick={() => setTab(k)} className={cn("flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold transition", tab === k ? "bg-accent text-on-accent shadow" : "text-muted hover:text-ink")}>{l}</button>
+        ))}
+      </div>
+
+      {tab === "radar" && <SiteRadar toast={toast} onCreated={(b) => { setBatch(b); reload(); setTab("remessas"); }} />}
+      {tab === "remessas" && (data ? <SiteBatches key={batch} sites={data} toast={toast} reload={reload} onEdit={(x) => setEdit(toEdit(x))} initialBatch={batch} /> : <Loading />)}
+
+      {tab === "clientes" && <Card>
         <div className="mb-3 flex flex-wrap gap-2">
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, telefone, e-mail, cidade…" className="max-w-sm" />
           <Select value={st} onChange={(e) => setSt(e.target.value)} className="w-56"><option value="">Todos os status</option>{Object.entries(STATUS).map(([k, x]) => <option key={k} value={k}>{x.label}</option>)}</Select>
@@ -228,7 +240,7 @@ export default function Page() {
             })}
           </div>
         )}
-      </Card>
+      </Card>}
 
       {/* ===== Criar novo site manualmente ===== */}
       <Modal open={!!create} onClose={() => setCreate(null)} title="+ Criar Novo Site Manualmente" wide>

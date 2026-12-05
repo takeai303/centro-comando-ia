@@ -8,14 +8,18 @@ export const maxDuration = 26;
 
 // Importa empresas SEM SITE: cria o site no ar (/s/:slug) e o lead na Prospecção (com {cidade}, {nota}, {link_site})
 export const POST = api(async (req) => {
-  const { places, cidade } = await body<{ places: PlaceResult[]; cidade?: string }>(req);
+  const { places, cidade, niche, batch } = await body<{ places: PlaceResult[]; cidade?: string; niche?: string; batch?: string }>(req);
   if (!Array.isArray(places) || !places.length) throw new Error("Selecione as empresas.");
   const organizationId = currentOrgId();
   const city = String(cidade ?? "").replace(/\s+[A-Z]{2}$/, "").trim();
+  const batchName = (batch ?? "").trim() || `${city || "Remessa"} · ${new Date().toLocaleDateString("pt-BR")}`;
   let created = 0;
-  const out = [];
-  for (const p of places.slice(0, 200)) {
-    const r = await createSiteFromPlace(p, city);
+  const out: { id: string; name: string; url: string }[] = [];
+  const started = Date.now();
+  const one = async (p: PlaceResult) => {
+    // perto do limite de tempo da função: cria sem baixar a foto do Google
+    const r = await createSiteFromPlace(Date.now() - started > 15000 ? { ...p, photo: "" } : p, city, { niche, batch: batchName })
+      .catch(() => createSiteFromPlace({ ...p, photo: "" }, city, { niche, batch: batchName }));
     if (r.created) created++;
     const url = siteUrl(r.site.slug);
     if (p.whatsapp) {
@@ -24,9 +28,11 @@ export const POST = api(async (req) => {
         where: { organizationId_phone: { organizationId, phone: p.whatsapp } },
         create: { organizationId, phone: p.whatsapp, name: p.name, company: p.name, city, source: "google", extra },
         update: { extra, city },
-      });
+      }).catch(() => null);
     }
     out.push({ id: r.site.id, name: r.site.name, url });
-  }
-  return { created, total: out.length, sites: out };
+  };
+  const list = places.slice(0, 60);
+  for (let i = 0; i < list.length; i += 5) await Promise.all(list.slice(i, i + 5).map(one));
+  return { created, total: out.length, sites: out, batch: batchName };
 }, { module: ["sites", "prospeccao"] });

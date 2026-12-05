@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import { withSystem } from "@/lib/context";
 import { contentOf, nicheOf, type SiteContent } from "@/lib/site-ai";
+import { nichePhotos } from "@/lib/site-niches";
+import { appUrl } from "@/lib/settings";
 
 // Site público do cliente – 3 formatos: Site Completo, Link na Bio e Página de Vendas (design de agência premium)
 export const dynamic = "force-dynamic";
@@ -16,8 +18,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const s = await load((await params).slug);
   if (!s) return { title: "Site não encontrado" };
   const c = contentOf(s);
-  const img = (s.images as string[])?.[0];
+  const raw = (s.images as string[])?.[0] || nichePhotos(nicheOf(s.niche, s.category).id, 1200)[0];
+  const img = raw ? (raw.startsWith("http") ? raw : `${appUrl()}${raw}`) : undefined;
   return {
+    metadataBase: new URL(appUrl()),
     title: `${s.name}${s.category ? ` | ${s.category}` : ""}${s.city ? ` em ${s.city}` : ""}`,
     description: (c.subtitle || c.about).slice(0, 160),
     openGraph: { title: s.name, description: c.headline, ...(img ? { images: [img] } : {}) },
@@ -41,15 +45,27 @@ const Check = ({ color }: { color: string }) => <svg viewBox="0 0 24 24" classNa
 function ctx(s: Site) {
   const c = contentOf(s);
   const niche = nicheOf(s.niche, s.category);
-  const images = ((Array.isArray(s.images) ? s.images : []) as string[]).filter(Boolean);
+  const uploaded = ((Array.isArray(s.images) ? s.images : []) as string[]).filter(Boolean);
+  // Sem fotos enviadas: fotos profissionais do nicho (o fundo em degradê aparece se alguma não carregar)
+  const images = [...uploaded, ...nichePhotos(niche.id)];
   const wa = (msg?: string) => (s.whatsapp ? `https://wa.me/${s.whatsapp}?text=${encodeURIComponent(msg ?? `Olá ${s.name}! Vi o site de vocês e gostaria de mais informações.`)}` : null);
   const maps = s.placeId ? `https://www.google.com/maps/place/?q=place_id:${s.placeId}` : s.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.name} ${s.address}`)}` : null;
   const hours = (Array.isArray(s.hours) ? s.hours : []) as string[];
   const initials = s.name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
   const pay = c.offer.checkoutUrl || s.paymentLink || null;
-  return { c, niche, images, wa, maps, hours, initials, pay, P: c.palette.primary, S: c.palette.secondary, A: c.palette.accent };
+  return { c, niche, images, uploaded, wa, maps, hours, initials, pay, P: c.palette.primary, S: c.palette.secondary, A: c.palette.accent };
 }
 type Ctx = ReturnType<typeof ctx>;
+
+// Foto como fundo sobre o degradê da marca: se a imagem falhar, o site continua bonito
+function Photo({ src, k, className = "", emoji = false }: { src?: string; k: Ctx; className?: string; emoji?: boolean }) {
+  return (
+    <div className={`relative overflow-hidden ${className}`} style={{ background: `linear-gradient(135deg, ${k.P}, ${k.S})` }}>
+      {emoji && <span className="absolute inset-0 flex items-center justify-center text-8xl opacity-80">{k.niche.emoji}</span>}
+      {src && <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />}
+    </div>
+  );
+}
 
 function Logo({ s, k, size = 44 }: { s: Site; k: Ctx; size?: number }) {
   return s.logoUrl
@@ -94,7 +110,7 @@ function FullSite({ s, k }: { s: Site; k: Ctx }) {
   const { c, P, S, A, images } = k;
   const hero = images[0];
   const about = images[1] ?? images[0];
-  const gallery = images.slice(1);
+  const gallery = k.uploaded.slice(1);
   return (
     <div className="min-h-screen bg-[#fafaf9] text-slate-800 antialiased">
       <header className="fixed inset-x-0 top-0 z-40">
@@ -110,7 +126,7 @@ function FullSite({ s, k }: { s: Site; k: Ctx }) {
 
       {/* HERO */}
       <section className="relative flex min-h-[92vh] items-center overflow-hidden text-white" style={{ background: S }}>
-        {hero ? <img src={hero} alt={s.name} className="absolute inset-0 h-full w-full object-cover" /> : (
+        {hero ? <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${hero}")` }} /> : (
           <div className="absolute inset-0" style={{ background: `radial-gradient(900px 600px at 85% 20%, ${P}66, transparent 60%), radial-gradient(700px 500px at 0% 100%, ${A}33, transparent 60%), ${S}` }}>
             <div className="absolute right-[6%] top-1/2 hidden -translate-y-1/2 select-none text-[22rem] leading-none opacity-[.12] md:block">{k.niche.emoji}</div>
           </div>
@@ -157,8 +173,7 @@ function FullSite({ s, k }: { s: Site; k: Ctx }) {
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-24 md:grid-cols-2">
           <div className="relative">
             <div className="absolute -inset-4 -rotate-2 rounded-[2rem] opacity-20" style={{ background: P }} />
-            {about ? <img src={about} alt={s.name} className="relative aspect-[4/3] w-full rounded-[2rem] object-cover shadow-2xl" />
-              : <div className="relative flex aspect-[4/3] items-center justify-center rounded-[2rem] text-9xl shadow-2xl" style={{ background: `linear-gradient(135deg, ${P}, ${S})` }}>{k.niche.emoji}</div>}
+            <Photo src={about} k={k} emoji={!about} className="aspect-[4/3] w-full rounded-[2rem] shadow-2xl" />
             {s.rating ? <div className="absolute -bottom-6 -right-2 rounded-2xl bg-white p-4 shadow-2xl md:-right-6"><div className="flex items-center gap-2"><span className="text-3xl font-black">{s.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</span><Stars value={s.rating} /></div><div className="text-xs text-slate-500">nota no Google</div></div> : null}
           </div>
           <div>
@@ -175,7 +190,7 @@ function FullSite({ s, k }: { s: Site; k: Ctx }) {
       {gallery.length > 1 && (
         <section className="mx-auto max-w-6xl px-5 py-20">
           <h2 className="text-3xl font-black tracking-tight">Galeria</h2>
-          <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3">{gallery.map((g, i) => <img key={i} src={g} alt="" className={`h-full w-full rounded-2xl object-cover ${i === 0 ? "row-span-2" : "aspect-[4/3]"}`} />)}</div>
+          <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3">{gallery.map((g, i) => <Photo key={i} src={g} k={k} className={`rounded-2xl ${i === 0 ? "row-span-2 min-h-64" : "aspect-[4/3]"}`} />)}</div>
         </section>
       )}
 
@@ -238,13 +253,13 @@ function BioPage({ s, k }: { s: Site; k: Ctx }) {
   const btn = "flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-4 text-[15px] font-bold shadow-lg transition hover:-translate-y-0.5 active:scale-[.99]";
   return (
     <div className="relative min-h-screen overflow-hidden text-white antialiased" style={{ background: S }}>
-      {images[0] && <img src={images[0]} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-2xl" />}
+      {images[0] && <div className="absolute inset-0 scale-110 bg-cover bg-center opacity-40 blur-2xl" style={{ backgroundImage: `url("${images[0]}")` }} />}
       <div className="absolute inset-0" style={{ background: `radial-gradient(600px 400px at 50% -10%, ${P}88, transparent 70%), linear-gradient(180deg, transparent, ${S} 70%)` }} />
       <main className="relative mx-auto flex max-w-md flex-col items-center px-5 pb-16 pt-12">
         <div className="relative">
           <div className="absolute -inset-1.5 rounded-full opacity-80 blur-md" style={{ background: `conic-gradient(${P}, ${A}, ${P})` }} />
-          {s.logoUrl || images[0] ? <img src={s.logoUrl || images[0]} alt={s.name} className="relative h-28 w-28 rounded-full border-4 object-cover" style={{ borderColor: S }} />
-            : <span className="relative flex h-28 w-28 items-center justify-center rounded-full border-4 text-5xl" style={{ borderColor: S, background: `linear-gradient(135deg, ${P}, ${S})` }}>{k.niche.emoji}</span>}
+          {s.logoUrl ? <img src={s.logoUrl} alt={s.name} className="relative h-28 w-28 rounded-full border-4 object-cover" style={{ borderColor: S }} />
+            : <Photo src={images[0]} k={k} emoji className="h-28 w-28 rounded-full border-4" />}
         </div>
         <h1 className="mt-5 text-center text-2xl font-black tracking-tight">{s.name}</h1>
         {s.instagram && <div className="text-sm text-white/60">@{s.instagram}</div>}
@@ -308,8 +323,7 @@ function SalesPage({ s, k }: { s: Site; k: Ctx }) {
           </div>
           <div className="relative">
             <div className="absolute -inset-6 rounded-[2.5rem] opacity-40 blur-3xl" style={{ background: P }} />
-            {images[0] ? <img src={images[0]} alt={o.title} className="relative aspect-square w-full rounded-[2rem] object-cover shadow-2xl" />
-              : <div className="relative flex aspect-square items-center justify-center rounded-[2rem] text-[10rem] shadow-2xl" style={{ background: `linear-gradient(135deg, ${P}, ${S})` }}>{k.niche.emoji}</div>}
+            <Photo src={images[0]} k={k} emoji className="aspect-square w-full rounded-[2rem] shadow-2xl" />
           </div>
         </div>
       </section>

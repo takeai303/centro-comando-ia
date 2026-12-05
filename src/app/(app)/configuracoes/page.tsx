@@ -4,7 +4,6 @@ import { Save, PlugZap, Copy, KeyRound, CheckCircle2, Link2, ShieldCheck, Eye, E
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, ErrorBox, Input, Label, Loading, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { useSession } from "@/components/SessionProvider";
-import { PALETTES } from "@/lib/palettes";
 import { cn } from "@/lib/format";
 import { LogoUpload } from "@/components/LogoUpload";
 
@@ -82,7 +81,7 @@ function BrandCard({ toast }: { toast: Toast }) {
     } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(false); }
   }
   return (
-    <Card title="Minha marca & tema" icon={<ImageIcon className="h-4 w-4" />} actions={busy ? <Loading label="Salvando" /> : null}>
+    <Card title="Minha marca" icon={<ImageIcon className="h-4 w-4" />} actions={busy ? <Loading label="Salvando" /> : null}>
       {!session.isMasterOrg && (
         <div className="mb-5">
           <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Logo da sua empresa</div>
@@ -90,41 +89,11 @@ function BrandCard({ toast }: { toast: Toast }) {
           {logo === undefined ? <Loading /> : <LogoUpload value={logo} onChange={save} />}
         </div>
       )}
-      <PalettePicker toast={toast} />
+      {session.isMasterOrg && <p className="text-sm text-muted">O painel usa a identidade visual Scala AI (azul e verde) nos modos claro e escuro. Use o botão “Tema claro / escuro” no menu para alternar.</p>}
     </Card>
   );
 }
 
-function PalettePicker({ toast }: { toast: Toast }) {
-  const [cur, setCur] = useState<string | null>(null);
-  useEffect(() => { apiFetch<{ palette: string }>("/api/appearance").then((r) => setCur(r.palette)).catch(() => setCur("zaapo")); }, []);
-  async function pick(id: string) {
-    setCur(id);
-    document.querySelector(".app-shell")?.setAttribute("data-palette", id); // aplica na hora
-    try { await apiFetch("/api/appearance", { method: "POST", json: { palette: id } }); toast("Tema aplicado!"); }
-    catch (e) { toast((e as Error).message, "bad"); }
-  }
-  return (
-    <div>
-      <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Tema de cores do painel</div>
-      <p className="mb-3 text-xs text-muted">Escolha as cores que combinam com o seu negócio. Funciona com o modo claro e o escuro.</p>
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        {PALETTES.map((p) => (
-          <button key={p.id} onClick={() => pick(p.id)} className={cn("flex items-center gap-3 rounded-xl border p-2.5 text-left text-sm transition", cur === p.id ? "border-accent bg-accent/10 ring-2 ring-accent/30" : "border-line hover:border-accent/40")}>
-            <span className="flex h-10 w-14 shrink-0 overflow-hidden rounded-lg border border-line">
-              <span className="w-1/3" style={{ background: "side" in p ? p.side : "#2a1257" }} />
-              <span className="flex w-2/3 flex-col" style={{ background: p.colors[2] }}>
-                <span className="m-1 h-2 rounded-full" style={{ background: p.colors[0] }} />
-                <span className="mx-1 h-2 w-2/3 rounded-full" style={{ background: p.colors[1] }} />
-              </span>
-            </span>
-            <span className="leading-tight">{p.label}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 // Selo de status no canto do card: verde quando conectado, cinza neutro quando falta (nunca vermelho)
 const OPTIONAL = new Set(["comtele", "brevo", "manychat", "instagram", "instagram_app", "asaas", "email", "places", "facebook"]);

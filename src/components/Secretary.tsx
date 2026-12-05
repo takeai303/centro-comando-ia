@@ -546,8 +546,11 @@ export function SecretaryBar() {
           </div>
         )}
         <button onClick={onOrbTap} aria-label={active ? "Conversa por voz ativa" : "Conversar por voz"} title={active ? "Conversa ativa — toque para encerrar (ou para interromper a fala)" : "Toque para conversar por voz com a IA"} className="relative rounded-full">
-          <Orb state={active ? state : "idle"} size={66} level={level} />
-          {!active && <span className="absolute -left-1 -top-1 rounded-full border border-line bg-panel px-1.5 py-0.5 text-[9px] font-semibold text-accent shadow">IA</span>}
+          {/* Botão flutuante da IA no estilo WhatsApp (verde) */}
+          <span className={cn("ia-fab", active && "ia-live")} style={active ? { transform: `scale(${1 + Math.min(0.18, level * 4)})` } : undefined}>
+            <svg viewBox="0 0 32 32" className="h-8 w-8" fill="currentColor"><path d="M16 3C8.8 3 3 8.7 3 15.8c0 2.5.7 4.9 2 7L3 29l6.4-2c2 1.1 4.3 1.7 6.6 1.7 7.2 0 13-5.7 13-12.8S23.2 3 16 3zm0 23.4c-2.1 0-4.1-.6-5.9-1.6l-.4-.3-3.8 1.2 1.2-3.7-.3-.4c-1.2-1.8-1.8-3.8-1.8-5.9 0-5.9 4.9-10.6 11-10.6s11 4.8 11 10.6-4.9 10.7-11 10.7z" /><text x="16" y="19.6" textAnchor="middle" fontSize="9.5" fontWeight="800" fontFamily="system-ui, sans-serif">IA</text></svg>
+          </span>
+          {active && <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-white px-2 py-px text-[10px] font-extrabold text-[#128c7e] shadow">{state === "speaking" ? "falando" : state === "thinking" ? "pensando" : "ouvindo"}</span>}
         </button>
       </div>
 

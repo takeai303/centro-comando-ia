@@ -415,6 +415,9 @@ model SiteClient {
   images              Json         @default("[]")
   logoUrl             String       @default("")
   instagram           String       @default("")
+  batch               String       @default("")
+  contactedAt         DateTime?
+  score               Int          @default(0)
   asaasLinkId         String?
   asaasLinkUrl        String?
   invoiceUrl          String?

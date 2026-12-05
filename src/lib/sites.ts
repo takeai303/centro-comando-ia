@@ -3,7 +3,10 @@ import { prisma } from "./db";
 import { currentOrgId, withSystem } from "./context";
 import { getConfig, appUrl } from "./settings";
 import { findOrCreateCustomer, createSubscription, subscriptionPayments, createPaymentLink } from "./asaas";
-import { guessNiche } from "./site-niches";
+import { guessNiche, NICHE_BY_ID } from "./site-niches";
+import { downloadPlacePhoto } from "./places";
+import { ensureStages, stageFor, ensureTags, mergeTags } from "./crm";
+import { sendText } from "./whatsapp";
 import { defaultContent, generateSiteContent, nicheOf } from "./site-ai";
 import type { PlaceResult } from "./places";
 
@@ -52,19 +55,26 @@ export function defaultCopy(name: string, category: string, city: string) {
   return { description, services };
 }
 
-export async function createSiteFromPlace(p: PlaceResult, city = "") {
+export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { niche?: string; batch?: string } = {}) {
   const organizationId = currentOrgId();
   if (p.placeId) {
     const ex = await prisma.siteClient.findFirst({ where: { organizationId, placeId: p.placeId } });
     if (ex) return { site: ex, created: false };
   }
   const cfg = await getConfig();
-  const niche = guessNiche(p.category);
+  const niche = (opts.niche && NICHE_BY_ID[opts.niche]) || guessNiche(p.category);
   const content = defaultContent(niche, p.name, city);
+  // Capa com a foto real da empresa no Google (quando houver)
+  let images: string[] = [];
+  const photo = p.photo ? await downloadPlacePhoto(p.photo).catch(() => null) : null;
+  if (photo) {
+    const img = await prisma.storedImage.create({ data: { organizationId, data: photo.base64, mimeType: photo.mime, prompt: `site:google:${p.placeId}` } });
+    images = [`/api/public/site-image/${img.id}`];
+  }
   const site = await prisma.siteClient.create({
     data: {
       organizationId, slug: await uniqueSlug(p.name), name: p.name, category: p.category, description: content.about, services: content.services.map((x) => x.name),
-      niche: niche.id, format: "site", content,
+      niche: niche.id, format: "site", content, images, batch: opts.batch ?? "", score: Math.round(p.score ?? 0),
       phone: p.phone, whatsapp: p.whatsapp, address: p.address, city, rating: p.rating, ratingCount: p.ratingCount, hours: p.hours,
       placeId: p.placeId || null, color: niche.id === "outro" ? COLORS[Math.floor(Math.random() * COLORS.length)] : niche.palette.primary, price: Number(cfg.SITE_MONTHLY_PRICE || 39.9) || 39.9,
     },
@@ -150,4 +160,35 @@ export async function createSiteSubscription(siteId: string, d: { document?: str
 export function siteWhatsappMessage(site: { name: string; city: string; rating: number | null; slug: string; price: number }) {
   const first = site.name.split(" ")[0];
   return `Olá ${first}! Tudo bem? Encontrei o perfil da sua empresa no Google Meu Negócio${site.city ? ` aqui em ${site.city}` : ""}${site.rating ? ` (parabéns pela nota de ${site.rating.toLocaleString("pt-BR")} estrelas!)` : ""}, mas vi que no botão 'Site' do Google vocês ainda não têm nenhum link — e muita gente acaba fechando com o concorrente por não encontrar um site antes de chamar. Para mostrar na prática como fica, já criamos e colocamos no ar uma página profissional para vocês: ${siteUrl(site.slug)}. Dá uma olhada! Se quiser atualizar qualquer dado que não estava no Google, me avisa. Para manter ele ativo no ar com hospedagem e botão de pagamento direto para seus clientes, custa só R$ ${site.price.toFixed(2).replace(".", ",")}/mês. Quer que eu já te mande o link de ativação?`;
+}
+
+// Mensagem da remessa (prévia direta com o link) – o dono abre o site do próprio negócio
+export function previewMessage(site: { name: string; slug: string; content: unknown }) {
+  const c = (site.content ?? {}) as { contactName?: string };
+  const nome = c.contactName?.trim();
+  return `Olá${nome ? ` ${nome}` : ""}! Vi a ${site.name} no Google e montei uma prévia de site para vocês verem:\n${siteUrl(site.slug)}\n\nJá está funcionando no celular, com botão de WhatsApp e mapa. Fiz sem compromisso, só queria saber a opinião de vocês: o que acharam?`;
+}
+
+// Marca como contatado e coloca o dono no CRM (etapa Novo Lead, etiqueta "Prévia de site") para a conversa seguir no Kanban
+export async function markContacted(siteId: string) {
+  const site = await prisma.siteClient.update({ where: { id: siteId }, data: { contactedAt: new Date() } });
+  if (!site.whatsapp) return site;
+  const organizationId = currentOrgId();
+  await ensureStages();
+  const externalId = `${site.whatsapp}@s.whatsapp.net`;
+  const tags = await ensureTags(["Prévia de site"]);
+  const ex = await prisma.contact.findFirst({ where: { organizationId, channel: "whatsapp", OR: [{ externalId }, { phone: site.whatsapp }] } });
+  if (ex) await prisma.contact.update({ where: { id: ex.id }, data: { tags: mergeTags(ex.tags, tags as string[]) as never } });
+  else {
+    const st = await stageFor("new");
+    await prisma.contact.create({ data: { organizationId, channel: "whatsapp", externalId, name: site.name, phone: site.whatsapp, stageId: st.id, origin: "Site", tags: tags as never, notes: `Prévia enviada: ${siteUrl(site.slug)}` } });
+  }
+  return site;
+}
+
+export async function sendPreview(siteId: string, text?: string) {
+  const site = await prisma.siteClient.findUniqueOrThrow({ where: { id: siteId } });
+  if (!site.whatsapp) throw new Error("Esta empresa não tem WhatsApp cadastrado.");
+  await sendText(site.whatsapp, text?.trim() || previewMessage(site));
+  return markContacted(siteId);
 }

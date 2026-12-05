@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Lock } from "lucide-react";
-import { DrbLogo } from "@/components/Brand";
+import { ScalaLogo } from "@/components/Brand";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button, Input, Label } from "@/components/ui";
 
@@ -23,11 +23,11 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="grid-bg relative flex min-h-screen items-center justify-center p-4">
+    <main data-palette="scala" className="app-shell grid-bg relative flex min-h-screen items-center justify-center p-4">
       <ThemeToggle className="absolute right-4 top-4" />
-      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl border border-line bg-panel/90 p-8 shadow-[0_0_60px_rgba(34,229,143,0.08)] backdrop-blur">
+      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl border border-line bg-panel/90 p-8 shadow-[0_20px_70px_rgba(21,101,192,0.18)] backdrop-blur">
         <div className="mb-8 flex flex-col items-center text-center">
-          <DrbLogo className="mb-4 h-16" />
+          <ScalaLogo className="mb-4 h-36" />
           <h1 className="text-sm font-semibold tracking-[0.2em] text-muted">CENTRO DE COMANDO IA</h1>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
             <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-accent" /> Acesso restrito

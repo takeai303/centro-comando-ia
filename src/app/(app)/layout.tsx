@@ -14,8 +14,8 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const app = await getContext();
   if (!app) redirect("/login");
-  // Tema de cores escolhido pela empresa (azul para clínicas, laranja para pizzarias...)
-  const palette = await withOrg(app.orgId, async () => (await getConfig()).APP_PALETTE || "zaapo").catch(() => "zaapo");
+  // Tema único com as cores da marca Scala AI (azul → verde), modo claro e escuro
+  const palette = "scala";
   return (
     <SessionProvider value={app}>
       {app.impersonating && <ImpersonationBanner orgName={app.orgName} />}
