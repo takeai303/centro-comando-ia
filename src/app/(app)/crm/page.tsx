@@ -13,7 +13,7 @@ import { cn, dateTimeBR } from "@/lib/format";
 type Stage = { id: string; name: string; color: string; position: number; systemKey: string | null };
 type Tag = { id: string; name: string; color: string };
 type Contact = {
-  id: string; name: string; phone: string; email?: string; channel: "whatsapp" | "instagram" | "facebook" | "manual"; dealValue?: number; stageId: string | null; procedure: string;
+  id: string; name: string; phone: string; email?: string; channel: "whatsapp" | "instagram" | "facebook" | "manual"; dealValue?: number; waConnection?: string; stageId: string | null; procedure: string;
   appointmentAt: string | null; tags: string[]; aiPaused: boolean; origin: string; notes: string; unread: number; lastMessageAt: string | null; lastMessagePreview: string; createdAt: string;
 };
 type Board = { stages: Stage[]; contacts: Contact[]; tags: Tag[] };
@@ -409,9 +409,25 @@ function KpiRow({ board }: { board: Board }) {
 }
 
 // "Todas as conversas": caixa de entrada unificada (WhatsApp, Instagram e Facebook)
+// Nome da conexão WhatsApp por onde o cliente entrou (Conexão 1 = principal)
+function useConnNames() {
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    apiFetch<any>("/api/whatsapp/connections").then((r) => {
+      const m: Record<string, string> = { "": `Conexão 1${r.main?.number ? ` · ${String(r.main.number).slice(-4)}` : ""}` };
+      for (const c of r.connections ?? []) m[c.id] = `${c.name || `Conexão ${c.slot}`}${c.phone ? ` · ${String(c.phone).slice(-4)}` : ""}`;
+      setNames(m);
+    }).catch(() => {});
+  }, []);
+  return names;
+}
+
 function Conversations({ board, onOpen }: { board: Board; onOpen: (id: string) => void }) {
   const [ch, setCh] = useState("");
-  const list = [...board.contacts].filter((c) => !ch || c.channel === ch).sort((a, b) => Date.parse(b.lastMessageAt ?? b.createdAt) - Date.parse(a.lastMessageAt ?? a.createdAt));
+  const [conn, setConn] = useState("*");
+  const names = useConnNames();
+  const multi = Object.keys(names).length > 1;
+  const list = [...board.contacts].filter((c) => !ch || c.channel === ch).filter((c) => conn === "*" || (c.channel === "whatsapp" && (c.waConnection ?? "") === conn)).sort((a, b) => Date.parse(b.lastMessageAt ?? b.createdAt) - Date.parse(a.lastMessageAt ?? a.createdAt));
   return (
     <Card>
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -420,6 +436,7 @@ function Conversations({ board, onOpen }: { board: Board; onOpen: (id: string) =
           const Logo = L as React.ElementType | null;
           return <button key={String(k)} onClick={() => setCh(String(k))} className={cn("flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition", ch === k ? "border-accent bg-accent text-on-accent shadow" : "border-line hover:border-accent/50")}>{Logo && <Logo className="h-4 w-4" />}{String(l)}</button>;
         })}
+        {multi && <select value={conn} onChange={(e) => setConn(e.target.value)} className="rounded-full border border-line bg-panel px-3 py-1.5 text-xs font-semibold"><option value="*">Todos os números</option>{Object.entries(names).map(([k, v]) => <option key={k} value={k}>📱 {v}</option>)}</select>}
         <span className="ml-auto text-xs text-muted">{list.length} conversas</span>
       </div>
       <div className="divide-y divide-line">
@@ -437,6 +454,7 @@ function Conversations({ board, onOpen }: { board: Board; onOpen: (id: string) =
                 <span className="block truncate text-sm text-muted">{c.lastMessagePreview || "—"}</span>
                 <span className="mt-1 flex flex-wrap gap-1">
                   <OriginChip origin={c.origin || "Orgânico / Direto"} />
+                  {multi && c.channel === "whatsapp" && <span className="rounded-full bg-[#25D366]/15 px-2 py-0.5 text-[10px] font-bold text-[#128c7e]">📱 {names[c.waConnection ?? ""] ?? "Conexão"}</span>}
                   {c.tags.slice(0, 3).map((t) => <TagChip key={t} name={t} tags={board.tags} />)}
                   {c.aiPaused && <Badge tone="warn">humano</Badge>}
                 </span>

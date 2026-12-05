@@ -316,6 +316,7 @@ export default function Page() {
 
               <div>
                 <Label>Depoimentos</Label>
+                <label className="mb-2 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-2 text-xs"><Switch checked={!!c.showTestimonials} onChange={(v) => setC({ showTestimonials: v })} /><span><b>Exibir depoimentos no site</b> — ative só com depoimentos reais de clientes (os gerados pela IA são apenas um rascunho para você substituir). A nota real do Google aparece automaticamente.</span></label>
                 {c.testimonials.map((t: any, i: number) => (
                   <div key={i} className="mb-1.5 grid gap-1.5 sm:grid-cols-[160px_1fr]">
                     <Input value={t.name} onChange={(e) => setC({ testimonials: c.testimonials.map((x: any, j: number) => (j === i ? { ...x, name: e.target.value } : x)) })} />

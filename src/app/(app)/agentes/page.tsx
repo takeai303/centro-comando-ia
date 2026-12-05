@@ -1,0 +1,115 @@
+"use client";
+import { useEffect, useState } from "react";
+import { Bot, Plus, Sparkles, Save, Trash2, Wand2, Target, Headphones, Copy } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
+import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
+import { IconTile } from "@/components/IconTile";
+import { cn } from "@/lib/format";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const TYPES: Record<string, { label: string; icon: React.ElementType; color: string }> = {
+  sdr: { label: "SDR / Técnicas de Vendas", icon: Target, color: "orange" },
+  receptivo: { label: "Atendimento Receptivo", icon: Headphones, color: "blue" },
+};
+const NEW = { id: "", name: "", type: "sdr", prompt: "", voiceId: "", active: true };
+
+export default function Page() {
+  const { data, loading, error, reload } = useApi<any[]>("/api/agents");
+  const [cur, setCur] = useState<any>(null);
+  const [voices, setVoices] = useState<{ voice_id?: string; id?: string; name: string }[]>([]);
+  const [gen, setGen] = useState({ product: "", company: "", audience: "", tone: "", extra: "" });
+  const [busy, setBusy] = useState("");
+  const { toast, node } = useToast();
+
+  useEffect(() => { apiFetch<any>("/api/elevenlabs/voices", { method: "POST", json: {} }).then((r) => setVoices(r.voices ?? [])).catch(() => setVoices([])); }, []);
+  useEffect(() => { if (data && !cur) setCur(data[0] ?? { ...NEW }); }, [data, cur]);
+
+  async function save() {
+    setBusy("save");
+    try {
+      const r = cur.id ? await apiFetch<any>(`/api/agents/${cur.id}`, { method: "PATCH", json: cur }) : await apiFetch<any>("/api/agents", { method: "POST", json: cur });
+      setCur(r); toast("Agente salvo ✅"); reload();
+    } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); }
+  }
+  async function remove() {
+    if (!cur.id || !confirm(`Excluir o agente "${cur.name}"?`)) return;
+    await apiFetch(`/api/agents/${cur.id}`, { method: "DELETE" }).catch((e) => toast((e as Error).message, "bad"));
+    setCur(null); reload();
+  }
+  async function generate() {
+    setBusy("gen");
+    try {
+      const r = await apiFetch<any>("/api/agents/generate", { method: "POST", json: { ...gen, objective: cur.type } });
+      setCur({ ...cur, prompt: r.prompt }); toast("Prompt profissional gerado ✨ Revise e clique em Salvar.");
+    } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); }
+  }
+
+  const vid = (v: any) => v.voice_id ?? v.id;
+  return (
+    <>
+      {node}
+      <PageHeader title="Agentes de IA" subtitle="Crie vários agentes (vendedor SDR ou atendimento receptivo), cada um com seu prompt e sua voz. Depois escolha em Configurações → WhatsApp qual agente atende cada número." actions={<Button onClick={() => setCur({ ...NEW })}><Plus className="h-4 w-4" /> Novo agente</Button>} />
+      {loading && !data ? <Loading /> : error ? <ErrorBox error={error} /> : (
+        <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+          <Card title="Seus agentes" icon={<Bot className="h-4 w-4" />}>
+            {!data?.length && <Empty>Nenhum agente ainda. Clique em “Novo agente”.</Empty>}
+            <div className="space-y-2">
+              {(data ?? []).map((a) => {
+                const T = TYPES[a.type] ?? TYPES.receptivo;
+                return (
+                  <button key={a.id} onClick={() => setCur(a)} className={cn("flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition", cur?.id === a.id ? "border-accent bg-accent/8 shadow" : "border-line hover:border-accent/40")}>
+                    <IconTile icon={T.icon} color={T.color} size={38} />
+                    <span className="min-w-0 flex-1"><b className="block truncate">{a.name}</b><span className="text-[11px] text-muted">{T.label}</span></span>
+                    {!a.active && <Badge>pausado</Badge>}
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+
+          {cur && (
+            <div className="space-y-4">
+              <Card title={cur.id ? `Editar: ${cur.name}` : "Novo agente"} icon={<Bot className="h-4 w-4" />}>
+                <div className="grid gap-3 md:grid-cols-3">
+                  <div><Label>Nome do agente</Label><Input value={cur.name} onChange={(e) => setCur({ ...cur, name: e.target.value })} placeholder="Ex.: Lucas – Vendas" /></div>
+                  <div><Label>Tipo</Label><Select value={cur.type} onChange={(e) => setCur({ ...cur, type: e.target.value })}><option value="sdr">SDR / Técnicas de Vendas</option><option value="receptivo">Atendimento Receptivo</option></Select></div>
+                  <div>
+                    <Label>Voz ElevenLabs</Label>
+                    <Select value={cur.voiceId} onChange={(e) => setCur({ ...cur, voiceId: e.target.value })}>
+                      <option value="">Voz padrão da conta</option>
+                      {voices.map((v) => <option key={vid(v)} value={vid(v)}>{v.name}</option>)}
+                    </Select>
+                  </div>
+                </div>
+                <div className="mt-3 flex items-center gap-2 text-sm"><Switch checked={cur.active} onChange={(v) => setCur({ ...cur, active: v })} /> Agente ativo</div>
+              </Card>
+
+              <Card title={<span className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-accent" /> Gerar Prompt Profissional com IA</span>}>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div className="md:col-span-2"><Label>Produto ou serviço *</Label><Input value={gen.product} onChange={(e) => setGen({ ...gen, product: e.target.value })} placeholder="Ex.: Site profissional + hospedagem por R$ 39,90/mês para pequenos negócios" /></div>
+                  <div><Label>Empresa</Label><Input value={gen.company} onChange={(e) => setGen({ ...gen, company: e.target.value })} /></div>
+                  <div><Label>Público</Label><Input value={gen.audience} onChange={(e) => setGen({ ...gen, audience: e.target.value })} placeholder="Ex.: donos de barbearia e salão" /></div>
+                  <div><Label>Tom de voz</Label><Input value={gen.tone} onChange={(e) => setGen({ ...gen, tone: e.target.value })} placeholder="Ex.: descontraído e confiante" /></div>
+                  <div><Label>Observações (preços, garantias, links)</Label><Input value={gen.extra} onChange={(e) => setGen({ ...gen, extra: e.target.value })} /></div>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {(["sdr", "receptivo"] as const).map((t) => <button key={t} onClick={() => setCur({ ...cur, type: t })} className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold", cur.type === t ? "border-transparent bg-accent text-on-accent" : "border-line")}>Objetivo: {TYPES[t].label}</button>)}
+                  <Button className="ml-auto" onClick={generate} loading={busy === "gen"} disabled={!gen.product.trim()}><Wand2 className="h-4 w-4" /> Gerar Prompt Profissional com IA</Button>
+                </div>
+                <p className="mt-2 text-[11px] text-muted">A IA monta identidade, roteiro de conversa, gatilhos mentais, quebra de objeções e condução para o fechamento. Usa a sua chave OpenAI já salva.</p>
+              </Card>
+
+              <Card title="Prompt do agente" actions={<Button size="sm" variant="ghost" onClick={() => { navigator.clipboard.writeText(cur.prompt); toast("Prompt copiado."); }}><Copy className="h-3.5 w-3.5" /></Button>}>
+                <Textarea rows={18} value={cur.prompt} onChange={(e) => setCur({ ...cur, prompt: e.target.value })} placeholder="Cole ou gere o prompt com IA…" className="font-mono text-xs" />
+                <div className="mt-3 flex gap-2">
+                  <Button onClick={save} loading={busy === "save"} disabled={!cur.name.trim()}><Save className="h-4 w-4" /> Salvar agente</Button>
+                  {cur.id && <Button variant="ghost" className="text-bad" onClick={remove}><Trash2 className="h-4 w-4" /> Excluir</Button>}
+                </div>
+              </Card>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}

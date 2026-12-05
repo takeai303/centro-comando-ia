@@ -1,3 +1,4 @@
+import { currentAgentVoice } from "./ai-agents";
 // ElevenLabs (Voz & Áudio IA) — chave, voz e modelo salvos por organização
 import { getConfig, requireKeys } from "./settings";
 import { withOrg } from "./context";
@@ -53,9 +54,10 @@ export async function listVoices(apiKey?: string): Promise<Voice[]> {
 export async function generateSpeech(text: string, organizationId: string): Promise<Buffer> {
   return withOrg(organizationId, async () => {
     const cfg = await getConfig();
-    requireKeys(cfg, ["ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID"], "ElevenLabs");
+    const voice = currentAgentVoice() || cfg.ELEVENLABS_VOICE_ID;
+    requireKeys({ ...cfg, ELEVENLABS_VOICE_ID: voice }, ["ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID"], "ElevenLabs");
     if (!text.trim()) throw new Error("Texto vazio.");
-    const res = await el(`/text-to-speech/${encodeURIComponent(cfg.ELEVENLABS_VOICE_ID)}?output_format=mp3_44100_128`, cfg.ELEVENLABS_API_KEY, {
+    const res = await el(`/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`, cfg.ELEVENLABS_API_KEY, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "audio/mpeg" },
       body: JSON.stringify({

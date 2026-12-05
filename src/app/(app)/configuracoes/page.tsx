@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Save, PlugZap, Copy, KeyRound, CheckCircle2, Link2, ShieldCheck, Eye, EyeOff, CalendarDays, Unplug, RefreshCw, AudioLines, AlertTriangle, Mail, ImageIcon, MessageCircle, CreditCard, Send, Bot, Building2, Wallet, Instagram, PhoneCall, MessageSquareText } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { WaConnections } from "@/components/WaConnections";
 import { apiFetch, Badge, Button, Card, ErrorBox, Input, Label, Loading, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { useSession } from "@/components/SessionProvider";
 import { cn } from "@/lib/format";
@@ -195,6 +196,32 @@ function OAuthStatus({ connected, email, provider, onDisconnected, toast, label 
         {connected && <Button variant="danger" onClick={disconnect} loading={busy}><Unplug className="h-4 w-4" /> Desconectar</Button>}
       </div>
     </div>
+  );
+}
+
+// Plataformas Externas (Hotmart & PerfectPay): webhook universal + links de checkout para os vendedores
+function ExternalSales({ url, toast }: { url: string; toast: Toast }) {
+  const [links, setLinks] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { apiFetch<any>("/api/sales/config").then((r) => setLinks(r.links)).catch(() => {}); }, []);
+  async function save() {
+    setBusy(true);
+    try { await apiFetch("/api/sales/config", { method: "POST", json: { links } }); toast("Links salvos."); }
+    catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(false); }
+  }
+  return (
+    <Card title={<span className="flex items-center gap-2"><Wallet className="h-4 w-4" /> Plataformas Externas (Hotmart & PerfectPay)</span>}>
+      <CopyField label="URL de Webhook universal (Hotmart e PerfectPay)" value={url} toast={toast} />
+      <div className="mt-3 grid gap-2 text-xs text-muted sm:grid-cols-2">
+        <p><b className="text-ink">Hotmart:</b> Ferramentas → Webhook (API e Notificações) → Cadastrar webhook → cole a URL, versão 2.0, evento <b>Compra aprovada</b> (e Reembolso/Chargeback, se quiser).</p>
+        <p><b className="text-ink">PerfectPay:</b> Ferramentas → Webhooks/Postback → nova URL de postback → cole a URL e marque o status <b>Aprovado</b>.</p>
+      </div>
+      <p className="mt-2 text-xs text-muted">O vendedor é identificado pelo código no link (<b>src</b>, <b>sck</b> ou <b>utm_source</b>) ou cruzando o telefone/e-mail do comprador com o CRM (etiqueta com o código do vendedor). Cada venda toca o som de caixa e avisa a equipe no chat interno.</p>
+      <div className="mt-3"><Label hint="um por linha: Nome | URL do checkout">Links de checkout para os vendedores divulgarem</Label>
+        <Textarea rows={4} value={links} onChange={(e) => setLinks(e.target.value)} placeholder={"Curso Completo | https://pay.hotmart.com/A123456\nMentoria | https://go.perfectpay.com.br/PPU38C..."} />
+      </div>
+      <Button className="mt-2" size="sm" onClick={save} loading={busy}><Save className="h-4 w-4" /> Salvar links</Button>
+    </Card>
   );
 }
 
@@ -435,6 +462,8 @@ export default function Page() {
                 if (g.id === "voice") return <VoiceGroup key={g.id} {...common} />;
                 return <GenericGroup key={g.id} {...common} />;
               })}
+              {tab === "principais" && session.modules.includes("whatsapp") && <WaConnections toast={toast} />}
+              {tab === "pagamentos" && session.modules.includes("financeiro") && <ExternalSales url={data.urls.externalSales} toast={toast} />}
             </div>
           </section>
         </div>

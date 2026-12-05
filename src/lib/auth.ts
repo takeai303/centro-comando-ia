@@ -8,13 +8,18 @@ export const DEFAULT_ADMIN = { email: "admin@sistema.com", password: "senha123" 
 export const MASTER_ORG_ID = "org_matriz";
 // Perfil Contador: só enxerga o financeiro e o relatório contábil, sem poder alterar nada
 export const CONTADOR_MODULES: ModuleId[] = ["financeiro"];
-export const CONTADOR_API = ["/api/finance/summary", "/api/finance/payments", "/api/contabil", "/api/sellers", "/api/me", "/api/org/logo", "/api/alerts"];
+export const CONTADOR_API = ["/api/finance/summary", "/api/finance/payments", "/api/contabil", "/api/sellers", "/api/me", "/api/org/logo", "/api/alerts", "/api/team"];
+// Escrita permitida a perfis restritos: presença online e chat interno da equipe
+export const TEAM_WRITE_API = ["/api/team"];
+// Perfil Vendedor: só o painel dele (faturamento, comissão e links) e o Escritório Virtual
+export const VENDEDOR_API = ["/api/me", "/api/seller/me", "/api/team", "/api/org/logo", "/api/alerts"];
 
 export type AppContext = {
   userId: string;
   email: string;
   name: string;
-  role: "super_admin" | "cliente" | "contador"; // papel efetivo na tela atual (contador = somente leitura)
+  role: "super_admin" | "cliente" | "contador" | "vendedor"; // papel efetivo na tela atual (contador = somente leitura)
+  sellerId?: string | null;
   isSuperAdmin: boolean; // usuário real é super admin
   impersonating: boolean;
   orgId: string;
@@ -46,6 +51,13 @@ export async function getContext(): Promise<AppContext | null> {
       userId: user.id, email: user.email, name: user.name, role: "cliente", isSuperAdmin: true, impersonating: true,
       orgId: org.id, orgName: org.name, modules: parseModules(org.modules),
       isMasterOrg: org.isMaster, hasLogo: Boolean(org.logo), logoVersion: org.updatedAt.getTime().toString(36),
+    };
+  }
+  if (user.role === "vendedor") {
+    return {
+      userId: user.id, email: user.email, name: user.name, role: "vendedor", isSuperAdmin: false, impersonating: false, sellerId: user.sellerId,
+      orgId: user.organizationId, orgName: user.organization.name, modules: [],
+      isMasterOrg: false, hasLogo: Boolean(user.organization.logo), logoVersion: user.organization.updatedAt.getTime().toString(36),
     };
   }
   if (user.role === "contador") {

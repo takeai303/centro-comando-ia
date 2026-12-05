@@ -105,144 +105,167 @@ function Faq({ c, P }: { c: SiteContent; P: string }) {
   );
 }
 
-// ============================ SITE COMPLETO ============================
+// ============================ SITE COMPLETO (layout de agência, claro e com fotos reais) ============================
+const FONT = "https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600;1,700;1,800&display=swap";
+const ICONS = ["M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z", "M20 6L9 17l-5-5", "M12 21s-7-4.6-7-11a7 7 0 0114 0c0 6.4-7 11-7 11z", "M3 12h18M12 3v18", "M4 4h16v12H5.2L4 17.2z", "M12 3a9 9 0 100 18 9 9 0 000-18zm0 4v5l3 2"];
+function Ico({ i, className = "h-6 w-6" }: { i: number; className?: string }) {
+  return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={ICONS[i % ICONS.length]} /></svg>;
+}
+
 function FullSite({ s, k }: { s: Site; k: Ctx }) {
-  const { c, P, S, A, images } = k;
-  const hero = images[0];
-  const about = images[1] ?? images[0];
-  const gallery = k.uploaded.slice(1);
+  const { c, P, S, images } = k;
+  const words = c.headline.split(" ");
+  const cut = Math.max(1, Math.min(3, Math.ceil(words.length / 3)));
+  const [h1a, h1b] = [words.slice(0, cut).join(" "), words.slice(cut).join(" ")];
+  const nameParts = s.name.split(" ");
+  const grid = images.slice(0, 4);
+  const showReviews = c.showTestimonials && c.testimonials.length > 0;
+  const pill = "inline-flex items-center gap-2 rounded-full px-7 py-3.5 font-bold italic text-white shadow-lg transition hover:-translate-y-0.5 hover:brightness-105";
   return (
-    <div className="min-h-screen bg-[#fafaf9] text-slate-800 antialiased">
-      <header className="fixed inset-x-0 top-0 z-40">
-        <div className="mx-auto mt-3 flex max-w-6xl items-center gap-3 rounded-2xl border border-white/15 bg-black/35 px-4 py-2.5 text-white shadow-2xl backdrop-blur-xl md:mx-auto md:w-[calc(100%-2rem)]">
-          <Logo s={s} k={k} size={38} />
-          <b className="truncate text-base tracking-tight">{s.name}</b>
-          <nav className="ml-auto hidden gap-7 text-sm text-white/80 md:flex">
-            <a href="#servicos" className="hover:text-white">Serviços</a><a href="#sobre" className="hover:text-white">Sobre</a><a href="#depoimentos" className="hover:text-white">Avaliações</a><a href="#contato" className="hover:text-white">Contato</a>
+    <div className="min-h-screen bg-white text-[#3c4257] antialiased" style={{ fontFamily: "Poppins, ui-sans-serif, system-ui" }}>
+      <link rel="stylesheet" href={FONT} precedence="default" />
+      {/* topo */}
+      <header className="sticky top-0 z-40 border-b border-slate-100 bg-[#fafafa]/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-4">
+          {s.logoUrl ? <img src={s.logoUrl} alt={s.name} className="h-12 w-auto max-w-[180px] object-contain" /> : (
+            <>
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl text-lg font-extrabold text-white" style={{ background: `linear-gradient(135deg, ${P}, ${S})` }}>{k.niche.emoji}</span>
+              <span className="leading-tight"><b className="block text-lg" style={{ color: S }}>{nameParts.slice(0, 2).join(" ")}</b>{nameParts.length > 2 && <span className="block text-base text-slate-500">{nameParts.slice(2).join(" ")}</span>}</span>
+            </>
+          )}
+          <nav className="ml-auto hidden items-center gap-7 text-sm font-medium text-slate-600 lg:flex">
+            <a href="#servicos" className="hover:text-slate-900">Serviços</a><a href="#sobre" className="hover:text-slate-900">Sobre</a><a href="#contato" className="hover:text-slate-900">Contato</a>
           </nav>
-          {k.wa() && <a href={k.wa()!} className="ml-auto rounded-xl px-4 py-2 text-sm font-bold text-white shadow-lg md:ml-5" style={{ background: P }}>{c.cta}</a>}
+          {k.wa() && <a href={k.wa()!} className="ml-auto rounded-full px-6 py-3 text-sm font-bold italic text-white shadow-md lg:ml-6" style={{ background: P }}>{c.cta}</a>}
         </div>
       </header>
 
-      {/* HERO */}
-      <section className="relative flex min-h-[92vh] items-center overflow-hidden text-white" style={{ background: S }}>
-        {hero ? <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${hero}")` }} /> : (
-          <div className="absolute inset-0" style={{ background: `radial-gradient(900px 600px at 85% 20%, ${P}66, transparent 60%), radial-gradient(700px 500px at 0% 100%, ${A}33, transparent 60%), ${S}` }}>
-            <div className="absolute right-[6%] top-1/2 hidden -translate-y-1/2 select-none text-[22rem] leading-none opacity-[.12] md:block">{k.niche.emoji}</div>
+      {/* hero */}
+      <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 md:grid-cols-[1.05fr_1fr] md:py-24">
+        <div>
+          <h1 className="text-4xl font-extrabold italic leading-[1.08] tracking-tight md:text-[3.4rem]">
+            <span style={{ color: P }}>{h1a}</span>{h1b && <><br /><span style={{ color: S }}>{h1b}</span></>}
+          </h1>
+          <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-500">{c.subtitle}</p>
+          <div className="mt-8 flex flex-wrap items-center gap-4">
+            {k.wa() && <a href={k.wa()!} className={pill} style={{ background: P }}><WaIcon /> {c.cta}</a>}
+            {s.rating ? <span className="flex items-center gap-2 text-sm"><Stars value={s.rating} /><b className="text-slate-800">{s.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</b><span className="text-slate-500">no Google{s.ratingCount ? ` · ${s.ratingCount} avaliações` : ""}</span></span> : null}
           </div>
-        )}
-        <div className="absolute inset-0" style={{ background: `linear-gradient(100deg, ${S}f2 0%, ${S}cc 42%, ${S}33 100%)` }} />
-        <div className="relative mx-auto w-full max-w-6xl px-5 pb-16 pt-32">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[.18em] backdrop-blur">
-            <span className="h-2 w-2 rounded-full" style={{ background: A }} />{s.category || k.niche.label}{s.city ? ` · ${s.city}` : ""}
-          </span>
-          <h1 className="mt-6 max-w-3xl text-5xl font-black leading-[1.02] tracking-tight md:text-7xl">{c.headline}</h1>
-          <p className="mt-6 max-w-xl text-lg text-white/80 md:text-xl">{c.subtitle}</p>
-          <div className="mt-9 flex flex-wrap gap-3">
-            {k.wa() && <a href={k.wa()!} className="inline-flex items-center gap-2 rounded-2xl px-7 py-4 text-base font-bold shadow-2xl transition hover:-translate-y-0.5" style={{ background: P, boxShadow: `0 18px 50px ${P}66` }}><WaIcon /> {c.cta}</a>}
-            <a href="#servicos" className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-7 py-4 text-base font-semibold backdrop-blur transition hover:bg-white/20">Ver serviços →</a>
-          </div>
-          <div className="mt-12 flex flex-wrap items-center gap-x-8 gap-y-4">
-            {s.rating ? <div className="flex items-center gap-3"><span className="text-4xl font-black">{s.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</span><div><Stars value={s.rating} /><div className="text-xs text-white/70">{s.ratingCount ? `${s.ratingCount.toLocaleString("pt-BR")} avaliações no Google` : "Avaliação no Google"}</div></div></div> : null}
-            {c.highlights.slice(0, 3).map((h) => <div key={h} className="flex items-center gap-2 text-sm font-medium text-white/85"><Check color={A} />{h}</div>)}
-          </div>
+        </div>
+        <div className="relative">
+          <div className="absolute -right-4 -top-4 h-2/3 w-2/3 rounded-[2.5rem] opacity-20" style={{ background: P }} />
+          <Photo src={images[0]} k={k} emoji={!images[0]} className="relative aspect-[5/4] w-full rounded-[2rem] shadow-[0_30px_60px_-20px_rgba(15,23,42,.35)]" />
         </div>
       </section>
 
-      {/* SERVIÇOS */}
-      <section id="servicos" className="mx-auto max-w-6xl px-5 py-24">
-        <div className="max-w-2xl"><span className="text-sm font-bold uppercase tracking-[.2em]" style={{ color: P }}>Serviços</span><h2 className="mt-3 text-4xl font-black tracking-tight md:text-5xl">O que fazemos de melhor para você</h2></div>
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {c.services.map((sv, i) => (
-            <div key={i} className="group relative flex flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,.04)] transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_24px_60px_-20px_rgba(0,0,0,.25)]">
-              <div className="absolute inset-x-0 top-0 h-1 origin-left scale-x-0 transition duration-300 group-hover:scale-x-100" style={{ background: P }} />
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl text-lg font-black text-white shadow-lg" style={{ background: `linear-gradient(135deg, ${P}, ${S})` }}>{String(i + 1).padStart(2, "0")}</span>
-              <h3 className="mt-5 text-lg font-bold">{sv.name}</h3>
-              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-slate-500">{sv.description}</p>
-              <div className="mt-5 flex items-center justify-between gap-2">
-                {sv.price && <span className="text-lg font-black" style={{ color: P }}>{sv.price}</span>}
-                {k.wa() && <a href={k.wa(`Olá ${s.name}! Tenho interesse em: ${sv.name}`)!} className="ml-auto rounded-xl px-3.5 py-2 text-xs font-bold text-white transition hover:opacity-90" style={{ background: S }}>Agendar →</a>}
-              </div>
-            </div>
+      {/* diferenciais */}
+      <section className="border-y border-slate-100 bg-[#fafafa]">
+        <div className="mx-auto grid max-w-6xl gap-6 px-5 py-10 sm:grid-cols-3">
+          {c.highlights.slice(0, 3).map((h, i) => (
+            <div key={h} className="flex items-center gap-4"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: S }}><Ico i={i} /></span><b className="text-[15px] text-slate-800">{h}</b></div>
           ))}
         </div>
       </section>
 
-      {/* SOBRE */}
-      <section id="sobre" className="bg-white">
-        <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-24 md:grid-cols-2">
-          <div className="relative">
-            <div className="absolute -inset-4 -rotate-2 rounded-[2rem] opacity-20" style={{ background: P }} />
-            <Photo src={about} k={k} emoji={!about} className="aspect-[4/3] w-full rounded-[2rem] shadow-2xl" />
-            {s.rating ? <div className="absolute -bottom-6 -right-2 rounded-2xl bg-white p-4 shadow-2xl md:-right-6"><div className="flex items-center gap-2"><span className="text-3xl font-black">{s.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</span><Stars value={s.rating} /></div><div className="text-xs text-slate-500">nota no Google</div></div> : null}
+      {/* especialidade / sobre: fundo escuro com grade de fotos */}
+      <section id="sobre" className="relative overflow-hidden text-white" style={{ background: S }}>
+        {images[1] && <div className="absolute inset-0 bg-cover bg-center opacity-[.12]" style={{ backgroundImage: `url("${images[1]}")` }} />}
+        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 py-20 md:grid-cols-2">
+          <div className="grid grid-cols-2 gap-4">
+            {[0, 1, 2, 3].map((i) => <Photo key={i} src={grid[i] ?? grid[i % Math.max(1, grid.length)]} k={k} emoji={!grid.length} className={`rounded-2xl shadow-xl ${i % 2 ? "aspect-[4/5]" : "aspect-[4/4.4]"}`} />)}
           </div>
           <div>
-            <span className="text-sm font-bold uppercase tracking-[.2em]" style={{ color: P }}>Sobre nós</span>
-            <h2 className="mt-3 text-4xl font-black tracking-tight">{s.name}</h2>
-            <p className="mt-5 text-lg leading-relaxed text-slate-600">{c.about}</p>
-            <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {c.highlights.map((h) => <div key={h} className="rounded-2xl border border-slate-200 p-4 text-sm font-semibold"><Check color={P} /><div className="mt-2">{h}</div></div>)}
-            </div>
+            <h2 className="text-3xl font-extrabold italic md:text-4xl">Atendimento especializado</h2>
+            <p className="mt-5 leading-relaxed text-white/85">{c.about}</p>
+            <h3 className="mt-7 font-bold">Conheça o que fazemos por você:</h3>
+            <ul className="mt-3 space-y-2.5">
+              {c.services.map((sv) => <li key={sv.name} className="flex items-center gap-3 text-white/90"><span className="h-2 w-2 rounded-full" style={{ background: P }} />{sv.name}</li>)}
+            </ul>
+            {k.wa() && <a href={k.wa()!} className={`${pill} mt-8`} style={{ background: P }}>{c.cta}</a>}
           </div>
         </div>
       </section>
 
-      {gallery.length > 1 && (
-        <section className="mx-auto max-w-6xl px-5 py-20">
-          <h2 className="text-3xl font-black tracking-tight">Galeria</h2>
-          <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3">{gallery.map((g, i) => <Photo key={i} src={g} k={k} className={`rounded-2xl ${i === 0 ? "row-span-2 min-h-64" : "aspect-[4/3]"}`} />)}</div>
-        </section>
-      )}
-
-      {/* DEPOIMENTOS */}
-      <section id="depoimentos" style={{ background: S }} className="text-white">
-        <div className="mx-auto max-w-6xl px-5 py-24">
-          <span className="text-sm font-bold uppercase tracking-[.2em]" style={{ color: A }}>Avaliações</span>
-          <h2 className="mt-3 text-4xl font-black tracking-tight">Quem conhece, recomenda</h2>
-          <div className="mt-12 grid gap-5 md:grid-cols-2">
-            {c.testimonials.map((t, i) => (
-              <figure key={i} className="rounded-3xl border border-white/10 bg-white/[.06] p-8 backdrop-blur">
-                <Stars size="h-5 w-5" />
-                <blockquote className="mt-4 text-lg leading-relaxed text-white/90">“{t.text}”</blockquote>
-                <figcaption className="mt-6 flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-full font-bold" style={{ background: P }}>{t.name[0]}</span><b>{t.name}</b><span className="text-xs text-white/50">· cliente verificado</span></figcaption>
-              </figure>
+      {/* serviços */}
+      <section id="servicos" className="bg-[#fafafa]">
+        <div className="mx-auto max-w-6xl px-5 py-20">
+          <h2 className="text-center text-3xl font-extrabold italic md:text-4xl" style={{ color: S }}>Nossos serviços</h2>
+          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {c.services.map((sv, i) => (
+              <div key={i} className="flex flex-col items-center rounded-3xl bg-white p-7 text-center shadow-[0_10px_40px_-15px_rgba(15,23,42,.18)] transition hover:-translate-y-1">
+                <span className="flex h-16 w-16 items-center justify-center rounded-full text-white" style={{ background: `linear-gradient(135deg, ${P}, ${S})` }}><Ico i={i} className="h-7 w-7" /></span>
+                <h3 className="mt-5 text-lg font-bold" style={{ color: S }}>{sv.name}</h3>
+                <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-500">{sv.description}</p>
+                {sv.price && <div className="mt-3 text-lg font-extrabold" style={{ color: P }}>{sv.price}</div>}
+                {k.wa() && <a href={k.wa(`Olá ${s.name}! Quero saber mais sobre: ${sv.name}`)!} className="mt-4 rounded-full px-6 py-2 text-xs font-bold uppercase tracking-wider text-white" style={{ background: S }}>Saiba mais</a>}
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* FAQ */}
-      <section className="mx-auto max-w-3xl px-5 py-24"><h2 className="mb-8 text-center text-4xl font-black tracking-tight">Perguntas frequentes</h2><Faq c={c} P={P} /></section>
-
-      {/* CONTATO */}
-      <section id="contato" className="mx-auto max-w-6xl px-5 pb-24">
-        <div className="grid overflow-hidden rounded-[2rem] bg-white shadow-[0_30px_80px_-30px_rgba(0,0,0,.3)] md:grid-cols-2">
-          <div className="p-8 md:p-12">
-            <h2 className="text-3xl font-black tracking-tight">Venha nos visitar</h2>
-            {s.address && <p className="mt-4 text-slate-600">📍 {s.address}</p>}
-            {s.phone && <p className="mt-2 text-slate-600">📞 {s.phone}</p>}
-            {s.instagram && <a href={`https://instagram.com/${s.instagram}`} className="mt-2 block text-slate-600">📸 @{s.instagram}</a>}
-            <div className="mt-8 text-slate-700"><h3 className="mb-2 font-bold">Horário de funcionamento</h3><Hours hours={k.hours} /></div>
-            <div className="mt-8 flex flex-wrap gap-3">
-              {k.wa() && <a href={k.wa()!} className="inline-flex items-center gap-2 rounded-2xl bg-[#25D366] px-6 py-3.5 font-bold text-white shadow-lg"><WaIcon /> WhatsApp</a>}
-              {k.maps && <a href={k.maps} target="_blank" rel="noreferrer" className="rounded-2xl border border-slate-200 px-6 py-3.5 font-semibold">Como chegar</a>}
-              {k.pay && <a href={k.pay} target="_blank" rel="noreferrer" className="rounded-2xl px-6 py-3.5 font-bold text-white" style={{ background: P }}>💳 Pagar online</a>}
-            </div>
+      {/* avaliações reais */}
+      {(s.rating || showReviews) && (
+        <section style={{ background: S }} className="text-white">
+          <div className="mx-auto max-w-6xl px-5 py-20">
+            <h2 className="text-center text-3xl font-extrabold italic md:text-4xl">Quem conhece, recomenda</h2>
+            {s.rating ? (
+              <div className="mx-auto mt-8 flex max-w-md items-center justify-center gap-5 rounded-3xl bg-white p-6 text-slate-800 shadow-2xl">
+                <svg viewBox="0 0 48 48" className="h-12 w-12 shrink-0"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>
+                <div><div className="flex items-center gap-2"><span className="text-4xl font-extrabold">{s.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</span><Stars value={s.rating} size="h-5 w-5" /></div><div className="text-sm text-slate-500">{s.ratingCount ? `${s.ratingCount.toLocaleString("pt-BR")} avaliações no Google` : "Avaliação no Google"}</div></div>
+              </div>
+            ) : null}
+            {showReviews && (
+              <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {c.testimonials.map((t, i) => (
+                  <figure key={i} className="rounded-2xl bg-white p-6 text-slate-700 shadow-xl">
+                    <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-full font-bold text-white" style={{ background: i % 2 ? S : P }}>{t.name[0]}</span><b style={{ color: S }}>{t.name}</b></div>
+                    <div className="mt-3"><Stars /></div>
+                    <blockquote className="mt-3 text-[15px] leading-relaxed">{t.text}</blockquote>
+                  </figure>
+                ))}
+              </div>
+            )}
+            {s.placeId && <div className="mt-8 text-center"><a href={`https://search.google.com/local/reviews?placeid=${s.placeId}`} target="_blank" rel="noreferrer" className="text-sm font-semibold underline underline-offset-4 opacity-80 hover:opacity-100">Ver todas as avaliações no Google →</a></div>}
           </div>
-          {s.address ? <iframe title="Mapa" className="h-80 w-full border-0 md:h-full" loading="lazy" src={`https://www.google.com/maps?q=${encodeURIComponent(`${s.name} ${s.address}`)}&output=embed`} />
-            : <div className="flex min-h-64 items-center justify-center text-8xl" style={{ background: `linear-gradient(135deg, ${P}, ${S})` }}>{k.niche.emoji}</div>}
+        </section>
+      )}
+
+      {/* localização + contato */}
+      <section id="contato" className="mx-auto max-w-6xl px-5 py-20">
+        <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr_1fr]">
+          {s.address ? <iframe title="Mapa" className="h-80 w-full rounded-2xl border-0 shadow-md lg:h-full" loading="lazy" src={`https://www.google.com/maps?q=${encodeURIComponent(`${s.name} ${s.address}`)}&output=embed`} />
+            : <Photo src={images[2] ?? images[0]} k={k} emoji className="min-h-72 rounded-2xl" />}
+          <div className="rounded-2xl border-2 border-dashed p-7" style={{ borderColor: `${S}55` }}>
+            <span className="flex h-14 w-14 items-center justify-center rounded-xl text-white" style={{ background: S }}><Ico i={5} className="h-7 w-7" /></span>
+            <h3 className="mt-5 text-2xl font-extrabold italic" style={{ color: S }}>Atendimento</h3>
+            <div className="mt-3 text-slate-600"><Hours hours={k.hours} /></div>
+          </div>
+          <div className="rounded-2xl border-2 border-dashed p-7" style={{ borderColor: `${S}55` }}>
+            <span className="flex h-14 w-14 items-center justify-center rounded-xl text-white" style={{ background: S }}><Ico i={2} className="h-7 w-7" /></span>
+            <h3 className="mt-5 text-2xl font-extrabold italic" style={{ color: S }}>Fale com a gente</h3>
+            {s.address && <p className="mt-3 text-slate-600">{s.address}</p>}
+            {s.phone && <p className="mt-2 text-slate-600">{s.phone}</p>}
+            {s.instagram && <a href={`https://instagram.com/${s.instagram}`} className="mt-2 block text-slate-600">@{s.instagram}</a>}
+            {k.wa() && <a href={k.wa()!} className={`${pill} mt-5 px-6 py-3 text-sm`} style={{ background: P }}><WaIcon className="h-4 w-4" /> {c.cta}</a>}
+            {k.pay && <a href={k.pay} target="_blank" rel="noreferrer" className="mt-3 block text-sm font-semibold underline" style={{ color: S }}>💳 Pagar online</a>}
+          </div>
         </div>
       </section>
 
-      <section className="px-5 pb-24">
-        <div className="mx-auto flex max-w-6xl flex-col items-center gap-6 rounded-[2rem] px-8 py-14 text-center text-white md:flex-row md:text-left" style={{ background: `linear-gradient(120deg, ${P}, ${S})` }}>
-          <div className="flex-1"><h2 className="text-3xl font-black tracking-tight md:text-4xl">Pronto para começar?</h2><p className="mt-2 text-white/80">Fale agora com a {s.name} e receba atendimento em minutos.</p></div>
-          {k.wa() && <a href={k.wa()!} className="inline-flex items-center gap-2 rounded-2xl bg-white px-8 py-4 font-bold shadow-xl" style={{ color: S }}><WaIcon /> {c.cta}</a>}
-        </div>
-      </section>
+      <section className="bg-[#fafafa]"><div className="mx-auto max-w-3xl px-5 py-20"><h2 className="mb-8 text-center text-3xl font-extrabold italic" style={{ color: S }}>Perguntas frequentes</h2><Faq c={c} P={P} /></div></section>
 
-      <footer className="border-t border-slate-200 py-8 text-center text-sm text-slate-400">© {new Date().getFullYear()} {s.name}. Todos os direitos reservados.</footer>
-      <FloatingWa k={k} />
+      {/* rodapé */}
+      <footer style={{ background: S }} className="text-white">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-3">
+          <div><b className="text-xl">{s.name}</b><p className="mt-3 text-sm leading-relaxed text-white/75">{c.about}</p></div>
+          <div><h4 className="font-bold italic">Serviços</h4><ul className="mt-4 space-y-2 text-sm text-white/80">{c.services.map((sv) => <li key={sv.name}>{sv.name}</li>)}</ul></div>
+          <div><h4 className="font-bold italic">Fale conosco</h4><ul className="mt-4 space-y-2 text-sm text-white/80">{k.hours[0] && <li>🕘 {k.hours[0]}</li>}{s.phone && <li>📞 {s.phone}</li>}{s.address && <li>📍 {s.address}</li>}</ul></div>
+        </div>
+        <div className="border-t border-dashed border-white/20 py-6 text-center text-xs text-white/60">© {new Date().getFullYear()} {s.name}. Todos os direitos reservados.</div>
+      </footer>
+
+      {k.wa() && <a href={k.wa()!} className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full px-5 py-3.5 font-bold text-white shadow-2xl transition hover:scale-105" style={{ background: P }}><WaIcon className="h-6 w-6" /> {c.cta}</a>}
     </div>
   );
 }
@@ -284,7 +307,7 @@ function BioPage({ s, k }: { s: Site; k: Ctx }) {
           ))}
         </div>
 
-        {c.testimonials[0] && (
+        {c.showTestimonials && c.testimonials[0] && (
           <figure className="mt-8 w-full rounded-2xl border border-white/10 bg-white/[.06] p-5 backdrop-blur">
             <Stars /><blockquote className="mt-2 text-sm text-white/85">“{c.testimonials[0].text}”</blockquote><figcaption className="mt-2 text-xs font-bold text-white/60">— {c.testimonials[0].name}</figcaption>
           </figure>
@@ -342,14 +365,14 @@ function SalesPage({ s, k }: { s: Site; k: Ctx }) {
         <div className="mt-12 text-center"><Cta /></div>
       </section>
 
-      <section className="bg-slate-50">
+      {c.showTestimonials && <section className="bg-slate-50">
         <div className="mx-auto max-w-5xl px-5 py-20">
           <h2 className="text-center text-3xl font-black tracking-tight">Quem comprou aprovou</h2>
           <div className="mt-10 grid gap-5 md:grid-cols-2">
             {c.testimonials.map((t, i) => <figure key={i} className="rounded-3xl bg-white p-7 shadow-sm"><Stars /><blockquote className="mt-3 text-slate-700">“{t.text}”</blockquote><figcaption className="mt-4 text-sm font-bold">— {t.name}</figcaption></figure>)}
           </div>
         </div>
-      </section>
+      </section>}
 
       <section className="mx-auto max-w-4xl px-5 py-20">
         <div className="flex flex-col items-center gap-6 rounded-[2rem] border border-slate-200 p-8 text-center shadow-sm md:flex-row md:text-left">

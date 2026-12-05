@@ -1,3 +1,4 @@
+import { attributeSeller, announceSale } from "@/lib/sales";
 import { NextResponse } from "next/server";
 import { prisma, logActivity } from "@/lib/db";
 import { getConfig } from "@/lib/settings";
@@ -36,6 +37,14 @@ export async function POST(req: Request) {
         await logActivity("financeiro", `💰 Pagamento ${event === "PAYMENT_RECEIVED" ? "recebido" : "confirmado"}: ${brl(payment.value)} (${payment.billingType})${site ? ` – Site ${site.name}` : ""}`);
         if (site) await prisma.siteClient.update({ where: { id: site.id }, data: { status: "active" } });
         await alert(site ? `Venda aprovada: ${brl(payment.value)} – Site ${site.name} ativado` : `Venda aprovada: ${brl(payment.value)} – Asaas`, "pagamento");
+        // Vendedor pelo código no externalReference (ex.: "src=JOAO") + aviso para a equipe
+        const ref = String((payment as AsaasPayment & { externalReference?: string }).externalReference ?? "");
+        const code = ref.match(/src=([\w-]+)/i)?.[1] ?? "";
+        if (code) {
+          const seller = await attributeSeller(code, "", "");
+          if (seller) await prisma.payment.update({ where: { id: payment.id }, data: { sellerId: seller.id, commissionPct: seller.commissionPct } }).catch(() => {});
+        }
+        await announceSale(`💰 Venda aprovada (Asaas): ${brl(payment.value)}${site ? ` – Site ${site.name}` : payment.description ? ` – ${payment.description}` : ""}`).catch(() => {});
       } else if (event === "PAYMENT_OVERDUE") {
         await logActivity("financeiro", `Cobrança vencida: ${brl(payment.value)}${site ? ` – Site ${site.name}` : ""}`, "warn");
         if (site) await prisma.siteClient.update({ where: { id: site.id }, data: { status: "overdue" } });

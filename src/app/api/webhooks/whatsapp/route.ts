@@ -3,7 +3,8 @@ import { prisma, logActivity } from "@/lib/db";
 import { withOrg, currentOrgId } from "@/lib/context";
 import { getConfig, type Config } from "@/lib/settings";
 import { handleInbound, handleGroupMention } from "@/lib/attendant";
-import { mediaBase64, refreshOwnNumber } from "@/lib/whatsapp";
+import { mediaBase64, refreshOwnNumber, withConnection, connCtx } from "@/lib/whatsapp";
+import { loadConnection } from "@/lib/wa-connections";
 import { addMessage, moveToStage } from "@/lib/crm";
 
 export const maxDuration = 60;
@@ -56,10 +57,24 @@ export async function POST(req: Request) {
     if (org.status !== "ACTIVE") return NextResponse.json({ ok: true, ignored: "cliente bloqueado" });
 
     const body = await req.json().catch(() => ({}));
+    // Conexão extra (Conexão 2, 3 ou 4): processa tudo usando a instância daquele número
+    const connId = url.searchParams.get("conn");
+    if (connId) {
+      const conn = await loadConnection(connId);
+      if (!conn) return NextResponse.json({ ok: true, ignored: "conexão removida" });
+      return withConnection(connCtx(conn), () => processEvent(body, cfg, conn.id));
+    }
+    return processEvent(body, cfg, "");
+  });
+}
+
+async function processEvent(body: any, cfg: Config, connectionId: string) {
+  {
     const event = String(body.event ?? "").toLowerCase().replace(/_/g, ".");
 
     if (event === "connection.update") {
       const state = body.data?.state;
+      if (connectionId) await prisma.waConnection.update({ where: { id: connectionId }, data: { status: state === "open" ? "open" : state === "close" ? "close" : "connecting" } }).catch(() => {});
       if (state === "open") {
         await refreshOwnNumber();
         await logActivity("whatsapp", "WhatsApp conectado ✅");
@@ -133,8 +148,9 @@ export async function POST(req: Request) {
         messageId: key.id,
         unknownType: unknown,
         fromAd: cameFromAd(d),
+        connectionId,
       }).catch((e) => logActivity("whatsapp", `Erro ao responder: ${e instanceof Error ? e.message : e}`, "error"));
     }
     return NextResponse.json({ ok: true });
-  });
+  }
 }

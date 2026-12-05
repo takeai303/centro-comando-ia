@@ -1,3 +1,5 @@
+import { loadAgent, withAgentVoice } from "./ai-agents";
+import { loadConnection } from "./wa-connections";
 // Atendente de IA para clínicas: responde pacientes no WhatsApp/Instagram, coleta dados,
 // agenda no Google Calendar, envia mídias e move os cards do CRM automaticamente.
 import crypto from "node:crypto";
@@ -12,7 +14,7 @@ import { runToolAgent, slotLines, MEET_TOOL_RULE, DATE_RULE, INSTAGRAM_RULE } fr
 import { dataCompleta } from "./format";
 import { sendManyChat } from "./manychat";
 import { sendMessenger } from "./facebook";
-import { sendText, sendAudio, sendMedia, markAsRead } from "./whatsapp";
+import { sendText, sendAudio, sendMedia, markAsRead, currentConnection, withConnection, connCtx } from "./whatsapp";
 import { sendDirect, sendDirectAttachment } from "./meta";
 import { speechForReply } from "./tts";
 
@@ -34,6 +36,7 @@ export type Inbound = {
   unknownType?: string; // figurinha, imagem sem legenda, vídeo, localização...
   fromAd?: boolean; // veio de anúncio Click-to-WhatsApp (externalAdReply / ctwaContext)
   email?: string;
+  connectionId?: string; // conexão WhatsApp extra por onde a mensagem chegou ("" = principal)
   // ManyChat: a resposta volta no próprio webhook (não envia pela API)
   collect?: { texts: string[]; media: { url: string; type: string; name: string }[] };
 };
@@ -79,7 +82,22 @@ function splitReply(text: string, single: boolean): string[] {
   return parts.length > 3 ? [...parts.slice(0, 2), parts.slice(2).join("\n\n")] : parts;
 }
 
+// Agente de IA que atende: o escolhido para a conexão WhatsApp (Estúdio de Agentes) ou o prompt padrão
+async function agentFor(msg: Inbound) {
+  if (msg.channel !== "whatsapp") return null;
+  if (msg.connectionId) {
+    const c = await prisma.waConnection.findUnique({ where: { id: msg.connectionId }, select: { agentId: true } }).catch(() => null);
+    return loadAgent(c?.agentId);
+  }
+  return loadAgent((await getConfig()).WA_MAIN_AGENT_ID);
+}
+
 export async function handleInbound(msg: Inbound) {
+  const agent = await agentFor(msg).catch(() => null);
+  return withAgentVoice(agent?.voiceId || undefined, () => handleInboundCore(msg, agent));
+}
+
+async function handleInboundCore(msg: Inbound, agent: Awaited<ReturnType<typeof loadAgent>>) {
   const organizationId = currentOrgId();
   const modules = await orgModules();
   if (!modules.includes(msg.channel)) return { skipped: "módulo do canal desativado" };
@@ -90,7 +108,11 @@ export async function handleInbound(msg: Inbound) {
     if (dup) return { skipped: "duplicada" };
   }
 
-  const cfg = await getConfig();
+  const cfg = { ...(await getConfig()) };
+  if (agent) {
+    if (agent.prompt.trim()) cfg.AGENT_PROMPT = agent.prompt;
+    cfg.AGENT_NAME = agent.name.split(/[–-]/)[0].trim() || cfg.AGENT_NAME;
+  }
   let text = (msg.text ?? "").trim();
   const isAudio = !text && Boolean(msg.audioBase64);
   if (isAudio) {
@@ -106,11 +128,13 @@ export async function handleInbound(msg: Inbound) {
     const st = await stageFor("new");
     contact = await prisma.contact.create({
       data: {
-        organizationId, channel: msg.channel, externalId: msg.externalId, name: msg.name ?? "", phone: msg.phone ?? "", stageId: st.id,
+        organizationId, channel: msg.channel, externalId: msg.externalId, name: msg.name ?? "", phone: msg.phone ?? "", stageId: st.id, waConnection: msg.connectionId ?? "",
         origin: detectOrigin(text, { fromAd: msg.fromAd, channel: msg.channel }),
       },
     });
     await alert(`Novo lead no ${channelLabel(msg.channel)}: ${contact.name || contact.phone || "contato"}`, "lead");
+  } else if (msg.channel === "whatsapp" && (msg.connectionId ?? "") !== contact.waConnection) {
+    contact = await prisma.contact.update({ where: { id: contact.id }, data: { waConnection: msg.connectionId ?? "", ...(!contact.name && msg.name ? { name: msg.name } : {}) } });
   } else if (!contact.name && msg.name) {
     contact = await prisma.contact.update({ where: { id: contact.id }, data: { name: msg.name } });
   }
@@ -375,7 +399,13 @@ export async function sendLibraryMedia(channel: Channel, to: string, contactId: 
 export async function deliver(
   channel: Channel, to: string, contactId: string, text: string,
   opts: { audio?: boolean; alsoText?: boolean; author?: "ai" | "human"; kind?: string } = {}
-) {
+): Promise<void> {
+  // Responde pelo mesmo número (conexão) por onde o cliente entrou
+  if (channel === "whatsapp" && !currentConnection()) {
+    const ct = await prisma.contact.findUnique({ where: { id: contactId }, select: { waConnection: true } }).catch(() => null);
+    const conn = ct?.waConnection ? await loadConnection(ct.waConnection) : null;
+    if (conn) return withConnection(connCtx(conn), () => deliver(channel, to, contactId, text, opts));
+  }
   const author = opts.author ?? "ai";
   const send = async (type: "text" | "audio", fn: () => Promise<string | undefined>) => {
     const rec = await addMessage(contactId, { direction: "out", author, text, type, kind: opts.kind });

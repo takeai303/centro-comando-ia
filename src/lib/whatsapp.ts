@@ -1,6 +1,8 @@
 // WhatsApp via Evolution API centralizada (servidor e Global API Key do Super Admin).
 // Cada clínica recebe uma instância exclusiva criada automaticamente.
 import crypto from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { prisma } from "./db";
 import { getConfig, getMasterConfig, saveSettings, appUrl } from "./settings";
 import { currentOrgId } from "./context";
 import { logActivity } from "./db";
@@ -9,7 +11,16 @@ import { logActivity } from "./db";
 
 const EVENTS = ["MESSAGES_UPSERT", "CONNECTION_UPDATE", "QRCODE_UPDATED"];
 
+// Conexões extras (até 4 números): cada uma pode ter servidor Evolution próprio (URL + API Key) e instância própria.
+// Tudo que roda dentro de withConnection() usa essa conexão; fora dela continua usando a conexão principal.
+type ConnCtx = { id: string; instance: string; url?: string; key?: string };
+const connStore = new AsyncLocalStorage<ConnCtx>();
+export const withConnection = <T,>(c: ConnCtx, fn: () => Promise<T>) => connStore.run(c, fn);
+export const currentConnection = () => connStore.getStore();
+
 async function evoServer() {
+  const ov = connStore.getStore();
+  if (ov?.url && ov?.key) return { url: ov.url.replace(/\/+$/, ""), key: ov.key };
   const m = await getMasterConfig();
   if (!m.EVOLUTION_API_URL || !m.EVOLUTION_API_KEY) {
     throw new Error("WhatsApp ainda não foi habilitado pelo administrador da plataforma.");
@@ -112,6 +123,8 @@ export async function disconnect() {
 }
 
 async function instanceOrThrow() {
+  const ov = connStore.getStore();
+  if (ov) return ov.instance;
   const cfg = await getConfig();
   if (!cfg.WA_INSTANCE) throw new Error("WhatsApp não conectado. Abra 'Conexão WhatsApp' e gere o QR Code.");
   return cfg.WA_INSTANCE;
@@ -186,6 +199,8 @@ export async function refreshOwnNumber() {
     const inst = Array.isArray(data) ? data[0] : data;
     const jid: string = inst?.ownerJid ?? inst?.instance?.owner ?? inst?.owner ?? "";
     const num = jid.split("@")[0].replace(/\D/g, "");
+    const ov = connStore.getStore();
+    if (num && ov) { await prisma.waConnection.update({ where: { id: ov.id }, data: { phone: num } }).catch(() => {}); return num; }
     if (num) await saveSettings({ WA_NUMBER: num });
     return num;
   } catch {
@@ -217,4 +232,45 @@ export async function checkWhatsappNumbers(numbers: string[]) {
     }
   }
   return out;
+}
+
+// ================= Conexões extras (Conexão 2, 3 e 4) =================
+export type WaConnRow = { id: string; organizationId: string; slot: number; name: string; instance: string; url: string; apiKey: string; agentId: string | null; phone: string; status: string };
+export const connCtx = (c: WaConnRow): ConnCtx => ({ id: c.id, instance: c.instance, url: c.url || undefined, key: c.apiKey || undefined });
+
+export async function setupConnection(c: WaConnRow, req?: Request) {
+  return withConnection(connCtx(c), async () => {
+    const base = await webhookUrl(req);
+    const url = `${base}&conn=${c.id}`;
+    try {
+      await evo("/instance/create", { method: "POST", body: { instanceName: c.instance, integration: "WHATSAPP-BAILEYS", qrcode: true, webhook: { url, byEvents: false, base64: true, events: EVENTS } } });
+    } catch (e) {
+      const status = (e as any).status;
+      if (status !== 403 && status !== 409) throw e;
+    }
+    await setWebhook(c.instance, url);
+  });
+}
+
+export async function connectionStatus(c: WaConnRow, withQr: boolean): Promise<WaStatus> {
+  return withConnection(connCtx(c), async () => {
+    const { status, data } = await evo(`/instance/connectionState/${c.instance}`, {}, true);
+    if (status === 404) return { state: "none" as const };
+    const state = (data?.instance?.state ?? data?.state ?? "close") as WaStatus["state"];
+    if (state === "open") {
+      const num = c.phone || (await refreshOwnNumber());
+      if (c.status !== "open") await prisma.waConnection.update({ where: { id: c.id }, data: { status: "open" } }).catch(() => {});
+      return { state, number: num };
+    }
+    if (!withQr) return { state };
+    const r = await evo(`/instance/connect/${c.instance}`);
+    return { state: state === "close" ? "connecting" : state, qr: r.data?.base64 ?? r.data?.qrcode?.base64, pairingCode: r.data?.pairingCode ?? undefined };
+  });
+}
+
+export async function removeConnection(c: WaConnRow) {
+  await withConnection(connCtx(c), async () => {
+    await evo(`/instance/logout/${c.instance}`, { method: "DELETE" }, true).catch(() => {});
+    await evo(`/instance/delete/${c.instance}`, { method: "DELETE" }, true).catch(() => {});
+  });
 }

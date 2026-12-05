@@ -1,3 +1,4 @@
+import { externalWebhookToken } from "@/lib/sales";
 import { api, body } from "@/lib/api";
 import { getPublicSettings, saveSettings, SETTINGS, GROUPS, appUrl, GLOBAL_OAUTH } from "@/lib/settings";
 import { redirectUri } from "@/lib/oauth";
@@ -39,6 +40,7 @@ export const GET = api(async (req, _ctx, app) => {
     urls: {
       asaasWebhook: `${base}/api/webhooks/asaas?org=${app.orgId}`,
       asaasFunction: `${base}/.netlify/functions/asaas-webhook?org=${app.orgId}`,
+      externalSales: `${base}/.netlify/functions/external-sales-webhook?org=${app.orgId}&token=${await externalWebhookToken()}`,
       instagramWebhook: `${base}/api/webhooks/instagram?org=${app.orgId}`,
       googleRedirect: redirectUri("google", req),
       microsoftRedirect: redirectUri("microsoft", req),

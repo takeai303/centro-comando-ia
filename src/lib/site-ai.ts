@@ -11,6 +11,7 @@ export type SiteContent = {
   headline: string; subtitle: string; about: string; cta: string; contactName: string;
   services: SiteService[]; testimonials: { name: string; text: string }[]; highlights: string[];
   faq: { q: string; a: string }[]; palette: { primary: string; secondary: string; accent: string };
+  showTestimonials: boolean; // só exibe depoimentos quando o dono confirmar que são reais
   offer: { title: string; subtitle: string; price: string; oldPrice: string; benefits: string[]; bonus: string[]; guarantee: string; cta: string; checkoutUrl: string };
 };
 
@@ -26,7 +27,7 @@ export function defaultContent(niche: Niche, name: string, city = ""): SiteConte
   return {
     headline: niche.headline, subtitle: niche.subtitle,
     about: `${name} é referência em ${niche.label.toLowerCase()}${city ? ` em ${city}` : ""}. Atendimento de qualidade, preço justo e o cuidado que você merece. Fale com a gente pelo WhatsApp!`,
-    cta: niche.cta, contactName: "",
+    cta: niche.cta, contactName: "", showTestimonials: false,
     services: niche.services, testimonials: [niche.testimonial], highlights: niche.highlights,
     faq: [
       { q: "Como faço para agendar?", a: "É só clicar no botão do WhatsApp e falar com a gente. Respondemos rapidinho!" },
@@ -51,6 +52,7 @@ export function sanitizeContent(raw: any, base: SiteContent): SiteContent {
   return {
     headline: str(r.headline, 120) || base.headline, subtitle: str(r.subtitle, 260) || base.subtitle, about: str(r.about, 800) || base.about,
     cta: str(r.cta, 40) || base.cta, contactName: r.contactName !== undefined ? str(r.contactName, 60) : base.contactName,
+    showTestimonials: typeof r.showTestimonials === "boolean" ? r.showTestimonials : base.showTestimonials,
     services: services.length ? services : base.services, testimonials: testimonials.length ? testimonials : base.testimonials,
     highlights: arr(r.highlights, (x) => str(x, 80) || null, 6).length ? arr(r.highlights, (x) => str(x, 80) || null, 6) : base.highlights,
     faq: faq.length ? faq : base.faq,
@@ -141,35 +143,73 @@ export async function aiEditSite(siteId: string, instruction: string) {
   return prisma.siteClient.update({ where: { id: siteId }, data });
 }
 
-// Foto profissional gerada por IA (OpenAI Images), salva e servida publicamente pelo site
+// Foto profissional gerada por IA: tenta Google Gemini (Nano Banana / Imagen) e depois os modelos de imagem da OpenAI
+async function geminiPhoto(key: string, prompt: string, model: string) {
+  const base = "https://generativelanguage.googleapis.com/v1beta/models";
+  const headers = { "x-goog-api-key": key, "Content-Type": "application/json" };
+  if (model.startsWith("imagen")) {
+    const res = await fetch(`${base}/${model}:predict`, { method: "POST", headers, body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1, aspectRatio: "16:9" } }), signal: AbortSignal.timeout(22000) });
+    const d: any = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error?.message ?? res.statusText);
+    const p = d.predictions?.[0];
+    if (!p?.bytesBase64Encoded) throw new Error("sem imagem");
+    return { b64: p.bytesBase64Encoded as string, mime: (p.mimeType as string) || "image/png" };
+  }
+  const res = await fetch(`${base}/${model}:generateContent`, {
+    method: "POST", headers,
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "16:9" } } }),
+    signal: AbortSignal.timeout(22000),
+  });
+  const d: any = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.error?.message ?? res.statusText);
+  const part = (d.candidates?.[0]?.content?.parts ?? []).find((x: any) => x.inlineData?.data);
+  if (!part) throw new Error("sem imagem");
+  return { b64: part.inlineData.data as string, mime: (part.inlineData.mimeType as string) || "image/png" };
+}
+
+async function openaiPhoto(key: string, prompt: string, model: string) {
+  const res = await fetch(`${process.env.DRB_TEST_OPENAI_URL || "https://api.openai.com"}/v1/images/generations`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify(model.startsWith("dall-e")
+      ? { model, prompt, n: 1, size: "1792x1024", response_format: "b64_json" }
+      : { model, prompt, n: 1, size: "1536x1024", quality: "low", output_format: "jpeg", output_compression: 82 }),
+    signal: AbortSignal.timeout(22000),
+  });
+  const d: any = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.error?.message ?? res.statusText);
+  const b64 = d.data?.[0]?.b64_json;
+  if (!b64) throw new Error("sem imagem");
+  return { b64: b64 as string, mime: model.startsWith("dall-e") ? "image/png" : "image/jpeg" };
+}
+
 export async function generateSitePhoto(siteId: string, extra = "") {
   const cfg = await getConfig();
-  if (!cfg.OPENAI_API_KEY) throw new Error("Cadastre a OpenAI API Key em Configurações para gerar fotos com IA.");
+  if (!cfg.GEMINI_API_KEY && !cfg.OPENAI_API_KEY) throw new Error("Cadastre a chave do Google Gemini ou da OpenAI em Configurações → IA para gerar fotos.");
   const site = await prisma.siteClient.findUniqueOrThrow({ where: { id: siteId } });
   const niche = nicheOf(site.niche, site.category);
-  const prompt = `Professional high-end commercial photograph for the website of a Brazilian business (${niche.label}): ${extra.trim() || niche.photo}. Photorealistic, natural light, shallow depth of field, premium advertising style, no text, no logos, no watermarks.`;
-  const call = async (model: string) => {
-    const res = await fetch(`${process.env.DRB_TEST_OPENAI_URL || "https://api.openai.com"}/v1/images/generations`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify(model.startsWith("dall-e")
-        ? { model, prompt, n: 1, size: "1792x1024", response_format: "b64_json" }
-        : { model, prompt, n: 1, size: "1536x1024", quality: "low", output_format: "jpeg", output_compression: 82 }),
-      signal: AbortSignal.timeout(24000),
-    });
-    const data: any = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error?.message ?? res.statusText);
-    const b64 = data.data?.[0]?.b64_json;
-    if (!b64) throw new Error("A OpenAI não retornou imagem.");
-    return { b64, mime: model.startsWith("dall-e") ? "image/png" : "image/jpeg" };
-  };
-  const model = cfg.OPENAI_IMAGE_MODEL && !cfg.OPENAI_IMAGE_MODEL.startsWith("dall-e-2") ? cfg.OPENAI_IMAGE_MODEL : "gpt-image-1";
-  let img;
-  try { img = await call(model); } catch (e) {
-    if (model === "dall-e-3") throw new Error(`Foto IA: ${(e as Error).message}`);
-    try { img = await call("dall-e-3"); } catch { throw new Error(`Foto IA: ${(e as Error).message}`); }
+  const prompt = `Professional high-end commercial photograph for the website of a Brazilian business (${niche.label}, ${site.name}): ${extra.trim() || niche.photo}. Photorealistic, real people and real environment, natural light, shallow depth of field, premium advertising style, wide 16:9 composition, no text, no logos, no watermarks.`;
+  const tries: [string, () => Promise<{ b64: string; mime: string }>][] = [];
+  if (cfg.GEMINI_API_KEY) {
+    const g = cfg.GEMINI_API_KEY.trim();
+    const pref = cfg.GEMINI_IMAGE_MODEL?.trim();
+    for (const m of [...new Set(["gemini-2.5-flash-image", pref, "imagen-4.0-fast-generate-001", "imagen-4.0-generate-001", "gemini-2.0-flash-preview-image-generation"].filter(Boolean) as string[])]) tries.push([`Gemini ${m}`, () => geminiPhoto(g, prompt, m)]);
   }
-  return addSiteImage(siteId, img.b64, img.mime, "gallery", prompt);
+  if (cfg.OPENAI_API_KEY) {
+    const k = cfg.OPENAI_API_KEY.trim();
+    const pref = cfg.OPENAI_IMAGE_MODEL?.trim();
+    for (const m of [...new Set([pref, "gpt-image-1.5", "gpt-image-1", "gpt-image-1-mini", "dall-e-3"].filter((x) => x && !x.startsWith("dall-e-2")) as string[])]) tries.push([`OpenAI ${m}`, () => openaiPhoto(k, prompt, m)]);
+  }
+  const started = Date.now();
+  const errors: string[] = [];
+  for (const [label, run] of tries) {
+    if (Date.now() - started > 21000) break;
+    try {
+      const img = await run();
+      return addSiteImage(siteId, img.b64, img.mime, "gallery", `${label}: ${prompt}`);
+    } catch (e) { errors.push(`${label}: ${(e as Error).message.slice(0, 120)}`); }
+  }
+  throw new Error(`Não foi possível gerar a foto. ${errors.slice(0, 3).join(" · ")}${cfg.GEMINI_API_KEY ? "" : " — Dica: cadastre a chave do Google Gemini (aistudio.google.com) em Configurações → IA."}`);
 }
 
 export async function addSiteImage(siteId: string, base64: string, mime: string, kind: "hero" | "gallery" | "logo", prompt = "upload") {

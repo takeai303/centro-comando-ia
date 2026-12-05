@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getContext, CONTADOR_API, type AppContext } from "./auth";
+import { getContext, CONTADOR_API, TEAM_WRITE_API, VENDEDOR_API, type AppContext } from "./auth";
 import { withOrg, type ModuleId } from "./context";
 
 type Ctx = { params: Promise<Record<string, string>> };
@@ -21,7 +21,12 @@ export function api(handler: Handler, opts: { module?: ModuleId | ModuleId[]; su
       if (app.role === "contador") {
         const path = new URL(req.url).pathname;
         const allowed = CONTADOR_API.some((p) => path === p || path.startsWith(p + "/"));
-        if (req.method !== "GET" || !allowed) return NextResponse.json({ error: "Perfil Contador: acesso somente leitura." }, { status: 403 });
+        const canWrite = TEAM_WRITE_API.some((p) => path === p || path.startsWith(p + "/"));
+        if (!allowed || (req.method !== "GET" && !canWrite)) return NextResponse.json({ error: "Perfil Contador: acesso somente leitura." }, { status: 403 });
+      }
+      if (app.role === "vendedor") {
+        const path = new URL(req.url).pathname;
+        if (!VENDEDOR_API.some((p) => path === p || path.startsWith(p + "/"))) return NextResponse.json({ error: "Perfil Vendedor: acesso restrito." }, { status: 403 });
       }
       if (opts.superAdmin && (!app.isSuperAdmin || app.impersonating)) return NextResponse.json({ error: "Apenas o Super Admin." }, { status: 403 });
       const need = opts.module ? (Array.isArray(opts.module) ? opts.module : [opts.module]) : [];

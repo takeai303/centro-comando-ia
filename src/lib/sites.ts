@@ -65,11 +65,14 @@ export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { nic
   const niche = (opts.niche && NICHE_BY_ID[opts.niche]) || guessNiche(p.category);
   const content = defaultContent(niche, p.name, city);
   // Capa com a foto real da empresa no Google (quando houver)
-  let images: string[] = [];
-  const photo = p.photo ? await downloadPlacePhoto(p.photo).catch(() => null) : null;
-  if (photo) {
+  // Fotos reais da empresa no Google (até 4): capa, sobre e galeria
+  const names = (p.photo ? (p.photos?.length ? p.photos : [p.photo]) : []).slice(0, 4);
+  const got = await Promise.all(names.map((n) => downloadPlacePhoto(n).catch(() => null)));
+  const images: string[] = [];
+  for (const photo of got) {
+    if (!photo) continue;
     const img = await prisma.storedImage.create({ data: { organizationId, data: photo.base64, mimeType: photo.mime, prompt: `site:google:${p.placeId}` } });
-    images = [`/api/public/site-image/${img.id}`];
+    images.push(`/api/public/site-image/${img.id}`);
   }
   const site = await prisma.siteClient.create({
     data: {

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { Menu, X } from "lucide-react";
-import { LayoutDashboard, Wallet, Mail, CalendarDays, Settings, LogOut, AudioLines, Users, KanbanSquare, BrainCircuit, BarChart3, Send, Megaphone, UserCog, FileSpreadsheet, Globe, Store, MessagesSquare, LayoutGrid } from "lucide-react";
+import { LayoutDashboard, Wallet, Mail, CalendarDays, Settings, LogOut, AudioLines, Users, KanbanSquare, BrainCircuit, BarChart3, Send, Megaphone, UserCog, FileSpreadsheet, Globe, Store, MessagesSquare, LayoutGrid, Trophy, Bot, Building } from "lucide-react";
 import { IconTile } from "./IconTile";
 import { WhatsAppLogo, InstagramLogo, FacebookLogo } from "./BrandLogos";
 import { cn } from "@/lib/format";
@@ -11,7 +11,7 @@ import type { AppContext } from "@/lib/auth";
 import { SidebarBrand } from "./Brand";
 import { ThemeToggle } from "./ThemeToggle";
 
-type Item = { href: string; label: string; icon: React.ElementType; color?: string; module?: string; anyModule?: string[]; superAdmin?: boolean; contador?: boolean; ownerOnly?: boolean };
+type Item = { href: string; label: string; icon: React.ElementType; color?: string; module?: string; anyModule?: string[]; superAdmin?: boolean; contador?: boolean; ownerOnly?: boolean; vendedor?: boolean; vendedorOnly?: boolean };
 
 const NAV: Item[] = [
   { href: "/", label: "Centro de Comando", icon: LayoutDashboard, color: "green" },
@@ -24,6 +24,9 @@ const NAV: Item[] = [
   { href: "/agenda", label: "Google Agenda", icon: CalendarDays, color: "blue", module: "agenda" },
   { href: "/financeiro", label: "Financeiro Asaas", icon: Wallet, color: "yellow", module: "financeiro", contador: true },
   { href: "/contabil", label: "Relatório Contábil", icon: FileSpreadsheet, color: "lime", anyModule: ["financeiro"], contador: true },
+  { href: "/vendedor", label: "Meu Painel de Vendas", icon: Trophy, color: "yellow", vendedorOnly: true },
+  { href: "/agentes", label: "Agentes de IA", icon: Bot, color: "indigo", anyModule: ["whatsapp", "instagram"] },
+  { href: "/escritorio", label: "Escritório Virtual & Equipe", icon: Building, color: "teal", contador: true, vendedor: true },
   { href: "/equipe", label: "Equipe & Comissões", icon: UserCog, color: "cyan", anyModule: ["financeiro"], ownerOnly: true },
   { href: "/metricas", label: "Métricas", icon: BarChart3, color: "red", anyModule: ["whatsapp", "instagram", "crm"] },
   { href: "/emails", label: "E-mails", icon: Mail, color: "red", module: "emails" },
@@ -42,8 +45,9 @@ const CHANNELS = [
 
 function visible(app: AppContext) {
   const has = (m: string) => app.modules.includes(m as AppContext["modules"][number]);
+  if (app.role === "vendedor") return NAV.filter((i) => i.vendedor || i.vendedorOnly);
   if (app.role === "contador") return NAV.filter((i) => i.contador && (!i.module || has(i.module)) && (!i.anyModule || i.anyModule.some(has)));
-  return NAV.filter((i) =>
+  return NAV.filter((i) => !i.vendedorOnly &&
     (!i.module || has(i.module)) && (!i.anyModule || i.anyModule.some(has)) && (!i.superAdmin || (app.isSuperAdmin && !app.impersonating))
   );
 }
@@ -52,7 +56,7 @@ const isActive = (path: string, href: string) => (href === "/" ? path === "/" : 
 
 function ChannelRail({ app, path }: { app: AppContext; path: string }) {
   const has = (m: string) => app.modules.includes(m as AppContext["modules"][number]);
-  if (app.role === "contador") return null;
+  if (app.role === "contador" || app.role === "vendedor") return null;
   return (
     <div className="channel-rail flex w-[68px] shrink-0 flex-col items-center gap-3 py-4">
       <Link href="/" title="Centro de Comando" className={cn("rail-btn rail-home", path === "/" && "rail-active")}><LayoutGrid className="h-6 w-6" /></Link>

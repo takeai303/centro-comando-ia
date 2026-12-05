@@ -11,7 +11,7 @@ export type PlaceResult = {
   placeId: string; name: string; address: string; phone: string; whatsapp: string; website: string;
   rating: number | null; ratingCount: number | null; category: string; hours: string[];
   semSite: boolean; socialOnly: boolean; mobile: boolean;
-  lat?: number | null; lng?: number | null; photo?: string; score?: number; badge?: string; reasons?: string[];
+  lat?: number | null; lng?: number | null; photo?: string; photos?: string[]; score?: number; badge?: string; reasons?: string[];
 };
 
 // Nota de oportunidade (0–100): quem mais precisa de site e tem mais chance de fechar aparece primeiro
@@ -64,7 +64,7 @@ export async function searchPlaces(nicho: string, cidade: string, pageToken?: st
       whatsapp, website, rating: p.rating ?? null, ratingCount: p.userRatingCount ?? null, category: p.primaryTypeDisplayName?.text ?? nicho,
       hours: p.regularOpeningHours?.weekdayDescriptions ?? [],
       semSite: !website && Boolean(whatsapp), socialOnly: Boolean(website) && SOCIAL.test(website), mobile: local.length === 9 && local.startsWith("9"),
-      lat: p.location?.latitude ?? null, lng: p.location?.longitude ?? null, photo: p.photos?.[0]?.name ?? "",
+      lat: p.location?.latitude ?? null, lng: p.location?.longitude ?? null, photo: p.photos?.[0]?.name ?? "", photos: (p.photos ?? []).slice(0, 4).map((x: any) => x.name).filter(Boolean),
     };
     return { ...r, ...opportunity(r) };
   });

@@ -38,6 +38,10 @@ model Organization {
   posts        ScheduledPost[]
   ipOrders     InfinitePayOrder[]
   sellers      Seller[]
+  aiAgents     AiAgent[]
+  waConnections WaConnection[]
+  sales        Sale[]
+  teamMessages TeamMessage[]
   prospects    ProspectLead[]
   broadcasts   BroadcastCampaign[]
   broadcastItems BroadcastItem[]
@@ -53,6 +57,9 @@ model User {
   role           String       @default("cliente") // super_admin | cliente | contador
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sellerId       String?
+  lastSeenAt     DateTime?
+  presence       String       @default("offline")
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
@@ -138,6 +145,8 @@ model Payment {
   paymentDate String?
   invoiceUrl  String?
   description String?
+  sellerId      String?
+  commissionPct Float?
   updatedAt   DateTime  @updatedAt
   createdAt   DateTime  @default(now())
 }
@@ -218,6 +227,7 @@ model Contact {
   updatedAt          DateTime      @updatedAt
   messages           ChatMessage[]
 
+  waConnection       String        @default("")
   @@unique([organizationId, channel, externalId])
   @@index([organizationId, stageId])
 }
@@ -320,6 +330,7 @@ model Seller {
   commissionPct  Float              @default(0)
   pixKey         String             @default("")
   active         Boolean            @default(true)
+  code           String             @default("")
   createdAt      DateTime           @default(now())
   orders         InfinitePayOrder[]
 
@@ -444,4 +455,67 @@ model Product {
   createdAt      DateTime     @default(now())
 
   @@index([organizationId])
+}
+
+model AiAgent {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  type           String       @default("receptivo")
+  prompt         String       @default("")
+  voiceId        String       @default("")
+  active         Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+}
+
+model WaConnection {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  slot           Int
+  name           String       @default("")
+  instance       String       @unique
+  url            String       @default("")
+  apiKey         String       @default("")
+  agentId        String?
+  phone          String       @default("")
+  status         String       @default("disconnected")
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, slot])
+}
+
+model Sale {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  platform       String
+  externalId     String
+  status         String       @default("approved")
+  value          Float        @default(0)
+  product        String       @default("")
+  buyerName      String       @default("")
+  buyerEmail     String       @default("")
+  buyerPhone     String       @default("")
+  src            String       @default("")
+  sellerId       String?
+  commissionPct  Float?
+  paidAt         DateTime?
+  raw            Json         @default("{}")
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, platform, externalId])
+}
+
+model TeamMessage {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String       @default("")
+  userName       String       @default("")
+  role           String       @default("")
+  text           String
+  createdAt      DateTime     @default(now())
 }
