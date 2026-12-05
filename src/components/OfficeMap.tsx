@@ -139,6 +139,56 @@ function beanbag(c: Ctx, x: number, y: number, color: string) { c.fillStyle = sh
 function arcade(c: Ctx, x: number, y: number) { px(c, x, y, 34, 50, "#7c3aed"); px(c, x + 4, y + 4, 26, 18, "#1e1b2e"); px(c, x + 6, y + 6, 22, 14, "#22d3ee"); px(c, x + 8, y + 28, 6, 6, "#ef4444"); px(c, x + 18, y + 30, 4, 4, "#facc15"); px(c, x + 22, y + 30, 4, 4, "#22c55e"); }
 function lamp(c: Ctx, x: number, y: number) { px(c, x + 6, y + 14, 4, 16, "#4a4e64"); px(c, x, y, 16, 14, "#f5b041"); px(c, x + 2, y + 2, 12, 4, "#fbd38d"); }
 function rug(c: Ctx, x: number, y: number, w: number, h: number) { px(c, x, y, w, h, "#9fb5ff"); px(c, x + 4, y + 4, w - 8, h - 8, "#7c97f2"); for (let i = 8; i < w - 8; i += 12) px(c, x + i, y + 8, 6, h - 16, "#93a9f6"); }
+function receptionDesk(c: Ctx, x: number, y: number, w: number) {
+  shadow(c, x, y + 30, w);
+  px(c, x, y, w, 28, "#2f3347"); px(c, x, y, w, 6, "#4a4f6a"); px(c, x + 4, y + 8, w - 8, 16, "#3a3f58");
+  px(c, x + w / 2 - 12, y - 8, 24, 12, "#2b2f45"); px(c, x + w / 2 - 10, y - 6, 20, 7, "#58b4ff");
+  px(c, x + 10, y - 2, 8, 6, "#ffffff"); px(c, x + w - 20, y - 4, 10, 8, "#f5b041");
+}
+
+// Letreiro da empresa na parede da recepção: logo e nome em pixel-art (desenhados em baixa resolução e ampliados)
+export function drawCompanySign(map: HTMLCanvasElement, logo: HTMLImageElement | null, name: string) {
+  const c = map.getContext("2d")!;
+  const X = 20.4 * T, Y = 0.15 * T, W = 7 * T, H = 2.45 * T;
+  const s = 2; // escala do "pixel" do letreiro
+  const off = document.createElement("canvas");
+  off.width = W / s; off.height = H / s;
+  const o = off.getContext("2d")!;
+  o.imageSmoothingEnabled = true;
+  const w = off.width, h = off.height;
+  // moldura de madeira escura + painel claro
+  o.fillStyle = "#3b2a20"; o.fillRect(0, 0, w, h);
+  o.fillStyle = "#5a4030"; o.fillRect(1, 1, w - 2, 2);
+  o.fillStyle = "#f7f4ee"; o.fillRect(3, 3, w - 6, h - 6);
+  o.fillStyle = "#ebe5da"; o.fillRect(3, h - 6, w - 6, 3);
+  // parafusos
+  o.fillStyle = "#b9a27a"; [[5, 5], [w - 6, 5], [5, h - 7], [w - 6, h - 7]].forEach(([a, b]) => o.fillRect(a, b, 1, 1));
+  let tx = 8;
+  if (logo && logo.naturalWidth) {
+    const lh = h - 14, lw = Math.min(w * 0.42, (logo.naturalWidth / logo.naturalHeight) * lh);
+    o.drawImage(logo, 8, (h - lh) / 2 - 1, lw, lh);
+    tx = 8 + lw + 6;
+  }
+  // nome da empresa (quebra em até 2 linhas)
+  o.fillStyle = "#1f2433";
+  let size = 11;
+  o.font = `800 ${size}px Inter, ui-sans-serif, system-ui`;
+  const maxW = w - tx - 7;
+  const words = name.trim().split(/\s+/);
+  let lines = [name.trim()];
+  if (o.measureText(name).width > maxW && words.length > 1) { const mid = Math.ceil(words.length / 2); lines = [words.slice(0, mid).join(" "), words.slice(mid).join(" ")]; }
+  while (size > 6 && lines.some((l) => o.measureText(l).width > maxW)) { size--; o.font = `800 ${size}px Inter, ui-sans-serif, system-ui`; }
+  const lh2 = size + 2, top = h / 2 - (lines.length * lh2) / 2 + size - 2;
+  lines.forEach((l, i) => o.fillText(l, tx, top + i * lh2));
+  o.fillStyle = "#8a8f9e"; o.fillRect(tx, top + (lines.length - 1) * lh2 + 4, Math.min(maxW, 26), 1);
+  // amplia sem suavizar → mesmo estilo pixel-art do mapa
+  c.save();
+  c.imageSmoothingEnabled = false;
+  c.fillStyle = "rgba(0,0,0,.22)"; c.fillRect(X + 4, Y + H, W - 8, 5);
+  c.drawImage(off, X, Y, W, H);
+  c.restore();
+}
+
 function cabinet(c: Ctx, x: number, y: number) { px(c, x, y, 40, 40, "#c9ccd6"); px(c, x, y + 20, 40, 2, "#9aa0b4"); px(c, x + 16, y + 8, 8, 2, "#6b6f84"); px(c, x + 16, y + 28, 8, 2, "#6b6f84"); }
 
 // ---------- planta do escritório ----------
@@ -211,7 +261,10 @@ export function buildMap(): { canvas: HTMLCanvasElement; blocked: boolean[][] } 
 
   // corredor superior (aquário, arte, café)
   aquarium(c, 17.4 * T, 1.4 * T); block(17.4, 1.4, 2.4, 1.3);
-  painting(c, 23 * T, 1.6 * T); counter(c, 29 * T, 1.6 * T, 4.6 * T); block(29, 1.4, 4.6, 1.2);
+  // Recepção: balcão sob o letreiro da empresa (o letreiro é desenhado depois, com a logo)
+  receptionDesk(c, 21.6 * T, 3.1 * T, 4 * T); block(21.6, 3, 4, 1.1);
+  plant(c, 20.3 * T, 2.6 * T, true); plant(c, 26.2 * T, 2.6 * T, true); block(20.4, 3, 0.8, 0.8); block(26.3, 3, 0.8, 0.8);
+  counter(c, 29 * T, 1.6 * T, 4.6 * T); block(29, 1.4, 4.6, 1.2);
   plant(c, 35 * T, 1.4 * T, true); plant(c, 43.6 * T, 1.4 * T, true); cooler(c, 40 * T, 1.6 * T); block(40, 1.6, 0.8, 1.3);
 
   // Time Comercial: 2 fileiras de mesas

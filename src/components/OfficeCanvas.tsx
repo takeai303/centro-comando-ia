@@ -2,18 +2,56 @@
 // Mapa interativo do Escritório Virtual: anda com setas/WASD ou clique; posição sincronizada com a equipe
 import { useEffect, useRef, useState } from "react";
 import { ZoomIn, ZoomOut, Crosshair } from "lucide-react";
-import { buildMap, drawAvatar, drawTag, drawBubble, drawAreaLabel, AREAS, SEATS, MAP_W, MAP_H, TILE, GRID, type OfficeMember } from "./OfficeMap";
+import { buildMap, drawAvatar, drawTag, drawBubble, drawAreaLabel, drawCompanySign, AREAS, SEATS, MAP_W, MAP_H, TILE, GRID, type OfficeMember } from "./OfficeMap";
 
+// Caminho pelo mapa desviando de paredes e móveis (A* em grade, 8 direções)
+function findPath(blocked: boolean[][], from: [number, number], to: [number, number]): [number, number][] | null {
+  const W = GRID.COLS, H = GRID.ROWS;
+  const ok = (x: number, y: number) => x >= 4 && y >= 1 && x < W && y < H && !blocked[y][x];
+  if (!ok(to[0], to[1])) {
+    // destino ocupado: vai para o tile livre mais próximo
+    let best: [number, number] | null = null, bd = 1e9;
+    for (let y = to[1] - 3; y <= to[1] + 3; y++) for (let x = to[0] - 3; x <= to[0] + 3; x++) if (ok(x, y)) { const d = Math.hypot(x - to[0], y - to[1]); if (d < bd) { bd = d; best = [x, y]; } }
+    if (!best) return null;
+    to = best;
+  }
+  const key = (x: number, y: number) => y * W + x;
+  const g = new Map<number, number>(), came = new Map<number, number>();
+  const open: { k: number; f: number }[] = [{ k: key(from[0], from[1]), f: 0 }];
+  g.set(open[0].k, 0);
+  const goal = key(to[0], to[1]);
+  let guard = 0;
+  while (open.length && guard++ < 6000) {
+    open.sort((a, b) => a.f - b.f);
+    const cur = open.shift()!.k;
+    if (cur === goal) break;
+    const cx = cur % W, cy = Math.floor(cur / W);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const nx = cx + dx, ny = cy + dy;
+      if (!ok(nx, ny)) continue;
+      if (dx && dy && (!ok(cx + dx, cy) || !ok(cx, cy + dy))) continue; // não corta quina
+      const nk = key(nx, ny), ng = g.get(cur)! + (dx && dy ? 1.414 : 1);
+      if (ng < (g.get(nk) ?? 1e9)) { g.set(nk, ng); came.set(nk, cur); open.push({ k: nk, f: ng + Math.hypot(nx - to[0], ny - to[1]) }); }
+    }
+  }
+  if (!g.has(goal)) return null;
+  const path: [number, number][] = [];
+  for (let k: number | undefined = goal; k !== undefined && k !== key(from[0], from[1]); k = came.get(k)) path.unshift([k % W, Math.floor(k / W)]);
+  return path;
+}
+
+// Nome completo (ou nome + sobrenome) no balão
+const shortName = (n: string) => { const p = n.trim().split(/\s+/); const s = p.length > 2 ? `${p[0]} ${p[p.length - 1]}` : n.trim(); return s.length > 22 ? s.slice(0, 21) + "…" : s; };
 const DOT = { online: "#22c55e", atendimento: "#eab308", offline: "#94a3b8" };
 
-export function OfficeCanvas({ members, me }: { members: OfficeMember[]; me?: string }) {
+export function OfficeCanvas({ members, me, logoUrl, orgName }: { members: OfficeMember[]; me?: string; logoUrl?: string | null; orgName: string }) {
   const cvRef = useRef<HTMLCanvasElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const membersRef = useRef(members);
   const meRef = useRef(me);
   const [zoom, setZoom] = useState(0.8);
   const zoomRef = useRef(zoom);
-  const st = useRef<{ map?: { canvas: HTMLCanvasElement; blocked: boolean[][] }; pos: Record<string, { x: number; y: number; walk: number }>; mine?: { x: number; y: number }; keys: Set<string>; target?: { x: number; y: number }; lastSent: number; dirty: boolean; centered: boolean }>({ pos: {}, keys: new Set(), lastSent: 0, dirty: false, centered: false });
+  const st = useRef<{ map?: { canvas: HTMLCanvasElement; blocked: boolean[][] }; pos: Record<string, { x: number; y: number; walk: number }>; mine?: { x: number; y: number }; keys: Set<string>; target?: { x: number; y: number }; path?: { x: number; y: number }[]; marker?: { x: number; y: number }; lastSent: number; dirty: boolean; centered: boolean }>({ pos: {}, keys: new Set(), lastSent: 0, dirty: false, centered: false });
   useEffect(() => { membersRef.current = members; }, [members]);
   useEffect(() => { meRef.current = me; }, [me]);
   useEffect(() => { zoomRef.current = zoom; }, [zoom]);
@@ -37,6 +75,9 @@ export function OfficeCanvas({ members, me }: { members: OfficeMember[]; me?: st
   useEffect(() => {
     const s = st.current;
     s.map = buildMap();
+    // letreiro com a logo e o nome da empresa
+    drawCompanySign(s.map.canvas, null, orgName);
+    if (logoUrl) { const img = new Image(); img.onload = () => drawCompanySign(s.map!.canvas, img, orgName); img.src = logoUrl; }
     const cv = cvRef.current!;
     const c = cv.getContext("2d")!;
     c.imageSmoothingEnabled = false;
@@ -51,7 +92,7 @@ export function OfficeCanvas({ members, me }: { members: OfficeMember[]; me?: st
       const k = e.key.toLowerCase();
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].includes(k)) {
         e.preventDefault();
-        if (down) { s.keys.add(k); s.target = undefined; } else s.keys.delete(k);
+        if (down) { s.keys.add(k); s.path = undefined; s.marker = undefined; } else s.keys.delete(k);
       }
     };
     const kd = (e: KeyboardEvent) => onKey(e, true), ku = (e: KeyboardEvent) => onKey(e, false);
@@ -76,9 +117,12 @@ export function OfficeCanvas({ members, me }: { members: OfficeMember[]; me?: st
         if (k.has("arrowright") || k.has("d")) dx += 1;
         if (k.has("arrowup") || k.has("w")) dy -= 1;
         if (k.has("arrowdown") || k.has("s")) dy += 1;
-        if (!dx && !dy && s.target) {
-          const vx = s.target.x - s.mine.x, vy = s.target.y - s.mine.y, d = Math.hypot(vx, vy);
-          if (d < 3) s.target = undefined; else { dx = vx / d; dy = vy / d; }
+        // segue o caminho do clique (ponto a ponto, desviando dos móveis)
+        if (!dx && !dy && s.path?.length) {
+          const wp = s.path[0];
+          const vx = wp.x - s.mine.x, vy = wp.y - s.mine.y, d = Math.hypot(vx, vy);
+          if (d < 3) { s.path.shift(); if (!s.path.length) { s.path = undefined; s.marker = undefined; } }
+          else { dx = vx / d; dy = vy / d; }
         }
         if (dx || dy) {
           const n = Math.hypot(dx, dy) || 1, sp = 2.8;
@@ -86,7 +130,7 @@ export function OfficeCanvas({ members, me }: { members: OfficeMember[]; me?: st
           let moved = false;
           if (free(nx, s.mine.y)) { s.mine.x = nx; moved = true; }
           if (free(s.mine.x, ny)) { s.mine.y = ny; moved = true; }
-          if (!moved) s.target = undefined;
+          if (!moved && s.path?.length) { s.mine.x = s.path[0].x; s.mine.y = s.path[0].y; moved = true; }
           moving = moved; if (moved) s.dirty = true;
         }
         const now = Date.now();
@@ -101,6 +145,12 @@ export function OfficeCanvas({ members, me }: { members: OfficeMember[]; me?: st
       drawAreaLabel(c, AREAS.diretoria.label, (AREAS.diretoria.r[0] + 5) * TILE, 5.4 * TILE);
       drawAreaLabel(c, AREAS.reuniao.label, (AREAS.reuniao.r[0] + 5) * TILE, 17.8 * TILE);
       drawAreaLabel(c, AREAS.copa.label, (AREAS.copa.r[0] + 5) * TILE, 23 * TILE);
+      if (s.marker) {
+        const k = (t % 40) / 40;
+        c.strokeStyle = `rgba(34,197,94,${1 - k})`; c.lineWidth = 2;
+        c.beginPath(); c.ellipse(s.marker.x, s.marker.y, 6 + k * 10, 3 + k * 5, 0, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = "rgba(34,197,94,.85)"; c.beginPath(); c.ellipse(s.marker.x, s.marker.y, 4, 2, 0, 0, Math.PI * 2); c.fill();
+      }
       const people: { m: OfficeMember; x: number; y: number; walk: number; mine: boolean }[] = [];
       for (const m of list) {
         if (m.id === myId && s.mine) { people.push({ m, x: s.mine.x, y: s.mine.y, walk: moving ? t / 4 : 0, mine: true }); continue; }
@@ -114,8 +164,8 @@ export function OfficeCanvas({ members, me }: { members: OfficeMember[]; me?: st
       for (const p of people) drawAvatar(c, p.m.name, p.x, p.y, { faded: p.m.status === "offline", step: p.walk || undefined });
       for (const p of people) {
         const top = p.y - 34;
-        if (p.mine) drawTag(c, p.x, top, "Você", "#22c55e");
-        else drawTag(c, p.x, top, p.m.name.split(" ")[0], DOT[p.m.status], p.m.status === "atendimento" ? "🎧" : undefined);
+        if (p.mine) drawTag(c, p.x, top, `Você · ${shortName(p.m.name)}`, DOT[p.m.status === "offline" ? "online" : p.m.status]);
+        else drawTag(c, p.x, top, shortName(p.m.name), DOT[p.m.status], p.m.status === "atendimento" ? "🎧" : undefined);
         if (p.m.talking && p.m.status !== "offline") drawBubble(c, p.x + 26, top - 30);
       }
       raf = requestAnimationFrame(loop);
@@ -125,10 +175,20 @@ export function OfficeCanvas({ members, me }: { members: OfficeMember[]; me?: st
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Clique no mapa: anda até lá como em jogo (caminho calculado em volta dos móveis)
   const click = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const s = st.current;
+    if (!s.mine || !s.map) return;
     const r = e.currentTarget.getBoundingClientRect();
     const z = r.width / MAP_W;
-    st.current.target = { x: (e.clientX - r.left) / z, y: (e.clientY - r.top) / z };
+    const tx = (e.clientX - r.left) / z, ty = (e.clientY - r.top) / z;
+    const path = findPath(s.map.blocked, [Math.floor(s.mine.x / TILE), Math.floor(s.mine.y / TILE)], [Math.floor(tx / TILE), Math.floor(ty / TILE)]);
+    if (!path) return;
+    const pts = path.map(([x, y]) => ({ x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 + 8 }));
+    const last = path[path.length - 1];
+    if (last && last[0] === Math.floor(tx / TILE) && last[1] === Math.floor(ty / TILE)) pts[pts.length - 1] = { x: tx, y: ty };
+    s.path = pts;
+    s.marker = pts[pts.length - 1] ?? { x: tx, y: ty };
   };
 
   return (
@@ -142,7 +202,7 @@ export function OfficeCanvas({ members, me }: { members: OfficeMember[]; me?: st
           return <button key={i} onClick={fn as () => void} className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900/85 text-white shadow-lg hover:bg-slate-900"><Icon className="h-4 w-4" /></button>;
         })}
       </div>
-      <div className="pointer-events-none absolute bottom-3 left-3 rounded-xl bg-slate-900/85 px-3 py-1.5 text-[11px] font-semibold text-white shadow-lg">⌨️ Setas / WASD ou clique para andar</div>
+      <div className="pointer-events-none absolute bottom-3 left-3 rounded-xl bg-slate-900/85 px-3 py-1.5 text-[11px] font-semibold text-white shadow-lg">🖱️ Clique no mapa para andar · ⌨️ setas / WASD</div>
     </div>
   );
 }

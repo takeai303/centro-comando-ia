@@ -92,7 +92,8 @@ export default function Page() {
         </div>} />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-4">
-          <OfficeCanvas members={team?.members ?? []} me={team?.me} />
+          <OfficeCanvas members={team?.members ?? []} me={team?.me} orgName={session.orgName === "Matriz" && session.isMasterOrg ? "Scala AI" : session.orgName}
+            logoUrl={session.isMasterOrg ? "/brand/scala-logo.png" : session.hasLogo ? `/api/org/logo/${session.orgId}?v=${session.logoVersion}` : null} />
           <Card title="Equipe" icon={<Users className="h-4 w-4" />}>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {(team?.members ?? []).map((m) => (
