@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
-  Lock, Check, ShieldCheck, Bot, KanbanSquare, CalendarDays, Wallet, Users, Building, Store, Megaphone, Globe, Mic, BarChart3, Bell,
+  Lock, Check, Bot, KanbanSquare, CalendarDays, Wallet, Users, Building, Store, Megaphone, Globe, Mic, BarChart3, Bell,
   MessageCircle, Clock, TrendingDown, Sparkles, ChevronDown, Zap, QrCode, CreditCard, Rocket, Play,
 } from "lucide-react";
 import { PLANS, type PlanPrices } from "@/lib/modules";
@@ -157,7 +157,7 @@ function Offer() {
       {/* Topo */}
       <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <img src="/brand/scala-logo.png" alt="Scala AI" className="h-11 w-auto" />
+          <img src="/brand/scala-logo.png" alt="Scala AI" className="h-14 w-auto" />
           <div className="flex items-center gap-3">
             <Link href="/login" className="text-sm font-semibold text-slate-500 hover:text-[#1565c0]">Já sou cliente</Link>
             {revealed && <button onClick={goPlans} className={`rounded-full px-4 py-2 text-sm font-bold text-white shadow-lg ${GRAD}`}>Ver planos</button>}
@@ -168,12 +168,18 @@ function Offer() {
       {/* Hero + VSL */}
       <section className="relative overflow-hidden">
         <div className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-gradient-to-r from-[#1565c0]/15 via-[#0e8fa8]/10 to-[#1fbf73]/15 blur-3xl" />
-        <div className="relative mx-auto max-w-4xl px-4 pb-10 pt-10 text-center md:pt-14">
+        <div className="relative mx-auto max-w-7xl px-4 pb-10 pt-10 md:pt-14 xl:grid xl:grid-cols-[300px_minmax(0,1fr)] xl:items-center xl:gap-12">
+          <div className="hidden xl:flex xl:items-center xl:justify-center">
+            <img src="/brand/scala-logo.png" alt="Scala AI" className="w-full max-w-[300px] drop-shadow-[0_20px_40px_rgba(21,101,192,0.18)]" />
+          </div>
+          <div className="mx-auto max-w-4xl text-center">
+          <img src="/brand/scala-logo.png" alt="Scala AI" className="mx-auto mb-5 h-36 w-auto md:h-44 xl:hidden" />
           <span className="inline-flex items-center gap-2 rounded-full border border-[#1fbf73]/30 bg-[#1fbf73]/10 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#12965a]"><Zap className="h-3.5 w-3.5" /> Para empreendedores que perdem clientes no WhatsApp</span>
           <h1 className="mt-5 text-3xl font-black leading-tight md:text-5xl">Seu WhatsApp <span className={TEXT_GRAD}>atendendo, agendando e vendendo sozinho</span> — 24 horas por dia</h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-slate-600 md:text-lg">Assista ao vídeo até o final. Em poucos minutos você vai ver como parar de perder clientes por demora no atendimento, sem contratar mais ninguém.</p>
           <div className="mt-8"><Vsl url={info?.vsl.url ?? ""} onEnd={reveal} /></div>
           {!revealed && <p className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-slate-500"><Lock className="h-4 w-4" /> As condições e os planos aparecem aqui embaixo assim que o vídeo terminar.</p>}
+          </div>
         </div>
       </section>
 
@@ -295,8 +301,8 @@ function Offer() {
           {/* Garantia */}
           <section className="py-10">
             <div className="mx-auto max-w-4xl px-4">
-              <div className="flex flex-col items-center gap-5 rounded-3xl border-2 border-[#1fbf73]/40 bg-[#1fbf73]/5 p-8 text-center md:flex-row md:text-left">
-                <ShieldCheck className="h-20 w-20 shrink-0 text-[#1fbf73]" />
+              <div className="flex flex-col items-center gap-8 rounded-3xl border-2 border-[#1fbf73]/40 bg-white p-8 text-center shadow-[0_20px_60px_rgba(21,101,192,0.12)] md:flex-row md:text-left">
+                <img src="/brand/garantia-7-dias.jpg" alt="7 dias de garantia – 100% do dinheiro de volta" className="w-64 shrink-0 md:w-80" />
                 <div>
                   <h3 className="text-2xl font-black">Garantia incondicional de 7 dias</h3>
                   <p className="mt-2 text-slate-600">Use o painel por 7 dias. Se não fizer sentido para a sua empresa, peça o estorno pelo próprio painel, sem burocracia. Pix volta para a conta de origem; cartão vira crédito na fatura em até 10 dias úteis; boleto recebe um link do Asaas para informar os dados bancários (taxa de R$ 5,00). O risco é todo nosso.</p>
