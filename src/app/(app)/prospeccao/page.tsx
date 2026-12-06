@@ -6,6 +6,8 @@ import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, 
 import { cn, dateTimeBR } from "@/lib/format";
 import { readSheetFile, guessColumn, exportSheet } from "@/lib/sheet";
 import { GooglePlacesSearch } from "@/components/GooglePlacesSearch";
+import { LockedFeature } from "@/components/LockedFeature";
+import { useHasModule } from "@/components/SessionProvider";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Toast = (t: string, tone?: "ok" | "bad") => void;
@@ -31,6 +33,7 @@ const fmtPhone = (p: string) => p.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, "+55 ($
 // ================= Captar / Importar Leads =================
 function CaptureModal({ onClose, onImported, toast }: { onClose: () => void; onImported: () => void; toast: Toast }) {
   const [tab, setTab] = useState<"file" | "cnae" | "google">("file");
+  const hasMod = useHasModule();
   return (
     <Modal open onClose={onClose} title="Captar / Importar Leads" wide>
       <div className="mb-4 flex gap-1">
@@ -38,7 +41,7 @@ function CaptureModal({ onClose, onImported, toast }: { onClose: () => void; onI
         <button onClick={() => setTab("cnae")} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", tab === "cnae" ? "border-accent/40 bg-accent/10 text-accent" : "border-line text-muted")}><Building2 className="h-4 w-4" /> Extrator CNPJ / CNAE</button>
         <button onClick={() => setTab("google")} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", tab === "google" ? "border-accent/40 bg-accent/10 text-accent" : "border-line text-muted")}><MapPin className="h-4 w-4" /> Google Meu Negócio</button>
       </div>
-      {tab === "file" ? <FileTab onImported={onImported} toast={toast} /> : tab === "cnae" ? <CnaeTab onImported={onImported} toast={toast} /> : (
+      {tab === "file" ? <FileTab onImported={onImported} toast={toast} /> : tab === "cnae" ? <CnaeTab onImported={onImported} toast={toast} /> : !hasMod("radar") ? <LockedFeature module="radar" /> : (
         <div><p className="mb-3 text-xs text-muted">Busca oficial no Google (Places API). Empresas <b className="text-red-600">SEM SITE NO GOOGLE</b> ganham um site pronto (prévia no ar) em Clientes de Sites e viram leads com as variáveis {"{cidade}"}, {"{nota}"} e {"{link_site}"}.</p><GooglePlacesSearch toast={toast} onImported={onImported} /></div>
       )}
     </Modal>
@@ -237,6 +240,7 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
   const [genBusy, setGenBusy] = useState(false);
   const [quantity, setQuantity] = useState(0);
   const [channel, setChannel] = useState<"whatsapp" | "sms">("whatsapp");
+  const hasSms = useHasModule()("sms");
   const [useAi, setUseAi] = useState(true);
   const [audio, setAudio] = useState(false);
   const [audioText, setAudioText] = useState("");
@@ -303,7 +307,7 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
       <div className="mb-4 flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-muted">Canal</span>
         {([["whatsapp", "WhatsApp", MessageCircle], ["sms", "Enviar SMS", MessageSquareText]] as const).map(([k, l, I]) => (
-          <button key={k} onClick={() => setChannel(k)} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", channel === k ? "border-accent/40 bg-accent/15 font-medium text-accent" : "border-line text-muted hover:text-ink")}><I className="h-4 w-4" />{l}</button>
+          <button key={k} onClick={() => { if (k === "sms" && !hasSms) { window.location.href = "/assinatura?recurso=sms"; return; } setChannel(k); }} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", channel === k ? "border-accent/40 bg-accent/15 font-medium text-accent" : "border-line text-muted hover:text-ink")}><I className="h-4 w-4" />{l}{k === "sms" && !hasSms ? " 🔒" : ""}</button>
         ))}
         {channel !== "whatsapp" && <span className="text-[11px] text-muted">SMS Brasil pela Comtele · o texto final vai por SMS</span>}
       </div>

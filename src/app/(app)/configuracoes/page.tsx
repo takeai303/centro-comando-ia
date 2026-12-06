@@ -463,7 +463,7 @@ export default function Page() {
                 return <GenericGroup key={g.id} {...common} />;
               })}
               {tab === "principais" && session.modules.includes("whatsapp") && <WaConnections toast={toast} />}
-              {tab === "pagamentos" && session.modules.includes("financeiro") && <ExternalSales url={data.urls.externalSales} toast={toast} />}
+              {tab === "pagamentos" && session.modules.includes("hotmart") && <ExternalSales url={data.urls.externalSales} toast={toast} />}
             </div>
           </section>
         </div>

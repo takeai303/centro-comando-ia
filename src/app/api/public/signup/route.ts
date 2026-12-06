@@ -3,10 +3,10 @@ import bcrypt from "bcryptjs";
 import { prisma, logActivity } from "@/lib/db";
 import { withSystem, withOrg } from "@/lib/context";
 import { MASTER_ORG_ID } from "@/lib/auth";
-import { ALL_MODULES } from "@/lib/modules";
+import { ALL_MODULES, PLAN_BY_ID, SECTORS, isPlanTier, planModules, type PlanTier } from "@/lib/modules";
 import { getMasterConfig } from "@/lib/settings";
 import { PLAN_DAYS } from "@/lib/subscription";
-import { panelBilling, startPanelCheckout } from "@/lib/billing";
+import { panelBilling, planPrices, startPanelCheckout } from "@/lib/billing";
 import { SESSION_COOKIE, signSession, cookieOptions } from "@/lib/jwt";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +28,11 @@ export async function POST(req: Request) {
     if (!/^\S+@\S+\.\S+$/.test(email)) return NextResponse.json({ error: "E-mail inválido." }, { status: 400 });
     if (phone.length < 10) return NextResponse.json({ error: "Informe o WhatsApp com DDD." }, { status: 400 });
     if (password.length < 6) return NextResponse.json({ error: "A senha precisa ter pelo menos 6 caracteres." }, { status: 400 });
-    const plan = b.plano === "anual" ? "anual" : "mensal";
+    const plan = b.plano === "anual" || b.ciclo === "anual" ? "anual" : "mensal";
+    // Plano oficial (Essencial, Negócio, Empresa, Agência) + chaves inclusas + setor
+    const tier: PlanTier | null = isPlanTier(b.tier) ? (b.tier as PlanTier) : null;
+    const keys = Boolean(tier && b.keys && PLAN_BY_ID[tier].keysOption);
+    const sector = typeof b.setor === "string" && SECTORS[b.setor] ? b.setor : "";
     // Cadastro pago: o painel só é liberado quando o Asaas confirmar o pagamento (mensal ou anual)
     const billing = await panelBilling();
     const pay = billing.required;
@@ -39,10 +43,11 @@ export async function POST(req: Request) {
       if (await prisma.user.findUnique({ where: { email } })) throw new Error("Este e-mail já tem cadastro. Faça login.");
       const recent = await prisma.organization.count({ where: { source: "link", createdAt: { gt: new Date(Date.now() - 10 * 60_000) } } });
       if (recent > 30) throw new Error("Muitos cadastros agora. Tente novamente em alguns minutos.");
-      const modules = ALL_MODULES.filter((m) => m !== "global_keys" || cfg.SIGNUP_GLOBAL_KEYS === "1");
+      const modules = tier ? planModules(tier, keys, sector) : ALL_MODULES.filter((m) => m !== "global_keys" || cfg.SIGNUP_GLOBAL_KEYS === "1");
+      const limits = tier ? { planTier: tier, keysIncluded: keys, sector, waLimit: PLAN_BY_ID[tier].wa, agentLimit: PLAN_BY_ID[tier].agents } : { waLimit: 1 };
       const org = await prisma.organization.create({
         data: {
-          name: company, contactName: name, status: pay ? "BLOCKED" : "ACTIVE", blockedReason: pay ? "awaiting_payment" : "", modules, waLimit: 1,
+          name: company, contactName: name, status: pay ? "BLOCKED" : "ACTIVE", blockedReason: pay ? "awaiting_payment" : "", modules, ...limits,
           plan, expiresAt: pay ? null : new Date(Date.now() + PLAN_DAYS[plan] * 86400_000), autoBlock: cfg.SIGNUP_AUTOBLOCK !== "0",
           source: "link", phone, document,
           users: { create: { email, name, role: "cliente", passwordHash: await bcrypt.hash(password, 10) } },
@@ -53,7 +58,7 @@ export async function POST(req: Request) {
     });
     let invoiceUrl = "";
     if (pay) {
-      try { invoiceUrl = (await startPanelCheckout(user.orgId, plan, { name, company, email, phone, document })).invoiceUrl; }
+      try { invoiceUrl = (await startPanelCheckout(user.orgId, plan, { name, company, email, phone, document }, tier ? { tier, keys, sector } : {})).invoiceUrl; }
       catch (e) {
         await withSystem(() => prisma.organization.delete({ where: { id: user.orgId } })).catch(() => {}); // não deixa cadastro pela metade
         return NextResponse.json({ error: `Não foi possível gerar a cobrança: ${(e as Error).message}` }, { status: 400 });
@@ -77,5 +82,5 @@ export async function POST(req: Request) {
 export async function GET() {
   const b = await panelBilling();
   const cfg = await getMasterConfig();
-  return NextResponse.json({ open: cfg.SIGNUP_ENABLED !== "0", pay: b.required, prices: b.prices });
+  return NextResponse.json({ open: cfg.SIGNUP_ENABLED !== "0", pay: b.required, prices: b.prices, plans: await planPrices() });
 }

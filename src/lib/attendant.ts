@@ -45,7 +45,7 @@ export type Inbound = {
 
 export async function orgModules(): Promise<string[]> {
   const org = await prisma.organization.findUnique({ where: { id: currentOrgId() }, select: { modules: true, isMaster: true } });
-  if (org?.isMaster) return ["whatsapp", "instagram", "agenda", "crm", "voz", "secretario", "financeiro", "prospeccao", "sites", "vitrine", "marketing"];
+  if (org?.isMaster) return ["whatsapp", "instagram", "agenda", "crm", "voz", "secretario", "financeiro", "prospeccao", "sites", "vitrine", "marketing", "radar", "sms", "hotmart", "contador"];
   return Array.isArray(org?.modules) ? (org!.modules as string[]) : [];
 }
 

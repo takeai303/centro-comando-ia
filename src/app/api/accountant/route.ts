@@ -10,7 +10,7 @@ export const GET = api(async () => {
   const c = await getConfig();
   const user = await prisma.user.findFirst({ where: { organizationId: currentOrgId(), role: "contador" }, select: { id: true, email: true, createdAt: true } });
   return { name: c.ACCOUNTANT_NAME, office: c.ACCOUNTANT_OFFICE, email: c.ACCOUNTANT_EMAIL, whatsapp: c.ACCOUNTANT_WHATSAPP, login: user };
-}, { module: "financeiro" });
+}, { module: ["contador", "financeiro"] });
 
 export const POST = api(async (req) => {
   const b = await body<{ name?: string; office?: string; email?: string; whatsapp?: string }>(req);
@@ -19,4 +19,4 @@ export const POST = api(async (req) => {
     ACCOUNTANT_WHATSAPP: b.whatsapp !== undefined ? b.whatsapp.replace(/\D/g, "") : undefined,
   });
   return { ok: true };
-}, { module: "financeiro" });
+}, { module: ["contador", "financeiro"] });

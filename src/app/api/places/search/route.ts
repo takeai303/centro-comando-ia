@@ -7,4 +7,4 @@ export const maxDuration = 20;
 export const POST = api(async (req) => {
   const b = await body<{ nicho: string; cidade: string; pageToken?: string }>(req);
   return searchPlaces(b.nicho ?? "", b.cidade ?? "", b.pageToken);
-}, { module: ["prospeccao", "sites"] });
+}, { module: ["radar", "sites"] });

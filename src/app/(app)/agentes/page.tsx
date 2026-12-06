@@ -29,7 +29,10 @@ function shrinkPhoto(file: File): Promise<string> {
 }
 
 export default function Page() {
-  const { data, loading, error, reload } = useApi<any[]>("/api/agents");
+  const { data, loading, error, reload: reloadList } = useApi<any[]>("/api/agents");
+  const lim = useApi<{ limit: number; used: number; nextPlan: string | null }>("/api/agents/limit");
+  const reload = () => { reloadList(); lim.reload(); };
+  const full = Boolean(lim.data?.limit && lim.data.used >= lim.data.limit);
   const [cur, setCur] = useState<any>(null);
   const [voices, setVoices] = useState<{ voice_id?: string; id?: string; name: string }[]>([]);
   const [gen, setGen] = useState({ product: "", company: "", audience: "", tone: "", extra: "" });
@@ -77,7 +80,12 @@ export default function Page() {
   return (
     <>
       {node}
-      <PageHeader title="Agentes de IA" subtitle="Crie vários agentes (vendedor SDR ou atendimento receptivo), cada um com seu prompt e sua voz. Depois escolha em Configurações → WhatsApp qual agente atende cada número." actions={<Button onClick={() => setCur({ ...NEW })}><Plus className="h-4 w-4" /> Novo agente</Button>} />
+      <PageHeader title="Agentes de IA" subtitle="Crie vários agentes (vendedor SDR ou atendimento receptivo), cada um com seu prompt e sua voz. Depois escolha em Configurações → WhatsApp qual agente atende cada número." actions={<div className="flex items-center gap-2">
+        {!!lim.data?.limit && <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${full ? "border-warn/50 text-warn" : "border-line text-muted"}`}>{lim.data.used} de {lim.data.limit} agente{lim.data.limit > 1 ? "s" : ""} do plano</span>}
+        {full
+          ? <a href={`/assinatura?recurso=agentes${lim.data?.nextPlan ? `&plano=${lim.data.nextPlan}` : ""}`} className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#1565c0] to-[#22c55e] px-4 py-2 text-sm font-bold text-white"><Sparkles className="h-4 w-4" /> Fazer upgrade para criar mais</a>
+          : <Button onClick={() => setCur({ ...NEW })}><Plus className="h-4 w-4" /> Novo agente</Button>}
+      </div>} />
       {loading && !data ? <Loading /> : error ? <ErrorBox error={error} /> : (
         <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
           <Card title="Seus agentes" icon={<Bot className="h-4 w-4" />}>

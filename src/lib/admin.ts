@@ -16,6 +16,9 @@ export type ClientInput = {
   expiresAt?: string | null; // "AAAA-MM-DD" ou null (sem validade)
   autoBlock?: boolean;
   phone?: string;
+  agentLimit?: number; // 0 = ilimitado
+  planTier?: string;
+  keysIncluded?: boolean;
 };
 
 function validLogo(logo?: string | null) {
@@ -44,6 +47,10 @@ export async function listClients() {
     status: o.status,
     modules: cleanModules(o.modules as string[]),
     waLimit: o.waLimit,
+    agentLimit: o.agentLimit,
+    planTier: o.planTier,
+    keysIncluded: o.keysIncluded,
+    sector: o.sector,
     users: o.users.length,
     hasLogo: Boolean(o.logo),
     logoVersion: o.updatedAt.getTime().toString(36),
@@ -74,6 +81,9 @@ export async function createClient(input: ClientInput) {
       status: input.status === "BLOCKED" ? "BLOCKED" : "ACTIVE",
       modules: cleanModules(input.modules),
       waLimit: Math.max(1, Math.min(4, Number(input.waLimit) || 1)),
+      agentLimit: Math.max(0, Math.min(100, Math.round(Number(input.agentLimit) || 0))),
+      planTier: ["essencial", "negocio", "empresa", "agencia"].includes(input.planTier ?? "") ? input.planTier! : "",
+      keysIncluded: Boolean(input.keysIncluded),
       logo: validLogo(input.logo) ?? null,
       plan: ["mensal", "anual"].includes(input.plan ?? "") ? input.plan! : "",
       expiresAt: input.expiresAt ? new Date(`${input.expiresAt.slice(0, 10)}T23:59:59-03:00`) : null,
@@ -115,6 +125,9 @@ export async function updateClient(id: string, input: ClientInput) {
       ...(input.phone !== undefined ? { phone: input.phone.replace(/\D/g, "").slice(0, 15) } : {}),
       ...(input.modules ? { modules: cleanModules(input.modules) } : {}),
       ...(input.waLimit !== undefined ? { waLimit: Math.max(1, Math.min(4, Number(input.waLimit) || 1)) } : {}),
+      ...(input.agentLimit !== undefined ? { agentLimit: Math.max(0, Math.min(100, Math.round(Number(input.agentLimit) || 0))) } : {}),
+      ...(input.planTier !== undefined ? { planTier: ["essencial", "negocio", "empresa", "agencia"].includes(input.planTier) ? input.planTier : "" } : {}),
+      ...(input.keysIncluded !== undefined ? { keysIncluded: Boolean(input.keysIncluded) } : {}),
       ...(input.logo !== undefined ? { logo: validLogo(input.logo) } : {}),
     },
   });

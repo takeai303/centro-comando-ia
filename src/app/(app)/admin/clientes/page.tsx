@@ -3,17 +3,18 @@ import { useEffect, useState } from "react";
 import { Users, Plus, LogIn, Pencil, Ban, CheckCircle, Trash2, Save, Link2, Copy, CalendarPlus } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Stat, Switch, useApi, useToast } from "@/components/ui";
-import { MODULES, type ModuleId } from "@/lib/modules";
+import { MODULES, PLANS, PLAN_BY_ID, DEFAULT_PLAN_PRICES, planModules, type ModuleId, type PlanTier, type PlanPrices } from "@/lib/modules";
 import { dateBR, dateTimeBR } from "@/lib/format";
 import { LogoUpload } from "@/components/LogoUpload";
 
 type Client = {
   id: string; company: string; name: string; email: string; status: "ACTIVE" | "BLOCKED"; modules: ModuleId[]; waLimit?: number; users: number; hasLogo: boolean; logoVersion: string; createdAt: string;
   plan: string; expiresAt: string | null; autoBlock: boolean; blockedReason: string; source: string; phone: string; document: string; lastSeenAt: string | null; online: boolean;
+  agentLimit: number; planTier: string; keysIncluded: boolean; sector: string;
 };
-type Form = { company: string; name: string; email: string; password: string; status: "ACTIVE" | "BLOCKED"; modules: ModuleId[]; logo?: string | null; waLimit: number; plan: string; expiresAt: string; autoBlock: boolean; phone: string };
+type Form = { company: string; name: string; email: string; password: string; status: "ACTIVE" | "BLOCKED"; modules: ModuleId[]; logo?: string | null; waLimit: number; plan: string; expiresAt: string; autoBlock: boolean; phone: string; agentLimit: number; planTier: string; keysIncluded: boolean };
 
-const EMPTY: Form = { company: "", name: "", email: "", password: "", status: "ACTIVE", modules: MODULES.map((m) => m.id).filter((m) => m !== "global_keys"), logo: null, waLimit: 1, plan: "", expiresAt: "", autoBlock: true, phone: "" };
+const EMPTY: Form = { company: "", name: "", email: "", password: "", status: "ACTIVE", modules: MODULES.map((m) => m.id).filter((m) => m !== "global_keys"), logo: null, waLimit: 1, plan: "", expiresAt: "", autoBlock: true, phone: "", agentLimit: 0, planTier: "", keysIncluded: false };
 const DAY = 86400_000;
 const daysLeft = (iso: string | null) => (iso ? Math.ceil((new Date(iso).getTime() - Date.now()) / DAY) : null);
 function ago(iso: string | null) {
@@ -72,6 +73,25 @@ function ClientForm({ initial, id, onClose, onSaved, toast }: { initial: Form; i
             <option value="1">1 conexão (Padrão)</option><option value="2">2 conexões</option><option value="3">3 conexões</option><option value="4">4 conexões</option>
           </Select>
         </div>
+        <div><Label>Plano Scala AI</Label>
+          <Select value={f.planTier} onChange={(e) => {
+            const t = e.target.value as PlanTier | "";
+            if (!t) return setF({ ...f, planTier: "" });
+            const d = PLAN_BY_ID[t];
+            setF({ ...f, planTier: t, modules: planModules(t, f.keysIncluded && d.keysOption), waLimit: d.wa, agentLimit: d.agents, keysIncluded: f.keysIncluded && d.keysOption });
+          }}>
+            <option value="">Personalizado (escolho as funções)</option>
+            {PLANS.map((p) => <option key={p.id} value={p.id}>{p.name} – {p.wa} WhatsApp · {p.agents || "∞"} agentes</option>)}
+          </Select>
+        </div>
+        <div><Label>Limite de Agentes de IA</Label>
+          <Select value={String(f.agentLimit ?? 0)} onChange={(e) => setF({ ...f, agentLimit: Number(e.target.value) })}>
+            <option value="1">1 agente</option><option value="2">2 agentes</option><option value="4">4 agentes</option><option value="10">10 agentes</option><option value="0">Ilimitado</option>
+          </Select>
+        </div>
+        {f.planTier && PLAN_BY_ID[f.planTier as PlanTier]?.keysOption && (
+          <label className="flex items-center gap-2 self-end pb-2 text-sm"><Switch checked={f.keysIncluded} onChange={(v) => setF({ ...f, keysIncluded: v, modules: planModules(f.planTier as PlanTier, v) })} /> Chaves de IA da Matriz inclusas</label>
+        )}
         <div><Label>WhatsApp do cliente</Label><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="(11) 99999-9999" /></div>
         <div><Label>Plano</Label>
           <Select value={f.plan} onChange={(e) => {
@@ -106,12 +126,13 @@ function ClientForm({ initial, id, onClose, onSaved, toast }: { initial: Form; i
 }
 
 function SignupCard({ toast }: { toast: (t: string, tone?: "ok" | "bad") => void }) {
-  const { data, reload } = useApi<{ enabled: boolean; globalKeys: boolean; autoBlock: boolean; links: { mensal: string; anual: string }; salesWebhook: boolean; requirePayment: boolean; asaasReady: boolean; priceMonthly: string; priceYearly: string }>("/api/admin/signup");
-  const [prices, setPrices] = useState<{ m: string; y: string } | null>(null);
-  useEffect(() => { if (data && !prices) setPrices({ m: data.priceMonthly, y: data.priceYearly }); }, [data, prices]);
+  const { data, reload } = useApi<{ enabled: boolean; globalKeys: boolean; autoBlock: boolean; links: { mensal: string; anual: string }; salesWebhook: boolean; requirePayment: boolean; asaasReady: boolean; priceMonthly: string; priceYearly: string; plans: PlanPrices }>("/api/admin/signup");
+  const [prices, setPrices] = useState<PlanPrices | null>(null);
+  useEffect(() => { if (data && !prices) setPrices(data.plans ?? DEFAULT_PLAN_PRICES); }, [data, prices]);
   async function savePrices() {
-    try { await apiFetch("/api/admin/signup", { method: "POST", json: { priceMonthly: prices?.m, priceYearly: prices?.y } }); toast("Preços salvos."); reload(); } catch (e) { toast((e as Error).message, "bad"); }
+    try { await apiFetch("/api/admin/signup", { method: "POST", json: { plans: prices } }); toast("Preços dos planos salvos."); reload(); } catch (e) { toast((e as Error).message, "bad"); }
   }
+  const setP = (t: PlanTier, k: keyof PlanPrices[PlanTier], v: string) => setPrices((p) => ({ ...(p ?? DEFAULT_PLAN_PRICES), [t]: { ...(p ?? DEFAULT_PLAN_PRICES)[t], [k]: Number(v.replace(",", ".")) || 0 } }));
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   async function set(k: "enabled" | "globalKeys" | "autoBlock" | "requirePayment", v: boolean) {
     try { await apiFetch("/api/admin/signup", { method: "POST", json: { [k]: v } }); reload(); } catch (e) { toast((e as Error).message, "bad"); }
@@ -121,12 +142,12 @@ function SignupCard({ toast }: { toast: (t: string, tone?: "ok" | "bad") => void
   return (
     <Card className="mb-4" title="Link universal de cadastro" icon={<Link2 className="h-4 w-4" />}>
       <div className="grid gap-3 lg:grid-cols-2">
-        {([["mensal", "Plano mensal (30 dias)"], ["anual", "Plano anual (12 meses)"]] as const).map(([k, label]) => (
-          <div key={k} className="rounded-xl border border-line p-3">
+        {([["/planos", "Página com os 4 planos (comparativo + assinatura)"], ["/assinar/negocio?setor=clinica", "Exemplo de link por plano e setor (clinica, imobiliaria, comercio, servicos, infoprodutor)"]] as const).map(([u, label]) => (
+          <div key={u} className="rounded-xl border border-line p-3">
             <div className="mb-1 text-xs font-semibold text-muted">{label}</div>
             <div className="flex items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-lg bg-panel-2 px-2 py-1.5 text-xs">{origin}{data.links[k]}</code>
-              <Button size="sm" onClick={() => copy(data.links[k])}><Copy className="h-3.5 w-3.5" /> Copiar</Button>
+              <code className="min-w-0 flex-1 truncate rounded-lg bg-panel-2 px-2 py-1.5 text-xs">{origin}{u}</code>
+              <Button size="sm" onClick={() => copy(u)}><Copy className="h-3.5 w-3.5" /> Copiar</Button>
             </div>
           </div>
         ))}
@@ -139,9 +160,24 @@ function SignupCard({ toast }: { toast: (t: string, tone?: "ok" | "bad") => void
       </div>
       {data.requirePayment && (
         <div className="mt-3 flex flex-wrap items-end gap-3 rounded-xl border border-line p-3">
-          <div><Label>Preço mensal (R$)</Label><Input className="w-32" value={prices?.m ?? ""} onChange={(e) => setPrices({ m: e.target.value, y: prices?.y ?? "" })} /></div>
-          <div><Label>Preço anual (R$)</Label><Input className="w-32" value={prices?.y ?? ""} onChange={(e) => setPrices({ y: e.target.value, m: prices?.m ?? "" })} /></div>
+          <div className="w-full overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="text-left uppercase text-muted"><tr><th className="py-1.5">Plano</th><th>Mensal</th><th>Anual</th><th>Mensal c/ chaves</th><th>Anual c/ chaves</th><th>Links</th></tr></thead>
+              <tbody>
+                {PLANS.map((p) => (
+                  <tr key={p.id} className="border-t border-line">
+                    <td className="py-1.5 pr-2 font-semibold">{p.name}<div className="font-normal text-muted">{p.wa} WhatsApp · {p.agents || "∞"} agentes</div></td>
+                    {(["monthly", "yearly", "monthlyKeys", "yearlyKeys"] as const).map((k) => (
+                      <td key={k} className="pr-2">{k.endsWith("Keys") && !p.keysOption ? <span className="text-muted">—</span> : <Input className="w-24 py-1 text-xs" value={String(prices?.[p.id]?.[k] ?? "")} onChange={(e) => setP(p.id, k, e.target.value)} />}</td>
+                    ))}
+                    <td><Button size="sm" variant="ghost" onClick={() => copy(`/assinar/${p.id}`)}><Copy className="h-3 w-3" /> /assinar/{p.id}</Button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <Button size="sm" onClick={savePrices}><Save className="h-3.5 w-3.5" /> Salvar preços</Button>
+          <Button size="sm" variant="ghost" onClick={() => copy("/planos")}><Copy className="h-3.5 w-3.5" /> Copiar página de planos</Button>
           <p className="min-w-[260px] flex-1 text-[11px] text-muted">
             {data.asaasReady ? "A cobrança é criada no Asaas da Matriz (assinatura mensal ou anual). O painel é liberado sozinho quando o pagamento é identificado; 3 dias antes do vencimento o cliente recebe o link de renovação no WhatsApp e e-mail; se não pagar, o painel é bloqueado e a cobrança continua sendo enviada todo dia até pagar. Garantia de 7 dias com estorno pelo próprio painel do cliente." : "⚠️ Cadastre a chave do Asaas da Matriz em Configurações para receber os pagamentos."}
           </p>
@@ -238,9 +274,9 @@ export default function Page() {
                     <td className="text-xs">
                       {(() => {
                         const d = daysLeft(c.expiresAt);
-                        if (d === null) return <span className="text-muted">sem validade</span>;
+                        if (d === null) return <span className="text-muted">{c.planTier ? `${PLAN_BY_ID[c.planTier as PlanTier]?.name} · ` : ""}sem validade</span>;
                         return (<>
-                          <div className="font-medium">{c.plan === "anual" ? "Anual" : c.plan === "mensal" ? "Mensal" : "Plano"} · {dateBR(c.expiresAt!)}</div>
+                          <div className="font-medium">{c.planTier ? `${PLAN_BY_ID[c.planTier as PlanTier]?.name} ` : ""}{c.plan === "anual" ? "Anual" : c.plan === "mensal" ? "Mensal" : "Plano"} · {dateBR(c.expiresAt!)}</div>
                           <div className={d < 0 ? "text-bad" : d <= 7 ? "text-warn" : "text-ok"}>{d < 0 ? `vencido há ${-d} dia(s)` : d === 0 ? "vence hoje" : `faltam ${d} dia(s)`}</div>
                         </>);
                       })()}
@@ -253,7 +289,7 @@ export default function Page() {
                         <Button size="sm" onClick={() => impersonate(c)} loading={busy === c.id + "imp"} title="Acessar como cliente"><LogIn className="h-3.5 w-3.5" /> Acessar</Button>
                         <Button size="sm" variant="ghost" title="Renovar +30 dias" loading={busy === c.id + "mensal"} onClick={() => renew(c, "mensal")}><CalendarPlus className="h-3.5 w-3.5" /> 30d</Button>
                         <Button size="sm" variant="ghost" title="Renovar +1 ano" loading={busy === c.id + "anual"} onClick={() => renew(c, "anual")}><CalendarPlus className="h-3.5 w-3.5" /> 1 ano</Button>
-                        <Button size="sm" variant="ghost" title="Editar" onClick={() => setForm({ id: c.id, initial: { company: c.company, name: c.name, email: c.email, password: "", status: c.status, modules: c.modules, logo: c.hasLogo ? undefined : null, waLimit: c.waLimit ?? 1, plan: c.plan, expiresAt: c.expiresAt ? new Date(new Date(c.expiresAt).getTime() - 3 * 3600_000).toISOString().slice(0, 10) : "", autoBlock: c.autoBlock, phone: c.phone } })}><Pencil className="h-3.5 w-3.5" /></Button>
+                        <Button size="sm" variant="ghost" title="Editar" onClick={() => setForm({ id: c.id, initial: { company: c.company, name: c.name, email: c.email, password: "", status: c.status, modules: c.modules, logo: c.hasLogo ? undefined : null, waLimit: c.waLimit ?? 1, agentLimit: c.agentLimit ?? 0, planTier: c.planTier ?? "", keysIncluded: c.keysIncluded ?? false, plan: c.plan, expiresAt: c.expiresAt ? new Date(new Date(c.expiresAt).getTime() - 3 * 3600_000).toISOString().slice(0, 10) : "", autoBlock: c.autoBlock, phone: c.phone } })}><Pencil className="h-3.5 w-3.5" /></Button>
                         {c.status === "ACTIVE"
                           ? <Button size="sm" variant="ghost" title="Suspender" loading={busy === c.id + "st"} onClick={() => setStatus(c, "BLOCKED")}><Ban className="h-3.5 w-3.5" /></Button>
                           : <Button size="sm" variant="success" title="Reativar" loading={busy === c.id + "st"} onClick={() => setStatus(c, "ACTIVE")}><CheckCircle className="h-3.5 w-3.5" /></Button>}

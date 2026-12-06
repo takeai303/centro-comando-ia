@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
-import { Menu, X } from "lucide-react";
+import { Menu, X, Lock } from "lucide-react";
 import { BadgeCheck, LayoutDashboard, Wallet, Mail, CalendarDays, Settings, LogOut, AudioLines, Users, KanbanSquare, BrainCircuit, BarChart3, Send, Megaphone, UserCog, FileSpreadsheet, Globe, Store, MessagesSquare, LayoutGrid, Trophy, Bot, Building } from "lucide-react";
 import { IconTile } from "./IconTile";
 import { WhatsAppLogo, InstagramLogo, FacebookLogo } from "./BrandLogos";
@@ -23,16 +23,16 @@ const NAV: Item[] = [
   { href: "/prospeccao", label: "Prospecção & Disparo", icon: Megaphone, color: "pink", module: "prospeccao" },
   { href: "/agenda", label: "Google Agenda", icon: CalendarDays, color: "blue", module: "agenda" },
   { href: "/financeiro", label: "Financeiro Asaas", icon: Wallet, color: "yellow", module: "financeiro", contador: true },
-  { href: "/contabil", label: "Relatório Contábil", icon: FileSpreadsheet, color: "lime", anyModule: ["financeiro"], contador: true },
+  { href: "/contabil", label: "Relatório Contábil", icon: FileSpreadsheet, color: "lime", module: "contador", contador: true },
   { href: "/vendedor", label: "Meu Painel de Vendas", icon: Trophy, color: "yellow", vendedorOnly: true },
   { href: "/agentes", label: "Agentes de IA", icon: Bot, color: "indigo", module: "agentes" },
   { href: "/escritorio", label: "Escritório Virtual & Equipe", icon: Building, color: "teal", module: "escritorio", contador: true, vendedor: true },
-  { href: "/equipe", label: "Equipe & Comissões", icon: UserCog, color: "cyan", anyModule: ["financeiro", "equipe"], ownerOnly: true },
+  { href: "/equipe", label: "Equipe & Comissões", icon: UserCog, color: "cyan", anyModule: ["equipe", "contador"], ownerOnly: true },
   { href: "/metricas", label: "Métricas", icon: BarChart3, color: "red", anyModule: ["whatsapp", "instagram", "crm"] },
   { href: "/emails", label: "E-mails", icon: Mail, color: "red", module: "emails" },
   { href: "/email-marketing", label: "E-mail Marketing", icon: Send, color: "sky", module: "marketing" },
   { href: "/voz", label: "Voz & Áudio IA", icon: AudioLines, color: "purple", module: "voz" },
-  { href: "/assinatura", label: "Minha Assinatura", icon: BadgeCheck, color: "green", clientOnly: true },
+  { href: "/assinatura", label: "Meu Plano & Upgrade", icon: BadgeCheck, color: "green", clientOnly: true },
   { href: "/configuracoes", label: "Configurações", icon: Settings, color: "slate" },
   { href: "/admin/clientes", label: "Gerenciar Clientes", icon: Users, color: "indigo", superAdmin: true },
 ];
@@ -51,6 +51,28 @@ function visible(app: AppContext) {
   return NAV.filter((i) => !i.vendedorOnly &&
     (!i.module || has(i.module)) && (!i.anyModule || i.anyModule.some(has)) && (!i.superAdmin || (app.isSuperAdmin && !app.impersonating)) &&
     (!i.clientOnly || (app.role === "cliente" && (!app.isSuperAdmin || app.impersonating) && !app.isMasterOrg))
+  );
+}
+
+// Cliente de plano: funções fora do plano aparecem com cadeado e levam ao upgrade
+function locked(app: AppContext) {
+  if (!app.planTier || app.role !== "cliente") return [];
+  const has = (m: string) => app.modules.includes(m as AppContext["modules"][number]);
+  return NAV.filter((i) => !i.superAdmin && !i.vendedorOnly && !i.clientOnly && ((i.module && !has(i.module)) || (i.anyModule && !i.anyModule.some(has))))
+    .map((i) => ({ ...i, lockModule: i.module ?? i.anyModule![0] }));
+}
+function LockedLinks({ app }: { app: AppContext }) {
+  const items = locked(app);
+  if (!items.length) return null;
+  return (
+    <div className="mt-3 border-t border-line pt-2">
+      <div className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted">Disponível no upgrade</div>
+      {items.map(({ href, label, icon: Icon, color, lockModule }) => (
+        <Link key={href} href={`/assinatura?recurso=${lockModule}`} className="nav-item flex items-center gap-3 rounded-xl border border-transparent px-2.5 py-1.5 text-[13px] text-muted opacity-70 transition hover:bg-panel-2 hover:opacity-100">
+          <IconTile icon={Icon} color={color} size={26} /> <span className="flex-1">{label}</span> <Lock className="h-3.5 w-3.5" />
+        </Link>
+      ))}
+    </div>
   );
 }
 
@@ -93,6 +115,7 @@ export function Sidebar({ app }: { app: AppContext }) {
             <IconTile icon={Icon} color={color} size={30} /> {label}
           </Link>
         ))}
+        <LockedLinks app={app} />
       </nav>
       <div className="border-t border-line p-3">
         <div className="mb-2 px-2 text-xs">
@@ -148,6 +171,7 @@ export function MobileNav({ app }: { app: AppContext }) {
                   <IconTile icon={Icon} color={color} size={30} /> {label}
                 </Link>
               ))}
+              <LockedLinks app={app} />
             </nav>
             <div className="border-t border-line p-3">
               <div className="mb-2 px-2 text-xs"><div className="font-medium">{app.name}</div><div className="truncate text-muted">{app.email}</div></div>

@@ -1,12 +1,82 @@
 "use client";
-import { useState } from "react";
-import { BadgeCheck, CalendarClock, CreditCard, ShieldCheck, Undo2 } from "lucide-react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { BadgeCheck, CalendarClock, CreditCard, ShieldCheck, Undo2, Sparkles, Lock, Check, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
-import { apiFetch, Badge, Button, Card, ErrorBox, Loading, useApi, useToast } from "@/components/ui";
+import { apiFetch, Badge, Button, Card, ErrorBox, Input, Label, Loading, useApi, useToast } from "@/components/ui";
+import { MODULES, PLANS, PLAN_BY_ID, planFor, planRank, type PlanTier } from "@/lib/modules";
 import { brl, dateBR } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const METHOD: Record<string, string> = { PIX: "Pix", CREDIT_CARD: "Cartão de crédito", DEBIT_CARD: "Cartão de débito", BOLETO: "Boleto", UNDEFINED: "—" };
+
+function Upgrade({ data, toast, reload }: { data: any; toast: (t: string, tone?: "ok" | "bad") => void; reload: () => void }) {
+  const sp = useSearchParams();
+  const recurso = sp.get("recurso") ?? "";
+  const need = recurso ? planFor(recurso) : null;
+  const wanted = (sp.get("plano") as PlanTier) || need?.id || "";
+  const [ciclo, setCiclo] = useState<"mensal" | "anual">(data.plan === "anual" ? "anual" : "mensal");
+  const [keys, setKeys] = useState<boolean>(Boolean(data.keysIncluded));
+  const [doc, setDoc] = useState("");
+  const [busy, setBusy] = useState("");
+  const [waiting, setWaiting] = useState(Boolean(data.pendingUpgrade?.tier));
+  const current = data.planTier as string;
+  const options = PLANS.filter((p) => !current || planRank(p.id) > planRank(current) || (p.id === current && p.keysOption && !data.keysIncluded));
+  const startTier = useRef(current);
+  // Aguardando o Asaas: assim que o plano mudar, recarrega com tudo liberado
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(async () => {
+      const me = await apiFetch<any>("/api/billing/me").catch(() => null);
+      if (me && (me.planTier !== startTier.current || !me.pendingUpgrade?.tier)) { clearInterval(t); toast("🚀 Upgrade liberado! Atualizando o painel…"); setTimeout(() => { window.location.href = "/assinatura"; }, 1500); }
+    }, 5000);
+    return () => clearInterval(t);
+  }, [waiting, toast]);
+
+  async function upgrade(tier: PlanTier) {
+    if (!data.hasDocument && doc.replace(/\D/g, "").length < 11) { toast("Informe o CPF ou CNPJ para emitir a cobrança.", "bad"); return; }
+    setBusy(tier);
+    const win = window.open("", "_blank");
+    try {
+      const init = { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include" as const, body: JSON.stringify({ tier, ciclo, keys, document: doc }) };
+      let res = await fetch("/.netlify/functions/asaas-upgrade-plan", init);
+      if (res.status === 404) res = await fetch("/api/billing/upgrade", init); // ambiente local
+      const r = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(r.error || "Não foi possível gerar a cobrança.");
+      if (r.invoiceUrl) { if (win) win.location.href = r.invoiceUrl; else window.location.href = r.invoiceUrl; } else win?.close();
+      toast("Fatura aberta em nova aba. Assim que o pagamento for confirmado, o novo plano é liberado aqui na hora.");
+      setWaiting(true); reload();
+    } catch (e) { win?.close(); toast((e as Error).message, "bad"); } finally { setBusy(""); }
+  }
+  const price = (t: PlanTier) => { const p = data.plans[t]; const k = keys && PLAN_BY_ID[t].keysOption; return ciclo === "anual" ? (k ? p.yearlyKeys : p.yearly) : (k ? p.monthlyKeys : p.monthly); };
+  const label = MODULES.find((m) => m.id === recurso)?.label ?? (recurso === "agentes" ? "Mais agentes de IA" : "");
+
+  return (
+    <Card className="mb-4" title="Fazer upgrade" icon={<Sparkles className="h-4 w-4" />}>
+      {recurso && <div className="mb-3 flex items-center gap-2 rounded-xl border border-accent/30 bg-accent/10 px-3 py-2 text-sm"><Lock className="h-4 w-4 text-accent" /> <b>{label || "Este recurso"}</b> está disponível a partir do plano <b>{need?.name ?? PLAN_BY_ID[wanted as PlanTier]?.name ?? "superior"}</b>.</div>}
+      {waiting && <div className="mb-3 flex items-center gap-2 rounded-xl border border-warn/40 bg-warn/10 px-3 py-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" /> Aguardando o pagamento do upgrade{data.pendingUpgrade?.tier ? ` para o plano ${PLAN_BY_ID[data.pendingUpgrade.tier as PlanTier]?.name}` : ""}. {data.pendingUpgrade?.invoiceUrl && <a href={data.pendingUpgrade.invoiceUrl} target="_blank" rel="noreferrer" className="font-semibold text-accent underline">Abrir fatura</a>}</div>}
+      {!options.length ? <p className="text-sm text-muted">Você já está no plano mais completo. 🎉</p> : <>
+        <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+          <div className="inline-flex rounded-full border border-line p-1">{(["mensal", "anual"] as const).map((c) => <button key={c} onClick={() => setCiclo(c)} className={`rounded-full px-3 py-1 text-xs font-semibold ${ciclo === c ? "bg-accent text-on-accent" : "text-muted"}`}>{c === "mensal" ? "Mensal" : "Anual"}</button>)}</div>
+          <div className="inline-flex rounded-full border border-line p-1">{[false, true].map((k) => <button key={String(k)} onClick={() => setKeys(k)} className={`rounded-full px-3 py-1 text-xs font-semibold ${keys === k ? "bg-accent text-on-accent" : "text-muted"}`}>{k ? "Chaves de IA inclusas" : "Minhas chaves de IA"}</button>)}</div>
+          {!data.hasDocument && <div className="flex items-center gap-2"><Label>CPF/CNPJ</Label><Input className="w-44 py-1 text-xs" value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="para a cobrança" /></div>}
+        </div>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {options.map((p) => (
+            <div key={p.id} className={`flex flex-col rounded-2xl border p-4 ${p.id === wanted ? "border-accent bg-accent/5 shadow-lg" : "border-line"}`}>
+              <div className="text-sm font-black uppercase tracking-wider text-accent">{p.name}</div>
+              <div className="text-2xl font-black">{brl(price(p.id))}<span className="text-xs font-medium text-muted">/{ciclo === "anual" ? "ano" : "mês"}</span></div>
+              {keys && !p.keysOption && <div className="text-[11px] text-muted">somente chaves próprias</div>}
+              <ul className="mt-2 flex-1 space-y-1 text-xs">{p.highlights.map((h) => <li key={h} className="flex gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-ok" /> {h}</li>)}</ul>
+              <Button className="mt-3" onClick={() => upgrade(p.id)} loading={busy === p.id}><Sparkles className="h-4 w-4" /> Fazer Upgrade Agora via Asaas</Button>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-[11px] text-muted">O novo plano começa a contar a partir do pagamento e a assinatura anterior é encerrada automaticamente.</p>
+      </>}
+    </Card>
+  );
+}
 
 export default function Page() {
   const { data, error, loading, reload } = useApi<any>("/api/billing/me");
@@ -33,8 +103,9 @@ export default function Page() {
   return (
     <>
       {node}
-      <PageHeader title="Minha Assinatura" subtitle="Plano, dias restantes, renovação e garantia de 7 dias." />
-      {loading ? <Loading /> : error ? <ErrorBox error={error} /> : (
+      <PageHeader title="Meu Plano & Upgrade" subtitle="Plano, limites, dias restantes, upgrade e garantia de 7 dias." />
+      {loading ? <Loading /> : error ? <ErrorBox error={error} /> : (<>
+        <Suspense><Upgrade data={data} toast={toast} reload={reload} /></Suspense>
         <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
           <Card title="Plano" icon={<BadgeCheck className="h-4 w-4" />}>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -45,8 +116,16 @@ export default function Page() {
               </div>
               <div className="cc-tile cc-big">
                 <div className="cc-label"><span className="cc-dot" />Plano</div>
-                <div className="cc-value">{data.plan === "anual" ? "Anual" : data.plan === "mensal" ? "Mensal" : "Personalizado"}</div>
-                <div className="cc-sub">{data.price ? `${brl(data.price)}/${data.plan === "anual" ? "ano" : "mês"}` : ""}</div>
+                <div className="cc-value">{data.planTier ? PLAN_BY_ID[data.planTier as PlanTier]?.name : data.plan === "anual" ? "Anual" : data.plan === "mensal" ? "Mensal" : "Personalizado"}</div>
+                <div className="cc-sub">{data.price ? `${brl(data.price)}/${data.plan === "anual" ? "ano" : "mês"}` : ""}{data.keysIncluded ? " · chaves de IA inclusas" : ""}</div>
+              </div>
+              <div className="cc-tile">
+                <div className="cc-label"><span className="cc-dot" />WhatsApps</div>
+                <div className="cc-value">{data.waLimit}</div>
+              </div>
+              <div className="cc-tile">
+                <div className="cc-label"><span className="cc-dot" />Agentes de IA</div>
+                <div className="cc-value">{data.agentLimit || "Ilimitados"}</div>
               </div>
             </div>
             {data.hasSubscription && data.invoiceUrl && (
@@ -77,7 +156,7 @@ export default function Page() {
             {data.canRefund && <Button variant="danger" className="mt-4" onClick={refund} loading={busy}><Undo2 className="h-4 w-4" /> Solicitar estorno (garantia)</Button>}
           </Card>
         </div>
-      )}
+      </>)}
     </>
   );
 }

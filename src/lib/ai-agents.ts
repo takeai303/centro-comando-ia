@@ -2,6 +2,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { prisma } from "./db";
 import { getConfig } from "./settings";
+import { currentOrgId, withSystem } from "./context";
+import { PLANS, planRank } from "./modules";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const AGENT_TYPES = { sdr: "SDR / Técnicas de Vendas", receptivo: "Atendimento Receptivo" } as const;
@@ -55,4 +57,14 @@ Responda somente com o prompt.` },
   const data: any = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`ChatGPT: ${data.error?.message ?? res.statusText}`);
   return String(data.choices?.[0]?.message?.content ?? "").trim();
+}
+
+// Limite de agentes do plano (0 = ilimitado; Super Admin fora do modo "acessar cliente" não tem limite)
+export async function agentLimitInfo(unlimited = false) {
+  const id = currentOrgId();
+  const org = await withSystem(() => prisma.organization.findUnique({ where: { id }, select: { agentLimit: true, planTier: true, isMaster: true } }));
+  const used = await prisma.aiAgent.count({ where: { organizationId: id } });
+  const limit = unlimited || org?.isMaster ? 0 : org?.agentLimit ?? 0;
+  const next = PLANS.find((p) => planRank(p.id) > planRank(org?.planTier || "") && (p.agents === 0 || p.agents > limit)) ?? null;
+  return { limit, used, planTier: org?.planTier ?? "", nextPlan: limit ? next?.id ?? null : null };
 }

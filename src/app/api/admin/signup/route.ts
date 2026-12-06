@@ -3,6 +3,8 @@ import { withOrg } from "@/lib/context";
 import { MASTER_ORG_ID } from "@/lib/auth";
 import { getMasterConfig, saveSettings } from "@/lib/settings";
 import { planKey } from "@/lib/subscription";
+import { planPrices } from "@/lib/billing";
+import { PLANS } from "@/lib/modules";
 
 export const dynamic = "force-dynamic";
 
@@ -14,12 +16,12 @@ export const GET = api(async () => {
     links: { mensal: "/cadastro", anual: `/cadastro?plano=anual&k=${planKey("anual")}` },
     salesWebhook: Boolean(c.EXTERNAL_SALES_TOKEN),
     requirePayment: c.SIGNUP_REQUIRE_PAYMENT !== "0", asaasReady: Boolean(c.ASAAS_API_KEY),
-    priceMonthly: c.PANEL_PRICE_MONTHLY || "97", priceYearly: c.PANEL_PRICE_YEARLY || "970",
+    priceMonthly: c.PANEL_PRICE_MONTHLY || "97", priceYearly: c.PANEL_PRICE_YEARLY || "970", plans: await planPrices(),
   };
 }, { superAdmin: true });
 
 export const POST = api(async (req) => {
-  const b = await body<{ enabled?: boolean; globalKeys?: boolean; autoBlock?: boolean; requirePayment?: boolean; priceMonthly?: string; priceYearly?: string }>(req);
+  const b = await body<{ enabled?: boolean; globalKeys?: boolean; autoBlock?: boolean; requirePayment?: boolean; priceMonthly?: string; priceYearly?: string; plans?: Record<string, Record<string, number>> }>(req);
   const v: Record<string, string> = {};
   if (b.enabled !== undefined) v.SIGNUP_ENABLED = b.enabled ? "1" : "0";
   if (b.globalKeys !== undefined) v.SIGNUP_GLOBAL_KEYS = b.globalKeys ? "1" : "0";
@@ -28,6 +30,19 @@ export const POST = api(async (req) => {
   const price = (x?: string) => { const n = Number(String(x ?? "").replace(",", ".")); if (!(n > 0)) throw new Error("Preço inválido."); return n.toFixed(2); };
   if (b.priceMonthly !== undefined) v.PANEL_PRICE_MONTHLY = price(b.priceMonthly);
   if (b.priceYearly !== undefined) v.PANEL_PRICE_YEARLY = price(b.priceYearly);
+  if (b.plans) {
+    const clean: Record<string, Record<string, number>> = {};
+    for (const p of PLANS) {
+      const x = b.plans[p.id] ?? {};
+      clean[p.id] = {};
+      for (const k of ["monthly", "yearly", "monthlyKeys", "yearlyKeys"]) {
+        const n = Math.round(Number(x[k] ?? 0) * 100) / 100;
+        if (!(k.endsWith("Keys") && !p.keysOption) && !(n > 0)) throw new Error(`Preço inválido no plano ${p.name}.`);
+        clean[p.id][k] = n;
+      }
+    }
+    v.PLANS_PRICES = JSON.stringify(clean);
+  }
   await withOrg(MASTER_ORG_ID, () => saveSettings(v));
   return { ok: true };
 }, { superAdmin: true });

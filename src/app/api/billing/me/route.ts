@@ -1,7 +1,8 @@
 import { api } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { withSystem, currentOrgId } from "@/lib/context";
-import { GUARANTEE_DAYS, REFUND_RULES, openInvoice, panelBilling } from "@/lib/billing";
+import { GUARANTEE_DAYS, REFUND_RULES, openInvoice, panelBilling, planPrices, priceOf } from "@/lib/billing";
+import { isPlanTier } from "@/lib/modules";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,9 @@ export const GET = api(async () => {
     canRefund: Boolean(guaranteeUntil && guaranteeUntil.getTime() > Date.now() && o.lastPaymentId && !o.refundStatus),
     refundStatus: o.refundStatus, lastPaymentMethod: o.lastPaymentMethod, lastPaymentValue: o.lastPaymentValue, lastPaymentAt: o.lastPaymentAt,
     hasSubscription: Boolean(o.asaasSubId), invoiceUrl: o.asaasSubId ? await openInvoice(o).catch(() => o.invoiceUrl) : "",
-    price: o.plan === "anual" ? prices.anual : o.plan === "mensal" ? prices.mensal : null, rules: REFUND_RULES, guaranteeDays: GUARANTEE_DAYS,
+    price: isPlanTier(o.planTier) && o.plan ? await priceOf(o.planTier, o.plan === "anual" ? "anual" : "mensal", o.keysIncluded) : o.plan === "anual" ? prices.anual : o.plan === "mensal" ? prices.mensal : null,
+    rules: REFUND_RULES, guaranteeDays: GUARANTEE_DAYS,
+    planTier: o.planTier, keysIncluded: o.keysIncluded, waLimit: o.waLimit, agentLimit: o.agentLimit, hasDocument: Boolean(o.document),
+    plans: await planPrices(), pendingUpgrade: o.pendingUpgrade,
   };
 });

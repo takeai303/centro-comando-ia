@@ -30,6 +30,7 @@ export type AppContext = {
   hasLogo: boolean;
   logoVersion: string;
   expiresAt?: string | null; // validade da assinatura (clientes do link universal)
+  planTier?: string; // plano oficial (essencial | negocio | empresa | agencia)
 };
 
 function parseModules(v: unknown): ModuleId[] {
@@ -53,7 +54,7 @@ export async function getContext(): Promise<AppContext | null> {
     return {
       userId: user.id, email: user.email, name: user.name, role: "cliente", isSuperAdmin: true, impersonating: true,
       orgId: org.id, orgName: org.name, modules: parseModules(org.modules),
-      isMasterOrg: org.isMaster, hasLogo: Boolean(org.logo), logoVersion: org.updatedAt.getTime().toString(36),
+      isMasterOrg: org.isMaster, hasLogo: Boolean(org.logo), logoVersion: org.updatedAt.getTime().toString(36), planTier: org.planTier,
     };
   }
   if (user.role === "vendedor") {
@@ -78,6 +79,7 @@ export async function getContext(): Promise<AppContext | null> {
     modules: isSuperAdmin ? ALL_MODULES : parseModules(user.organization.modules),
     isMasterOrg: user.organization.isMaster, hasLogo: Boolean(user.organization.logo), logoVersion: user.organization.updatedAt.getTime().toString(36),
     expiresAt: isSuperAdmin ? null : user.organization.expiresAt?.toISOString() ?? null,
+    planTier: isSuperAdmin ? "" : user.organization.planTier,
   };
 }
 

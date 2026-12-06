@@ -41,6 +41,11 @@ model Organization {
   refundStatus      String    @default("") // requested | refunded | failed
   refundAt          DateTime?
   noticeAt          DateTime? // último aviso de renovação/cobrança
+  planTier          String    @default("") // essencial | negocio | empresa | agencia ("" = personalizado)
+  agentLimit        Int       @default(0) // 0 = ilimitado
+  sector            String    @default("")
+  keysIncluded      Boolean   @default(false)
+  pendingUpgrade    Json      @default("{}")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

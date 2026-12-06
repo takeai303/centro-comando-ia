@@ -4,15 +4,20 @@ import { prisma, logActivity } from "@/lib/db";
 import { getConfig } from "@/lib/settings";
 import { withOrg, withSystem, currentOrgId } from "@/lib/context";
 import { WA_MAX } from "@/lib/wa-connections";
-import { onPanelPayment, onPanelRefund } from "@/lib/billing";
+import { onPanelPayment, onPanelRefund, onUpgradePayment, parseRef } from "@/lib/billing";
 import { deliverSiteOrder } from "@/lib/site-order";
 
-// Assinatura do painel (vendida pela Matriz): pelo externalReference "PANEL_<orgId>" ou pelo id da assinatura
+// Assinatura do painel (vendida pela Matriz): "PLAN_<plano>_<setor>_<cliente>", "UPGRADE_<plano>_<cliente>", "PANEL_<cliente>"
+// ou, sem referência, pelo id da assinatura (principal ou do upgrade pendente)
 async function panelOrgOf(ref: string, subId?: string) {
-  if (ref.startsWith("PANEL_")) return ref.slice("PANEL_".length);
+  const r = parseRef(ref);
+  if (r) return r;
   if (!subId) return null;
-  const o = await withSystem(() => prisma.organization.findFirst({ where: { asaasSubId: subId }, select: { id: true } }));
-  return o?.id ?? null;
+  const o = await withSystem(() => prisma.organization.findFirst({ where: { OR: [{ asaasSubId: subId }, { pendingUpgrade: { path: ["subId"], equals: subId } }] }, select: { id: true, asaasSubId: true, pendingUpgrade: true } }));
+  if (!o) return null;
+  const pend = (o.pendingUpgrade ?? {}) as { subId?: string; tier?: string };
+  if (pend.subId === subId && pend.tier) return { kind: "upgrade" as const, tier: pend.tier, sector: "", orgId: o.id };
+  return { kind: "panel" as const, tier: "", sector: "", orgId: o.id };
 }
 import { orgFromQuery } from "@/lib/webhook-org";
 import { mirrorPayment, type AsaasPayment } from "@/lib/asaas";
@@ -71,9 +76,10 @@ export async function POST(req: Request) {
           if (msg) { await logActivity("financeiro", msg); await alert(msg, "pagamento").catch(() => {}); }
         }
         // Painel Scala AI pago (cadastro pelo link ou renovação): libera/renova automaticamente
-        const panelOrg = await panelOrgOf(ref, subId);
-        if (panelOrg) {
-          const msg = await onPanelPayment(panelOrg, payment).catch((e) => `Erro ao liberar painel: ${(e as Error).message}`);
+        const panel = await panelOrgOf(ref, subId);
+        if (panel) {
+          const msg = await (panel.kind === "upgrade" ? onUpgradePayment(panel.orgId, panel.tier, { ...payment, subscription: subId }) : onPanelPayment(panel.orgId, payment, panel))
+            .catch((e) => `Erro ao liberar painel: ${(e as Error).message}`);
           if (msg) await logActivity("financeiro", msg);
         }
         const code = ref.match(/src=([\w-]+)/i)?.[1] ?? "";
@@ -84,8 +90,8 @@ export async function POST(req: Request) {
         if (seen <= 1) await announceSale(`💰 Venda aprovada (Asaas): ${brl(payment.value)}${site ? ` – Site ${site.name}` : payment.description ? ` – ${payment.description}` : ""}`).catch(() => {});
       } else if (event === "PAYMENT_REFUNDED") {
         const ref = String((payment as AsaasPayment & { externalReference?: string }).externalReference ?? "");
-        const panelOrg = await panelOrgOf(ref, subId);
-        if (panelOrg) { const msg = await onPanelRefund(panelOrg, payment).catch(() => ""); if (msg) await logActivity("financeiro", msg); }
+        const panel = await panelOrgOf(ref, subId);
+        if (panel) { const msg = await onPanelRefund(panel.orgId, payment).catch(() => ""); if (msg) await logActivity("financeiro", msg); }
         if (site) { await prisma.siteClient.update({ where: { id: site.id }, data: { status: "overdue" } }); await logActivity("sites", `Estorno do site ${site.name}: ${brl(payment.value)}`, "warn"); }
       } else if (event === "PAYMENT_OVERDUE") {
         await logActivity("financeiro", `Cobrança vencida: ${brl(payment.value)}${site ? ` – Site ${site.name}` : ""}`, "warn");

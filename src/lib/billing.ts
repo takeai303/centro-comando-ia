@@ -7,6 +7,7 @@ import { getMasterConfig, getConfig, appUrl } from "./settings";
 import { findOrCreateCustomer, createSubscription, subscriptionPayments, refundPayment, cancelSubscription, type AsaasPayment } from "./asaas";
 import { renewClient, PLAN_DAYS, type Plan } from "./subscription";
 import { sendText } from "./whatsapp";
+import { DEFAULT_PLAN_PRICES, PLAN_BY_ID, isPlanTier, planModules, planRank, type PlanPrices, type PlanTier } from "./modules";
 
 export const GUARANTEE_DAYS = 7;
 
@@ -37,6 +38,40 @@ export async function panelBilling() {
   };
 }
 
+// Preços dos 4 planos (Super Admin edita; começa com os valores padrão)
+export async function planPrices(): Promise<PlanPrices> {
+  const c = await getMasterConfig();
+  let saved: Partial<PlanPrices> = {};
+  try { saved = JSON.parse(c.PLANS_PRICES || "{}"); } catch { /* usa padrão */ }
+  const out = {} as PlanPrices;
+  for (const t of Object.keys(DEFAULT_PLAN_PRICES) as PlanTier[]) out[t] = { ...DEFAULT_PLAN_PRICES[t], ...(saved[t] ?? {}) };
+  return out;
+}
+export async function priceOf(tier: PlanTier, plan: Plan, keys: boolean) {
+  const p = (await planPrices())[tier];
+  const k = keys && PLAN_BY_ID[tier].keysOption;
+  return plan === "anual" ? (k ? p.yearlyKeys : p.yearly) : (k ? p.monthlyKeys : p.monthly);
+}
+
+// Aplica o plano: permissões (com o ajuste do setor), limite de WhatsApp e de agentes
+export async function applyPlan(orgId: string, tier: PlanTier, keys: boolean, sector = "") {
+  const def = PLAN_BY_ID[tier];
+  const k = keys && def.keysOption;
+  await withSystem(() => prisma.organization.update({
+    where: { id: orgId },
+    data: { planTier: tier, keysIncluded: k, sector, modules: planModules(tier, k, sector), waLimit: def.wa, agentLimit: def.agents },
+  }));
+}
+
+// Referência do Asaas: "PLAN_<plano>_<setor>_<cliente>" ou "UPGRADE_<plano>_<cliente>"
+export function parseRef(ref: string) {
+  const parts = ref.split("_");
+  if (ref.startsWith("PLAN_") && parts.length >= 4) return { kind: "plan" as const, tier: parts[1], sector: parts[2], orgId: parts.slice(3).join("_") };
+  if (ref.startsWith("UPGRADE_") && parts.length >= 3) return { kind: "upgrade" as const, tier: parts[1], sector: "", orgId: parts.slice(2).join("_") };
+  if (ref.startsWith("PANEL_")) return { kind: "panel" as const, tier: "", sector: "", orgId: ref.slice(6) };
+  return null;
+}
+
 const brPhone = (p: string) => { const d = p.replace(/\D/g, ""); return d.length >= 10 && d.length <= 11 ? `55${d}` : d; };
 const fmtDate = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -62,16 +97,18 @@ export async function notifyOrg(orgId: string, subject: string, text: string) {
 }
 
 // Cria a assinatura (mensal/anual) no Asaas da Matriz e devolve o link da 1ª cobrança
-export async function startPanelCheckout(orgId: string, plan: Plan, d: { name: string; company: string; email: string; phone: string; document: string }) {
+export async function startPanelCheckout(orgId: string, plan: Plan, d: { name: string; company: string; email: string; phone: string; document: string }, o: { tier?: PlanTier; keys?: boolean; sector?: string } = {}) {
   const { prices, ready } = await panelBilling();
   if (!ready) throw new Error("Pagamentos ainda não configurados. Fale com o suporte.");
-  const value = prices[plan];
+  const value = o.tier ? await priceOf(o.tier, plan, Boolean(o.keys)) : prices[plan];
+  const ref = o.tier ? `PLAN_${o.tier}_${o.sector || "geral"}_${orgId}` : `PANEL_${orgId}`;
+  const label = o.tier ? `Plano ${PLAN_BY_ID[o.tier].name}${o.keys && PLAN_BY_ID[o.tier].keysOption ? " (chaves inclusas)" : ""}` : "Painel";
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const r = await withOrg(MASTER_ORG_ID, async () => {
     const customer = await findOrCreateCustomer({ name: d.company || d.name, cpfCnpj: d.document, email: d.email, mobilePhone: d.phone });
     const sub = await createSubscription({
       customerId: customer.id, billingType: "UNDEFINED", value, nextDueDate: today, cycle: plan === "anual" ? "YEARLY" : "MONTHLY",
-      description: `Painel Scala AI – plano ${plan} – ${d.company}`, externalReference: `PANEL_${orgId}`,
+      description: `Scala AI – ${label} – ${plan} – ${d.company}`, externalReference: ref,
     });
     let invoiceUrl = "";
     for (let i = 0; i < 4 && !invoiceUrl; i++) {
@@ -94,11 +131,13 @@ export async function openInvoice(org: { asaasSubId: string; invoiceUrl: string 
 }
 
 // Webhook do Asaas da Matriz: pagamento confirmado → libera/renova o painel (1 vez por cobrança)
-export async function onPanelPayment(orgId: string, p: AsaasPayment) {
+export async function onPanelPayment(orgId: string, p: AsaasPayment, ref?: ReturnType<typeof parseRef>) {
   const org = await withSystem(() => prisma.organization.findUnique({ where: { id: orgId } }));
   if (!org || org.isMaster) return "";
   const done = Array.isArray(org.paidPayments) ? (org.paidPayments as string[]) : [];
   if (done.includes(p.id)) return "";
+  // 1º pagamento do plano: libera exatamente as permissões e limites do plano (nas renovações não mexe no que o admin ajustou)
+  if (ref?.kind === "plan" && isPlanTier(ref.tier) && (!org.paidAt || !org.planTier)) await applyPlan(orgId, ref.tier, org.keysIncluded, ref.sector === "geral" ? "" : ref.sector);
   const plan: Plan = org.plan === "anual" ? "anual" : "mensal";
   const first = !org.paidAt;
   const { expiresAt } = await withSystem(() => renewClient(orgId, plan, `pagamento Asaas ${p.id}`));
@@ -111,7 +150,7 @@ export async function onPanelPayment(orgId: string, p: AsaasPayment) {
   }));
   const login = `${appUrl()}/login`;
   const text = first
-    ? `✅ Pagamento confirmado! Seu painel Scala AI da ${org.name} está liberado.\n\nAcesse: ${login}\nLogin: o e-mail do cadastro\nPlano ${plan} válido até ${fmtDate(expiresAt)}.\n\n${guaranteeShort()}`
+    ? `✅ Pagamento confirmado! Seu painel Scala AI da ${org.name} está liberado.\n\nAcesse: ${login}\nLogin: o e-mail do cadastro\n${org.planTier || (ref?.kind === "plan" && isPlanTier(ref.tier)) ? `Plano ${PLAN_BY_ID[(org.planTier || ref!.tier) as PlanTier].name} (${plan})` : `Plano ${plan}`} válido até ${fmtDate(expiresAt)}.\n\n${guaranteeShort()}`
     : `✅ Pagamento confirmado! Sua assinatura do painel Scala AI (${org.name}) foi renovada até ${fmtDate(expiresAt)}.${org.blockedReason === "expired" ? "\nSeu acesso já está liberado novamente." : ""}\n\nAcesse: ${login}`;
   await notifyOrg(orgId, first ? "Seu painel Scala AI está liberado ✅" : "Assinatura renovada ✅", text);
   return `${first ? "🆕 Painel liberado" : "🔁 Painel renovado"}: ${org.name} (${plan}, ${brl(p.value)}) até ${fmtDate(expiresAt)}`;
@@ -193,3 +232,67 @@ export async function runBillingNotices() {
 }
 
 export const planDays = (plan: string) => PLAN_DAYS[plan] ?? 30;
+
+// ===================== Upgrade de plano pelo próprio painel =====================
+export async function startUpgrade(orgId: string, tier: PlanTier, plan: Plan, keys: boolean, d: { document?: string; email?: string } = {}) {
+  const org = await withSystem(() => prisma.organization.findUnique({ where: { id: orgId }, include: { users: { orderBy: { createdAt: "asc" }, take: 1 } } }));
+  if (!org || org.isMaster) throw new Error("Conta não encontrada.");
+  const k = keys && PLAN_BY_ID[tier].keysOption;
+  const sameTier = org.planTier === tier;
+  if (!sameTier && planRank(tier) <= planRank(org.planTier || "essencial") && org.planTier) throw new Error("Escolha um plano acima do seu plano atual.");
+  if (sameTier && (k === org.keysIncluded) && org.plan === plan) throw new Error("Você já está neste plano.");
+  const { ready } = await panelBilling();
+  if (!ready) throw new Error("Pagamentos ainda não configurados. Fale com o suporte.");
+  const document = (d.document || org.document).replace(/\D/g, "");
+  const email = (d.email || org.users[0]?.email || "").trim();
+  if (document.length !== 11 && document.length !== 14) throw new Error("Informe o CPF ou CNPJ para emitir a cobrança.");
+  const value = await priceOf(tier, plan, k);
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  const r = await withOrg(MASTER_ORG_ID, async () => {
+    const customer = await findOrCreateCustomer({ name: org.name, cpfCnpj: document, email, mobilePhone: org.phone });
+    const sub = await createSubscription({
+      customerId: customer.id, billingType: "UNDEFINED", value, nextDueDate: today, cycle: plan === "anual" ? "YEARLY" : "MONTHLY",
+      description: `Scala AI – upgrade para o plano ${PLAN_BY_ID[tier].name}${k ? " (chaves inclusas)" : ""} – ${plan} – ${org.name}`, externalReference: `UPGRADE_${tier}_${orgId}`,
+    });
+    let invoiceUrl = "";
+    for (let i = 0; i < 4 && !invoiceUrl; i++) {
+      const pays = await subscriptionPayments(sub.id).catch(() => []);
+      invoiceUrl = pays[0]?.invoiceUrl ?? "";
+      if (!invoiceUrl) await new Promise((res) => setTimeout(res, 1000));
+    }
+    return { customerId: customer.id as string, subId: sub.id as string, invoiceUrl };
+  });
+  await withSystem(() => prisma.organization.update({
+    where: { id: orgId },
+    data: { document, asaasCustomerId: r.customerId, pendingUpgrade: { tier, plan, keys: k, subId: r.subId, invoiceUrl: r.invoiceUrl, at: new Date().toISOString() } },
+  }));
+  return { invoiceUrl: r.invoiceUrl, value };
+}
+
+// Webhook: pagamento do upgrade confirmado → troca o plano na hora (permissões, WhatsApps e agentes)
+export async function onUpgradePayment(orgId: string, tier: string, p: AsaasPayment & { subscription?: string }) {
+  const org = await withSystem(() => prisma.organization.findUnique({ where: { id: orgId } }));
+  if (!org || org.isMaster || !isPlanTier(tier)) return "";
+  const pend = (org.pendingUpgrade ?? {}) as { tier?: string; plan?: string; keys?: boolean; subId?: string };
+  const subId = p.subscription ?? "";
+  // Renovação mensal/anual de uma assinatura que já virou a principal: só renova
+  if (subId && subId === org.asaasSubId && pend.subId !== subId) return onPanelPayment(orgId, p);
+  const done = Array.isArray(org.paidPayments) ? (org.paidPayments as string[]) : [];
+  if (done.includes(p.id)) return "";
+  const plan: Plan = pend.plan === "anual" ? "anual" : "mensal";
+  const keys = Boolean(pend.keys);
+  await applyPlan(orgId, tier, keys, org.sector);
+  if (org.asaasSubId && org.asaasSubId !== subId) await withOrg(MASTER_ORG_ID, () => cancelSubscription(org.asaasSubId)).catch(() => {}); // encerra a assinatura antiga
+  const expiresAt = new Date(Date.now() + PLAN_DAYS[plan] * 86400_000);
+  await withSystem(() => prisma.organization.update({
+    where: { id: orgId },
+    data: {
+      plan, expiresAt, status: "ACTIVE", blockedReason: "", asaasSubId: subId || org.asaasSubId, invoiceUrl: p.invoiceUrl ?? org.invoiceUrl, pendingUpgrade: {},
+      paidPayments: [...done, p.id].slice(-50), lastPaymentId: p.id, lastPaymentAt: new Date(), lastPaymentMethod: p.billingType, lastPaymentValue: p.value,
+      ...(org.paidAt ? {} : { paidAt: new Date() }), refundStatus: "", noticeAt: null,
+    },
+  }));
+  const def = PLAN_BY_ID[tier];
+  await notifyOrg(orgId, `Upgrade concluído: plano ${def.name} ✅`, `🚀 Upgrade confirmado! Sua conta ${org.name} agora está no plano ${def.name}${keys ? " (chaves de IA inclusas)" : ""}.\n\nLiberado: ${def.wa} WhatsApp${def.wa > 1 ? "s" : ""}, ${def.agents ? `${def.agents} agentes de IA` : "agentes ilimitados"} e todas as funções do plano.\nVálido até ${fmtDate(expiresAt)}.\n\nAcesse: ${appUrl()}/login`);
+  return `🚀 Upgrade: ${org.name} → plano ${def.name} (${plan}, ${brl(p.value)})`;
+}
