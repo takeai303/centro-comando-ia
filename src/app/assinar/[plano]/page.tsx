@@ -38,7 +38,7 @@ function Checkout({ tier }: { tier: PlanTier }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true); setError("");
-    const res = await fetch("/api/public/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, tier, ciclo, keys, setor }) });
+    const res = await fetch("/api/public/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, tier, ciclo, keys, setor, ref: sp.get("ref") ?? "" }) });
     const data = await res.json().catch(() => ({}));
     setLoading(false);
     if (!res.ok) return setError(data.error || "Não foi possível concluir a assinatura.");
@@ -55,7 +55,11 @@ function Checkout({ tier }: { tier: PlanTier }) {
           <h2 className="mt-1 text-2xl font-black leading-tight">{plan.tagline}</h2>
           {setor && <p className="mt-1 text-sm text-white/80">Configurado para: {SECTORS[setor].label}</p>}
           <ul className="mt-6 space-y-2 text-sm">{plan.highlights.map((h) => <li key={h} className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#7dffb8]" /> {h}</li>)}</ul>
-          <Link href={`/planos${setor ? `?setor=${setor}` : ""}`} className="mt-auto pt-6 text-xs text-white/70 underline">Comparar os 4 planos</Link>
+          <div className="mt-6 rounded-2xl bg-white/10 p-4">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#7dffb8]">Ideal para</div>
+            <ul className="mt-1 space-y-1 text-xs text-white/85">{plan.segments.map((g) => <li key={g}>• {g}</li>)}</ul>
+          </div>
+          <Link href={`/planos?${new URLSearchParams({ ...(setor ? { setor } : {}), ...(sp.get("ref") ? { ref: sp.get("ref")! } : {}) })}`} className="mt-auto pt-6 text-xs text-white/70 underline">Comparar os 4 planos</Link>
         </div>
         {payUrl ? (
           <div className="flex flex-col items-center justify-center gap-4 p-8 text-center">

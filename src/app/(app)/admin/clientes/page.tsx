@@ -10,7 +10,7 @@ import { LogoUpload } from "@/components/LogoUpload";
 type Client = {
   id: string; company: string; name: string; email: string; status: "ACTIVE" | "BLOCKED"; modules: ModuleId[]; waLimit?: number; users: number; hasLogo: boolean; logoVersion: string; createdAt: string;
   plan: string; expiresAt: string | null; autoBlock: boolean; blockedReason: string; source: string; phone: string; document: string; lastSeenAt: string | null; online: boolean;
-  agentLimit: number; planTier: string; keysIncluded: boolean; sector: string;
+  agentLimit: number; planTier: string; keysIncluded: boolean; sector: string; referralCode: string; referralSplit: string;
 };
 type Form = { company: string; name: string; email: string; password: string; status: "ACTIVE" | "BLOCKED"; modules: ModuleId[]; logo?: string | null; waLimit: number; plan: string; expiresAt: string; autoBlock: boolean; phone: string; agentLimit: number; planTier: string; keysIncluded: boolean };
 
@@ -270,7 +270,7 @@ export default function Page() {
                       <div className="text-muted">{c.email}</div>
                       {c.phone && <a href={`https://wa.me/${c.phone.length <= 11 ? "55" + c.phone : c.phone}`} target="_blank" rel="noreferrer" className="text-accent hover:underline">{c.phone}</a>}
                     </td>
-                    <td className="font-mono text-[11px] text-muted">{dateTimeBR(c.createdAt)}<div>{c.source === "link" ? <Badge tone="violet">link</Badge> : <Badge tone="neutral">admin</Badge>}</div></td>
+                    <td className="font-mono text-[11px] text-muted">{dateTimeBR(c.createdAt)}<div>{c.source === "link" ? <Badge tone="violet">link</Badge> : <Badge tone="neutral">admin</Badge>}</div>{c.referralCode && <div className="mt-0.5 text-[10px]" title={c.referralSplit === "active" ? "Split automático ativo" : "Comissão pendente de Wallet ID"}>🤝 {c.referralCode.toLowerCase()} {c.referralSplit === "active" ? "· split" : "· pendente"}</div>}</td>
                     <td className="text-xs">
                       {(() => {
                         const d = daysLeft(c.expiresAt);

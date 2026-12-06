@@ -23,7 +23,8 @@ function Plans() {
   const [keys, setKeys] = useState(false);
   const [prices, setPrices] = useState<PlanPrices | null>(null);
   useEffect(() => { fetch("/api/public/signup").then((r) => r.json()).then((d) => setPrices(d.plans)).catch(() => {}); }, []);
-  const q = (id: string, keysOk: boolean) => `/assinar/${id}?ciclo=${ciclo}${keys && keysOk ? "&chaves=1" : ""}${setor ? `&setor=${setor}` : ""}`;
+  const ref = (sp.get("ref") ?? "").replace(/[^\w-]/g, "");
+  const q = (id: string, keysOk: boolean) => `/assinar/${id}?ciclo=${ciclo}${keys && keysOk ? "&chaves=1" : ""}${setor ? `&setor=${setor}` : ""}${ref ? `&ref=${ref}` : ""}`;
   const toggle = (opts: [string, string][], v: string, set: (x: string) => void) => (
     <div className="inline-flex rounded-full border border-line bg-panel p-1">
       {opts.map(([k, l]) => <button key={k} onClick={() => set(k)} className={`rounded-full px-4 py-1.5 text-sm font-semibold ${v === k ? "bg-accent text-on-accent" : "text-muted"}`}>{l}</button>)}
@@ -54,7 +55,11 @@ function Plans() {
                 <div className="text-xs text-muted">{p.tagline}</div>
                 <div className="mt-3 text-3xl font-black">{v === null ? "…" : brl(v)}<span className="text-sm font-medium text-muted">/{ciclo === "anual" ? "ano" : "mês"}</span></div>
                 {keys && !p.keysOption && <div className="text-[11px] text-muted">só com chaves próprias</div>}
-                <ul className="mt-4 flex-1 space-y-1.5 text-sm">{p.highlights.map((h) => <li key={h} className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-ok" /> {h}</li>)}</ul>
+                <ul className="mt-4 space-y-1.5 text-sm">{p.highlights.map((h) => <li key={h} className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-ok" /> {h}</li>)}</ul>
+                <div className="mt-4 flex-1 rounded-2xl bg-accent/5 p-3">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-accent">Ideal para</div>
+                  <ul className="mt-1 space-y-1 text-xs text-muted">{p.segments.map((g) => <li key={g}>• {g}</li>)}</ul>
+                </div>
                 <Link href={q(p.id, p.keysOption)} className={`mt-5 flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold ${top ? "bg-gradient-to-r from-[#1565c0] to-[#22c55e] text-white" : "border border-accent text-accent hover:bg-accent/10"}`}><Sparkles className="h-4 w-4" /> Assinar {p.name}</Link>
               </div>
             );

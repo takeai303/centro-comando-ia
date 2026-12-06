@@ -5,6 +5,7 @@ import { getConfig } from "@/lib/settings";
 import { withOrg, withSystem, currentOrgId } from "@/lib/context";
 import { WA_MAX } from "@/lib/wa-connections";
 import { onPanelPayment, onPanelRefund, onUpgradePayment, parseRef } from "@/lib/billing";
+import { attributePanelPayment } from "@/lib/affiliates";
 import { deliverSiteOrder } from "@/lib/site-order";
 
 // Assinatura do painel (vendida pela Matriz): "PLAN_<plano>_<setor>_<cliente>", "UPGRADE_<plano>_<cliente>", "PANEL_<cliente>"
@@ -81,6 +82,8 @@ export async function POST(req: Request) {
           const msg = await (panel.kind === "upgrade" ? onUpgradePayment(panel.orgId, panel.tier, { ...payment, subscription: subId }) : onPanelPayment(panel.orgId, payment, panel))
             .catch((e) => `Erro ao liberar painel: ${(e as Error).message}`);
           if (msg) await logActivity("financeiro", msg);
+          // Cliente indicado por vendedor: comissão com split (Wallet ID) ou "Comissão Pendente de Wallet ID"
+          await attributePanelPayment(panel.orgId, payment as AsaasPayment & { split?: unknown }).catch(() => {});
         }
         const code = ref.match(/src=([\w-]+)/i)?.[1] ?? "";
         if (code) {

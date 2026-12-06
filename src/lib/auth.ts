@@ -13,7 +13,7 @@ export const CONTADOR_API = ["/api/finance/summary", "/api/finance/payments", "/
 // Escrita permitida a perfis restritos: presença online e chat interno da equipe
 export const TEAM_WRITE_API = ["/api/team", "/api/push"];
 // Perfil Vendedor: só o painel dele (faturamento, comissão e links) e o Escritório Virtual
-export const VENDEDOR_API = ["/api/me", "/api/seller/me", "/api/team", "/api/org/logo", "/api/alerts", "/api/push"];
+export const VENDEDOR_API = ["/api/me", "/api/seller/me", "/api/seller/wallet", "/api/team", "/api/org/logo", "/api/alerts", "/api/push"];
 
 export type AppContext = {
   userId: string;

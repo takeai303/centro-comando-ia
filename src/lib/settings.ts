@@ -137,6 +137,7 @@ SETTINGS.push(
   { key: "PANEL_PRICE_MONTHLY", label: "Preço do painel – mensal", group: "internal", hidden: true },
   { key: "PANEL_PRICE_YEARLY", label: "Preço do painel – anual", group: "internal", hidden: true },
   { key: "PLANS_PRICES", label: "Preços dos 4 planos (JSON)", group: "internal", hidden: true },
+  { key: "ASAAS_WALLET_ID", label: "Wallet ID da conta Asaas da Matriz", group: "internal", hidden: true },
   { key: "VAPID_PUBLIC", label: "Chave pública das notificações push", group: "internal", hidden: true },
   { key: "VAPID_PRIVATE", label: "Chave privada das notificações push", group: "internal", hidden: true, type: "password" },
   { key: "TEAM_SALES_GROUP", label: "Grupo do WhatsApp para avisos de vendas", group: "internal", hidden: true },

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { UserPlus, Pencil, Trash2, Save, KeyRound, Copy, Calculator, Users, ShieldCheck, Power, Trophy, Receipt, Eye } from "lucide-react";
+import { UserPlus, Pencil, Trash2, Save, KeyRound, Copy, Calculator, Users, ShieldCheck, Power, Trophy, Receipt, Eye, Send, CheckCircle2 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Switch, useApi, useToast } from "@/components/ui";
 import { dateTimeBR, brl } from "@/lib/format";
@@ -8,19 +8,17 @@ import Link from "next/link";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Toast = (t: string, tone?: "ok" | "bad") => void;
-const EMPTY = { name: "", whatsapp: "", email: "", commissionPct: "10", pixKey: "", active: true };
+const EMPTY = { name: "", whatsapp: "", email: "", commissionPct: "30", pixKey: "", active: true, walletId: "" };
 
-function SellerModal({ seller, onClose, onSaved, toast }: { seller: any | null; onClose: () => void; onSaved: () => void; toast: Toast }) {
+function SellerModal({ seller, onClose, onSaved, toast }: { seller: any | null; onClose: () => void; onSaved: (created?: any) => void; toast: Toast }) {
   const [f, setF] = useState<any>(seller ? { ...seller, commissionPct: String(seller.commissionPct) } : EMPTY);
   const [busy, setBusy] = useState(false);
   async function save() {
     setBusy(true);
     try {
       const json = { ...f, commissionPct: Number(String(f.commissionPct).replace(",", ".")), ...(f.code ? {} : { code: undefined }) };
-      if (seller) await apiFetch(`/api/sellers/${seller.id}`, { method: "PATCH", json });
-      else await apiFetch("/api/sellers", { method: "POST", json });
-      toast(seller ? "Vendedor atualizado." : "Vendedor cadastrado.");
-      onSaved();
+      if (seller) { await apiFetch(`/api/sellers/${seller.id}`, { method: "PATCH", json }); toast("Vendedor atualizado."); onSaved(); }
+      else { const c = await apiFetch<any>("/api/sellers", { method: "POST", json }); toast("Vendedor cadastrado com código e acesso ao painel."); onSaved(c); }
     } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(false); }
   }
   return (
@@ -32,6 +30,7 @@ function SellerModal({ seller, onClose, onSaved, toast }: { seller: any | null; 
         <div><Label>Percentual de Comissão (%)</Label><Input type="number" step="0.1" min={0} max={100} value={f.commissionPct} onChange={(e) => setF({ ...f, commissionPct: e.target.value })} /></div>
         <div><Label hint="usado nos links ?src=">Código do vendedor</Label><Input value={f.code ?? ""} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} placeholder="gerado automaticamente" /></div>
         <div><Label>Chave Pix</Label><Input value={f.pixKey} onChange={(e) => setF({ ...f, pixKey: e.target.value })} placeholder="CPF, e-mail, telefone ou aleatória" /></div>
+        <div><Label hint="(o vendedor pode preencher pelo painel dele)">Asaas Wallet ID</Label><Input className="font-mono text-xs" value={f.walletId ?? ""} onChange={(e) => setF({ ...f, walletId: e.target.value })} placeholder="split automático das comissões" /></div>
         <div className="flex items-center gap-2 sm:col-span-2"><Switch checked={f.active} onChange={(v) => setF({ ...f, active: v })} /><span className="text-sm">{f.active ? "Ativo" : "Inativo"}</span></div>
       </div>
       <Button className="mt-4" onClick={save} loading={busy} disabled={!f.name.trim()}><Save className="h-4 w-4" /> Salvar</Button>
@@ -49,6 +48,17 @@ function Sellers({ toast }: { toast: Toast }) {
     try { setCred({ ...(await apiFetch<any>(`/api/sellers/${s.id}/login`, { method: "POST", json: { email } })), name: s.name }); reload(); }
     catch (e) { toast((e as Error).message, "bad"); }
   }
+  async function sendAccess(s: any) {
+    if (!s.whatsapp) { toast("Cadastre o WhatsApp do vendedor.", "bad"); return; }
+    if (!confirm(`Enviar acesso e links para o WhatsApp de ${s.name}? Uma nova senha será gerada.`)) return;
+    try { const r = await apiFetch<any>(`/api/sellers/${s.id}/send-access`, { method: "POST" }); setCred({ ...r, name: s.name }); toast("Acesso e links enviados no WhatsApp ✅"); reload(); }
+    catch (e) { toast((e as Error).message, "bad"); }
+  }
+  async function settle(s: any) {
+    if (!confirm(`Marcar ${brl(s.pendingCommission)} de comissão de ${s.name} como acertada (pago por Pix/transferência)?`)) return;
+    try { await apiFetch(`/api/sellers/${s.id}/settle`, { method: "POST" }); toast("Comissões marcadas como acertadas."); reload(); }
+    catch (e) { toast((e as Error).message, "bad"); }
+  }
   async function toggle(s: any) {
     try { await apiFetch(`/api/sellers/${s.id}`, { method: "PATCH", json: { active: !s.active } }); reload(); }
     catch (e) { toast((e as Error).message, "bad"); }
@@ -63,17 +73,18 @@ function Sellers({ toast }: { toast: Toast }) {
       {loading ? <Loading /> : error ? <ErrorBox error={error} /> : !data?.length ? <Empty>Nenhum vendedor ainda. Cadastre para atribuir vendas e calcular comissões automaticamente.</Empty> : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[680px] text-sm">
-            <thead className="text-left text-xs uppercase text-muted"><tr><th className="py-2">Nome</th><th>Código</th><th>WhatsApp</th><th>E-mail</th><th>Comissão</th><th>Chave Pix</th><th>Status</th><th /></tr></thead>
+            <thead className="text-left text-xs uppercase text-muted"><tr><th className="py-2">Nome</th><th>Código</th><th>WhatsApp</th><th>E-mail / login</th><th>Comissão</th><th>Wallet ID Asaas</th><th>Pendente</th><th>Status</th><th /></tr></thead>
             <tbody>{data.map((s) => (
               <tr key={s.id} className="border-t border-line">
                 <td className="py-2 font-medium">{s.name}</td>
                 <td><span className="rounded bg-accent/12 px-1.5 py-0.5 font-mono text-[11px] font-bold text-accent">{s.code}</span></td>
                 <td className="font-mono text-xs">{s.whatsapp || "—"}</td>
-                <td className="text-xs">{s.email || "—"}</td>
+                <td className="text-xs">{s.email || "—"}{s.login ? <div className="text-[10px] text-ok">● acesso criado</div> : null}</td>
                 <td><Badge tone="accent">{s.commissionPct}%</Badge></td>
-                <td className="max-w-[160px] truncate font-mono text-xs text-muted">{s.pixKey || "—"}</td>
+                <td className="max-w-[170px] text-xs">{s.walletId ? <span className="flex items-center gap-1 text-ok"><CheckCircle2 className="h-3.5 w-3.5 shrink-0" /><span className="truncate font-mono">{s.walletId}</span></span> : <span className="text-warn">aguardando o vendedor</span>}</td>
+                <td className="text-xs">{s.pendingCommission > 0 ? <button onClick={() => settle(s)} title="Comissão Pendente de Wallet ID – clique para marcar como acertada" className="font-semibold text-warn hover:underline">{brl(s.pendingCommission)} ({s.pendingCount})</button> : <span className="text-muted">—</span>}</td>
                 <td><button onClick={() => toggle(s)} title="Ativar/Desativar"><Badge tone={s.active ? "ok" : "neutral"}><Power className="mr-1 h-3 w-3" />{s.active ? "Ativo" : "Inativo"}</Badge></button></td>
-                <td className="text-right"><Button size="sm" variant="ghost" title="Gerar login do vendedor" onClick={() => genLogin(s)}><KeyRound className="h-3.5 w-3.5" /></Button><Link href={`/vendedor?seller=${s.id}`}><Button size="sm" variant="ghost" title="Ver painel do vendedor"><Eye className="h-3.5 w-3.5" /></Button></Link><Button size="sm" variant="ghost" onClick={() => setEdit(s)}><Pencil className="h-3.5 w-3.5" /></Button><Button size="sm" variant="ghost" className="text-bad" onClick={() => remove(s)}><Trash2 className="h-3.5 w-3.5" /></Button></td>
+                <td className="whitespace-nowrap text-right"><Button size="sm" variant="ghost" title="Enviar Acesso & Links no WhatsApp do Vendedor" onClick={() => sendAccess(s)}><Send className="h-3.5 w-3.5 text-[#25D366]" /></Button><Button size="sm" variant="ghost" title="Gerar login do vendedor" onClick={() => genLogin(s)}><KeyRound className="h-3.5 w-3.5" /></Button><Link href={`/vendedor?seller=${s.id}`}><Button size="sm" variant="ghost" title="Ver painel do vendedor"><Eye className="h-3.5 w-3.5" /></Button></Link><Button size="sm" variant="ghost" onClick={() => setEdit(s)}><Pencil className="h-3.5 w-3.5" /></Button><Button size="sm" variant="ghost" className="text-bad" onClick={() => remove(s)}><Trash2 className="h-3.5 w-3.5" /></Button></td>
               </tr>
             ))}</tbody>
           </table>
@@ -82,12 +93,16 @@ function Sellers({ toast }: { toast: Toast }) {
       <p className="mt-3 text-xs text-muted">Atribua o vendedor ao criar um link ou direto no <Link href="/financeiro" className="text-accent">Financeiro Asaas</Link>. A comissão é calculada sobre o valor pago, com o percentual do vendedor no momento da atribuição.</p>
       {cred && (
         <div className="mt-3 space-y-2 rounded-xl border border-accent/30 bg-accent/5 p-3 text-sm">
-          <div className="font-semibold text-accent">Login de {cred.name} criado — copie e envie (a senha não aparece de novo)</div>
+          <div className="font-semibold text-accent">Acesso de {cred.name} {cred.sent ? "enviado" : "criado"} — {cred.sent ? "a senha abaixo é a nova" : "envie no WhatsApp ou copie (a senha não aparece de novo)"}</div>
           <div className="font-mono text-xs">Endereço: {window.location.origin}/login<br />E-mail: {cred.email}<br />Senha: {cred.password}</div>
-          <Button size="sm" variant="ghost" onClick={() => { navigator.clipboard.writeText(`Acesso ao painel de vendas\n${window.location.origin}/login\nE-mail: ${cred.email}\nSenha: ${cred.password}`); toast("Copiado!"); }}><Copy className="h-3.5 w-3.5" /> Copiar acesso</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="ghost" onClick={() => { navigator.clipboard.writeText(`Acesso ao painel de vendas\n${window.location.origin}/login\nE-mail: ${cred.email}\nSenha: ${cred.password}`); toast("Copiado!"); }}><Copy className="h-3.5 w-3.5" /> Copiar acesso</Button>
+            {cred.id && !cred.sent && <Button size="sm" onClick={() => { const s = (data ?? []).find((x: any) => x.id === cred.id); if (s) sendAccess(s); }}><Send className="h-3.5 w-3.5" /> Enviar Acesso & Links no WhatsApp do Vendedor</Button>}
+            {cred.sent && <span className="text-xs font-semibold text-ok">✓ Enviado no WhatsApp</span>}
+          </div>
         </div>
       )}
-      {edit && <SellerModal seller={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} toast={toast} />}
+      {edit && <SellerModal seller={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSaved={(c) => { setEdit(null); reload(); if (c?.credentials) setCred({ ...c.credentials, name: c.name, id: c.id, whatsapp: c.whatsapp }); }} toast={toast} />}
     </Card>
   );
 }

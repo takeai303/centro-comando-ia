@@ -7,6 +7,7 @@ import { getMasterConfig, getConfig, appUrl } from "./settings";
 import { findOrCreateCustomer, createSubscription, subscriptionPayments, refundPayment, cancelSubscription, type AsaasPayment } from "./asaas";
 import { renewClient, PLAN_DAYS, type Plan } from "./subscription";
 import { sendText } from "./whatsapp";
+import { splitForOrg } from "./affiliates";
 import { DEFAULT_PLAN_PRICES, PLAN_BY_ID, isPlanTier, planModules, planRank, type PlanPrices, type PlanTier } from "./modules";
 
 export const GUARANTEE_DAYS = 7;
@@ -106,7 +107,7 @@ export async function startPanelCheckout(orgId: string, plan: Plan, d: { name: s
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const r = await withOrg(MASTER_ORG_ID, async () => {
     const customer = await findOrCreateCustomer({ name: d.company || d.name, cpfCnpj: d.document, email: d.email, mobilePhone: d.phone });
-    const sub = await createSubscription({
+    const sub = await subscriptionWithSplit(orgId, {
       customerId: customer.id, billingType: "UNDEFINED", value, nextDueDate: today, cycle: plan === "anual" ? "YEARLY" : "MONTHLY",
       description: `Scala AI – ${label} – ${plan} – ${d.company}`, externalReference: ref,
     });
@@ -120,6 +121,21 @@ export async function startPanelCheckout(orgId: string, plan: Plan, d: { name: s
   });
   await withSystem(() => prisma.organization.update({ where: { id: orgId }, data: { asaasCustomerId: r.customerId, asaasSubId: r.subId, invoiceUrl: r.invoiceUrl } }));
   return { ...r, value };
+}
+
+// Assinatura com split do vendedor; se o Asaas recusar o split, cria sem ele (o checkout nunca quebra)
+async function subscriptionWithSplit(orgId: string, input: Parameters<typeof createSubscription>[0]) {
+  const sp = await splitForOrg(orgId).catch(() => ({ split: undefined, status: "" as const }));
+  let status = sp.status;
+  const sub = await withOrg(MASTER_ORG_ID, async () => {
+    if (sp.split) {
+      try { return await createSubscription({ ...input, split: sp.split }); }
+      catch (e) { status = "pending"; await logActivity("financeiro", `Split recusado pelo Asaas (${(e as Error).message}) – venda segue sem split, comissão pendente.`, "warn"); }
+    }
+    return createSubscription(input);
+  });
+  if (status) await withSystem(() => prisma.organization.update({ where: { id: orgId }, data: { referralSplit: status } }));
+  return sub;
 }
 
 // Link da cobrança em aberto (a próxima ou a vencida) da assinatura do painel
@@ -250,7 +266,7 @@ export async function startUpgrade(orgId: string, tier: PlanTier, plan: Plan, ke
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const r = await withOrg(MASTER_ORG_ID, async () => {
     const customer = await findOrCreateCustomer({ name: org.name, cpfCnpj: document, email, mobilePhone: org.phone });
-    const sub = await createSubscription({
+    const sub = await subscriptionWithSplit(orgId, {
       customerId: customer.id, billingType: "UNDEFINED", value, nextDueDate: today, cycle: plan === "anual" ? "YEARLY" : "MONTHLY",
       description: `Scala AI – upgrade para o plano ${PLAN_BY_ID[tier].name}${k ? " (chaves inclusas)" : ""} – ${plan} – ${org.name}`, externalReference: `UPGRADE_${tier}_${orgId}`,
     });

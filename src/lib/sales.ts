@@ -45,8 +45,10 @@ export function parseSale(b: any): ParsedSale | null {
   return null;
 }
 
+// Código de indicação = primeiro nome (ex.: "joao"); se já existir, vira joao2, joao3…
 export function sellerCode(name: string) {
-  return name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 10) || "VEND";
+  const first = name.trim().split(/\s+/)[0] ?? "";
+  return first.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 12) || "VEND";
 }
 
 // Vendedor: pelo código do link (?src=CODIGO), ou cruzando telefone/e-mail com o CRM (etiqueta com o código/nome do vendedor)

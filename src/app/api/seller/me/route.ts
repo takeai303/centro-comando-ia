@@ -1,6 +1,8 @@
 import { api } from "@/lib/api";
 import { prisma } from "@/lib/db";
-import { currentOrgId } from "@/lib/context";
+import { currentOrgId, withSystem } from "@/lib/context";
+import { planLinks } from "@/lib/affiliates";
+import { planPrices } from "@/lib/billing";
 import { sellerStats, sellerLinks } from "@/lib/sales";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +23,18 @@ export const GET = api(async (req, _ctx, app) => {
   ]);
   const recent = [
     ...sales.map((s) => ({ platform: s.platform === "hotmart" ? "Hotmart" : "PerfectPay", value: s.value, product: s.product, buyer: s.buyerName, at: (s.paidAt ?? s.createdAt).toISOString(), pct: s.commissionPct ?? seller.commissionPct })),
-    ...pays.map((p) => ({ platform: "Asaas", value: p.value, product: p.description ?? "", buyer: p.customer, at: p.paymentDate ?? p.updatedAt.toISOString(), pct: p.commissionPct ?? seller.commissionPct })),
+    ...pays.map((p) => ({ platform: "Asaas", value: p.value, product: p.description ?? "", buyer: p.customer, at: p.paymentDate ?? p.updatedAt.toISOString(), pct: p.commissionPct ?? seller.commissionPct, status: p.commissionStatus })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  return { seller: { id: seller.id, name: seller.name, code: seller.code, commissionPct: seller.commissionPct, pixKey: seller.pixKey }, month: month[0], all: all[0], recent, links: seller.code ? await sellerLinks(seller.code) : [] };
+  // Planos da Scala AI (vendedores da Matriz) + produtos externos/vitrine, todos com ?ref=CODIGO do vendedor
+  const org = await withSystem(() => prisma.organization.findUnique({ where: { id: organizationId }, select: { isMaster: true } }));
+  const plans = org?.isMaster && seller.code ? planLinks(seller.code, await planPrices()) : [];
+  const external = seller.code ? (await sellerLinks(seller.code)).map((l) => { const u = new URL(l.url); u.searchParams.set("ref", seller.code.toLowerCase()); return { ...l, url: u.toString() }; }) : [];
+  // Vendas ativas = clientes indicados com o painel ativo; comissão pendente = vendas antes do Wallet ID
+  const activeClients = org?.isMaster ? await withSystem(() => prisma.organization.count({ where: { referredBy: sellerId, status: "ACTIVE" } })) : 0;
+  const pending = await prisma.payment.findMany({ where: { organizationId, sellerId, commissionStatus: "pending_wallet" }, select: { value: true, commissionPct: true } });
+  const pendingCommission = pending.reduce((t, p) => t + (p.value * (p.commissionPct ?? seller.commissionPct)) / 100, 0);
+  return {
+    seller: { id: seller.id, name: seller.name, code: seller.code, commissionPct: seller.commissionPct, pixKey: seller.pixKey, walletId: seller.walletId, walletAt: seller.walletAt },
+    month: month[0], all: all[0], recent, links: external, plans, activeClients, pendingCommission, pendingCount: pending.length, canEditWallet: app.role === "vendedor",
+  };
 });

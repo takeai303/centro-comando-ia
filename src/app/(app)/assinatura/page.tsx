@@ -67,7 +67,8 @@ function Upgrade({ data, toast, reload }: { data: any; toast: (t: string, tone?:
               <div className="text-sm font-black uppercase tracking-wider text-accent">{p.name}</div>
               <div className="text-2xl font-black">{brl(price(p.id))}<span className="text-xs font-medium text-muted">/{ciclo === "anual" ? "ano" : "mês"}</span></div>
               {keys && !p.keysOption && <div className="text-[11px] text-muted">somente chaves próprias</div>}
-              <ul className="mt-2 flex-1 space-y-1 text-xs">{p.highlights.map((h) => <li key={h} className="flex gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-ok" /> {h}</li>)}</ul>
+              <ul className="mt-2 space-y-1 text-xs">{p.highlights.map((h) => <li key={h} className="flex gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-ok" /> {h}</li>)}</ul>
+              <p className="mt-2 flex-1 text-[11px] text-muted"><b className="text-ink">Ideal para:</b> {p.segments.join(" · ")}</p>
               <Button className="mt-3" onClick={() => upgrade(p.id)} loading={busy === p.id}><Sparkles className="h-4 w-4" /> Fazer Upgrade Agora via Asaas</Button>
             </div>
           ))}

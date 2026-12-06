@@ -250,12 +250,21 @@ export const receiveInCash = (id: string, value: number, paymentDate: string) =>
 export const restoreCharge = (id: string) => asaas(`/payments/${id}/restore`, { method: "POST" });
 
 // ---------------- Assinaturas ----------------
-export type SubscriptionInput = { customerId: string; billingType: ChargeInput["billingType"]; value: number; nextDueDate: string; cycle: string; description?: string; externalReference?: string };
+export type SubscriptionInput = { customerId: string; billingType: ChargeInput["billingType"]; value: number; nextDueDate: string; cycle: string; description?: string; externalReference?: string; split?: AsaasSplit[] };
 export async function listSubscriptions() {
   return ((await asaas("/subscriptions", { query: { limit: 100 } })).data ?? []) as any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 export const createSubscription = (s: SubscriptionInput) =>
-  asaas("/subscriptions", { method: "POST", body: { customer: s.customerId, billingType: s.billingType, value: s.value, nextDueDate: s.nextDueDate, cycle: s.cycle, description: s.description, externalReference: s.externalReference } });
+  asaas("/subscriptions", { method: "POST", body: { customer: s.customerId, billingType: s.billingType, value: s.value, nextDueDate: s.nextDueDate, cycle: s.cycle, description: s.description, externalReference: s.externalReference, ...(s.split?.length ? { split: s.split } : {}) } });
+// Split (repasse automático) para a carteira de um vendedor/afiliado
+export type AsaasSplit = { walletId: string; percentualValue: number };
+// Ativa/atualiza o split de uma assinatura existente (vale para as próximas cobranças)
+export const updateSubscriptionSplit = (id: string, split: AsaasSplit[]) => asaas(`/subscriptions/${id}`, { method: "POST", body: { split, updatePendingPayments: true } });
+// Wallet ID da própria conta (para nunca fazer split para a Matriz)
+export async function ownWalletId() {
+  const d = await asaas("/wallets");
+  return String(d?.data?.[0]?.id ?? d?.id ?? "");
+}
 export const cancelSubscription = (id: string) => asaas(`/subscriptions/${id}`, { method: "DELETE" });
 // Estorno total de uma cobrança recebida/confirmada (precisa de saldo na conta Asaas)
 export const refundPayment = (id: string, description = "Garantia de 7 dias") => asaas(`/payments/${id}/refund`, { method: "POST", body: { description } });

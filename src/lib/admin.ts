@@ -51,6 +51,8 @@ export async function listClients() {
     planTier: o.planTier,
     keysIncluded: o.keysIncluded,
     sector: o.sector,
+    referralCode: o.referralCode,
+    referralSplit: o.referralSplit,
     users: o.users.length,
     hasLogo: Boolean(o.logo),
     logoVersion: o.updatedAt.getTime().toString(36),

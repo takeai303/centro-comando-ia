@@ -7,6 +7,7 @@ import { ALL_MODULES, PLAN_BY_ID, SECTORS, isPlanTier, planModules, type PlanTie
 import { getMasterConfig } from "@/lib/settings";
 import { PLAN_DAYS } from "@/lib/subscription";
 import { panelBilling, planPrices, startPanelCheckout } from "@/lib/billing";
+import { sellerByRef } from "@/lib/affiliates";
 import { SESSION_COOKIE, signSession, cookieOptions } from "@/lib/jwt";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +34,8 @@ export async function POST(req: Request) {
     const tier: PlanTier | null = isPlanTier(b.tier) ? (b.tier as PlanTier) : null;
     const keys = Boolean(tier && b.keys && PLAN_BY_ID[tier].keysOption);
     const sector = typeof b.setor === "string" && SECTORS[b.setor] ? b.setor : "";
+    // Indicação do vendedor/afiliado (?ref=CODIGO) → comissão e split automático
+    const seller = b.ref ? await sellerByRef(String(b.ref)).catch(() => null) : null;
     // Cadastro pago: o painel só é liberado quando o Asaas confirmar o pagamento (mensal ou anual)
     const billing = await panelBilling();
     const pay = billing.required;
@@ -49,7 +52,7 @@ export async function POST(req: Request) {
         data: {
           name: company, contactName: name, status: pay ? "BLOCKED" : "ACTIVE", blockedReason: pay ? "awaiting_payment" : "", modules, ...limits,
           plan, expiresAt: pay ? null : new Date(Date.now() + PLAN_DAYS[plan] * 86400_000), autoBlock: cfg.SIGNUP_AUTOBLOCK !== "0",
-          source: "link", phone, document,
+          source: "link", phone, document, ...(seller ? { referredBy: seller.id, referralCode: seller.code } : {}),
           users: { create: { email, name, role: "cliente", passwordHash: await bcrypt.hash(password, 10) } },
         },
         include: { users: true },

@@ -46,6 +46,9 @@ model Organization {
   sector            String    @default("")
   keysIncluded      Boolean   @default(false)
   pendingUpgrade    Json      @default("{}")
+  referredBy        String    @default("") // id do vendedor (Matriz) que indicou este cliente
+  referralCode      String    @default("")
+  referralSplit     String    @default("") // active | pending
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -179,6 +182,7 @@ model Payment {
   description String?
   sellerId      String?
   commissionPct Float?
+  commissionStatus String @default("") // split | pending_wallet | paid_manual
   updatedAt   DateTime  @updatedAt
   createdAt   DateTime  @default(now())
 }
@@ -363,6 +367,8 @@ model Seller {
   pixKey         String             @default("")
   active         Boolean            @default(true)
   code           String             @default("")
+  walletId       String             @default("") // Wallet ID do Asaas do vendedor (split automático)
+  walletAt       DateTime?
   createdAt      DateTime           @default(now())
   orders         InfinitePayOrder[]
 

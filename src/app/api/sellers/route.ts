@@ -1,10 +1,11 @@
 import { api, body } from "@/lib/api";
 import { prisma } from "@/lib/db";
-import { currentOrgId } from "@/lib/context";
+import { currentOrgId, withSystem } from "@/lib/context";
 
 export const dynamic = "force-dynamic";
 import { sellerData, type SellerInput } from "@/lib/sellers";
 import { sellerCode } from "@/lib/sales";
+import { ensureSellerLogin } from "@/lib/affiliates";
 
 export const GET = api(async () => {
   const organizationId = currentOrgId();
@@ -18,7 +19,13 @@ export const GET = api(async () => {
     s.code = code;
     await prisma.seller.update({ where: { id: s.id }, data: { code } }).catch(() => {});
   }
-  return list;
+  // Comissão Pendente de Wallet ID (vendas feitas antes do vendedor cadastrar a carteira)
+  const pend = await prisma.payment.findMany({ where: { organizationId, commissionStatus: "pending_wallet" }, select: { sellerId: true, value: true, commissionPct: true } });
+  const logins = await withSystem(() => prisma.user.findMany({ where: { organizationId, role: "vendedor" }, select: { sellerId: true, email: true } }));
+  return list.map((s) => {
+    const mine = pend.filter((p) => p.sellerId === s.id);
+    return { ...s, pendingCommission: mine.reduce((t, p) => t + (p.value * (p.commissionPct ?? s.commissionPct)) / 100, 0), pendingCount: mine.length, login: logins.find((l) => l.sellerId === s.id)?.email ?? "" };
+  });
 }, { module: ["financeiro", "equipe"] });
 
 export const POST = api(async (req) => {
@@ -30,5 +37,8 @@ export const POST = api(async (req) => {
   const used = new Set((await prisma.seller.findMany({ where: { organizationId }, select: { code: true } })).map((x) => x.code));
   let code = base;
   for (let i = 2; used.has(code); i++) code = `${base}${i}`;
-  return prisma.seller.create({ data: { organizationId, ...d, code } });
+  const seller = await prisma.seller.create({ data: { organizationId, ...d, code } });
+  // Já cria o acesso do vendedor (login + senha) quando o e-mail foi informado
+  const credentials = seller.email ? await ensureSellerLogin(organizationId, seller).catch(() => null) : null;
+  return { ...seller, credentials };
 }, { module: ["financeiro", "equipe"] });
