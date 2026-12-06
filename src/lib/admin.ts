@@ -12,6 +12,10 @@ export type ClientInput = {
   modules?: ModuleId[];
   waLimit?: number;
   logo?: string | null; // data URL
+  plan?: string;
+  expiresAt?: string | null; // "AAAA-MM-DD" ou null (sem validade)
+  autoBlock?: boolean;
+  phone?: string;
 };
 
 function validLogo(logo?: string | null) {
@@ -28,9 +32,11 @@ export async function listClients() {
   const orgs = await prisma.organization.findMany({
     where: { isMaster: false },
     orderBy: { createdAt: "desc" },
-    include: { users: { select: { id: true, email: true, name: true, createdAt: true }, orderBy: { createdAt: "asc" } } },
+    include: { users: { select: { id: true, email: true, name: true, createdAt: true, lastSeenAt: true }, orderBy: { createdAt: "asc" } } },
   });
-  return orgs.map((o) => ({
+  return orgs.map((o) => {
+    const seen = Math.max(0, ...o.users.map((u) => u.lastSeenAt?.getTime() ?? 0));
+    return {
     id: o.id,
     company: o.name,
     name: o.contactName,
@@ -42,7 +48,17 @@ export async function listClients() {
     hasLogo: Boolean(o.logo),
     logoVersion: o.updatedAt.getTime().toString(36),
     createdAt: o.createdAt,
-  }));
+    plan: o.plan,
+    expiresAt: o.expiresAt,
+    autoBlock: o.autoBlock,
+    blockedReason: o.blockedReason,
+    source: o.source,
+    phone: o.phone,
+    document: o.document,
+    lastSeenAt: seen ? new Date(seen) : null,
+    online: seen > Date.now() - 90_000,
+  };
+  });
 }
 
 export async function createClient(input: ClientInput) {
@@ -59,6 +75,10 @@ export async function createClient(input: ClientInput) {
       modules: cleanModules(input.modules),
       waLimit: Math.max(1, Math.min(4, Number(input.waLimit) || 1)),
       logo: validLogo(input.logo) ?? null,
+      plan: ["mensal", "anual"].includes(input.plan ?? "") ? input.plan! : "",
+      expiresAt: input.expiresAt ? new Date(`${input.expiresAt.slice(0, 10)}T23:59:59-03:00`) : null,
+      autoBlock: input.autoBlock ?? true,
+      phone: (input.phone ?? "").replace(/\D/g, "").slice(0, 15),
       users: { create: { email, name: input.name.trim(), role: "cliente", passwordHash: await bcrypt.hash(input.password, 10) } },
     },
   });
@@ -76,12 +96,23 @@ export async function updateClient(id: string, input: ClientInput) {
     if (await prisma.user.findUnique({ where: { email } })) throw new HttpError(409, "Já existe um usuário com este e-mail.");
   }
   if (input.password && input.password.length < 6) throw new HttpError(400, "A senha precisa ter pelo menos 6 caracteres.");
+  const expiresAt = input.expiresAt === undefined ? undefined : input.expiresAt ? new Date(`${input.expiresAt.slice(0, 10)}T23:59:59-03:00`) : null;
+  if (expiresAt && Number.isNaN(expiresAt.getTime())) throw new HttpError(400, "Data de validade inválida.");
+  const finalExp = expiresAt === undefined ? org.expiresAt : expiresAt;
+  const finalAuto = input.autoBlock ?? org.autoBlock;
+  const wantsActive = input.status === "ACTIVE" || (input.status === undefined && org.status === "ACTIVE");
+  if (wantsActive && finalAuto && finalExp && finalExp.getTime() < Date.now())
+    throw new HttpError(400, "A assinatura deste cliente está vencida. Renove (+30 dias / +1 ano), mude a validade ou desligue o bloqueio automático para reativar.");
   await prisma.organization.update({
     where: { id },
     data: {
       ...(input.company !== undefined ? { name: input.company.trim() } : {}),
       ...(input.name !== undefined ? { contactName: input.name.trim() } : {}),
-      ...(input.status ? { status: input.status === "BLOCKED" ? "BLOCKED" : "ACTIVE" } : {}),
+      ...(input.status ? { status: input.status === "BLOCKED" ? "BLOCKED" : "ACTIVE", blockedReason: input.status === "BLOCKED" ? "manual" : "" } : {}),
+      ...(expiresAt !== undefined ? { expiresAt } : {}),
+      ...(input.autoBlock !== undefined ? { autoBlock: Boolean(input.autoBlock) } : {}),
+      ...(input.plan !== undefined ? { plan: ["mensal", "anual"].includes(input.plan) ? input.plan : "" } : {}),
+      ...(input.phone !== undefined ? { phone: input.phone.replace(/\D/g, "").slice(0, 15) } : {}),
       ...(input.modules ? { modules: cleanModules(input.modules) } : {}),
       ...(input.waLimit !== undefined ? { waLimit: Math.max(1, Math.min(4, Number(input.waLimit) || 1)) } : {}),
       ...(input.logo !== undefined ? { logo: validLogo(input.logo) } : {}),

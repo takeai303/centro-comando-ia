@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
+import { enforceExpiry, blockedMessage } from "./subscription";
 import { prisma } from "./db";
 import { SESSION_COOKIE, verifySession } from "./jwt";
 import { ALL_MODULES, type ModuleId } from "./modules";
@@ -28,6 +29,7 @@ export type AppContext = {
   isMasterOrg: boolean;
   hasLogo: boolean;
   logoVersion: string;
+  expiresAt?: string | null; // validade da assinatura (clientes do link universal)
 };
 
 function parseModules(v: unknown): ModuleId[] {
@@ -42,6 +44,7 @@ export async function getContext(): Promise<AppContext | null> {
   const user = await prisma.user.findUnique({ where: { id: s.sub }, include: { organization: true } });
   if (!user) return null;
   const isSuperAdmin = user.role === "super_admin";
+  if (!isSuperAdmin) user.organization = await enforceExpiry(user.organization); // vencida + bloqueio automático
   if (!isSuperAdmin && user.organization.status !== "ACTIVE") return null;
 
   if (s.imp && isSuperAdmin && s.org) {
@@ -74,6 +77,7 @@ export async function getContext(): Promise<AppContext | null> {
     orgId: user.organizationId, orgName: user.organization.name,
     modules: isSuperAdmin ? ALL_MODULES : parseModules(user.organization.modules),
     isMasterOrg: user.organization.isMaster, hasLogo: Boolean(user.organization.logo), logoVersion: user.organization.updatedAt.getTime().toString(36),
+    expiresAt: isSuperAdmin ? null : user.organization.expiresAt?.toISOString() ?? null,
   };
 }
 
@@ -99,7 +103,10 @@ export async function checkCredentials(email: string, password: string) {
   await ensureAdmin();
   const user = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() }, include: { organization: true } });
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) return { error: "E-mail ou senha inválidos" as const };
-  if (user.role !== "super_admin" && user.organization.status !== "ACTIVE") return { error: "Acesso suspenso. Fale com o administrador." as const };
+  if (user.role !== "super_admin") {
+    const org = await enforceExpiry(user.organization);
+    if (org.status !== "ACTIVE") return { error: blockedMessage(org) };
+  }
   return { user };
 }
 

@@ -46,6 +46,7 @@ export default function LoginPage() {
           <Button type="submit" loading={loading} className="w-full">
             <Lock className="h-4 w-4" /> Entrar
           </Button>
+          <p className="text-center text-xs text-muted">Ainda não tem conta? <a href="/cadastro" className="text-accent hover:underline">Criar minha conta</a></p>
         </div>
       </form>
     </main>

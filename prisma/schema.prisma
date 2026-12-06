@@ -21,6 +21,13 @@ model Organization {
   logo        String?
   waLimit     Int      @default(1)
   waAddonSubs Json     @default("[]")
+  plan          String    @default("") // mensal | anual | "" (sem validade)
+  expiresAt     DateTime?
+  autoBlock     Boolean   @default(true)
+  blockedReason String    @default("") // "expired" = bloqueado por vencimento
+  source        String    @default("admin") // admin | link
+  phone         String    @default("")
+  document      String    @default("")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
