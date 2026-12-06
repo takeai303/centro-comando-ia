@@ -74,6 +74,7 @@ export function planLinks(code: string, prices: Record<string, { monthly: number
   const ref = code.toLowerCase();
   const base = appUrl();
   const out: { group: string; name: string; price: number; period: string; url: string }[] = [
+    { group: "Scala AI", name: "Página de vendas com vídeo (VSL)", price: 0, period: "", url: `${base}/oferta?ref=${ref}` },
     { group: "Scala AI", name: "Página com os 4 planos", price: 0, period: "", url: `${base}/planos?ref=${ref}` },
   ];
   for (const p of PLANS) {

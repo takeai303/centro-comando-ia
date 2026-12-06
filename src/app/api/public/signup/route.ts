@@ -85,5 +85,8 @@ export async function POST(req: Request) {
 export async function GET() {
   const b = await panelBilling();
   const cfg = await getMasterConfig();
-  return NextResponse.json({ open: cfg.SIGNUP_ENABLED !== "0", pay: b.required, prices: b.prices, plans: await planPrices() });
+  return NextResponse.json({
+    open: cfg.SIGNUP_ENABLED !== "0", pay: b.required, prices: b.prices, plans: await planPrices(),
+    vsl: { url: cfg.VSL_VIDEO_URL || "", revealSeconds: Number(cfg.VSL_REVEAL_SECONDS || 0) || 0 },
+  });
 }

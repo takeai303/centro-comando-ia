@@ -138,6 +138,8 @@ SETTINGS.push(
   { key: "PANEL_PRICE_YEARLY", label: "Preço do painel – anual", group: "internal", hidden: true },
   { key: "PLANS_PRICES", label: "Preços dos 4 planos (JSON)", group: "internal", hidden: true },
   { key: "ASAAS_WALLET_ID", label: "Wallet ID da conta Asaas da Matriz", group: "internal", hidden: true },
+  { key: "VSL_VIDEO_URL", label: "Vídeo da VSL (YouTube, Vimeo ou MP4)", group: "internal", hidden: true },
+  { key: "VSL_REVEAL_SECONDS", label: "Mostrar a oferta após X segundos (0 = só no fim do vídeo)", group: "internal", hidden: true },
   { key: "VAPID_PUBLIC", label: "Chave pública das notificações push", group: "internal", hidden: true },
   { key: "VAPID_PRIVATE", label: "Chave privada das notificações push", group: "internal", hidden: true, type: "password" },
   { key: "TEAM_SALES_GROUP", label: "Grupo do WhatsApp para avisos de vendas", group: "internal", hidden: true },

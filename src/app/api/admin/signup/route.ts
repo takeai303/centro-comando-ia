@@ -16,12 +16,12 @@ export const GET = api(async () => {
     links: { mensal: "/cadastro", anual: `/cadastro?plano=anual&k=${planKey("anual")}` },
     salesWebhook: Boolean(c.EXTERNAL_SALES_TOKEN),
     requirePayment: c.SIGNUP_REQUIRE_PAYMENT !== "0", asaasReady: Boolean(c.ASAAS_API_KEY),
-    priceMonthly: c.PANEL_PRICE_MONTHLY || "97", priceYearly: c.PANEL_PRICE_YEARLY || "970", plans: await planPrices(),
+    priceMonthly: c.PANEL_PRICE_MONTHLY || "97", priceYearly: c.PANEL_PRICE_YEARLY || "970", plans: await planPrices(), vslUrl: c.VSL_VIDEO_URL || "", vslSeconds: c.VSL_REVEAL_SECONDS || "0",
   };
 }, { superAdmin: true });
 
 export const POST = api(async (req) => {
-  const b = await body<{ enabled?: boolean; globalKeys?: boolean; autoBlock?: boolean; requirePayment?: boolean; priceMonthly?: string; priceYearly?: string; plans?: Record<string, Record<string, number>> }>(req);
+  const b = await body<{ enabled?: boolean; globalKeys?: boolean; autoBlock?: boolean; requirePayment?: boolean; priceMonthly?: string; priceYearly?: string; plans?: Record<string, Record<string, number>>; vslUrl?: string; vslSeconds?: string }>(req);
   const v: Record<string, string> = {};
   if (b.enabled !== undefined) v.SIGNUP_ENABLED = b.enabled ? "1" : "0";
   if (b.globalKeys !== undefined) v.SIGNUP_GLOBAL_KEYS = b.globalKeys ? "1" : "0";
@@ -30,6 +30,12 @@ export const POST = api(async (req) => {
   const price = (x?: string) => { const n = Number(String(x ?? "").replace(",", ".")); if (!(n > 0)) throw new Error("Preço inválido."); return n.toFixed(2); };
   if (b.priceMonthly !== undefined) v.PANEL_PRICE_MONTHLY = price(b.priceMonthly);
   if (b.priceYearly !== undefined) v.PANEL_PRICE_YEARLY = price(b.priceYearly);
+  if (b.vslUrl !== undefined) {
+    const u = String(b.vslUrl).trim();
+    if (u && !/^https:\/\//.test(u)) throw new Error("Cole o link completo do vídeo (https://…).");
+    v.VSL_VIDEO_URL = u;
+  }
+  if (b.vslSeconds !== undefined) v.VSL_REVEAL_SECONDS = String(Math.max(0, Math.min(7200, Math.round(Number(b.vslSeconds) || 0))));
   if (b.plans) {
     const clean: Record<string, Record<string, number>> = {};
     for (const p of PLANS) {
