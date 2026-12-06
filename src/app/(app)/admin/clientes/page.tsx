@@ -106,9 +106,14 @@ function ClientForm({ initial, id, onClose, onSaved, toast }: { initial: Form; i
 }
 
 function SignupCard({ toast }: { toast: (t: string, tone?: "ok" | "bad") => void }) {
-  const { data, reload } = useApi<{ enabled: boolean; globalKeys: boolean; autoBlock: boolean; links: { mensal: string; anual: string }; salesWebhook: boolean }>("/api/admin/signup");
+  const { data, reload } = useApi<{ enabled: boolean; globalKeys: boolean; autoBlock: boolean; links: { mensal: string; anual: string }; salesWebhook: boolean; requirePayment: boolean; asaasReady: boolean; priceMonthly: string; priceYearly: string }>("/api/admin/signup");
+  const [prices, setPrices] = useState<{ m: string; y: string } | null>(null);
+  useEffect(() => { if (data && !prices) setPrices({ m: data.priceMonthly, y: data.priceYearly }); }, [data, prices]);
+  async function savePrices() {
+    try { await apiFetch("/api/admin/signup", { method: "POST", json: { priceMonthly: prices?.m, priceYearly: prices?.y } }); toast("Preços salvos."); reload(); } catch (e) { toast((e as Error).message, "bad"); }
+  }
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  async function set(k: "enabled" | "globalKeys" | "autoBlock", v: boolean) {
+  async function set(k: "enabled" | "globalKeys" | "autoBlock" | "requirePayment", v: boolean) {
     try { await apiFetch("/api/admin/signup", { method: "POST", json: { [k]: v } }); reload(); } catch (e) { toast((e as Error).message, "bad"); }
   }
   const copy = (u: string) => { navigator.clipboard.writeText(origin + u).then(() => toast("Link copiado!")); };
@@ -128,9 +133,20 @@ function SignupCard({ toast }: { toast: (t: string, tone?: "ok" | "bad") => void
       </div>
       <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
         <label className="flex items-center gap-2"><Switch checked={data.enabled} onChange={(v) => set("enabled", v)} /> Cadastros abertos</label>
+        <label className="flex items-center gap-2"><Switch checked={data.requirePayment} onChange={(v) => set("requirePayment", v)} /> Só libera o painel após pagamento no Asaas</label>
         <label className="flex items-center gap-2"><Switch checked={data.autoBlock} onChange={(v) => set("autoBlock", v)} /> Bloqueio automático ao vencer (novos cadastros)</label>
         <label className="flex items-center gap-2"><Switch checked={data.globalKeys} onChange={(v) => set("globalKeys", v)} /> Novos clientes usam minhas chaves de IA</label>
       </div>
+      {data.requirePayment && (
+        <div className="mt-3 flex flex-wrap items-end gap-3 rounded-xl border border-line p-3">
+          <div><Label>Preço mensal (R$)</Label><Input className="w-32" value={prices?.m ?? ""} onChange={(e) => setPrices({ m: e.target.value, y: prices?.y ?? "" })} /></div>
+          <div><Label>Preço anual (R$)</Label><Input className="w-32" value={prices?.y ?? ""} onChange={(e) => setPrices({ y: e.target.value, m: prices?.m ?? "" })} /></div>
+          <Button size="sm" onClick={savePrices}><Save className="h-3.5 w-3.5" /> Salvar preços</Button>
+          <p className="min-w-[260px] flex-1 text-[11px] text-muted">
+            {data.asaasReady ? "A cobrança é criada no Asaas da Matriz (assinatura mensal ou anual). O painel é liberado sozinho quando o pagamento é identificado; 3 dias antes do vencimento o cliente recebe o link de renovação no WhatsApp e e-mail; se não pagar, o painel é bloqueado e a cobrança continua sendo enviada todo dia até pagar. Garantia de 7 dias com estorno pelo próprio painel do cliente." : "⚠️ Cadastre a chave do Asaas da Matriz em Configurações para receber os pagamentos."}
+          </p>
+        </div>
+      )}
       <p className="mt-2 text-[11px] text-muted">
         Quem se cadastra já entra no painel completo (tema claro, sem funções de Super Admin) com 1 conexão de WhatsApp — conexões extras são pagas à parte.
         Renovação automática: cadastre o webhook de vendas da Matriz na Hotmart/PerfectPay (Equipe → Vendas externas){data.salesWebhook ? "" : " — ainda não configurado"}; cada compra aprovada com o mesmo e-mail do cliente soma +30 dias (ou +1 ano se o produto tiver “anual” no nome) e desbloqueia o acesso.
@@ -230,7 +246,7 @@ export default function Page() {
                       })()}
                     </td>
                     <td className="text-xs">{c.online ? <span className="flex items-center gap-1.5 font-semibold text-ok"><span className="h-2 w-2 rounded-full bg-ok shadow-[0_0_8px_currentColor]" />Online</span> : <span className="text-muted">{ago(c.lastSeenAt)}</span>}</td>
-                    <td><Badge tone={c.status === "ACTIVE" ? "ok" : "bad"}>{c.status === "ACTIVE" ? "Ativo" : c.blockedReason === "expired" ? "Bloqueado (vencido)" : "Bloqueado"}</Badge></td>
+                    <td><Badge tone={c.status === "ACTIVE" ? "ok" : "bad"}>{c.status === "ACTIVE" ? "Ativo" : c.blockedReason === "expired" ? "Bloqueado (vencido)" : c.blockedReason === "awaiting_payment" ? "Aguardando pagamento" : c.blockedReason === "refunded" ? "Cancelado (estorno)" : "Bloqueado"}</Badge></td>
                     <td><Switch checked={c.autoBlock} onChange={(v) => setAuto(c, v)} /></td>
                     <td>
                       <div className="flex justify-end gap-1.5 whitespace-nowrap">

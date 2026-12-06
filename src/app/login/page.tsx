@@ -9,6 +9,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [payUrl, setPayUrl] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function submit(e: React.FormEvent) {
@@ -18,6 +19,7 @@ export default function LoginPage() {
     const res = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
     const data = await res.json().catch(() => ({}));
     setLoading(false);
+    setPayUrl(data.payUrl || "");
     if (!res.ok) return setError(data.error || "Falha no login");
     window.location.href = "/";
   }
@@ -43,6 +45,7 @@ export default function LoginPage() {
             <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required />
           </div>
           {error && <p className="text-sm text-bad">{error}</p>}
+          {payUrl && <a href={payUrl} target="_blank" rel="noreferrer" className="block rounded-xl bg-ok px-4 py-2.5 text-center text-sm font-bold text-white">Pagar e liberar meu painel</a>}
           <Button type="submit" loading={loading} className="w-full">
             <Lock className="h-4 w-4" /> Entrar
           </Button>

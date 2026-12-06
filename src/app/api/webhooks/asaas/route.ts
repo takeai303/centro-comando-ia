@@ -4,6 +4,16 @@ import { prisma, logActivity } from "@/lib/db";
 import { getConfig } from "@/lib/settings";
 import { withOrg, withSystem, currentOrgId } from "@/lib/context";
 import { WA_MAX } from "@/lib/wa-connections";
+import { onPanelPayment, onPanelRefund } from "@/lib/billing";
+import { deliverSiteOrder } from "@/lib/site-order";
+
+// Assinatura do painel (vendida pela Matriz): pelo externalReference "PANEL_<orgId>" ou pelo id da assinatura
+async function panelOrgOf(ref: string, subId?: string) {
+  if (ref.startsWith("PANEL_")) return ref.slice("PANEL_".length);
+  if (!subId) return null;
+  const o = await withSystem(() => prisma.organization.findFirst({ where: { asaasSubId: subId }, select: { id: true } }));
+  return o?.id ?? null;
+}
 import { orgFromQuery } from "@/lib/webhook-org";
 import { mirrorPayment, type AsaasPayment } from "@/lib/asaas";
 import { brl } from "@/lib/format";
@@ -36,7 +46,9 @@ export async function POST(req: Request) {
       }
       if (event === "PAYMENT_RECEIVED" || event === "PAYMENT_CONFIRMED") {
         await logActivity("financeiro", `💰 Pagamento ${event === "PAYMENT_RECEIVED" ? "recebido" : "confirmado"}: ${brl(payment.value)} (${payment.billingType})${site ? ` – Site ${site.name}` : ""}`);
-        if (site) await prisma.siteClient.update({ where: { id: site.id }, data: { status: "active" } });
+        // Pedido de site feito pelo WhatsApp: pagou → a IA cria o site e entrega o link no ar
+        if (site?.status === "order") await deliverSiteOrder(site.id, payment).catch((e) => logActivity("sites", `Erro ao gerar o site pago de ${site!.name}: ${(e as Error).message}`, "error"));
+        else if (site) await prisma.siteClient.update({ where: { id: site.id }, data: { status: "active" } });
         // Cartão gera CONFIRMED e depois RECEIVED para o mesmo pagamento: avisa (som + notificação) só uma vez
         const seen = await prisma.webhookEvent.count({ where: { organizationId: currentOrgId(), source: "ASAAS", event: { in: ["PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"] }, payload: { path: ["payment", "id"], equals: payment.id } } }).catch(() => 1);
         if (seen <= 1) await alert(site ? `Venda aprovada: ${brl(payment.value)} – Site ${site.name} ativado` : `Venda aprovada: ${brl(payment.value)}${payment.description ? ` – ${String(payment.description).slice(0, 60)}` : " – Asaas"}`, "pagamento");
@@ -58,12 +70,23 @@ export async function POST(req: Request) {
           });
           if (msg) { await logActivity("financeiro", msg); await alert(msg, "pagamento").catch(() => {}); }
         }
+        // Painel Scala AI pago (cadastro pelo link ou renovação): libera/renova automaticamente
+        const panelOrg = await panelOrgOf(ref, subId);
+        if (panelOrg) {
+          const msg = await onPanelPayment(panelOrg, payment).catch((e) => `Erro ao liberar painel: ${(e as Error).message}`);
+          if (msg) await logActivity("financeiro", msg);
+        }
         const code = ref.match(/src=([\w-]+)/i)?.[1] ?? "";
         if (code) {
           const seller = await attributeSeller(code, "", "");
           if (seller) await prisma.payment.update({ where: { id: payment.id }, data: { sellerId: seller.id, commissionPct: seller.commissionPct } }).catch(() => {});
         }
         if (seen <= 1) await announceSale(`💰 Venda aprovada (Asaas): ${brl(payment.value)}${site ? ` – Site ${site.name}` : payment.description ? ` – ${payment.description}` : ""}`).catch(() => {});
+      } else if (event === "PAYMENT_REFUNDED") {
+        const ref = String((payment as AsaasPayment & { externalReference?: string }).externalReference ?? "");
+        const panelOrg = await panelOrgOf(ref, subId);
+        if (panelOrg) { const msg = await onPanelRefund(panelOrg, payment).catch(() => ""); if (msg) await logActivity("financeiro", msg); }
+        if (site) { await prisma.siteClient.update({ where: { id: site.id }, data: { status: "overdue" } }); await logActivity("sites", `Estorno do site ${site.name}: ${brl(payment.value)}`, "warn"); }
       } else if (event === "PAYMENT_OVERDUE") {
         await logActivity("financeiro", `Cobrança vencida: ${brl(payment.value)}${site ? ` – Site ${site.name}` : ""}`, "warn");
         if (site) await prisma.siteClient.update({ where: { id: site.id }, data: { status: "overdue" } });

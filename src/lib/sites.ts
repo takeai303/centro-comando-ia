@@ -14,6 +14,7 @@ import type { PlaceResult } from "./places";
 export const SITE_STATUS: Record<string, string> = {
   preview: "Site no Ar - Prévia",
   pending: "Aguardando Pagamento",
+  order: "Pedido pelo WhatsApp – aguardando pagamento",
   active: "Ativo - R$ 39,90/mês",
   overdue: "Inadimplente",
 };
@@ -155,7 +156,7 @@ export async function createSiteSubscription(siteId: string, d: { document?: str
   }
   const updated = await prisma.siteClient.update({
     where: { id: site.id },
-    data: { document, email, asaasCustomerId: customer.id, asaasSubscriptionId: sub.id, invoiceUrl, status: site.status === "active" ? "active" : "pending" },
+    data: { document, email, asaasCustomerId: customer.id, asaasSubscriptionId: sub.id, invoiceUrl, status: site.status === "active" ? "active" : site.status === "order" ? "order" : "pending" },
   });
   return { invoiceUrl, site: updated };
 }

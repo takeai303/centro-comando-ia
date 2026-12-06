@@ -133,8 +133,21 @@ async function processEvent(body: any, cfg: Config, connectionId: string) {
 
       let audioBase64: string | undefined;
       if (isAudio) audioBase64 = msg.base64 ?? d.base64 ?? (key.id ? (await mediaBase64(key.id)) ?? undefined : undefined);
-      const unknown = !text && !isAudio ? unknownType(msg, d.messageType) : undefined;
-      if (!text && !audioBase64 && !unknown) continue;
+      // Imagem recebida (empresas que vendem sites): guarda para a IA usar como logo do site do cliente
+      let imageNote = "";
+      if (msg.imageMessage) {
+        const org = await prisma.organization.findUnique({ where: { id: currentOrgId() }, select: { modules: true, isMaster: true } });
+        const mods = Array.isArray(org?.modules) ? (org!.modules as string[]) : [];
+        if (org?.isMaster || mods.includes("sites")) {
+          const b64 = msg.base64 ?? d.base64 ?? (key.id ? await mediaBase64(key.id) : null);
+          if (b64) {
+            await prisma.storedImage.create({ data: { organizationId: currentOrgId(), data: String(b64).replace(/^data:[^,]+,/, ""), mimeType: msg.imageMessage.mimetype ?? "image/jpeg", prompt: `wa-in:${phone}` } }).catch(() => {});
+            imageNote = "[o cliente enviou uma imagem – pode ser a logo da empresa]";
+          }
+        }
+      }
+      const unknown = !text && !isAudio && !imageNote ? unknownType(msg, d.messageType) : undefined;
+      if (!text && !audioBase64 && !unknown && !imageNote) continue;
 
       await handleInbound({
         channel: "whatsapp",
@@ -142,7 +155,7 @@ async function processEvent(body: any, cfg: Config, connectionId: string) {
         replyTo: phone || jid,
         phone,
         name: d.pushName,
-        text,
+        text: text ? (imageNote ? `${text}\n${imageNote}` : text) : imageNote,
         audioBase64,
         audioMime: msg.audioMessage?.mimetype ?? "audio/ogg",
         messageId: key.id,

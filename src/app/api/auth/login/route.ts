@@ -7,7 +7,7 @@ export async function POST(req: Request) {
   try {
     const { email, password } = await body<{ email: string; password: string }>(req);
     const r = await checkCredentials(email ?? "", password ?? "");
-    if ("error" in r) return NextResponse.json({ error: r.error }, { status: 401 });
+    if ("error" in r) return NextResponse.json({ error: r.error, payUrl: "payUrl" in r ? r.payUrl : "" }, { status: 401 });
     const token = await signSession({ sub: r.user.id, email: r.user.email, name: r.user.name });
     const res = NextResponse.json({ ok: true });
     res.cookies.set(SESSION_COOKIE, token, cookieOptions());

@@ -105,7 +105,7 @@ export async function checkCredentials(email: string, password: string) {
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) return { error: "E-mail ou senha inválidos" as const };
   if (user.role !== "super_admin") {
     const org = await enforceExpiry(user.organization);
-    if (org.status !== "ACTIVE") return { error: blockedMessage(org) };
+    if (org.status !== "ACTIVE") return { error: blockedMessage(org), payUrl: ["awaiting_payment", "expired"].includes(org.blockedReason) ? org.invoiceUrl || "" : "" };
   }
   return { user };
 }

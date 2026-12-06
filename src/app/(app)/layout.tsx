@@ -28,13 +28,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {app.role === "vendedor" && <ContadorGuard role="vendedor" />}
           <PresenceBeat />
           {(() => {
-            // Aviso de vencimento da assinatura (5 dias antes)
+            // Contagem de dias da assinatura na tela do cliente (destaque nos últimos 5 dias)
             if (!app.expiresAt || app.impersonating) return null;
             const d = Math.ceil((new Date(app.expiresAt).getTime() - Date.now()) / 86400_000);
-            if (d > 5) return null;
+            const warn = d <= 5;
             return (
-              <div className="mx-3 mt-3 rounded-xl border border-warn/40 bg-warn/10 px-4 py-2.5 text-sm md:mx-7">
-                ⏳ Sua assinatura {d <= 0 ? "vence hoje" : `vence em ${d} dia${d > 1 ? "s" : ""}`} ({new Date(app.expiresAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}). Renove para não ter o acesso bloqueado.
+              <div className="mx-3 mt-3 flex justify-end md:mx-7">
+                <a href="/assinatura" className={`flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold ${warn ? "border-warn/50 bg-warn/10 text-warn" : "border-line bg-panel text-muted hover:text-ink"}`}>
+                  <span className={`h-2 w-2 rounded-full ${warn ? "bg-warn" : "bg-ok"}`} />
+                  {d <= 0 ? "Sua assinatura vence hoje – renovar" : `${d} dia${d > 1 ? "s" : ""} restante${d > 1 ? "s" : ""} na assinatura${warn ? " – renovar" : ""}`}
+                </a>
               </div>
             );
           })()}

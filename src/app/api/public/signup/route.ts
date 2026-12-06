@@ -5,7 +5,8 @@ import { withSystem, withOrg } from "@/lib/context";
 import { MASTER_ORG_ID } from "@/lib/auth";
 import { ALL_MODULES } from "@/lib/modules";
 import { getMasterConfig } from "@/lib/settings";
-import { PLAN_DAYS, planKey } from "@/lib/subscription";
+import { PLAN_DAYS } from "@/lib/subscription";
+import { panelBilling, startPanelCheckout } from "@/lib/billing";
 import { SESSION_COOKIE, signSession, cookieOptions } from "@/lib/jwt";
 
 export const dynamic = "force-dynamic";
@@ -27,8 +28,12 @@ export async function POST(req: Request) {
     if (!/^\S+@\S+\.\S+$/.test(email)) return NextResponse.json({ error: "E-mail inválido." }, { status: 400 });
     if (phone.length < 10) return NextResponse.json({ error: "Informe o WhatsApp com DDD." }, { status: 400 });
     if (password.length < 6) return NextResponse.json({ error: "A senha precisa ter pelo menos 6 caracteres." }, { status: 400 });
-    // Plano anual só com o link assinado pelo Super Admin
-    const plan = b.plano === "anual" && b.k === planKey("anual") ? "anual" : "mensal";
+    const plan = b.plano === "anual" ? "anual" : "mensal";
+    // Cadastro pago: o painel só é liberado quando o Asaas confirmar o pagamento (mensal ou anual)
+    const billing = await panelBilling();
+    const pay = billing.required;
+    if (pay && document.length !== 11 && document.length !== 14) return NextResponse.json({ error: "Informe o CPF ou CNPJ para emitir a cobrança." }, { status: 400 });
+    if (pay && !billing.ready) return NextResponse.json({ error: "Os pagamentos ainda não estão configurados. Fale com o suporte." }, { status: 503 });
 
     const user = await withSystem(async () => {
       if (await prisma.user.findUnique({ where: { email } })) throw new Error("Este e-mail já tem cadastro. Faça login.");
@@ -37,19 +42,27 @@ export async function POST(req: Request) {
       const modules = ALL_MODULES.filter((m) => m !== "global_keys" || cfg.SIGNUP_GLOBAL_KEYS === "1");
       const org = await prisma.organization.create({
         data: {
-          name: company, contactName: name, status: "ACTIVE", modules, waLimit: 1,
-          plan, expiresAt: new Date(Date.now() + PLAN_DAYS[plan] * 86400_000), autoBlock: cfg.SIGNUP_AUTOBLOCK !== "0",
+          name: company, contactName: name, status: pay ? "BLOCKED" : "ACTIVE", blockedReason: pay ? "awaiting_payment" : "", modules, waLimit: 1,
+          plan, expiresAt: pay ? null : new Date(Date.now() + PLAN_DAYS[plan] * 86400_000), autoBlock: cfg.SIGNUP_AUTOBLOCK !== "0",
           source: "link", phone, document,
           users: { create: { email, name, role: "cliente", passwordHash: await bcrypt.hash(password, 10) } },
         },
         include: { users: true },
       });
-      return org.users[0];
+      return { ...org.users[0], orgId: org.id };
     });
+    let invoiceUrl = "";
+    if (pay) {
+      try { invoiceUrl = (await startPanelCheckout(user.orgId, plan, { name, company, email, phone, document })).invoiceUrl; }
+      catch (e) {
+        await withSystem(() => prisma.organization.delete({ where: { id: user.orgId } })).catch(() => {}); // não deixa cadastro pela metade
+        return NextResponse.json({ error: `Não foi possível gerar a cobrança: ${(e as Error).message}` }, { status: 400 });
+      }
+    }
     await withOrg(MASTER_ORG_ID, () => logActivity("admin", `🆕 Novo cliente pelo link universal: ${company} (${email}) – plano ${plan}`)).catch(() => {});
 
     const token = await signSession({ sub: user.id, email: user.email, name: user.name });
-    const res = NextResponse.json({ ok: true });
+    const res = NextResponse.json({ ok: true, pay, invoiceUrl });
     res.cookies.set(SESSION_COOKIE, token, cookieOptions());
     // Painel do cliente começa no tema claro
     res.cookies.set("theme", "light", { path: "/", maxAge: 31536000, sameSite: "lax" });
@@ -58,4 +71,11 @@ export async function POST(req: Request) {
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Erro no cadastro" }, { status: 400 });
   }
+}
+
+// Preços e regras exibidos na tela de cadastro
+export async function GET() {
+  const b = await panelBilling();
+  const cfg = await getMasterConfig();
+  return NextResponse.json({ open: cfg.SIGNUP_ENABLED !== "0", pay: b.required, prices: b.prices });
 }

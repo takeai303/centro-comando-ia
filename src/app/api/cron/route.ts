@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { runCron } from "@/lib/followup";
 import { runBroadcasts } from "@/lib/broadcast";
+import { runBillingNotices } from "@/lib/billing";
 
 export const maxDuration = 60;
 
@@ -14,5 +15,10 @@ export async function POST(req: Request) {
   }
   // job=broadcast: chamado a cada minuto (fila do disparo em massa)
   if (new URL(req.url).searchParams.get("job") === "broadcast") return NextResponse.json(await runBroadcasts());
-  return NextResponse.json({ ...(await runCron()), broadcast: await runBroadcasts().catch((e) => ({ error: (e as Error).message })) });
+  return NextResponse.json({
+    ...(await runCron()),
+    broadcast: await runBroadcasts().catch((e) => ({ error: (e as Error).message })),
+    // Assinaturas do painel: aviso de renovação, bloqueio ao vencer e cobrança diária até pagar
+    billing: await runBillingNotices().catch((e) => ({ error: (e as Error).message })),
+  });
 }

@@ -13,7 +13,7 @@ export const ASAAS_URLS = {
 async function asaas(path: string, init: { method?: string; body?: unknown; query?: Record<string, string | number | undefined> } = {}) {
   const cfg = await getConfig();
   requireKeys(cfg, ["ASAAS_API_KEY"], "Asaas");
-  const base = cfg.ASAAS_ENV === "production" ? ASAAS_URLS.production : ASAAS_URLS.sandbox;
+  const base = process.env.DRB_TEST_ASAAS_URL || (cfg.ASAAS_ENV === "production" ? ASAAS_URLS.production : ASAAS_URLS.sandbox);
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(init.query ?? {})) if (v !== undefined && v !== "") qs.set(k, String(v));
   const res = await fetch(`${base}${path}${qs.size ? `?${qs}` : ""}`, {
@@ -257,6 +257,8 @@ export async function listSubscriptions() {
 export const createSubscription = (s: SubscriptionInput) =>
   asaas("/subscriptions", { method: "POST", body: { customer: s.customerId, billingType: s.billingType, value: s.value, nextDueDate: s.nextDueDate, cycle: s.cycle, description: s.description, externalReference: s.externalReference } });
 export const cancelSubscription = (id: string) => asaas(`/subscriptions/${id}`, { method: "DELETE" });
+// Estorno total de uma cobrança recebida/confirmada (precisa de saldo na conta Asaas)
+export const refundPayment = (id: string, description = "Garantia de 7 dias") => asaas(`/payments/${id}/refund`, { method: "POST", body: { description } });
 
 // ---------------- Links de pagamento ----------------
 export type PaymentLinkInput = { name: string; description?: string; value?: number; billingType: string; chargeType: "DETACHED" | "RECURRENT" | "INSTALLMENT"; dueDateLimitDays?: number; maxInstallmentCount?: number; subscriptionCycle?: string };

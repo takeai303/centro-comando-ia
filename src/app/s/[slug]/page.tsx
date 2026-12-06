@@ -404,6 +404,11 @@ function SalesPage({ s, k }: { s: Site; k: Ctx }) {
 export default async function SitePage({ params }: { params: Promise<{ slug: string }> }) {
   const s = await load((await params).slug);
   if (!s) notFound();
+  if (s.status === "order") return (
+    <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6 text-center">
+      <div><h1 className="text-2xl font-black text-slate-800">{s.name}</h1><p className="mt-2 text-slate-500">Site em preparação. Volte em instantes! 🚀</p></div>
+    </main>
+  );
   const k = ctx(s);
   if (s.format === "bio") return <BioPage s={s} k={k} />;
   if (s.format === "vendas") return <SalesPage s={s} k={k} />;

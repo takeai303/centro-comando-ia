@@ -28,6 +28,19 @@ model Organization {
   source        String    @default("admin") // admin | link
   phone         String    @default("")
   document      String    @default("")
+  // Assinatura do painel paga pelo Asaas da Matriz (externalReference "PANEL_<orgId>")
+  asaasCustomerId   String    @default("")
+  asaasSubId        String    @default("")
+  invoiceUrl        String    @default("")
+  paidAt            DateTime? // 1º pagamento (início da garantia de 7 dias)
+  lastPaymentId     String    @default("")
+  lastPaymentAt     DateTime?
+  lastPaymentMethod String    @default("")
+  lastPaymentValue  Float     @default(0)
+  paidPayments      Json      @default("[]")
+  refundStatus      String    @default("") // requested | refunded | failed
+  refundAt          DateTime?
+  noticeAt          DateTime? // último aviso de renovação/cobrança
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

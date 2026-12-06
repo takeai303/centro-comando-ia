@@ -1,0 +1,13 @@
+-- Cadastro pago pelo Asaas (mensal/anual), avisos de renovação e garantia de 7 dias (estorno)
+ALTER TABLE "Organization" ADD COLUMN IF NOT EXISTS "asaasCustomerId" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Organization" ADD COLUMN IF NOT EXISTS "asaasSubId" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Organization" ADD COLUMN IF NOT EXISTS "invoiceUrl" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Organization" ADD COLUMN IF NOT EXISTS "paidAt" TIMESTAMP(3);
+ALTER TABLE "Organization" ADD COLUMN IF NOT EXISTS "lastPaymentId" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Organization" ADD COLUMN IF NOT EXISTS "lastPaymentAt" TIMESTAMP(3);
+ALTER TABLE "Organization" ADD COLUMN IF NOT EXISTS "lastPaymentMethod" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Organization" ADD COLUMN IF NOT EXISTS "lastPaymentValue" DOUBLE PRECISION NOT NULL DEFAULT 0;
+ALTER TABLE "Organization" ADD COLUMN IF NOT EXISTS "paidPayments" JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE "Organization" ADD COLUMN IF NOT EXISTS "refundStatus" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Organization" ADD COLUMN IF NOT EXISTS "refundAt" TIMESTAMP(3);
+ALTER TABLE "Organization" ADD COLUMN IF NOT EXISTS "noticeAt" TIMESTAMP(3);

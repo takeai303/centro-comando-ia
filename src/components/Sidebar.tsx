@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { Menu, X } from "lucide-react";
-import { LayoutDashboard, Wallet, Mail, CalendarDays, Settings, LogOut, AudioLines, Users, KanbanSquare, BrainCircuit, BarChart3, Send, Megaphone, UserCog, FileSpreadsheet, Globe, Store, MessagesSquare, LayoutGrid, Trophy, Bot, Building } from "lucide-react";
+import { BadgeCheck, LayoutDashboard, Wallet, Mail, CalendarDays, Settings, LogOut, AudioLines, Users, KanbanSquare, BrainCircuit, BarChart3, Send, Megaphone, UserCog, FileSpreadsheet, Globe, Store, MessagesSquare, LayoutGrid, Trophy, Bot, Building } from "lucide-react";
 import { IconTile } from "./IconTile";
 import { WhatsAppLogo, InstagramLogo, FacebookLogo } from "./BrandLogos";
 import { cn } from "@/lib/format";
@@ -11,7 +11,7 @@ import type { AppContext } from "@/lib/auth";
 import { SidebarBrand } from "./Brand";
 import { ThemeToggle, SidebarStyleToggle, BlackThemeToggle } from "./ThemeToggle";
 
-type Item = { href: string; label: string; icon: React.ElementType; color?: string; module?: string; anyModule?: string[]; superAdmin?: boolean; contador?: boolean; ownerOnly?: boolean; vendedor?: boolean; vendedorOnly?: boolean };
+type Item = { href: string; label: string; icon: React.ElementType; color?: string; module?: string; anyModule?: string[]; superAdmin?: boolean; contador?: boolean; ownerOnly?: boolean; vendedor?: boolean; vendedorOnly?: boolean; clientOnly?: boolean };
 
 const NAV: Item[] = [
   { href: "/", label: "Centro de Comando", icon: LayoutDashboard, color: "green" },
@@ -32,6 +32,7 @@ const NAV: Item[] = [
   { href: "/emails", label: "E-mails", icon: Mail, color: "red", module: "emails" },
   { href: "/email-marketing", label: "E-mail Marketing", icon: Send, color: "sky", module: "marketing" },
   { href: "/voz", label: "Voz & Áudio IA", icon: AudioLines, color: "purple", module: "voz" },
+  { href: "/assinatura", label: "Minha Assinatura", icon: BadgeCheck, color: "green", clientOnly: true },
   { href: "/configuracoes", label: "Configurações", icon: Settings, color: "slate" },
   { href: "/admin/clientes", label: "Gerenciar Clientes", icon: Users, color: "indigo", superAdmin: true },
 ];
@@ -48,7 +49,8 @@ function visible(app: AppContext) {
   if (app.role === "vendedor") return NAV.filter((i) => i.vendedor || i.vendedorOnly);
   if (app.role === "contador") return NAV.filter((i) => i.contador && (!i.module || has(i.module)) && (!i.anyModule || i.anyModule.some(has)));
   return NAV.filter((i) => !i.vendedorOnly &&
-    (!i.module || has(i.module)) && (!i.anyModule || i.anyModule.some(has)) && (!i.superAdmin || (app.isSuperAdmin && !app.impersonating))
+    (!i.module || has(i.module)) && (!i.anyModule || i.anyModule.some(has)) && (!i.superAdmin || (app.isSuperAdmin && !app.impersonating)) &&
+    (!i.clientOnly || (app.role === "cliente" && (!app.isSuperAdmin || app.impersonating) && !app.isMasterOrg))
   );
 }
 
