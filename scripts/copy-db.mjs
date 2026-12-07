@@ -47,8 +47,9 @@ try {
   await b.query(`INSERT INTO "_copia_netlify" (linhas) VALUES ($1)`, [total]);
   console.log(`[copy-db] concluído: ${total} linhas`);
 } catch (e) {
-  console.error("[copy-db] falhou:", e.message);
-  process.exit(1);
+  // Não impede o painel de subir: a cópia é tentada de novo na próxima inicialização
+  console.error("[copy-db] falhou (o painel sobe mesmo assim; a cópia será tentada de novo no próximo deploy):", e.message);
+  process.exitCode = 0;
 } finally {
   await a.end().catch(() => {}); await b.end().catch(() => {});
 }
