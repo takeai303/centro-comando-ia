@@ -9,8 +9,9 @@ import { brl, cn, dateTimeBR } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Media = { id: string; kind: string; mime: string; name: string; url: string };
-type P = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; paymentLink: string | null; billing: string; active: boolean; keywords?: string; accessUrl?: string; upsellProductId?: string; upsellDays?: number; bumpProductId?: string; downsellProductId?: string; meetingOnly?: boolean; featured?: boolean; media?: Media[] };
-const EMPTY = { name: "", description: "", price: "", imageUrl: "", paymentLink: "", billing: "single", active: true, keywords: "", accessUrl: "", upsellProductId: "", upsellDays: 3, bumpProductId: "", downsellProductId: "", meetingOnly: false, featured: false, media: [] as Media[] };
+type P = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; paymentLink: string | null; billing: string; active: boolean; keywords?: string; accessUrl?: string; salesUrl?: string; upsellProductId?: string; upsellDays?: number; bumpProductId?: string; downsellProductId?: string; meetingOnly?: boolean; featured?: boolean; media?: Media[] };
+const abs = (u?: string | null) => (u && u.startsWith("/") && typeof window !== "undefined" ? window.location.origin + u : u ?? "");
+const EMPTY = { name: "", description: "", price: "", imageUrl: "", paymentLink: "", billing: "single", active: true, keywords: "", accessUrl: "", salesUrl: "", upsellProductId: "", upsellDays: 3, bumpProductId: "", downsellProductId: "", meetingOnly: false, featured: false, media: [] as Media[] };
 const CHUNK = 2 * 1024 * 1024;
 
 const readPart = (b: Blob) => new Promise<string>((ok, err) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] ?? ""); r.onerror = err; r.readAsDataURL(b); });
@@ -126,13 +127,20 @@ export default function Page() {
                   </div>
                 )}
                 <div className="mt-2 flex items-center gap-2 text-xs">
-                  {p.paymentLink ? <><Link2 className="h-3.5 w-3.5 text-accent" /><span className="truncate text-accent">{p.paymentLink}</span></> : <span className="text-muted">Sem link de pagamento</span>}
+                  {p.paymentLink ? <><Link2 className="h-3.5 w-3.5 shrink-0 text-accent" /><span className="shrink-0 text-muted">Pagamento:</span><span className="truncate text-accent">{abs(p.paymentLink)}</span></> : <span className="text-muted">Sem link de pagamento</span>}
                 </div>
+                {p.salesUrl && (
+                  <div className="mt-1 flex items-center gap-2 text-xs">
+                    <span className="shrink-0">🌐</span><span className="shrink-0 text-muted">Página de vendas:</span>
+                    <a href={abs(p.salesUrl)} target="_blank" rel="noreferrer" className="truncate text-accent underline">{abs(p.salesUrl)}</a>
+                    <button className="shrink-0 text-muted hover:text-fg" title="Copiar página de vendas" onClick={() => { navigator.clipboard.writeText(abs(p.salesUrl)); toast("Página de vendas copiada."); }}><Copy className="h-3.5 w-3.5" /></button>
+                  </div>
+                )}
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   <Button size="sm" onClick={() => setSendTo(p)}><Send className="h-3.5 w-3.5" /> Enviar</Button>
-                  {p.paymentLink && <Button size="sm" variant="ghost" onClick={() => { navigator.clipboard.writeText(p.paymentLink!); toast("Link copiado."); }}><Copy className="h-3.5 w-3.5" /></Button>}
+                  {p.paymentLink && <Button size="sm" variant="ghost" title="Copiar link de pagamento" onClick={() => { navigator.clipboard.writeText(abs(p.paymentLink)); toast("Link de pagamento copiado."); }}><Copy className="h-3.5 w-3.5" /></Button>}
                   <Button size="sm" variant="ghost" onClick={() => regen(p)} loading={busy === p.id} title="Gerar link Asaas"><RefreshCw className="h-3.5 w-3.5" /></Button>
-                  <Button size="sm" variant="ghost" onClick={() => { setPending([]); setForm({ ...p, price: String(p.price), description: p.description ?? "", imageUrl: p.imageUrl ?? "", paymentLink: p.paymentLink ?? "", keywords: p.keywords ?? "", accessUrl: p.accessUrl ?? "", upsellProductId: p.upsellProductId ?? "", upsellDays: p.upsellDays ?? 3, media: p.media ?? [] }); }}><Pencil className="h-3.5 w-3.5" /></Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setPending([]); setForm({ ...p, price: String(p.price), description: p.description ?? "", imageUrl: p.imageUrl ?? "", paymentLink: p.paymentLink ?? "", keywords: p.keywords ?? "", accessUrl: p.accessUrl ?? "", salesUrl: p.salesUrl ?? "", upsellProductId: p.upsellProductId ?? "", upsellDays: p.upsellDays ?? 3, media: p.media ?? [] }); }}><Pencil className="h-3.5 w-3.5" /></Button>
                   <Button size="sm" variant="ghost" onClick={() => remove(p)}><Trash2 className="h-3.5 w-3.5" /></Button>
                 </div>
               </div>
@@ -176,6 +184,7 @@ export default function Page() {
               <p className="mt-1 text-[11px] text-muted">Fotos (JPG, PNG, WEBP) e vídeos (MP4 até 16 MB). São enviados ao salvar.</p>
             </div>
             <div><Label hint="ajuda a IA a reconhecer o produto">Palavras-chave</Label><Input value={form.keywords ?? ""} onChange={(e) => setForm({ ...form, keywords: e.target.value })} placeholder="Ex.: crédito, empréstimo pessoal, dinheiro rápido" /></div>
+            <div><Label hint="página para anúncios; a IA envia para quem ainda está decidindo">Página de vendas</Label><Input value={form.salesUrl ?? ""} onChange={(e) => setForm({ ...form, salesUrl: e.target.value })} placeholder="https://… ou /mentoria" /></div>
             <div><Label hint="deixe vazio para usar o checkout próprio (Pix ou cartão) com o funil automático">Link de pagamento</Label><Input value={form.paymentLink} onChange={(e) => setForm({ ...form, paymentLink: e.target.value })} placeholder="https://…" /></div>
             <div className="rounded-xl border border-accent/30 bg-accent/5 p-3">
               <b className="text-sm">🎯 Funil de vendas deste produto</b>

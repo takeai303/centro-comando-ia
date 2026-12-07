@@ -7,7 +7,7 @@ import { scheduleMeeting } from "./meeting";
 import { createPaymentLink } from "./asaas";
 import { createSiteSubscription, siteUrl } from "./sites";
 import { createSiteOrder, refundSiteGuarantee, finalizeSite, editSiteLimited } from "./site-order";
-import { productPayUrl, createCustomLink, normMethod } from "./checkout";
+import { productPayUrl, createCustomLink, normMethod, absUrl } from "./checkout";
 import { ensureTags, mergeTags } from "./crm";
 import { brl, dataCompleta } from "./format";
 
@@ -75,7 +75,8 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
         const pay = productPayUrl(p);
         if (pay) out.paymentLink = pay;
         out.productIds = [...new Set([...(out.productIds ?? []), p.id])].slice(0, 3);
-        return { sucesso: true, nome: p.name, preco: brl(p.price), cobranca: p.billing === "monthly" ? "mensal" : "única", link: p.paymentLink || null, descricao: p.description, observacao: "As fotos/vídeos, o preço e o link do produto serão enviados automaticamente em seguida. Na sua resposta, apresente o produto em 1-2 frases e convide para comprar; não repita o link." };
+        const sales = absUrl((p as { salesUrl?: string }).salesUrl || "");
+        return { sucesso: true, nome: p.name, preco: brl(p.price), cobranca: p.billing === "monthly" ? "mensal" : "única", link: p.paymentLink || null, descricao: p.description, ...(sales ? { pagina_de_vendas: sales } : {}), observacao: "As fotos/vídeos, o preço e o link do produto serão enviados automaticamente em seguida. Na sua resposta, apresente o produto em 1-2 frases e convide para comprar; não repita o link de pagamento." + (sales ? " Se o cliente ainda estiver em dúvida ou quiser saber mais, envie também a página de vendas (pagina_de_vendas)." : "") };
       },
     });
   }

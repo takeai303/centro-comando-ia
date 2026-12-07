@@ -337,7 +337,6 @@ export default function Mentoria() {
           <p className="mt-6 text-[17px] leading-8 text-[#c3c7cb]">Uma técnica capaz de falar com o emocional do cliente a ponto de ele <b className="text-white">implorar para comprar de você</b>. Sem pressão, sem desconto, sem correr atrás.</p>
           <p className="serif mt-6 text-3xl italic text-white">Empresa que não vende, quebra.</p>
           <p className="mt-4 text-[16px] leading-8 text-[#c3c7cb]">E a maioria não quebra por falta de cliente: quebra porque não sabe conduzir quem já chegou até ela.</p>
-          <p className="neon mt-8 inline-block border border-[#1f9d6b] bg-[#0a0f0d] px-5 py-4 text-[15px] text-white">🔒 A técnica que eu uso para fechar, eu só revelo dentro da mentoria.</p>
         </div>
       </section>
 
