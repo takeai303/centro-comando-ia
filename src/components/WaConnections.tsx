@@ -131,7 +131,7 @@ function Slot({ slot, conn, main, agents, toast, reload, onState }: {
 }
 
 function BuyModal({ open, onClose, price, toast }: { open: boolean; onClose: () => void; price: number; toast: Toast }) {
-  const [f, setF] = useState({ cpfCnpj: "", email: "" });
+  const [f, setF] = useState({ cpfCnpj: "", email: "", metodo: "pix" });
   const [busy, setBusy] = useState(false);
   async function buy() {
     setBusy(true);
@@ -151,7 +151,8 @@ function BuyModal({ open, onClose, price, toast }: { open: boolean; onClose: () 
   return (
     <Modal open={open} onClose={onClose} title="Liberar +1 Conexão WhatsApp">
       <div className="space-y-3">
-        <p className="text-sm text-muted">Assinatura mensal de <b className="text-ink">R$ {brl(price)}/mês</b> por conexão adicional. Assim que o pagamento for confirmado (Pix, boleto ou cartão), o novo QR Code é liberado aqui automaticamente.</p>
+        <p className="text-sm text-muted">Assinatura mensal de <b className="text-ink">R$ {brl(price)}/mês</b> por conexão adicional. Assim que o pagamento for confirmado (Pix Automático ou cartão de crédito), o novo QR Code é liberado aqui automaticamente.</p>
+        <div className="grid grid-cols-2 gap-2">{(["pix", "cartao"] as const).map((m) => <button type="button" key={m} onClick={() => setF({ ...f, metodo: m })} className={`rounded-xl border-2 p-2 text-sm font-semibold ${f.metodo === m ? "border-accent bg-accent/10" : "border-line"}`}>{m === "pix" ? "Pix Automático" : "Cartão de crédito"}</button>)}</div>
         <div><Label>CPF ou CNPJ (para a cobrança)</Label><Input value={f.cpfCnpj} onChange={(e) => setF({ ...f, cpfCnpj: e.target.value })} placeholder="000.000.000-00" inputMode="numeric" /></div>
         <div><Label>E-mail para receber a fatura</Label><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="financeiro@empresa.com" /></div>
         <Button className="w-full py-3" onClick={buy} loading={busy}><Sparkles className="h-4 w-4" /> Ir para o pagamento (R$ {brl(price)}/mês)</Button>

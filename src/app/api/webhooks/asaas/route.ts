@@ -1,4 +1,5 @@
 import { attributeSeller, announceSale } from "@/lib/sales";
+import { onProductOrderPaid, productOrderRef } from "@/lib/funnel";
 import { NextResponse } from "next/server";
 import { prisma, logActivity } from "@/lib/db";
 import { getConfig } from "@/lib/settings";
@@ -6,7 +7,7 @@ import { withOrg, withSystem, currentOrgId } from "@/lib/context";
 import { WA_MAX } from "@/lib/wa-connections";
 import { onPanelPayment, onPanelRefund, onUpgradePayment, parseRef } from "@/lib/billing";
 import { attributePanelPayment } from "@/lib/affiliates";
-import { deliverSiteOrder } from "@/lib/site-order";
+import { deliverSiteOrder, onPreviewSitePaid } from "@/lib/site-order";
 
 // Assinatura do painel (vendida pela Matriz): "PLAN_<plano>_<setor>_<cliente>", "UPGRADE_<plano>_<cliente>", "PANEL_<cliente>"
 // ou, sem referência, pelo id da assinatura (principal ou do upgrade pendente)
@@ -54,6 +55,8 @@ export async function POST(req: Request) {
         await logActivity("financeiro", `💰 Pagamento ${event === "PAYMENT_RECEIVED" ? "recebido" : "confirmado"}: ${brl(payment.value)} (${payment.billingType})${site ? ` – Site ${site.name}` : ""}`);
         // Pedido de site feito pelo WhatsApp: pagou → a IA cria o site e entrega o link no ar
         if (site?.status === "order") await deliverSiteOrder(site.id, payment).catch((e) => logActivity("sites", `Erro ao gerar o site pago de ${site!.name}: ${(e as Error).message}`, "error"));
+        // Prévia (disparo/radar) paga pela 1ª vez → pede os dados completos e finaliza o site; renovação → só mantém ativo
+        else if (site && !(site.content as { paidAt?: string } | null)?.paidAt) await onPreviewSitePaid(site.id, payment).catch(() => prisma.siteClient.update({ where: { id: site.id }, data: { status: "active" } }));
         else if (site) await prisma.siteClient.update({ where: { id: site.id }, data: { status: "active" } });
         // Cartão gera CONFIRMED e depois RECEIVED para o mesmo pagamento: avisa (som + notificação) só uma vez
         const seen = await prisma.webhookEvent.count({ where: { organizationId: currentOrgId(), source: "ASAAS", event: { in: ["PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"] }, payload: { path: ["payment", "id"], equals: payment.id } } }).catch(() => 1);
@@ -85,6 +88,9 @@ export async function POST(req: Request) {
           // Cliente indicado por vendedor: comissão com split (Wallet ID) ou "Comissão Pendente de Wallet ID"
           await attributePanelPayment(panel.orgId, payment as AsaasPayment & { split?: unknown }).catch(() => {});
         }
+        // Produto da Vitrine comprado no checkout: parabéns + link de acesso (WhatsApp e e-mail) e oferta seguinte programada
+        const orderId = productOrderRef(ref);
+        if (orderId) { const msg = await onProductOrderPaid(orderId, payment.id).catch((e) => `Erro no funil do produto: ${(e as Error).message}`); if (msg) await logActivity("vitrine", msg); }
         const code = ref.match(/src=([\w-]+)/i)?.[1] ?? "";
         if (code) {
           const seller = await attributeSeller(code, "", "");

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { UserPlus, Pencil, Trash2, Save, KeyRound, Copy, Calculator, Users, ShieldCheck, Power, Trophy, Receipt, Eye, Send, CheckCircle2 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { SectionTabs } from "@/components/SectionTabs";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Switch, useApi, useToast } from "@/components/ui";
 import { dateTimeBR, brl } from "@/lib/format";
 import Link from "next/link";
@@ -225,6 +226,7 @@ export default function Page() {
   return (
     <>
       {node}
+      <SectionTabs area="escritorio" />
       <PageHeader title="Equipe & Comissões" subtitle="Vendedores com comissão automática e acesso restrito do contador." actions={<Link href="/contabil"><Button variant="ghost"><Calculator className="h-4 w-4" /> Relatório Contábil</Button></Link>} />
       <div className="grid gap-4">
         <SalesBoard toast={toast} />

@@ -2,14 +2,15 @@
 import { useState } from "react";
 import { Plus, Pencil, Trash2, Copy, Send, RefreshCw, ShoppingBag, Bot, Link2, ImagePlus } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { SectionTabs } from "@/components/SectionTabs";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { IconTile } from "@/components/IconTile";
-import { brl, cn } from "@/lib/format";
+import { brl, cn, dateTimeBR } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Media = { id: string; kind: string; mime: string; name: string; url: string };
-type P = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; paymentLink: string | null; billing: string; active: boolean; keywords?: string; media?: Media[] };
-const EMPTY = { name: "", description: "", price: "", imageUrl: "", paymentLink: "", billing: "single", active: true, keywords: "", media: [] as Media[] };
+type P = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; paymentLink: string | null; billing: string; active: boolean; keywords?: string; accessUrl?: string; upsellProductId?: string; upsellDays?: number; media?: Media[] };
+const EMPTY = { name: "", description: "", price: "", imageUrl: "", paymentLink: "", billing: "single", active: true, keywords: "", accessUrl: "", upsellProductId: "", upsellDays: 3, media: [] as Media[] };
 const CHUNK = 2 * 1024 * 1024;
 
 const readPart = (b: Blob) => new Promise<string>((ok, err) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] ?? ""); r.onerror = err; r.readAsDataURL(b); });
@@ -84,6 +85,7 @@ export default function Page() {
   return (
     <>
       {node}
+      <SectionTabs area="vitrine" />
       <PageHeader title="Vitrine de Produtos" subtitle="Cadastre seus produtos com link de pagamento. Quando o cliente pedir, a IA do WhatsApp/Instagram/Facebook puxa da vitrine e envia foto, preço e link."
         actions={<><Button variant="ghost" onClick={reload}><RefreshCw className="h-4 w-4" /> Atualizar</Button><Button onClick={() => { setPending([]); setForm({ ...EMPTY }); }}><Plus className="h-4 w-4" /> Novo produto</Button></>} />
 
@@ -120,7 +122,7 @@ export default function Page() {
                   <Button size="sm" onClick={() => setSendTo(p)}><Send className="h-3.5 w-3.5" /> Enviar</Button>
                   {p.paymentLink && <Button size="sm" variant="ghost" onClick={() => { navigator.clipboard.writeText(p.paymentLink!); toast("Link copiado."); }}><Copy className="h-3.5 w-3.5" /></Button>}
                   <Button size="sm" variant="ghost" onClick={() => regen(p)} loading={busy === p.id} title="Gerar link Asaas"><RefreshCw className="h-3.5 w-3.5" /></Button>
-                  <Button size="sm" variant="ghost" onClick={() => { setPending([]); setForm({ ...p, price: String(p.price), description: p.description ?? "", imageUrl: p.imageUrl ?? "", paymentLink: p.paymentLink ?? "", keywords: p.keywords ?? "", media: p.media ?? [] }); }}><Pencil className="h-3.5 w-3.5" /></Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setPending([]); setForm({ ...p, price: String(p.price), description: p.description ?? "", imageUrl: p.imageUrl ?? "", paymentLink: p.paymentLink ?? "", keywords: p.keywords ?? "", accessUrl: p.accessUrl ?? "", upsellProductId: p.upsellProductId ?? "", upsellDays: p.upsellDays ?? 3, media: p.media ?? [] }); }}><Pencil className="h-3.5 w-3.5" /></Button>
                   <Button size="sm" variant="ghost" onClick={() => remove(p)}><Trash2 className="h-3.5 w-3.5" /></Button>
                 </div>
               </div>
@@ -129,6 +131,7 @@ export default function Page() {
         </div>
       )}
 
+      <FunnelOrders v={v} />
       <Modal open={!!form} onClose={() => setForm(null)} title={form?.id ? "Editar produto" : "Novo produto"}>
         {form && (
           <div className="space-y-3">
@@ -163,7 +166,18 @@ export default function Page() {
               <p className="mt-1 text-[11px] text-muted">Fotos (JPG, PNG, WEBP) e vídeos (MP4 até 16 MB). São enviados ao salvar.</p>
             </div>
             <div><Label hint="ajuda a IA a reconhecer o produto">Palavras-chave</Label><Input value={form.keywords ?? ""} onChange={(e) => setForm({ ...form, keywords: e.target.value })} placeholder="Ex.: crédito, empréstimo pessoal, dinheiro rápido" /></div>
-            <div><Label hint="deixe vazio para gerar automaticamente no Asaas">Link de pagamento</Label><Input value={form.paymentLink} onChange={(e) => setForm({ ...form, paymentLink: e.target.value })} placeholder="https://…" /></div>
+            <div><Label hint="deixe vazio para usar o checkout próprio (Pix ou cartão) com o funil automático">Link de pagamento</Label><Input value={form.paymentLink} onChange={(e) => setForm({ ...form, paymentLink: e.target.value })} placeholder="https://…" /></div>
+            <div className="rounded-xl border border-accent/30 bg-accent/5 p-3">
+              <b className="text-sm">🎯 Funil de vendas deste produto</b>
+              <p className="mb-2 text-[11px] text-muted">Quando alguém compra pelo link (Pix ou cartão), recebe na hora um <b>parabéns</b> no WhatsApp e no e-mail com o link de acesso. Depois, recebe a oferta seguinte.</p>
+              <div className="space-y-2">
+                <div><Label hint="área de membros, grupo, download, agendamento…">Link de acesso enviado no parabéns</Label><Input value={form.accessUrl ?? ""} onChange={(e) => setForm({ ...form, accessUrl: e.target.value })} placeholder="https://…" /></div>
+                <div className="grid grid-cols-[1fr_120px] gap-2">
+                  <div><Label>Oferta seguinte (upgrade)</Label><Select value={form.upsellProductId ?? ""} onChange={(e) => setForm({ ...form, upsellProductId: e.target.value })}><option value="">Nenhuma</option>{list.filter((x) => x.id !== form.id).map((x) => <option key={x.id} value={x.id}>{x.name} ({brl(x.price)}{x.billing === "monthly" ? "/mês" : ""})</option>)}</Select></div>
+                  <div><Label>Enviar após</Label><Select value={String(form.upsellDays ?? 3)} onChange={(e) => setForm({ ...form, upsellDays: Number(e.target.value) })}>{[0, 1, 2, 3, 5, 7, 15, 30].map((d) => <option key={d} value={d}>{d === 0 ? "na hora" : `${d} dia${d > 1 ? "s" : ""}`}</option>)}</Select></div>
+                </div>
+              </div>
+            </div>
             <div className="flex items-center gap-2 text-sm"><Switch checked={form.active} onChange={(x) => setForm({ ...form, active: x })} /> Ativo (a IA pode oferecer)</div>
             <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setForm(null)}>Cancelar</Button>{pct && <span className="self-center text-xs text-accent">{pct}</span>}<Button onClick={save} loading={busy === "save"} disabled={!form.name.trim()}>Salvar</Button></div>
           </div>
@@ -177,5 +191,30 @@ export default function Page() {
         </div>
       </Modal>
     </>
+  );
+}
+
+// Pedidos do checkout próprio e etapa do funil de cada um
+function FunnelOrders({ v }: { v: number }) {
+  const { data } = useApi<any[]>(`/api/products/orders?v=${v}`); // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (!data?.length) return null;
+  return (
+    <Card className="mt-4" title="🎯 Funil de vendas – últimos pedidos" icon={<ShoppingBag className="h-4 w-4" />}>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[720px] text-sm">
+          <thead className="text-left text-xs uppercase text-muted"><tr><th className="py-2">Cliente</th><th>Produto</th><th>Valor</th><th>Pagamento</th><th>Parabéns</th><th>Oferta seguinte</th></tr></thead>
+          <tbody>{data.map((o) => (
+            <tr key={o.id} className="border-t border-line">
+              <td className="py-1.5"><b className="block truncate">{o.name || "—"}</b><span className="text-xs text-muted">{o.email}</span></td>
+              <td className="max-w-[180px] truncate">{o.product}</td>
+              <td className="font-mono text-xs">{brl(o.value)} · {o.method === "CREDIT_CARD" ? "cartão" : "Pix"}</td>
+              <td>{o.status === "paid" ? <Badge tone="ok">Pago {o.paidAt ? dateTimeBR(o.paidAt) : ""}</Badge> : <Badge>Aguardando</Badge>}</td>
+              <td className="text-xs">{o.status === "paid" ? "✅ enviado" : "—"}</td>
+              <td className="text-xs">{o.upsellSentAt ? `✅ ${o.upsellName} enviada` : o.upsellAt ? `📅 ${o.upsellName} em ${dateTimeBR(o.upsellAt)}` : o.upsellName && o.status !== "paid" ? `${o.upsellName} (após pagar)` : "—"}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </Card>
   );
 }

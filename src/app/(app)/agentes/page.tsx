@@ -1,4 +1,5 @@
 "use client";
+import { PROMPT_RECEPTIVO, PROMPT_SDR } from "@/lib/agent-templates";
 import { useEffect, useRef, useState } from "react";
 import { Bot, Plus, Sparkles, Save, Trash2, Wand2, Target, Headphones, Copy, Upload, ImageIcon } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
@@ -150,6 +151,11 @@ export default function Page() {
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {(["sdr", "receptivo"] as const).map((t) => <button key={t} onClick={() => setCur({ ...cur, type: t })} className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold", cur.type === t ? "border-transparent bg-accent text-on-accent" : "border-line")}>Objetivo: {TYPES[t].label}</button>)}
+                  <Button variant="ghost" title="Prompt pronto com SPIN Selling, quebra de objeções, agendamento e venda de sites" onClick={() => {
+                    if (cur.prompt.trim() && !confirm("Substituir o prompt atual pelo modelo pronto?")) return;
+                    setCur({ ...cur, prompt: cur.type === "sdr" ? PROMPT_SDR : PROMPT_RECEPTIVO });
+                    toast("Modelo carregado: troque os trechos entre colchetes pelos dados da sua empresa.");
+                  }}><Sparkles className="h-4 w-4" /> Usar modelo pronto ({TYPES[cur.type]?.label ?? "Receptivo"})</Button>
                   <Button className="ml-auto" onClick={generate} loading={busy === "gen"} disabled={!gen.product.trim()}><Wand2 className="h-4 w-4" /> Gerar Prompt Profissional com IA</Button>
                 </div>
                 <p className="mt-2 text-[11px] text-muted">A IA monta identidade, roteiro de conversa, gatilhos mentais, quebra de objeções e condução para o fechamento. Usa a sua chave OpenAI já salva.</p>

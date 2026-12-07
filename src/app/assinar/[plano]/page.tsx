@@ -15,6 +15,7 @@ function Checkout({ tier }: { tier: PlanTier }) {
   const setor = SECTORS[sp.get("setor") ?? ""] ? (sp.get("setor") as string) : "";
   const [ciclo, setCiclo] = useState<"mensal" | "anual">(sp.get("ciclo") === "anual" || sp.get("plano") === "anual" ? "anual" : "mensal");
   const [keys, setKeys] = useState(plan.keysOption && sp.get("chaves") === "1");
+  const [metodo, setMetodo] = useState<"pix" | "cartao">(sp.get("metodo") === "cartao" ? "cartao" : "pix");
   const [info, setInfo] = useState<{ open: boolean; pay: boolean; plans: PlanPrices } | null>(null);
   const [payUrl, setPayUrl] = useState("");
   const [paid, setPaid] = useState(false);
@@ -38,7 +39,7 @@ function Checkout({ tier }: { tier: PlanTier }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true); setError("");
-    const res = await fetch("/api/public/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, tier, ciclo, keys, setor, ref: sp.get("ref") ?? "" }) });
+    const res = await fetch("/api/public/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, tier, ciclo, keys, setor, metodo, ref: sp.get("ref") ?? "" }) });
     const data = await res.json().catch(() => ({}));
     setLoading(false);
     if (!res.ok) return setError(data.error || "Não foi possível concluir a assinatura.");
@@ -103,6 +104,16 @@ function Checkout({ tier }: { tier: PlanTier }) {
               </div>
             )}
             {!plan.keysOption && <p className="text-[11px] text-muted">Neste plano você usa a sua própria chave de IA (OpenAI GPT ou Google Gemini).</p>}
+            <div>
+              <Label>Forma de pagamento</Label>
+              <div className="mt-1 grid grid-cols-2 gap-2 text-xs">
+                {([["pix", "Pix Automático", "autoriza uma vez, renova sozinho"], ["cartao", "Cartão de crédito", "aprovação na hora"]] as const).map(([v, t, d]) => (
+                  <button type="button" key={v} onClick={() => setMetodo(v)} className={`rounded-xl border-2 p-2.5 text-left ${metodo === v ? "border-accent bg-accent/10" : "border-line"}`}>
+                    <div className="flex items-center gap-1.5 font-bold">{v === "pix" ? "⚡" : <CreditCard className="h-3.5 w-3.5" />} {t}</div><div className="text-muted">{d}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div><Label>Seu nome</Label><Input value={f.name} onChange={set("name")} required autoComplete="name" /></div>
               <div><Label>Nome da empresa</Label><Input value={f.company} onChange={set("company")} required autoComplete="organization" /></div>
@@ -114,7 +125,7 @@ function Checkout({ tier }: { tier: PlanTier }) {
             <input value={f.website} onChange={set("website")} tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
             {error && <p className="text-sm text-bad">{error}</p>}
             <Button type="submit" loading={loading} className="w-full py-3"><Rocket className="h-4 w-4" /> Assinar Agora {p ? `· ${brl(price)}/${ciclo === "anual" ? "ano" : "mês"}` : ""}</Button>
-            <p className="flex items-start gap-1.5 text-[11px] text-muted"><ShieldCheck className="h-4 w-4 shrink-0 text-ok" /> Garantia de 7 dias: não gostou, pede o estorno pelo próprio painel. Pix volta na conta de origem; cartão vira crédito na fatura em até 10 dias úteis; boleto recebe um link do Asaas para informar os dados bancários (taxa de R$ 5,00).</p>
+            <p className="flex items-start gap-1.5 text-[11px] text-muted"><ShieldCheck className="h-4 w-4 shrink-0 text-ok" /> Garantia de 7 dias: não gostou, pede o estorno pelo próprio painel. No Pix o valor volta para a conta de origem; no cartão vira crédito na fatura em até 10 dias úteis.</p>
             <p className="text-center text-xs text-muted">Já tem conta? <Link href="/login" className="text-accent hover:underline">Entrar</Link></p>
           </form>
         )}

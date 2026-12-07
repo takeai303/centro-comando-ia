@@ -44,7 +44,7 @@ export async function chargeFromText(text: string) {
   const r = await generateJSON<ChargePayload>({
     system: "Você extrai dados de cobrança a partir de pedidos em linguagem natural. Responda em JSON.",
     prompt: `Hoje é ${today}. Pedido: "${text}"
-Retorne JSON: {"customer":{"name":"","cpfCnpj":"só números","email":"","mobilePhone":""},"billingType":"PIX|BOLETO|CREDIT_CARD|UNDEFINED","value":0.0,"dueDate":"YYYY-MM-DD (padrão: hoje + 3 dias)","description":"","sendEmail":true se houver e-mail}`,
+Retorne JSON: {"customer":{"name":"","cpfCnpj":"só números","email":"","mobilePhone":""},"billingType":"PIX|CREDIT_CARD","value":0.0,"dueDate":"YYYY-MM-DD (padrão: hoje + 3 dias)","description":"","sendEmail":true se houver e-mail}`,
     temperature: 0,
   });
   if (!r.customer?.name || !r.value) throw new Error("Não consegui identificar cliente e valor. Inclua nome, CPF/CNPJ e valor.");

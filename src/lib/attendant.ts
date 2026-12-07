@@ -1,4 +1,5 @@
 import { brl } from "./format";
+import { productPayUrl } from "./checkout";
 import { sendProductWhatsapp, listProductMedia } from "./product-media";
 import { loadAgent, withAgentVoice } from "./ai-agents";
 import { loadConnection } from "./wa-connections";
@@ -257,10 +258,12 @@ ${media.length ? `MÍDIAS disponíveis (use enviar_midia com o id):\n${media.map
       if (!p) continue;
       if (msg.channel === "whatsapp" && !msg.collect) {
         const ext = await sendProductWhatsapp(msg.replyTo, pid).catch(() => undefined);
-        await addMessage(contact.id, { direction: "out", author: "ai", text: `🛍️ ${p.name} – ${brl(p.price)}${p.paymentLink ? ` – ${p.paymentLink}` : ""}`, type: "media", externalId: typeof ext === "string" ? ext : undefined });
+        const pay = productPayUrl(p);
+        await addMessage(contact.id, { direction: "out", author: "ai", text: `🛍️ ${p.name} – ${brl(p.price)}${pay ? ` – ${pay}` : ""}`, type: "media", externalId: typeof ext === "string" ? ext : undefined });
       } else {
         const media = await listProductMedia([pid]);
-        const text = `${p.name} – ${brl(p.price)}${p.paymentLink ? `\n${p.paymentLink}` : ""}${media[0] ? `\n${media[0].url}` : ""}`;
+        const pay = productPayUrl(p);
+        const text = `${p.name} – ${brl(p.price)}${pay ? `\n${pay}` : ""}${media[0] ? `\n${media[0].url}` : ""}`;
         if (msg.collect) { msg.collect.texts.push(text); await addMessage(contact.id, { direction: "out", author: "ai", text, type: "media" }); }
         else await deliver(msg.channel, msg.replyTo, contact.id, text);
       }

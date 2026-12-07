@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/jwt";
 
-const PUBLIC = ["/login", "/oferta", "/cadastro", "/planos", "/assinar", "/sw.js", "/manifest.webmanifest", "/sounds/", "/api/auth/login", "/api/webhooks/", "/api/oauth/", "/api/health", "/api/cron", "/api/public/", "/s/"];
+const PUBLIC = ["/login", "/pagar", "/oferta", "/cadastro", "/planos", "/assinar", "/sw.js", "/manifest.webmanifest", "/sounds/", "/api/auth/login", "/api/webhooks/", "/api/oauth/", "/api/health", "/api/cron", "/api/public/", "/s/"];
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

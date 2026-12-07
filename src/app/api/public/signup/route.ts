@@ -8,6 +8,7 @@ import { getMasterConfig } from "@/lib/settings";
 import { PLAN_DAYS } from "@/lib/subscription";
 import { panelBilling, planPrices, startPanelCheckout } from "@/lib/billing";
 import { sellerByRef } from "@/lib/affiliates";
+import { normMethod } from "@/lib/checkout";
 import { SESSION_COOKIE, signSession, cookieOptions } from "@/lib/jwt";
 
 export const dynamic = "force-dynamic";
@@ -61,7 +62,7 @@ export async function POST(req: Request) {
     });
     let invoiceUrl = "";
     if (pay) {
-      try { invoiceUrl = (await startPanelCheckout(user.orgId, plan, { name, company, email, phone, document }, tier ? { tier, keys, sector } : {})).invoiceUrl; }
+      try { invoiceUrl = (await startPanelCheckout(user.orgId, plan, { name, company, email, phone, document }, tier ? { tier, keys, sector, method: normMethod(b.metodo) } : { method: normMethod(b.metodo) })).invoiceUrl; }
       catch (e) {
         await withSystem(() => prisma.organization.delete({ where: { id: user.orgId } })).catch(() => {}); // não deixa cadastro pela metade
         return NextResponse.json({ error: `Não foi possível gerar a cobrança: ${(e as Error).message}` }, { status: 400 });

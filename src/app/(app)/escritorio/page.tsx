@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Send, Building, Users, MessagesSquare, BellRing } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { SectionTabs } from "@/components/SectionTabs";
 import { useSession } from "@/components/SessionProvider";
 import { apiFetch, Button, Card, Label, Select, useToast } from "@/components/ui";
 import { cn, dateTimeBR } from "@/lib/format";
@@ -86,7 +87,8 @@ export default function Page() {
   return (
     <>
       {node}
-      <PageHeader title="Escritório Virtual & Equipe" subtitle={`${online} pessoa(s) online agora. Cada membro aparece na sua mesa; a bolinha mostra se está Online, Em Atendimento ou Offline.`}
+      <SectionTabs area="escritorio" />
+      <PageHeader title="Escritório Virtual" subtitle={`${online} pessoa(s) online agora. Cada membro aparece na sua mesa; a bolinha mostra se está Online, Em Atendimento ou Offline.`}
         actions={<div className="flex rounded-xl border border-line bg-panel p-1">
           {(["online", "atendimento"] as const).map((s) => <button key={s} onClick={() => setStatus(s)} className={cn("flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold", myStatus === s ? "bg-accent text-on-accent" : "text-muted")}><span className="h-2.5 w-2.5 rounded-full" style={{ background: STATUS[s].c }} />{STATUS[s].l}</button>)}
         </div>} />

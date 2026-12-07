@@ -8,6 +8,7 @@ import { findOrCreateCustomer, createSubscription, subscriptionPayments, refundP
 import { renewClient, PLAN_DAYS, type Plan } from "./subscription";
 import { sendText } from "./whatsapp";
 import { splitForOrg } from "./affiliates";
+import type { PayMethod } from "./checkout";
 import { DEFAULT_PLAN_PRICES, PLAN_BY_ID, isPlanTier, planModules, planRank, type PlanPrices, type PlanTier } from "./modules";
 
 export const GUARANTEE_DAYS = 7;
@@ -16,17 +17,16 @@ export const GUARANTEE_DAYS = 7;
 export const REFUND_RULES: Record<string, { label: string; deadline: string; how: string; notes: string }> = {
   PIX: { label: "Pix", deadline: "até 90 dias após o pagamento", how: "o valor volta diretamente para a conta de origem via Pix", notes: "permite estorno total ou múltiplos estornos parciais" },
   CREDIT_CARD: { label: "Cartão de crédito", deadline: "até 12 meses após a compra", how: "o valor aparece como crédito na fatura do cartão em até 10 dias úteis", notes: "aceita estorno total ou parcial de cobranças confirmadas ou recebidas" },
-  BOLETO: { label: "Boleto bancário", deadline: "até 180 dias após o pagamento", how: "o Asaas envia um link para você preencher seus dados bancários e documentos para receber a devolução", notes: "exige telefone brasileiro cadastrado e possui taxa de estorno de R$ 5,00" },
 };
 const ruleOf = (method: string) => REFUND_RULES[method === "DEBIT_CARD" ? "CREDIT_CARD" : method] ?? null;
 
 export function refundInfo(method: string) {
   const r = ruleOf(method);
-  if (!r) return "O prazo de devolução depende do meio de pagamento: Pix volta na conta de origem; cartão aparece como crédito na fatura em até 10 dias úteis; boleto recebe um link do Asaas para informar os dados bancários (taxa de R$ 5,00).";
+  if (!r) return "O prazo de devolução depende do meio de pagamento: no Pix o valor volta para a conta de origem; no cartão aparece como crédito na fatura em até 10 dias úteis.";
   return `Pagamento via ${r.label}: ${r.how} (${r.notes}).`;
 }
 export function guaranteeShort() {
-  return `🛡️ Garantia de ${GUARANTEE_DAYS} dias: se não gostar, peça o estorno em "Minha Assinatura" no painel dentro de ${GUARANTEE_DAYS} dias após o pagamento. Devolução: Pix volta na conta de origem; cartão vira crédito na fatura em até 10 dias úteis; boleto recebe um link do Asaas para informar os dados bancários (taxa de R$ 5,00).`;
+  return `🛡️ Garantia de ${GUARANTEE_DAYS} dias: se não gostar, peça o estorno em "Meu Plano" no painel dentro de ${GUARANTEE_DAYS} dias após o pagamento. Devolução: no Pix o valor volta para a conta de origem; no cartão vira crédito na fatura em até 10 dias úteis.`;
 }
 
 export async function panelBilling() {
@@ -98,7 +98,7 @@ export async function notifyOrg(orgId: string, subject: string, text: string) {
 }
 
 // Cria a assinatura (mensal/anual) no Asaas da Matriz e devolve o link da 1ª cobrança
-export async function startPanelCheckout(orgId: string, plan: Plan, d: { name: string; company: string; email: string; phone: string; document: string }, o: { tier?: PlanTier; keys?: boolean; sector?: string } = {}) {
+export async function startPanelCheckout(orgId: string, plan: Plan, d: { name: string; company: string; email: string; phone: string; document: string }, o: { tier?: PlanTier; keys?: boolean; sector?: string; method?: PayMethod } = {}) {
   const { prices, ready } = await panelBilling();
   if (!ready) throw new Error("Pagamentos ainda não configurados. Fale com o suporte.");
   const value = o.tier ? await priceOf(o.tier, plan, Boolean(o.keys)) : prices[plan];
@@ -108,7 +108,7 @@ export async function startPanelCheckout(orgId: string, plan: Plan, d: { name: s
   const r = await withOrg(MASTER_ORG_ID, async () => {
     const customer = await findOrCreateCustomer({ name: d.company || d.name, cpfCnpj: d.document, email: d.email, mobilePhone: d.phone });
     const sub = await subscriptionWithSplit(orgId, {
-      customerId: customer.id, billingType: "UNDEFINED", value, nextDueDate: today, cycle: plan === "anual" ? "YEARLY" : "MONTHLY",
+      customerId: customer.id, billingType: o.method ?? "PIX", value, nextDueDate: today, cycle: plan === "anual" ? "YEARLY" : "MONTHLY", // Pix (com Pix Automático) ou cartão
       description: `Scala AI – ${label} – ${plan} – ${d.company}`, externalReference: ref,
     });
     let invoiceUrl = "";
@@ -166,9 +166,11 @@ export async function onPanelPayment(orgId: string, p: AsaasPayment, ref?: Retur
   }));
   const login = `${appUrl()}/login`;
   const text = first
-    ? `✅ Pagamento confirmado! Seu painel Scala AI da ${org.name} está liberado.\n\nAcesse: ${login}\nLogin: o e-mail do cadastro\n${org.planTier || (ref?.kind === "plan" && isPlanTier(ref.tier)) ? `Plano ${PLAN_BY_ID[(org.planTier || ref!.tier) as PlanTier].name} (${plan})` : `Plano ${plan}`} válido até ${fmtDate(expiresAt)}.\n\n${guaranteeShort()}`
+    ? `🎉 Parabéns${org.contactName ? `, ${org.contactName.split(" ")[0]}` : ""}! Pagamento confirmado e o painel Scala AI da ${org.name} já está liberado.\n\n👉 Acesse o seu painel: ${login}\nLogin: o e-mail do cadastro\n${org.planTier || (ref?.kind === "plan" && isPlanTier(ref.tier)) ? `Plano ${PLAN_BY_ID[(org.planTier || ref!.tier) as PlanTier].name} (${plan})` : `Plano ${plan}`} válido até ${fmtDate(expiresAt)}.\n\n${guaranteeShort()}`
     : `✅ Pagamento confirmado! Sua assinatura do painel Scala AI (${org.name}) foi renovada até ${fmtDate(expiresAt)}.${org.blockedReason === "expired" ? "\nSeu acesso já está liberado novamente." : ""}\n\nAcesse: ${login}`;
-  await notifyOrg(orgId, first ? "Seu painel Scala AI está liberado ✅" : "Assinatura renovada ✅", text);
+  await notifyOrg(orgId, first ? "🎉 Parabéns! Seu painel Scala AI está liberado" : "Assinatura renovada ✅", text);
+  // Recomeça o funil de upgrade a partir deste 1º pagamento
+  if (first) await withSystem(() => prisma.organization.update({ where: { id: orgId }, data: { upsellStep: 0, upsellAt: null } })).catch(() => {});
   return `${first ? "🆕 Painel liberado" : "🔁 Painel renovado"}: ${org.name} (${plan}, ${brl(p.value)}) até ${fmtDate(expiresAt)}`;
 }
 
@@ -234,7 +236,7 @@ export async function runBillingNotices() {
     if (!link) continue;
     const days = org.expiresAt ? Math.ceil((org.expiresAt.getTime() - Date.now()) / 86400_000) : null;
     const text = org.blockedReason === "awaiting_payment"
-      ? `Olá! Seu cadastro no painel Scala AI (${org.name}) está quase pronto — falta só o pagamento para liberar o acesso.\n\nPague por aqui (Pix, cartão ou boleto): ${link}\n\nAssim que o pagamento for identificado, o painel é liberado automaticamente.`
+      ? `Olá! Seu cadastro no painel Scala AI (${org.name}) está quase pronto — falta só o pagamento para liberar o acesso.\n\nPague por aqui (Pix ou cartão): ${link}\n\nAssim que o pagamento for identificado, o painel é liberado automaticamente.`
       : days !== null && days > 0
         ? `Olá! Sua assinatura do painel Scala AI (${org.name}) vence em ${days} dia${days > 1 ? "s" : ""} (${fmtDate(org.expiresAt!)}).\n\nRenove por aqui para não perder o acesso: ${link}`
         : org.status === "BLOCKED"
@@ -250,7 +252,7 @@ export async function runBillingNotices() {
 export const planDays = (plan: string) => PLAN_DAYS[plan] ?? 30;
 
 // ===================== Upgrade de plano pelo próprio painel =====================
-export async function startUpgrade(orgId: string, tier: PlanTier, plan: Plan, keys: boolean, d: { document?: string; email?: string } = {}) {
+export async function startUpgrade(orgId: string, tier: PlanTier, plan: Plan, keys: boolean, d: { document?: string; email?: string; method?: PayMethod } = {}) {
   const org = await withSystem(() => prisma.organization.findUnique({ where: { id: orgId }, include: { users: { orderBy: { createdAt: "asc" }, take: 1 } } }));
   if (!org || org.isMaster) throw new Error("Conta não encontrada.");
   const k = keys && PLAN_BY_ID[tier].keysOption;
@@ -267,7 +269,7 @@ export async function startUpgrade(orgId: string, tier: PlanTier, plan: Plan, ke
   const r = await withOrg(MASTER_ORG_ID, async () => {
     const customer = await findOrCreateCustomer({ name: org.name, cpfCnpj: document, email, mobilePhone: org.phone });
     const sub = await subscriptionWithSplit(orgId, {
-      customerId: customer.id, billingType: "UNDEFINED", value, nextDueDate: today, cycle: plan === "anual" ? "YEARLY" : "MONTHLY",
+      customerId: customer.id, billingType: d.method ?? "PIX", value, nextDueDate: today, cycle: plan === "anual" ? "YEARLY" : "MONTHLY",
       description: `Scala AI – upgrade para o plano ${PLAN_BY_ID[tier].name}${k ? " (chaves inclusas)" : ""} – ${plan} – ${org.name}`, externalReference: `UPGRADE_${tier}_${orgId}`,
     });
     let invoiceUrl = "";
@@ -309,6 +311,6 @@ export async function onUpgradePayment(orgId: string, tier: string, p: AsaasPaym
     },
   }));
   const def = PLAN_BY_ID[tier];
-  await notifyOrg(orgId, `Upgrade concluído: plano ${def.name} ✅`, `🚀 Upgrade confirmado! Sua conta ${org.name} agora está no plano ${def.name}${keys ? " (chaves de IA inclusas)" : ""}.\n\nLiberado: ${def.wa} WhatsApp${def.wa > 1 ? "s" : ""}, ${def.agents ? `${def.agents} agentes de IA` : "agentes ilimitados"} e todas as funções do plano.\nVálido até ${fmtDate(expiresAt)}.\n\nAcesse: ${appUrl()}/login`);
+  await notifyOrg(orgId, `🎉 Parabéns! Upgrade para o plano ${def.name} concluído`, `🎉 Parabéns! Upgrade confirmado! Sua conta ${org.name} agora está no plano ${def.name}${keys ? " (chaves de IA inclusas)" : ""}.\n\nLiberado: ${def.wa} WhatsApp${def.wa > 1 ? "s" : ""}, ${def.agents ? `${def.agents} agentes de IA` : "agentes ilimitados"} e todas as funções do plano.\nVálido até ${fmtDate(expiresAt)}.\n\nAcesse: ${appUrl()}/login`);
   return `🚀 Upgrade: ${org.name} → plano ${def.name} (${plan}, ${brl(p.value)})`;
 }

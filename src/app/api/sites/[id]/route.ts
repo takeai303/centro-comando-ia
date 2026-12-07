@@ -1,6 +1,7 @@
 import { api, body } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { createSiteSubscription, siteUrl, siteWhatsappMessage, stepOneMessage, stepTwoMessage, ensureActivationLink, previewMessage, markContacted, sendPreview } from "@/lib/sites";
+import { sitePayUrl } from "@/lib/checkout";
 import { aiEditSite, generateSitePhoto, generateSiteContent, addSiteImage, contentOf, sanitizeContent, nicheOf } from "@/lib/site-ai";
 import { sendText } from "@/lib/whatsapp";
 
@@ -74,8 +75,8 @@ export const POST = api(async (req, ctx) => {
   }
   if (!site.whatsapp) throw new Error("Esta empresa não tem WhatsApp cadastrado.");
   if (b.action === "send_invoice") {
-    if (!site.invoiceUrl) throw new Error("Gere o link Asaas primeiro.");
-    await sendText(site.whatsapp, `Segue o link para ativar o seu site (${siteUrl(site.slug)}) por R$ ${site.price.toFixed(2).replace(".", ",")}/mês – Pix, cartão ou boleto:\n${site.invoiceUrl}`);
+    await ensureActivationLink(id);
+    await sendText(site.whatsapp, `Segue o link para ativar o seu site (${siteUrl(site.slug)}) por R$ ${site.price.toFixed(2).replace(".", ",")}/mês – Pix ou cartão:\n${sitePayUrl(site.id)}`);
     return { ok: true };
   }
   await sendText(site.whatsapp, b.text?.trim() || siteWhatsappMessage(site));

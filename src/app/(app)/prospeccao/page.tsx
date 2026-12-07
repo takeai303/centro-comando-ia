@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Upload, Search, Building2, Download, Play, Pause, Trash2, Megaphone, Sparkles, Users, ClipboardPaste, RotateCcw, MapPin, ShieldCheck, AudioLines, MessageCircle, MessageSquareText, CheckCircle2, XCircle, Clock, Loader2, Plus } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Upload, Search, Building2, Download, Play, Pause, Trash2, Megaphone, Sparkles, Users, ClipboardPaste, RotateCcw, MapPin, ShieldCheck, AudioLines, MessageCircle, MessageSquareText, CheckCircle2, XCircle, Clock, Loader2, Plus, CalendarClock } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { cn, dateTimeBR } from "@/lib/format";
@@ -8,6 +9,7 @@ import { readSheetFile, guessColumn, exportSheet } from "@/lib/sheet";
 import { GooglePlacesSearch } from "@/components/GooglePlacesSearch";
 import { LockedFeature } from "@/components/LockedFeature";
 import { useHasModule } from "@/components/SessionProvider";
+import { SchedulePicker, localInputToIso, fmtWhen, toLocalInput } from "@/components/SchedulePicker";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Toast = (t: string, tone?: "ok" | "bad") => void;
@@ -31,8 +33,8 @@ const normPhone = (raw: unknown) => {
 const fmtPhone = (p: string) => p.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, "+55 ($1) $2-$3");
 
 // ================= Captar / Importar Leads =================
-function CaptureModal({ onClose, onImported, toast }: { onClose: () => void; onImported: () => void; toast: Toast }) {
-  const [tab, setTab] = useState<"file" | "cnae" | "google">("file");
+function CaptureModal({ onClose, onImported, toast, initial = "file" }: { onClose: () => void; onImported: () => void; toast: Toast; initial?: "file" | "cnae" | "google" }) {
+  const [tab, setTab] = useState<"file" | "cnae" | "google">(initial);
   const hasMod = useHasModule();
   return (
     <Modal open onClose={onClose} title="Captar / Importar Leads" wide>
@@ -224,7 +226,7 @@ function parseLoose(t: string) {
   }).filter((x) => x.phone);
 }
 
-function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: any[]; onCreated: (id: string) => void; toast: Toast }) {
+function CampaignBuilder({ leads, crm, onCreated, toast, channelHint }: { leads: any[]; crm: any[]; onCreated: (id: string) => void; toast: Toast; channelHint?: string | null }) {
   const [source, setSource] = useState<"leads" | "crm">("leads");
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
@@ -241,12 +243,16 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
   const [quantity, setQuantity] = useState(0);
   const [channel, setChannel] = useState<"whatsapp" | "sms">("whatsapp");
   const hasSms = useHasModule()("sms");
+  // Menu lateral: "Disparo SMS" / "Disparo WhatsApp" abrem já no canal certo
+  useEffect(() => { if (channelHint === "sms" && hasSms) setChannel("sms"); else if (channelHint === "whatsapp") setChannel("whatsapp"); }, [channelHint, hasSms]);
   const [useAi, setUseAi] = useState(true);
   const [audio, setAudio] = useState(false);
   const [audioText, setAudioText] = useState("");
   const [minDelay, setMinDelay] = useState(35);
   const [maxDelay, setMaxDelay] = useState(90);
   const [busy, setBusy] = useState(false);
+  const [schedOn, setSchedOn] = useState(false);
+  const [schedAt, setSchedAt] = useState("");
   const base = source === "leads" ? leads : crm;
   const shown = base.filter((c) => !q || `${c.name} ${c.company ?? ""} ${c.phone} ${c.city ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   useEffect(() => setSel(new Set()), [source]);
@@ -296,8 +302,11 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
     try {
       const recipients = chosen.map((c) => ({ name: c.name || c.company || "", company: c.company || c.extra?.empresa || "", phone: c.phone, vars: { ...(c.city ? { cidade: c.city } : {}), ...(c.extra ?? {}) } }));
       const c = await apiFetch<any>("/api/broadcast", { method: "POST", json: { channel, name, message: useVariants ? "" : message, variants: useVariants ? variants : [], useAi, audioText: audio && channel === "whatsapp" ? audioText : "", minDelay, maxDelay, quantity, recipients } });
-      if (start) await apiFetch(`/api/broadcast/${c.id}`, { method: "POST", json: { action: "start" } });
-      toast(start ? "Disparo iniciado!" : "Campanha criada.");
+      if (start && schedOn) {
+        if (!schedAt) throw new Error("Escolha o dia e a hora do agendamento.");
+        await apiFetch(`/api/broadcast/${c.id}`, { method: "POST", json: { action: "schedule", at: localInputToIso(schedAt) } });
+      } else if (start) await apiFetch(`/api/broadcast/${c.id}`, { method: "POST", json: { action: "start" } });
+      toast(start && schedOn ? `Disparo agendado para ${fmtWhen(schedAt)}.` : start ? "Disparo iniciado!" : "Campanha criada.");
       setSel(new Set());
       onCreated(c.id);
     } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(false); }
@@ -372,8 +381,9 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
             <div><Label>Intervalo máximo (s)</Label><Input type="number" min={10} value={maxDelay} onChange={(e) => setMaxDelay(Number(e.target.value))} /></div>
           </div>
           <p className="text-[11px] text-muted">Intervalo aleatório entre cada envio. A fila continua rodando no servidor mesmo com o painel fechado (verificação a cada minuto).</p>
+          <SchedulePicker enabled={schedOn} onEnabled={setSchedOn} value={schedAt} onChange={setSchedAt} label={channel === "sms" ? "Agendar o envio dos SMS (dia, data e hora)" : "Agendar o disparo (dia, data e hora)"} />
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => create(true)} loading={busy} disabled={!chosen.length || (!message.trim() && !useVariants && !audioText.trim())}><Play className="h-4 w-4" /> {channel === "sms" ? "Iniciar SMS" : "Iniciar disparo"} ({chosen.length})</Button>
+            <Button onClick={() => create(true)} loading={busy} disabled={!chosen.length || (!message.trim() && !useVariants && !audioText.trim())}>{schedOn ? <CalendarClock className="h-4 w-4" /> : <Play className="h-4 w-4" />} {schedOn ? "Agendar" : channel === "sms" ? "Iniciar SMS" : "Iniciar disparo"} ({chosen.length})</Button>
             <Button variant="ghost" onClick={() => create(false)} loading={busy} disabled={!chosen.length}>Salvar sem iniciar</Button>
           </div>
         </div>
@@ -415,12 +425,14 @@ function CampaignBuilder({ leads, crm, onCreated, toast }: { leads: any[]; crm: 
 const IST: Record<string, { label: string; icon: React.ElementType; cls: string }> = {
   PENDING: { label: "Pendente", icon: Clock, cls: "text-muted" }, SENT: { label: "Enviado", icon: CheckCircle2, cls: "text-ok" }, ERROR: { label: "Erro", icon: XCircle, cls: "text-bad" },
 };
-const CST: Record<string, { label: string; tone: "ok" | "warn" | "neutral" | "accent" }> = { draft: { label: "Rascunho", tone: "neutral" }, running: { label: "Enviando", tone: "accent" }, paused: { label: "Pausado", tone: "warn" }, done: { label: "Concluído", tone: "ok" } };
+const CST: Record<string, { label: string; tone: "ok" | "warn" | "neutral" | "accent" }> = { draft: { label: "Rascunho", tone: "neutral" }, running: { label: "Enviando", tone: "accent" }, scheduled: { label: "Agendado", tone: "accent" }, paused: { label: "Pausado", tone: "warn" }, done: { label: "Concluído", tone: "ok" } };
 
 function CampaignDetail({ id, onChanged, toast }: { id: string; onChanged: () => void; toast: Toast }) {
   const [c, setC] = useState<any>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [schedOpen, setSchedOpen] = useState(false);
+  const [schedAt, setSchedAt] = useState("");
   const load = () => apiFetch<any>(`/api/broadcast/${id}`).then(setC).catch((e) => toast((e as Error).message, "bad"));
   useEffect(() => { setC(null); load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Enquanto a tela está aberta, o navegador também "empurra" a fila (intervalos exatos)
@@ -436,9 +448,9 @@ function CampaignDetail({ id, onChanged, toast }: { id: string; onChanged: () =>
     return () => clearInterval(t);
   }, [c?.status, c?.nextSendAt, id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  async function act(action: string) {
+  async function act(action: string, extra: Record<string, unknown> = {}) {
     setBusy(action);
-    try { await apiFetch(`/api/broadcast/${id}`, { method: "POST", json: { action } }); await load(); onChanged(); }
+    try { await apiFetch(`/api/broadcast/${id}`, { method: "POST", json: { action, ...extra } }); await load(); onChanged(); if (action === "schedule") setSchedOpen(false); }
     catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(null); }
   }
   if (!c) return <Card><Loading /></Card>;
@@ -453,12 +465,16 @@ function CampaignDetail({ id, onChanged, toast }: { id: string; onChanged: () =>
         <span>{done}/{total} processados · <b className="text-ok">{sent} enviados</b> · <b className="text-bad">{errors} erros</b> · intervalo {c.minDelay}–{c.maxDelay}s {c.useAi && "· ✨ variação GPT"}</span>
         {wait !== null && <span className="flex items-center gap-1 text-accent"><Loader2 className="h-3 w-3 animate-spin" /> próximo envio em {wait}s</span>}
       </div>
+      {c.status === "scheduled" && c.nextSendAt && <div className="mb-2 flex items-center gap-2 rounded-xl border border-accent/30 bg-accent/5 p-2.5 text-sm"><CalendarClock className="h-4 w-4 text-accent" /> Começa sozinho em <b>{fmtWhen(c.nextSendAt)}</b></div>}
       <div className="mb-3 h-3 overflow-hidden rounded-full bg-panel-2">
         <div className="h-full rounded-full bg-gradient-to-r from-accent-2 to-accent transition-all duration-700" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
       </div>
       <div className="mb-3 flex flex-wrap gap-2">
-        {c.status !== "running" && c.status !== "done" && <Button onClick={() => act("start")} loading={busy === "start"}><Play className="h-4 w-4" /> Iniciar</Button>}
+        {c.status !== "running" && c.status !== "done" && <Button onClick={() => act("start")} loading={busy === "start"}><Play className="h-4 w-4" /> {c.status === "scheduled" ? "Enviar agora" : "Iniciar"}</Button>}
+        {c.status !== "running" && c.status !== "done" && <Button variant="ghost" onClick={() => { setSchedAt(c.nextSendAt && c.status === "scheduled" ? toLocalInput(new Date(c.nextSendAt)) : ""); setSchedOpen(!schedOpen); }}><CalendarClock className="h-4 w-4" /> {c.status === "scheduled" ? "Mudar agendamento" : "Agendar"}</Button>}
+        {c.status === "scheduled" && <Button variant="ghost" onClick={() => act("pause")} loading={busy === "pause"}><Pause className="h-4 w-4" /> Cancelar agendamento</Button>}
         {c.status === "running" && <Button variant="ghost" onClick={() => act("pause")} loading={busy === "pause"}><Pause className="h-4 w-4" /> Pausar</Button>}
+        {schedOpen && <div className="w-full space-y-2"><SchedulePicker enabled onEnabled={(v) => !v && setSchedOpen(false)} value={schedAt} onChange={setSchedAt} label="Agendar para (dia, data e hora)" /><Button size="sm" disabled={!schedAt} loading={busy === "schedule"} onClick={() => act("schedule", { at: localInputToIso(schedAt) })}><CalendarClock className="h-4 w-4" /> Confirmar agendamento</Button></div>}
         {errors > 0 && <Button variant="ghost" onClick={() => act("retry")} loading={busy === "retry"}><RotateCcw className="h-4 w-4" /> Reenviar erros</Button>}
         <Button variant="ghost" onClick={() => exportSheet(c.items.map((i: any) => ({ Nome: i.name, Empresa: i.company ?? "", Telefone: i.phone, Status: IST[i.status]?.label ?? i.status, "Mensagem enviada": i.text, Erro: i.error ?? "", "Enviado em": i.sentAt ? dateTimeBR(i.sentAt) : "" })), `disparo-${c.name}`, "csv")}><Download className="h-4 w-4" /> Exportar Lista (CSV)</Button>
       </div>
@@ -484,7 +500,12 @@ export default function Page() {
   const crm = useApi<any[]>(`/api/prospect/crm?v=${v}`);
   const [vc, setVc] = useState(0);
   const camps = useApi<any[]>(`/api/broadcast?v=${v}&c=${vc}`);
-  const [capture, setCapture] = useState(false);
+  const [capture, setCapture] = useState<false | "file" | "cnae" | "google">(false);
+  const sp = useSearchParams();
+  const captar = sp.get("captar");
+  const canal = sp.get("canal");
+  useEffect(() => { if (captar === "file" || captar === "cnae" || captar === "google") setCapture(captar); }, [captar]);
+  useEffect(() => { if (canal) setTimeout(() => document.getElementById("disparo")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300); }, [canal]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [selLeads, setSelLeads] = useState<Set<string>>(new Set());
   const { toast, node } = useToast();
@@ -504,11 +525,11 @@ export default function Page() {
     <>
       {node}
       <PageHeader title="Prospecção & Disparo em Massa" subtitle="Capte leads (planilha, lista ou CNAE) e dispare no WhatsApp com variação por ChatGPT e intervalo aleatório."
-        actions={<Button onClick={() => setCapture(true)}><Users className="h-4 w-4" /> Captar / Importar Leads</Button>} />
+        actions={<Button onClick={() => setCapture("file")}><Users className="h-4 w-4" /> Captar / Importar Leads</Button>} />
       <div className="space-y-4">
         <Card title="Leads captados" icon={<Users className="h-4 w-4" />} actions={<div className="flex gap-1.5">{selLeads.size > 0 && <Button size="sm" variant="danger" onClick={removeLeads}><Trash2 className="h-3.5 w-3.5" /> Excluir {selLeads.size}</Button>}<Button size="sm" variant="ghost" onClick={() => leads.data && exportSheet(leads.data.map((l) => ({ Nome: l.name, Empresa: l.company, CNPJ: l.cnpj, Telefone: l.phone, "E-mail": l.email, Cidade: l.city, UF: l.uf, Origem: l.source })), "leads-prospeccao", "csv")}><Download className="h-3.5 w-3.5" /> CSV</Button></div>}>
           {leads.loading ? <Loading /> : leads.error ? <ErrorBox error={leads.error} /> : !leads.data?.length ? (
-            <Empty><button onClick={() => setCapture(true)} className="text-accent">Captar / Importar Leads</button> por planilha, lista colada ou pelo extrator de empresas por CNAE.</Empty>
+            <Empty><button onClick={() => setCapture("file")} className="text-accent">Captar / Importar Leads</button> por planilha, lista colada ou pelo extrator de empresas por CNAE.</Empty>
           ) : (
             <div className="max-h-64 overflow-auto">
               <table className="w-full min-w-[640px] text-sm">
@@ -529,7 +550,7 @@ export default function Page() {
           )}
         </Card>
 
-        <CampaignBuilder leads={leads.data ?? []} crm={crm.data ?? []} onCreated={(id) => { refresh(); setOpenId(id); }} toast={toast} />
+        <div id="disparo" className="scroll-mt-4"><CampaignBuilder leads={leads.data ?? []} crm={crm.data ?? []} channelHint={canal} onCreated={(id) => { refresh(); setOpenId(id); }} toast={toast} /></div>
 
         <div className="grid gap-4 xl:grid-cols-[320px_1fr]">
           <Card title="Campanhas" icon={<ClipboardPaste className="h-4 w-4" />}>
@@ -539,7 +560,7 @@ export default function Page() {
                   <div key={c.id} onClick={() => setOpenId(c.id)} className={cn("cursor-pointer rounded-xl border p-2.5 text-sm transition", openId === c.id ? "border-accent/50 bg-accent/10" : "border-line hover:bg-panel-2/50")}>
                     <div className="flex items-center gap-2"><b className="min-w-0 flex-1 truncate">{c.channel === "sms" ? "📱 " : ""}{c.name}</b><Badge tone={CST[c.status]?.tone ?? "neutral"}>{CST[c.status]?.label ?? c.status}</Badge></div>
                     <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-panel-2"><div className="h-full bg-accent" style={{ width: `${c.total ? ((c.sent + c.error) / c.total) * 100 : 0}%` }} /></div>
-                    <div className="mt-1 flex items-center text-[11px] text-muted"><span>{c.sent}/{c.total} enviados{c.error ? ` · ${c.error} erros` : ""}</span><button onClick={(e) => { e.stopPropagation(); removeCampaign(c.id); }} className="ml-auto hover:text-bad"><Trash2 className="h-3.5 w-3.5" /></button></div>
+                    <div className="mt-1 flex items-center text-[11px] text-muted"><span>{c.status === "scheduled" && c.nextSendAt ? `📅 ${fmtWhen(c.nextSendAt)} · ` : ""}{c.sent}/{c.total} enviados{c.error ? ` · ${c.error} erros` : ""}</span><button onClick={(e) => { e.stopPropagation(); removeCampaign(c.id); }} className="ml-auto hover:text-bad"><Trash2 className="h-3.5 w-3.5" /></button></div>
                   </div>
                 ))}
               </div>
@@ -548,7 +569,7 @@ export default function Page() {
           {openId ? <CampaignDetail id={openId} onChanged={() => setVc((x) => x + 1)} toast={toast} /> : <Card><Empty>Selecione uma campanha para ver a fila e o texto gerado para cada contato.</Empty></Card>}
         </div>
       </div>
-      {capture && <CaptureModal onClose={() => setCapture(false)} onImported={() => { refresh(); }} toast={toast} />}
+      {capture && <CaptureModal key={capture} initial={capture} onClose={() => setCapture(false)} onImported={() => { refresh(); }} toast={toast} />}
     </>
   );
 }

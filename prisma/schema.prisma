@@ -41,6 +41,8 @@ model Organization {
   refundStatus      String    @default("") // requested | refunded | failed
   refundAt          DateTime?
   noticeAt          DateTime? // último aviso de renovação/cobrança
+  upsellStep        Int       @default(0) // funil de upgrade de plano (ofertas já enviadas)
+  upsellAt          DateTime?
   planTier          String    @default("") // essencial | negocio | empresa | agencia ("" = personalizado)
   agentLimit        Int       @default(0) // 0 = ilimitado
   sector            String    @default("")
@@ -491,6 +493,9 @@ model Product {
   active         Boolean      @default(true)
   position       Int          @default(0)
   keywords       String       @default("")
+  accessUrl       String      @default("") // link de acesso/entrega enviado no parabéns da compra
+  upsellProductId String      @default("") // oferta seguinte do funil
+  upsellDays      Int         @default(3)
   createdAt      DateTime     @default(now())
 
   @@index([organizationId])
@@ -597,4 +602,74 @@ model PushSubscription {
   createdAt      DateTime @default(now())
 
   @@index([organizationId], map: "PushSubscription_org_idx")
+}
+
+// Link de pagamento avulso com checkout próprio (Pix Automático ou cartão)
+model CheckoutLink {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String   @default("")
+  description    String   @default("")
+  value          Float    @default(0)
+  cycle          String   @default("") // "" avulso | MONTHLY | YEARLY
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId], map: "CheckoutLink_org_idx")
+}
+
+// E-mail marketing: campanha (envio agora ou agendado) + destinatários com métricas
+model EmailCampaign {
+  id             String           @id @default(cuid())
+  organizationId String
+  name           String           @default("")
+  subject        String           @default("")
+  body           String           @default("")
+  status         String           @default("draft") // draft | scheduled | sending | paused | done
+  scheduledAt    DateTime?
+  createdAt      DateTime         @default(now())
+  recipients     EmailRecipient[]
+
+  @@index([organizationId], map: "EmailCampaign_org_idx")
+  @@index([status, scheduledAt], map: "EmailCampaign_status_idx")
+}
+
+model EmailRecipient {
+  id             String        @id @default(cuid())
+  organizationId String
+  campaignId     String
+  campaign       EmailCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  email          String
+  name           String        @default("")
+  status         String        @default("PENDING") // PENDING | SENT | ERROR
+  error          String?
+  sentAt         DateTime?
+  opens          Int           @default(0)
+  openedAt       DateTime?
+  clicks         Int           @default(0)
+  clickedAt      DateTime?
+  convertedAt    DateTime?
+
+  @@index([campaignId, status], map: "EmailRecipient_campaign_idx")
+  @@index([organizationId, email], map: "EmailRecipient_email_idx")
+}
+
+// Compra de produto da Vitrine pelo checkout próprio (funil: parabéns + oferta seguinte)
+model ProductOrder {
+  id             String    @id @default(cuid())
+  organizationId String
+  productId      String
+  name           String    @default("")
+  email          String    @default("")
+  phone          String    @default("")
+  method         String    @default("")
+  value          Float     @default(0)
+  status         String    @default("pending") // pending | paid
+  paymentId      String?
+  paidAt         DateTime?
+  upsellAt       DateTime?
+  upsellSentAt   DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([organizationId, createdAt], map: "ProductOrder_org_idx")
+  @@index([upsellAt], map: "ProductOrder_upsell_idx")
 }

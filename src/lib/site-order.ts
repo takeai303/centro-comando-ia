@@ -10,12 +10,13 @@ import { addMessage } from "./crm";
 import { refundPayment, cancelSubscription, listPayments } from "./asaas";
 import { getConfig } from "./settings";
 import { GUARANTEE_DAYS, refundInfo } from "./billing";
+import { normMethod } from "./checkout";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export type SiteOrderInput = {
   company: string; segment: string; city?: string; address?: string; whatsapp?: string; email: string; document: string;
-  instagram?: string; details?: string; contactName?: string; format?: string; useLastImage?: boolean;
+  instagram?: string; details?: string; contactName?: string; format?: string; useLastImage?: boolean; method?: string;
 };
 
 // Última imagem que o cliente mandou no WhatsApp (até 6 h) — usada como logo
@@ -35,7 +36,7 @@ export async function createSiteOrder(d: SiteOrderInput, contact: { id: string; 
   if (!/^\S+@\S+\.\S+$/.test(d.email)) throw new Error("E-mail inválido.");
   // Já existe um pedido aberto deste contato: reaproveita (não duplica cobrança)
   const open = await prisma.siteClient.findFirst({ where: { organizationId: currentOrgId(), status: "order", content: { path: ["orderPhone"], equals: contact.phone } } });
-  if (open) return createSiteSubscription(open.id, { document: doc, email: d.email });
+  if (open) return createSiteSubscription(open.id, { document: doc, email: d.email, method: normMethod(d.method) });
   const wa = (d.whatsapp || contact.phone).replace(/\D/g, "");
   const site = await createSiteManual({
     name: d.company, niche: pickNiche(d.segment), category: d.segment, format: d.format, phone: wa, email: d.email, address: d.address, city: d.city,
@@ -50,7 +51,7 @@ export async function createSiteOrder(d: SiteOrderInput, contact: { id: string; 
     },
   });
   await logActivity("sites", `🛒 Pedido de site pelo WhatsApp: ${d.company} (${d.segment}) – aguardando pagamento`);
-  return createSiteSubscription(site.id, { document: doc, email: d.email });
+  return createSiteSubscription(site.id, { document: doc, email: d.email, method: normMethod(d.method) });
 }
 
 const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
@@ -72,7 +73,7 @@ export async function deliverSiteOrder(siteId: string, payment?: { id: string; b
     },
   });
   const url = siteUrl(site.slug);
-  const text = `🎉 Pagamento confirmado! O site da ${site.name} já está no ar:\n${url}\n\nEle já tem botão de WhatsApp, mapa e funciona no celular. Quer mudar algum texto, foto, serviço ou cor? É só me pedir aqui que eu ajusto.\n\n🛡️ Garantia de ${GUARANTEE_DAYS} dias: se não gostar, é só pedir o estorno por aqui dentro de ${GUARANTEE_DAYS} dias.`;
+  const text = `🎉 Pagamento confirmado! O site da ${site.name} já está no ar:\n${url}\n\nEle já tem botão de WhatsApp, mapa e funciona no celular. Quer mudar algum texto, foto, serviço ou cor? É só me pedir aqui (seu plano inclui até 2 alterações por mês).\n\n🛡️ Garantia de ${GUARANTEE_DAYS} dias: se não gostar, é só pedir o estorno por aqui dentro de ${GUARANTEE_DAYS} dias.`;
   const to = String(old.orderPhone || site.whatsapp);
   if (to) {
     await sendText(to, text).catch(() => {});
@@ -112,4 +113,65 @@ export async function refundSiteGuarantee(siteId: string) {
   const { alert } = await import("./crm");
   await alert(ok ? `↩️ Estorno automático do site ${site.name} (garantia ${GUARANTEE_DAYS} dias)` : `⚠️ Estorno PENDENTE do site ${site.name}: faça no Asaas → Cobranças → Estornar (autorize no app).`, "geral").catch(() => {});
   return { ok, info: refundInfo(method) };
+}
+
+// ===================== Site da prévia (disparo) pago → coleta os dados completos e entrega pronto =====================
+const monthKey = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
+export const SITE_EDITS_PER_MONTH = 2;
+
+// Webhook: a prévia enviada no disparo foi paga → pede as informações completas para finalizar o site
+export async function onPreviewSitePaid(siteId: string, payment?: { id: string; billingType: string; value: number }) {
+  const site = await prisma.siteClient.findUnique({ where: { id: siteId } });
+  if (!site) return;
+  const c = (site.content ?? {}) as any;
+  const first = !c.paidAt;
+  await prisma.siteClient.update({
+    where: { id: site.id },
+    data: { status: "active", content: { ...c, ...(first ? { paidAt: new Date().toISOString(), paymentId: payment?.id ?? "", paymentMethod: payment?.billingType ?? "", paymentValue: payment?.value ?? site.price, awaitingInfo: true } : {}) } },
+  });
+  if (!first) return;
+  const to = String(c.orderPhone || site.whatsapp);
+  const text = `🎉 Pagamento confirmado! Obrigado pela confiança.\n\nAgora vou deixar o site da ${site.name} 100% com a cara da sua empresa. Me envie aqui, por favor:\n1. Nome exato da empresa\n2. Horários de funcionamento\n3. Endereço completo\n4. Principais serviços ou produtos (e preços, se quiser mostrar)\n5. Instagram\n6. A logo (pode mandar a imagem aqui mesmo)\n\nAssim que você me mandar, o site fica pronto e eu te envio o link no ar. 🚀`;
+  if (to) {
+    await sendText(to, text).catch(() => {});
+    const contact = await prisma.contact.findFirst({ where: { organizationId: currentOrgId(), phone: to } });
+    if (contact) await addMessage(contact.id, { direction: "out", author: "ai", text, type: "text" }).catch(() => {});
+  }
+  await logActivity("sites", `💰 Prévia paga: ${site.name} – aguardando as informações completas do cliente`);
+}
+
+// IA: recebeu as informações completas → atualiza dados, gera o conteúdo com IA, usa a logo enviada e entrega no ar
+export async function finalizeSite(siteId: string, d: { name?: string; hours?: string; address?: string; city?: string; services?: string; instagram?: string; extra?: string; useLastImage?: boolean }, contactPhone: string) {
+  const site = await prisma.siteClient.findUniqueOrThrow({ where: { id: siteId } });
+  const old = (site.content ?? {}) as any;
+  const name = d.name?.trim() || site.name;
+  const info = [d.services && `Serviços/produtos: ${d.services}`, d.hours && `Horários: ${d.hours}`, d.address && `Endereço: ${d.address}`, d.extra].filter(Boolean).join("\n");
+  const gen = await withTimeout(generateSiteContent({ niche: nicheOf(site.niche, site.category), name, city: d.city || site.city, info, format: site.format }), 15000).catch(() => null);
+  const img = d.useLastImage !== false ? await lastInboundImage(contactPhone) : null;
+  const content = { ...(gen?.ai ? gen.content : old), contactName: old.contactName ?? "", hours: d.hours ?? old.hours ?? "", paidAt: old.paidAt, paymentId: old.paymentId, paymentMethod: old.paymentMethod, paymentValue: old.paymentValue, orderPhone: old.orderPhone, awaitingInfo: false, edits: old.edits };
+  await prisma.siteClient.update({
+    where: { id: site.id },
+    data: {
+      name, content, status: "active",
+      ...(d.address ? { address: d.address } : {}), ...(d.city ? { city: d.city } : {}), ...(d.instagram ? { instagram: d.instagram.replace(/^@/, "") } : {}),
+      ...(img ? { logoUrl: `/api/public/site-image/${img.id}` } : {}),
+      ...(gen?.ai ? { description: gen.content.about, services: gen.content.services.map((x) => x.name), color: gen.content.palette.primary } : {}),
+    },
+  });
+  await logActivity("sites", `✅ Site finalizado com os dados do cliente e entregue: ${name}`);
+  return { link: siteUrl(site.slug), alteracoes_por_mes: SITE_EDITS_PER_MONTH };
+}
+
+// Alterações do cliente pelo WhatsApp: até 2 por mês
+export async function editSiteLimited(siteId: string, instruction: string) {
+  const site = await prisma.siteClient.findUniqueOrThrow({ where: { id: siteId } });
+  const c = (site.content ?? {}) as any;
+  const m = monthKey();
+  const used = c.edits?.month === m ? Number(c.edits.count) || 0 : 0;
+  if (used >= SITE_EDITS_PER_MONTH) return { sucesso: false, erro: `O plano inclui ${SITE_EDITS_PER_MONTH} alterações por mês e elas já foram usadas. A próxima alteração fica disponível no início do mês que vem.` };
+  const { aiEditSite } = await import("./site-ai");
+  await aiEditSite(siteId, instruction);
+  const fresh = await prisma.siteClient.findUniqueOrThrow({ where: { id: siteId } });
+  await prisma.siteClient.update({ where: { id: siteId }, data: { content: { ...((fresh.content ?? {}) as object), edits: { month: m, count: used + 1 } } } });
+  return { sucesso: true, link: siteUrl(site.slug), alteracoes_restantes_no_mes: SITE_EDITS_PER_MONTH - used - 1 };
 }

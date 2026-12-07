@@ -1,4 +1,5 @@
 // Clientes de Sites: site profissional criado automaticamente (rota pública /s/:slug) + assinatura Asaas
+import { sitePayUrl, type PayMethod } from "./checkout";
 import { prisma } from "./db";
 import { currentOrgId, withSystem } from "./context";
 import { getConfig, appUrl } from "./settings";
@@ -118,36 +119,33 @@ export function stepOneMessage(site: { name: string; content: unknown }) {
   return `Olá${nome ? ` ${nome}` : ""}! Vi o perfil da ${site.name} e montei uma prévia exclusiva do site de vocês já no ar. Posso te mandar o link para você ver como ficou?`;
 }
 
-// Link recorrente do Asaas (R$ 39,90/mês) – não precisa de CPF/CNPJ: o cliente preenche no checkout
+// Link de ativação (R$ 39,90/mês) pelo checkout próprio: Pix Automático ou cartão de crédito, sem boleto
 export async function ensureActivationLink(siteId: string) {
   const site = await prisma.siteClient.findUniqueOrThrow({ where: { id: siteId } });
-  if (site.asaasLinkUrl) return site;
+  const url = sitePayUrl(siteId);
+  if (site.asaasLinkUrl === url) return site;
   const cfg = await getConfig();
   if (!cfg.ASAAS_API_KEY) throw new Error("Cadastre a chave do Asaas em Configurações → Pagamentos para gerar o link de ativação.");
-  const l = (await createPaymentLink({
-    name: `Site ${site.name}`.slice(0, 80), description: "Assinatura Mensal - Site Profissional + Hospedagem", value: site.price || 39.9,
-    billingType: "UNDEFINED", chargeType: "RECURRENT", subscriptionCycle: "MONTHLY",
-  })) as { id: string; url: string };
-  return prisma.siteClient.update({ where: { id: siteId }, data: { asaasLinkId: l.id, asaasLinkUrl: l.url, status: site.status === "active" ? "active" : "pending" } });
+  return prisma.siteClient.update({ where: { id: siteId }, data: { asaasLinkUrl: url, status: site.status === "active" ? "active" : site.status === "order" ? "order" : "pending" } });
 }
 
 // Passo 2: link do site + link de ativação Asaas
-export function stepTwoMessage(site: { name: string; slug: string; price: number; asaasLinkUrl: string | null; invoiceUrl: string | null }) {
-  const pay = site.asaasLinkUrl || site.invoiceUrl;
-  return `Aqui está a prévia do site da ${site.name} 👇\n${siteUrl(site.slug)}\n\nPara deixar ele no ar definitivamente, com hospedagem, domínio no ar 24h e botão de WhatsApp para seus clientes, é só R$ ${(site.price || 39.9).toFixed(2).replace(".", ",")}/mês.${pay ? `\n\nAtive por aqui (Pix, cartão ou boleto):\n${pay}` : ""}\n\nQualquer ajuste no texto, fotos ou serviços é só me pedir! 😉`;
+export function stepTwoMessage(site: { id?: string; name: string; slug: string; price: number; asaasLinkUrl: string | null; invoiceUrl: string | null }) {
+  const pay = site.id ? sitePayUrl(site.id) : site.asaasLinkUrl || site.invoiceUrl;
+  return `Aqui está a prévia do site da ${site.name} 👇\n${siteUrl(site.slug)}\n\nPara deixar ele no ar definitivamente, com hospedagem, domínio no ar 24h e botão de WhatsApp para seus clientes, é só R$ ${(site.price || 39.9).toFixed(2).replace(".", ",")}/mês.${pay ? `\n\nAtive por aqui (Pix ou cartão):\n${pay}` : ""}\n\nQualquer ajuste no texto, fotos ou serviços é só me pedir! 😉`;
 }
 
-// Assinatura mensal no Asaas (Pix, cartão ou boleto) e link da 1ª cobrança
-export async function createSiteSubscription(siteId: string, d: { document?: string; email?: string } = {}) {
+// Assinatura mensal no Asaas (Pix Automático ou cartão de crédito) e link da 1ª cobrança
+export async function createSiteSubscription(siteId: string, d: { document?: string; email?: string; method?: PayMethod } = {}) {
   const site = await prisma.siteClient.findUniqueOrThrow({ where: { id: siteId } });
   const document = String(d.document ?? site.document ?? "").replace(/\D/g, "");
   const email = String(d.email ?? site.email ?? "").trim().toLowerCase();
   if (document.length !== 11 && document.length !== 14) throw new Error("Informe o CPF (11 dígitos) ou CNPJ (14 dígitos) do cliente.");
   if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Informe um e-mail válido do cliente.");
-  if (site.asaasSubscriptionId && site.invoiceUrl && site.status !== "overdue") return { invoiceUrl: site.invoiceUrl, site };
+  if (site.asaasSubscriptionId && site.invoiceUrl && site.status !== "overdue" && !d.method) return { invoiceUrl: site.invoiceUrl, site };
   const customer = await findOrCreateCustomer({ name: site.name, cpfCnpj: document, email, mobilePhone: site.whatsapp.replace(/^55/, "") });
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
-  const sub: any = await createSubscription({ customerId: customer.id, billingType: "UNDEFINED", value: site.price || 39.9, cycle: "MONTHLY", nextDueDate: today, description: "Assinatura Mensal - Site Profissional + Hospedagem" });
+  const sub: any = await createSubscription({ customerId: customer.id, billingType: d.method ?? "PIX", value: site.price || 39.9, cycle: "MONTHLY", nextDueDate: today, description: "Assinatura Mensal - Site Profissional + Hospedagem" });
   let invoiceUrl: string | null = null;
   for (let i = 0; i < 3 && !invoiceUrl; i++) {
     const pays = await subscriptionPayments(sub.id).catch(() => []);

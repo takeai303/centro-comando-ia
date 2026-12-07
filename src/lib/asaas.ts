@@ -165,9 +165,14 @@ export type ChargeInput = {
   discountType?: "FIXED" | "PERCENTAGE";
   interestPercent?: number; // juros ao mês (%)
   finePercent?: number; // multa por atraso (%)
+  externalReference?: string;
 };
 
+// Formas aceitas: somente Pix e cartão de crédito (boleto e "cliente escolhe" viram Pix)
+const onlyPixCard = (t: string) => (t === "CREDIT_CARD" ? "CREDIT_CARD" : "PIX");
+
 export async function createCharge(input: ChargeInput) {
+  input = { ...input, billingType: onlyPixCard(input.billingType) };
   const p = (await asaas("/payments", {
     method: "POST",
     body: {
@@ -175,6 +180,7 @@ export async function createCharge(input: ChargeInput) {
       billingType: input.billingType,
       dueDate: input.dueDate,
       description: input.description,
+      ...(input.externalReference ? { externalReference: input.externalReference } : {}),
       ...(input.installmentCount && input.installmentCount > 1
         ? { installmentCount: input.installmentCount, totalValue: input.value }
         : { value: input.value }),
@@ -255,7 +261,7 @@ export async function listSubscriptions() {
   return ((await asaas("/subscriptions", { query: { limit: 100 } })).data ?? []) as any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 export const createSubscription = (s: SubscriptionInput) =>
-  asaas("/subscriptions", { method: "POST", body: { customer: s.customerId, billingType: s.billingType, value: s.value, nextDueDate: s.nextDueDate, cycle: s.cycle, description: s.description, externalReference: s.externalReference, ...(s.split?.length ? { split: s.split } : {}) } });
+  asaas("/subscriptions", { method: "POST", body: { customer: s.customerId, billingType: onlyPixCard(s.billingType), value: s.value, nextDueDate: s.nextDueDate, cycle: s.cycle, description: s.description, externalReference: s.externalReference, ...(s.split?.length ? { split: s.split } : {}) } });
 // Split (repasse automático) para a carteira de um vendedor/afiliado
 export type AsaasSplit = { walletId: string; percentualValue: number };
 // Ativa/atualiza o split de uma assinatura existente (vale para as próximas cobranças)
@@ -278,7 +284,7 @@ export const createPaymentLink = (l: PaymentLinkInput) =>
   asaas("/paymentLinks", {
     method: "POST",
     body: {
-      name: l.name, description: l.description, value: l.value || undefined, billingType: l.billingType, chargeType: l.chargeType,
+      name: l.name, description: l.description, value: l.value || undefined, billingType: onlyPixCard(l.billingType), chargeType: l.chargeType,
       dueDateLimitDays: l.dueDateLimitDays ?? 3,
       ...(l.chargeType === "INSTALLMENT" ? { maxInstallmentCount: l.maxInstallmentCount ?? 12 } : {}),
       ...(l.chargeType === "RECURRENT" ? { subscriptionCycle: l.subscriptionCycle ?? "MONTHLY" } : {}),

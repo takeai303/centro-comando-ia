@@ -1,5 +1,6 @@
 // Secretário Executivo por voz (ChatGPT): conversa, pesquisa na web em tempo real e EXECUTA comandos
 // do painel com ferramentas (function calling): agendar reunião, enviar e-mail, WhatsApp, leads, links de pagamento…
+import { createCustomLink } from "./checkout";
 import { prisma } from "./db";
 import { currentOrgId } from "./context";
 import { getConfig } from "./settings";
@@ -212,10 +213,10 @@ function buildTools(app: AppContext, cfg: Record<string, string>): Tool[] {
     },
     {
       name: "criar_link_pagamento", module: "financeiro",
-      description: "Cria um link de pagamento Asaas (Pix/cartão/boleto) e, se informado, envia pelo WhatsApp do contato.",
+      description: "Cria um link de pagamento (Pix ou cartão de crédito) e, se informado, envia pelo WhatsApp do contato.",
       parameters: S({ descricao: str("O que está sendo cobrado"), valor: { type: "number", description: "Valor em reais" }, enviar_para: str("Nome ou telefone do contato para enviar o link (opcional)") }, ["descricao", "valor"]),
       run: async (a) => {
-        const l: any = await createPaymentLink({ name: String(a.descricao).slice(0, 80), description: a.descricao, value: Number(a.valor), billingType: "UNDEFINED", chargeType: "DETACHED" });
+        const l = await createCustomLink({ name: String(a.descricao).slice(0, 80), description: a.descricao, value: Number(a.valor) });
         const o = { linkUrl: l.url as string };
         let enviado: string | null = null;
         if (a.enviar_para && o.linkUrl) {

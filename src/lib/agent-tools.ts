@@ -6,7 +6,8 @@ import type { Config } from "./settings";
 import { scheduleMeeting } from "./meeting";
 import { createPaymentLink } from "./asaas";
 import { createSiteSubscription, siteUrl } from "./sites";
-import { createSiteOrder, refundSiteGuarantee } from "./site-order";
+import { createSiteOrder, refundSiteGuarantee, finalizeSite, editSiteLimited } from "./site-order";
+import { productPayUrl, createCustomLink, normMethod } from "./checkout";
 import { ensureTags, mergeTags } from "./crm";
 import { brl, dataCompleta } from "./format";
 
@@ -25,9 +26,9 @@ type Ctx = {
   history: { role: "user" | "assistant"; content: string }[];
 };
 
-export const MEET_TOOL_RULE = `AGENDAMENTO COM GOOGLE MEET: assim que o cliente escolher o horário e informar o e-mail dele, chame IMEDIATAMENTE a função agendar_reuniao_meet sem pedir autorização adicional (você já está autorizado). Se faltar o e-mail, peça o e-mail. Após a função retornar sucesso, envie ao cliente a confirmação em português contendo a data completa (dia da semana, dia, mês e horário), o link do Google Meet (hangoutLink) e avise que o convite também foi enviado para o e-mail dele. Se a função retornar erro, explique de forma simples e ofereça outro horário.`;
+export const MEET_TOOL_RULE = `AGENDAMENTO COM GOOGLE MEET: quando for marcar uma reunião, ofereça SEMPRE DUAS opções de horário livre da agenda (dos horários livres listados), por extenso, e pergunte qual fica melhor. Se nenhuma servir, pergunte o dia e o período preferidos e ofereça outras duas opções de dia, data e hora. Peça SEMPRE o e-mail do cliente para enviar o convite com o link da reunião. Assim que o cliente escolher o horário e informar o e-mail, chame IMEDIATAMENTE agendar_reuniao_meet sem pedir autorização adicional (você já está autorizado). Após o sucesso, envie aqui no WhatsApp a confirmação com a data completa (dia da semana, dia, mês e horário), o link do Google Meet (hangoutLink) e avise que o convite com o link também foi enviado para o e-mail dele. Se a função retornar erro, explique de forma simples e ofereça outras duas opções.`;
 
-export const PAYMENT_TOOL_RULE = `PAGAMENTO: quando o cliente quiser pagar/fechar, chame gerar_link_pagamento (Asaas) com a descrição e o valor combinados e envie o link retornado na resposta.`;
+export const PAYMENT_TOOL_RULE = `PAGAMENTO: quando o cliente quiser pagar/fechar, chame gerar_link_pagamento com a descrição e o valor combinados e envie o link retornado. As formas de pagamento são somente Pix e cartão de crédito (não existe boleto); o cliente escolhe a forma no próprio link.`;
 
 export const DATE_RULE = `DATAS: escreva sempre por extenso – dia da semana completo, dia, mês e horário (ex.: "sexta-feira, 5 de dezembro, às 15:00"). Nunca abrevie como "sex" ou "05/12".`;
 
@@ -55,9 +56,9 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
   }
   if (cfg.ASAAS_API_KEY) {
     tools.push({
-      def: { type: "function", function: { name: "gerar_link_pagamento", description: "Gera um link de pagamento Asaas (Pix, cartão ou boleto).", parameters: S({ descricao: str("O que está sendo pago"), valor: { type: "number", description: "Valor em reais" } }, ["descricao", "valor"]) } },
+      def: { type: "function", function: { name: "gerar_link_pagamento", description: "Gera um link de pagamento (Pix ou cartão de crédito; não existe boleto).", parameters: S({ descricao: str("O que está sendo pago"), valor: { type: "number", description: "Valor em reais" }, recorrencia: { type: "string", enum: ["avulso", "mensal", "anual"], description: "avulso (padrão), mensal ou anual" } }, ["descricao", "valor"]) } },
       run: async (a) => {
-        const l: any = await createPaymentLink({ name: String(a.descricao).slice(0, 80), description: a.descricao, value: Number(a.valor), billingType: "UNDEFINED", chargeType: "DETACHED" });
+        const l = await createCustomLink({ name: String(a.descricao).slice(0, 80), description: a.descricao, value: Number(a.valor), cycle: a.recorrencia === "mensal" ? "MONTHLY" : a.recorrencia === "anual" ? "YEARLY" : "" });
         out.paymentLink = l.url;
         return { sucesso: true, link: l.url, valor: brl(Number(a.valor)) };
       },
@@ -71,7 +72,8 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
       run: async (a) => {
         const p = products.find((x) => x.id === a.produto_id);
         if (!p) return { sucesso: false, erro: "produto não encontrado" };
-        if (p.paymentLink) out.paymentLink = p.paymentLink;
+        const pay = productPayUrl(p);
+        if (pay) out.paymentLink = pay;
         out.productIds = [...new Set([...(out.productIds ?? []), p.id])].slice(0, 3);
         return { sucesso: true, nome: p.name, preco: brl(p.price), cobranca: p.billing === "monthly" ? "mensal" : "única", link: p.paymentLink || null, descricao: p.description, observacao: "As fotos/vídeos, o preço e o link do produto serão enviados automaticamente em seguida. Na sua resposta, apresente o produto em 1-2 frases e convide para comprar; não repita o link." };
       },
@@ -81,9 +83,9 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
   const site = c.modules.includes("sites") && c.channel === "whatsapp" ? await prisma.siteClient.findFirst({ where: { organizationId: currentOrgId(), OR: [{ whatsapp: c.contact.phone }, { content: { path: ["orderPhone"], equals: c.contact.phone } }] }, orderBy: { updatedAt: "desc" } }) : null;
   if (site && cfg.ASAAS_API_KEY) {
     tools.push({
-      def: { type: "function", function: { name: "ativar_site", description: `Ativa o site ${siteUrl(site.slug)} do cliente: cria a assinatura mensal de R$ ${site.price.toFixed(2)} no Asaas e devolve o link de pagamento.`, parameters: S({ cpf_cnpj: str("CPF ou CNPJ do cliente"), email: str("E-mail do cliente") }, ["cpf_cnpj", "email"]) } },
+      def: { type: "function", function: { name: "ativar_site", description: `Ativa o site ${siteUrl(site.slug)} do cliente: cria a assinatura mensal de R$ ${site.price.toFixed(2)} no Asaas e devolve o link de pagamento.`, parameters: S({ cpf_cnpj: str("CPF ou CNPJ do cliente"), email: str("E-mail do cliente"), forma_pagamento: { type: "string", enum: ["pix", "cartao"], description: "pix (Pix Automático, padrão) ou cartao (cartão de crédito)" } }, ["cpf_cnpj", "email"]) } },
       run: async (a) => {
-        const r = await createSiteSubscription(site.id, { document: a.cpf_cnpj, email: a.email });
+        const r = await createSiteSubscription(site.id, { document: a.cpf_cnpj, email: a.email, method: normMethod(a.forma_pagamento) });
         if (r.invoiceUrl) out.paymentLink = r.invoiceUrl;
         return { sucesso: true, link_pagamento: r.invoiceUrl, valor: brl(site.price), site: siteUrl(site.slug) };
       },
@@ -99,16 +101,36 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
         whatsapp_empresa: str("WhatsApp da empresa com DDD (pode ser o número desta conversa)"), email: str("E-mail do cliente"), cpf_cnpj: str("CPF ou CNPJ do responsável/empresa"),
         instagram: str("@ do Instagram, se tiver"), servicos_e_detalhes: str("Serviços, produtos, diferenciais, horários e tudo o que o cliente contou"), nome_responsavel: str("Nome do responsável"),
         formato: { type: "string", enum: ["site", "bio", "vendas"], description: "site = site completo; bio = link na bio do Instagram; vendas = página de vendas" },
+        forma_pagamento: { type: "string", enum: ["pix", "cartao"], description: "pix (Pix Automático, padrão) ou cartao (cartão de crédito)" },
         usar_imagem_enviada_como_logo: { type: "boolean", description: "true se o cliente enviou a logo como imagem nesta conversa" },
       }, ["nome_empresa", "ramo", "email", "cpf_cnpj"]) } },
       run: async (a) => {
         const r = await createSiteOrder({
           company: a.nome_empresa, segment: a.ramo, city: a.cidade, address: a.endereco, whatsapp: a.whatsapp_empresa, email: a.email, document: a.cpf_cnpj,
-          instagram: a.instagram, details: a.servicos_e_detalhes, contactName: a.nome_responsavel, format: a.formato, useLastImage: a.usar_imagem_enviada_como_logo !== false,
+          instagram: a.instagram, details: a.servicos_e_detalhes, contactName: a.nome_responsavel, format: a.formato, useLastImage: a.usar_imagem_enviada_como_logo !== false, method: a.forma_pagamento,
         }, { id: c.contact.id, phone: c.contact.phone, name: c.contact.name });
         if (r.invoiceUrl) out.paymentLink = r.invoiceUrl;
         return { sucesso: true, link_pagamento: r.invoiceUrl, valor: `${brl(sitePrice)}/mês`, entrega: "o site é criado e o link enviado aqui automaticamente assim que o pagamento for confirmado" };
       },
+    });
+  }
+  // Prévia paga: coleta os dados completos e finaliza o site
+  const siteC = (site?.content ?? {}) as any;
+  if (site && siteC.awaitingInfo) {
+    tools.push({
+      def: { type: "function", function: { name: "finalizar_site", description: "Finaliza o site pago com as informações completas da empresa (gera o conteúdo com IA, usa a logo enviada) e deixa no ar.", parameters: S({
+        nome_empresa: str("Nome exato da empresa"), horarios: str("Horários de funcionamento"), endereco: str("Endereço completo"), cidade: str("Cidade"),
+        servicos: str("Serviços/produtos e preços que o cliente quer mostrar"), instagram: str("@ do Instagram"), outras_informacoes: str("Diferenciais e tudo o que mais o cliente contou"),
+        usar_imagem_enviada_como_logo: { type: "boolean", description: "true se o cliente enviou a logo como imagem" },
+      }, ["nome_empresa"]) } },
+      run: async (a) => finalizeSite(site.id, { name: a.nome_empresa, hours: a.horarios, address: a.endereco, city: a.cidade, services: a.servicos, instagram: a.instagram, extra: a.outras_informacoes, useLastImage: a.usar_imagem_enviada_como_logo !== false }, c.contact.phone),
+    });
+  }
+  // Site pago e no ar: o cliente pode pedir até 2 alterações por mês
+  if (site && siteC.paidAt && !siteC.awaitingInfo && site.status === "active") {
+    tools.push({
+      def: { type: "function", function: { name: "alterar_site", description: "Faz uma alteração no site do cliente (texto, serviço, cor, foto, horário). Limite: 2 alterações por mês; junte todos os pedidos da mensagem em uma alteração só.", parameters: S({ alteracao: str("Tudo o que o cliente pediu para mudar, numa instrução única") }, ["alteracao"]) } },
+      run: async (a) => editSiteLimited(site.id, String(a.alteracao)),
     });
   }
   // Garantia de 7 dias do site pago
@@ -151,10 +173,12 @@ ${DATE_RULE}
 ${c.canSchedule ? MEET_TOOL_RULE : "Agendamento automático indisponível no momento: colete nome, e-mail e o melhor horário e diga que a equipe confirmará."}
 ${tools.some((t) => t.def.function.name === "gerar_link_pagamento") ? PAYMENT_TOOL_RULE : ""}
 ${products.length ? `VITRINE DE PRODUTOS – você conhece estes produtos. Sempre que o cliente perguntar, demonstrar interesse, pedir foto/vídeo, preço, catálogo ou citar algo parecido com um produto (mesmo com outras palavras), chame enviar_produto com o id certo: as fotos e vídeos do produto, o preço e o link de pagamento são enviados automaticamente. Se pedir o catálogo, envie até 3 produtos mais relevantes.\n${products.map((p) => `- [${p.id}] ${p.name} – ${brl(p.price)}${p.billing === "monthly" ? "/mês" : ""}${p.description ? ` – ${p.description.slice(0, 160)}` : ""}${p.keywords ? ` (palavras-chave: ${p.keywords.slice(0, 160)})` : ""}`).join("\n")}` : ""}
-${site ? `CLIENTE DE SITE: este contato é a empresa "${site.name}". Já criamos o site dela: ${siteUrl(site.slug)} (status: ${site.status}). Quando o cliente quiser ativar o site de R$ ${site.price.toFixed(2).replace(".", ",")}/mês, peça apenas o CPF ou CNPJ e o e-mail${site.document ? " (CPF/CNPJ já cadastrado: " + site.document + ")" : ""}${site.email ? " (e-mail já cadastrado: " + site.email + ")" : ""}, chame IMEDIATAMENTE ativar_site e envie o link de pagamento do Asaas na conversa.` : ""}
-${sellSite ? `VENDA DE SITE: se o cliente quiser um site/página/link na bio para a empresa dele, conduza a compra de forma natural, uma ou duas perguntas por vez: nome da empresa, ramo, cidade e endereço, WhatsApp da empresa (pode ser este número), Instagram (se tiver), principais serviços/produtos e diferenciais, e peça para enviar a LOGO como imagem aqui no WhatsApp (opcional). Para a cobrança peça o e-mail e o CPF ou CNPJ. O valor é ${brl(sitePrice)}/mês com hospedagem. Com os dados em mãos chame IMEDIATAMENTE pedir_site_profissional e envie o link de pagamento. Explique que assim que o pagamento for confirmado o site é criado e o link chega aqui no WhatsApp já no ar, e que há garantia de 7 dias.` : ""}
+${site ? `CLIENTE DE SITE: este contato é a empresa "${site.name}". Já criamos o site dela: ${siteUrl(site.slug)} (status: ${site.status}). Quando o cliente quiser ativar o site de R$ ${site.price.toFixed(2).replace(".", ",")}/mês, peça apenas o CPF ou CNPJ, o e-mail e se prefere Pix ou cartão${site.document ? " (CPF/CNPJ já cadastrado: " + site.document + ")" : ""}${site.email ? " (e-mail já cadastrado: " + site.email + ")" : ""}, chame IMEDIATAMENTE ativar_site e envie o link de pagamento do Asaas na conversa.` : ""}
+${sellSite ? `VENDA DE SITE: se o cliente quiser um site/página/link na bio para a empresa dele, conduza a compra de forma natural, uma ou duas perguntas por vez: nome da empresa, ramo, cidade e endereço, WhatsApp da empresa (pode ser este número), Instagram (se tiver), principais serviços/produtos e diferenciais, e peça para enviar a LOGO como imagem aqui no WhatsApp (opcional). Para a cobrança peça o e-mail, o CPF ou CNPJ e se prefere pagar por Pix ou cartão de crédito (não existe boleto). O valor é ${brl(sitePrice)}/mês com hospedagem. Com os dados em mãos chame IMEDIATAMENTE pedir_site_profissional e envie o link de pagamento. Explique que assim que o pagamento for confirmado o site é criado e o link chega aqui no WhatsApp já no ar, e que há garantia de 7 dias.` : ""}
+${site && siteC.awaitingInfo ? `SITE PAGO – COLETAR DADOS: o cliente já pagou o site "${site.name}". Peça de forma simpática, em uma ou duas mensagens: nome exato da empresa, horários de funcionamento, endereço completo, principais serviços/produtos (e preços, se quiser), Instagram e a logo (imagem aqui no WhatsApp). Com as informações em mãos chame IMEDIATAMENTE finalizar_site e envie o link do site no ar, avisando que ele pode pedir até 2 alterações por mês por aqui.` : ""}
+${tools.some((t) => t.def.function.name === "alterar_site") ? `ALTERAÇÕES NO SITE: o site está no ar (${siteUrl(site!.slug)}). Se o cliente pedir uma mudança, junte tudo o que ele pediu e chame alterar_site uma única vez; depois envie o link e diga quantas alterações ainda restam no mês. Se a função disser que o limite acabou, explique com gentileza que o plano inclui 2 alterações por mês.` : ""}
 ${site?.status === "order" ? `PEDIDO DE SITE: este cliente já pediu o site "${site.name}" e o pagamento ainda não foi identificado. Se ele perguntar, explique que assim que o pagamento for confirmado o site é criado e o link é enviado aqui automaticamente; se pedir o link de pagamento de novo, chame ativar_site.` : ""}
-${tools.some((t) => t.def.function.name === "solicitar_estorno_site") ? `GARANTIA DE 7 DIAS DO SITE: se o cliente pedir cancelamento com devolução do dinheiro dentro de 7 dias do pagamento, confirme e chame solicitar_estorno_site; depois explique o prazo de devolução retornado pela função (Pix: volta na conta de origem; cartão: crédito na fatura em até 10 dias úteis; boleto: o Asaas envia um link para informar os dados bancários, taxa de R$ 5,00).` : ""}
+${tools.some((t) => t.def.function.name === "solicitar_estorno_site") ? `GARANTIA DE 7 DIAS DO SITE: se o cliente pedir cancelamento com devolução do dinheiro dentro de 7 dias do pagamento, confirme e chame solicitar_estorno_site; depois explique o prazo de devolução retornado pela função (Pix: volta na conta de origem; cartão: crédito na fatura em até 10 dias úteis).` : ""}
 ${c.channel !== "whatsapp" ? INSTAGRAM_RULE : ""}
 Responda em português do Brasil, sem markdown (sem **, #, listas com -).`;
 

@@ -1,11 +1,11 @@
 "use client";
-// Página de vendas Scala AI com VSL: a oferta (copy SPIN, recursos, planos, garantia) só aparece quando o vídeo termina.
+// Página de vendas Scala AI com VSL: a oferta (copy SPIN + storytelling, áreas da plataforma, planos, garantia) só aparece quando o vídeo termina.
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
-  Lock, Check, Bot, KanbanSquare, CalendarDays, Wallet, Users, Building, Store, Megaphone, Globe, Mic, BarChart3, Bell,
-  MessageCircle, Clock, TrendingDown, Sparkles, ChevronDown, Zap, QrCode, CreditCard, Rocket, Play,
+  Lock, Check, Bot, CalendarDays, Wallet, Users, Building, Megaphone, Radar, HeartHandshake, MapPin, Coffee,
+  Clock, TrendingDown, Sparkles, ChevronDown, Zap, QrCode, CreditCard, Rocket, Play, Quote, X,
 } from "lucide-react";
 import { PLANS, type PlanPrices } from "@/lib/modules";
 
@@ -66,62 +66,67 @@ function Vsl({ url, onEnd }: { url: string; onEnd: () => void }) {
 }
 
 // ---------- Calculadora de implicação (SPIN: quanto custa não responder) ----------
+// ---------- Calculadora de implicação (SPIN): quanto custa ficar sem a plataforma ----------
 function LossCalc() {
-  const [contatos, setContatos] = useState(15);
-  const [ticket, setTicket] = useState(150);
+  const [contatos, setContatos] = useState(20);
+  const [ticket, setTicket] = useState(300);
   const [perda, setPerda] = useState(30);
+  const [salario, setSalario] = useState(2500);
   const perdidos = Math.round(contatos * 30 * (perda / 100));
-  const valor = perdidos * ticket * 0.3; // supondo que 30% deles fechariam
+  const vendas = perdidos * ticket * 0.3; // se 3 em cada 10 fechassem
+  const equipe = salario * 1.8; // salário + encargos e benefícios (aprox.)
+  const total = vendas + equipe;
   const field = (label: string, v: number, set: (n: number) => void, suf = "") => (
     <label className="block text-sm">
       <span className="text-slate-600">{label}</span>
       <div className="mt-1 flex items-center rounded-xl border border-slate-200 bg-white px-3">
         <input type="number" min={0} value={v} onChange={(e) => set(Math.max(0, Number(e.target.value)))} className="w-full bg-transparent py-2.5 font-bold text-[#0b2342] outline-none" />
-        <span className="text-xs text-slate-400">{suf}</span>
+        <span className="whitespace-nowrap text-xs text-slate-400">{suf}</span>
       </div>
     </label>
   );
   return (
     <div className="grid gap-6 rounded-3xl border border-slate-200 bg-slate-50 p-6 md:grid-cols-[1fr_1fr]">
-      <div className="space-y-3">
-        {field("Quantas pessoas chamam sua empresa por dia?", contatos, setContatos, "contatos/dia")}
-        {field("Quanto vale, em média, cada venda?", ticket, setTicket, "R$")}
-        {field("Quantas desistem por demora na resposta?", perda, setPerda, "%")}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {field("Contatos que chegam por dia", contatos, setContatos, "por dia")}
+        {field("Valor médio de uma venda", ticket, setTicket, "R$")}
+        {field("Quantos desistem por demora ou fora do horário", perda, setPerda, "%")}
+        {field("Salário de 1 atendente/vendedor", salario, setSalario, "R$/mês")}
       </div>
       <div className="flex flex-col justify-center rounded-2xl bg-[#0b2342] p-6 text-white">
-        <div className="text-xs font-bold uppercase tracking-widest text-[#7dffb8]">O que você pode estar deixando na mesa</div>
-        <div className="mt-2 text-4xl font-black">{brl(valor)}<span className="text-base font-semibold text-white/60">/mês</span></div>
-        <p className="mt-2 text-sm text-white/70">{perdidos} pessoas por mês sem resposta rápida. Se só 3 em cada 10 fechassem, esse seria o faturamento que escapa — todo mês.</p>
+        <div className="text-xs font-bold uppercase tracking-widest text-[#7dffb8]">Quanto custa continuar como está</div>
+        <div className="mt-2 text-4xl font-black">{brl(total)}<span className="text-base font-semibold text-white/60">/mês</span></div>
+        <ul className="mt-3 space-y-1 text-sm text-white/75">
+          <li>• {brl(vendas)} em vendas que escapam ({perdidos} pessoas sem resposta a tempo; se só 3 em 10 fechassem)</li>
+          <li>• {brl(equipe)} para manter 1 pessoa a mais no comercial (salário + encargos)</li>
+        </ul>
+        <p className="mt-3 text-xs text-white/50">Em 12 meses: {brl(total * 12)}. E isso sem contar o seu tempo.</p>
       </div>
     </div>
   );
 }
 
-const FEATURES = [
-  { icon: Bot, t: "Atendente de IA no WhatsApp", d: "Responde em segundos, 24h, com texto ou áudio, entende áudio do cliente e fala como a sua empresa." },
-  { icon: CalendarDays, t: "Agenda sozinha", d: "Oferece horários livres do seu Google Agenda e marca reuniões com link do Google Meet." },
-  { icon: CreditCard, t: "Cobra sozinha", d: "Gera link de pagamento Pix, cartão ou boleto pelo Asaas no meio da conversa." },
-  { icon: KanbanSquare, t: "CRM Kanban automático", d: "Cada lead entra no funil e anda sozinho: novo, em atendimento, agendado, fechado." },
-  { icon: MessageCircle, t: "WhatsApp, Instagram e Facebook", d: "Todas as conversas num lugar só, com até 4 números de WhatsApp por empresa." },
-  { icon: Users, t: "Agentes de IA especialistas", d: "Um agente receptivo, outro SDR que qualifica e faz follow-up: cada um com voz e rosto." },
-  { icon: Store, t: "Vitrine de produtos", d: "A IA envia fotos, vídeos, preço e link de pagamento do produto que o cliente pediu." },
-  { icon: Wallet, t: "Financeiro e aviso de venda", d: "Saldo, cobranças e o som da caixa registradora no celular a cada pagamento recebido." },
-  { icon: Building, t: "Equipe e Escritório Virtual", d: "Vendedores com comissão automática, contador com acesso próprio e escritório online da equipe." },
-  { icon: Megaphone, t: "Prospecção e disparo em massa", d: "Busca empresas, dispara por WhatsApp e SMS com variações de texto feitas pela IA." },
-  { icon: Globe, t: "Gerador de sites com IA", d: "Sites profissionais em minutos para você ou para vender aos seus clientes (plano Agência)." },
-  { icon: Mic, t: "Voz e Secretário por voz", d: "Respostas em áudio com voz realista e um secretário que você comanda falando." },
-  { icon: BarChart3, t: "Métricas e Centro de Comando", d: "Tudo o que acontece no atendimento e nas vendas numa tela só." },
-  { icon: Bell, t: "Notificações no celular", d: "Instale o painel como app e receba cada venda e cada lead na hora." },
+// Áreas da plataforma: não é "só uma IA de WhatsApp", é a operação comercial inteira no piloto automático
+const AREAS = [
+  { icon: Bot, t: "Vendas automatizadas", d: "Vendedores de IA receptivos e ativos, com conversa humanizada, por texto e por áudio.", items: ["Atendem em segundos, 24h por dia, 7 dias por semana", "Vários vendedores de IA, um para cada número ou produto", "Mostram o produto, quebram objeções e enviam o link de pagamento"] },
+  { icon: Radar, t: "Prospecção ativa de clientes", d: "A plataforma vai atrás do cliente, em vez de esperar ele chamar.", items: ["Busca de empresas no Google e por CNAE", "Importação da sua lista de contatos", "SDR de IA que aborda, qualifica e faz follow-up"] },
+  { icon: CalendarDays, t: "Agendamentos automáticos", d: "Reuniões e horários marcados sem troca de mensagens.", items: ["Oferece horários livres da sua agenda", "Envia o link da reunião por e-mail e WhatsApp", "Lembretes automáticos"] },
+  { icon: Megaphone, t: "Marketing em todos os canais", d: "Divulgue serviços e produtos para a sua base com hora marcada.", items: ["Disparos no WhatsApp, por SMS e por e-mail", "Agendamento de campanhas por dia e hora", "Relatório de aberturas, cliques e conversões"] },
+  { icon: HeartHandshake, t: "Acompanhamento de clientes", d: "Ninguém mais fica esquecido no meio do caminho.", items: ["CRM em funil com cada conversa organizada", "Follow-up automático de quem sumiu", "Histórico completo de cada cliente"] },
+  { icon: Wallet, t: "Gestão financeira completa", d: "O dinheiro do negócio na palma da mão.", items: ["Faturamento por dia, mês e ano", "Cobrança automática por Pix e cartão", "Relatório para o contador e emissão de nota fiscal"] },
+  { icon: Building, t: "Gestão de time", d: "Sua equipe conectada, de onde estiver.", items: ["Escritório virtual com chat da equipe", "Vendedores com comissão automática", "Acompanhamento de quem está online e vendendo"] },
+  { icon: Sparkles, t: "Inteligência para decidir", d: "Pergunte e a IA responde com os dados do seu negócio.", items: ["Secretário por voz", "Métricas e Centro de Comando", "Aviso de cada venda no celular, com som de caixa registradora"] },
 ];
 
 const FAQ = [
-  ["Preciso saber mexer com tecnologia?", "Não. Você conecta o WhatsApp lendo um QR Code, escreve como sua empresa atende (ou deixa a IA criar o texto) e pronto. O painel é em português e tem passo a passo."],
-  ["A IA vai falar besteira com meus clientes?", "Ela responde com base no treinamento que você define, e você pode pausar a IA e assumir a conversa a qualquer momento. Quando o cliente pede um humano, ela transfere."],
-  ["Funciona com o número que eu já uso?", "Sim. Você conecta o WhatsApp que já usa pelo QR Code. Nos planos maiores dá para conectar mais números, cada um com um agente diferente."],
-  ["Como recebo o acesso?", "Você escolhe o plano, preenche seus dados e paga por Pix, cartão ou boleto. Assim que o pagamento é confirmado, o painel é liberado automaticamente e você recebe o acesso no WhatsApp e no e-mail."],
-  ["E se eu não gostar?", "Você tem 7 dias de garantia. Pede o estorno pelo próprio painel e o valor volta: no Pix para a conta de origem, no cartão como crédito na fatura em até 10 dias úteis, e no boleto o Asaas envia um link para você informar os dados bancários (taxa de R$ 5,00)."],
-  ["Tem fidelidade?", "Não. A assinatura é mensal ou anual e renova automaticamente. Se não renovar, o acesso é pausado até o pagamento."],
-  ["O que são 'chaves de IA'?", "É a conta de inteligência artificial (OpenAI ou Google Gemini) que faz a IA funcionar. Você pode usar a sua ou escolher a opção com chaves inclusas e não configurar nada."],
+  ["Isso é só mais uma IA de WhatsApp?", "Não. A IA de WhatsApp é uma parte. A Scala AI reúne vendas automatizadas, prospecção ativa, agendamentos, marketing por WhatsApp, e-mail e SMS, acompanhamento de clientes, gestão financeira e gestão de time numa plataforma só."],
+  ["Serve para o meu tipo de negócio?", "Serve para qualquer negócio que vende e atende clientes: clínicas, imobiliárias, lojas, prestadores de serviço, infoprodutores, empresas B2B e agências. Do pequeno, que ainda não pode contratar, ao grande, que quer escalar sem inchar a equipe."],
+  ["Vou ter que demitir alguém?", "Não é sobre isso. É sobre tirar da sua equipe o trabalho repetitivo, para ela render mais. E, quando precisar contratar, você contrata para a operação, não para ficar respondendo mensagem."],
+  ["Preciso saber mexer com tecnologia?", "Não. Você conecta o WhatsApp lendo um QR Code, diz como sua empresa atende (ou deixa a IA escrever por você) e pronto. Tudo em português, com passo a passo."],
+  ["A IA vai falar besteira com meus clientes?", "Ela responde com base no treinamento que você define. Você pode pausar a IA e assumir qualquer conversa, e ela transfere para um humano quando o cliente pede."],
+  ["Como recebo o acesso?", "Você escolhe o plano, preenche seus dados e paga por Pix Automático ou cartão de crédito. Assim que o pagamento é confirmado, o painel é liberado sozinho e o acesso chega no seu WhatsApp e no seu e-mail."],
+  ["E se eu não gostar?", "Você tem 7 dias de garantia. Pede o estorno pelo próprio painel: no Pix, o valor volta para a conta de origem; no cartão, aparece como crédito na fatura em até 10 dias úteis."],
+  ["Tem fidelidade?", "Não. A assinatura é mensal ou anual e renova automaticamente. Se não renovar, o acesso fica pausado até o pagamento."],
 ];
 
 function Offer() {
@@ -174,9 +179,9 @@ function Offer() {
           </div>
           <div className="mx-auto max-w-4xl text-center">
           <img src="/brand/scala-logo.png" alt="Scala AI" className="mx-auto mb-5 h-36 w-auto md:h-44 xl:hidden" />
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#1fbf73]/30 bg-[#1fbf73]/10 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#12965a]"><Zap className="h-3.5 w-3.5" /> Para empreendedores que perdem clientes no WhatsApp</span>
-          <h1 className="mt-5 text-3xl font-black leading-tight md:text-5xl">Seu WhatsApp <span className={TEXT_GRAD}>atendendo, agendando e vendendo sozinho</span> — 24 horas por dia</h1>
-          <p className="mx-auto mt-4 max-w-2xl text-base text-slate-600 md:text-lg">Assista ao vídeo até o final. Em poucos minutos você vai ver como parar de perder clientes por demora no atendimento, sem contratar mais ninguém.</p>
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#1fbf73]/30 bg-[#1fbf73]/10 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#12965a]"><Zap className="h-3.5 w-3.5" /> Do pequeno ao grande empreendedor</span>
+          <h1 className="mt-5 text-3xl font-black leading-tight md:text-5xl">Quem disse que você precisa <span className={TEXT_GRAD}>ficar preso ao seu negócio</span> para ele vender?</h1>
+          <p className="mx-auto mt-4 max-w-2xl text-base text-slate-600 md:text-lg">Assista ao vídeo até o final e veja como colocar o comercial da sua empresa no piloto automático: vendendo, cobrando, prospectando e fazendo marketing 24 horas por dia, enquanto você ganha tempo para viver e para pensar em crescer.</p>
           <div className="mt-8"><Vsl url={info?.vsl.url ?? ""} onEnd={reveal} /></div>
           {!revealed && <p className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-slate-500"><Lock className="h-4 w-4" /> As condições e os planos aparecem aqui embaixo assim que o vídeo terminar.</p>}
           </div>
@@ -189,61 +194,122 @@ function Offer() {
           {/* S — Situação */}
           <section className="bg-slate-50 py-16">
             <div className="mx-auto max-w-5xl px-4">
-              <h2 className="text-center text-2xl font-black md:text-4xl">Me diz se isso parece com o seu dia</h2>
+              <p className="text-center text-sm font-bold uppercase tracking-widest text-[#0e8fa8]">Seja sincero com você mesmo</p>
+              <h2 className="mt-2 text-center text-2xl font-black md:text-4xl">Quantas destas cenas aconteceram na sua empresa este mês?</h2>
               <div className="mt-8 grid gap-4 md:grid-cols-2">
                 {[
-                  [Clock, "O cliente chama às 22h e só recebe resposta no dia seguinte — quando já fechou com outro."],
-                  [MessageCircle, "Você responde a mesma pergunta sobre preço e horário dezenas de vezes por dia."],
-                  [CalendarDays, "A agenda está no papel, na cabeça ou em uma planilha que ninguém atualiza."],
-                  [Wallet, "Cobrar é mandar a chave Pix na mão e ficar conferindo o extrato para saber quem pagou."],
+                  [Clock, "Um cliente chamou à noite ou no fim de semana e, quando alguém respondeu, ele já tinha comprado do concorrente."],
+                  [Users, "A equipe comercial não deu conta de responder todo mundo ao mesmo tempo e várias pessoas simplesmente desistiram."],
+                  [TrendingDown, "O mês fechou e a meta comercial, de novo, não foi batida."],
+                  [Coffee, "Você passou o dia apagando incêndio, respondendo mensagem e cobrando cliente, sem tempo nenhum para pensar no crescimento."],
                 ].map(([I, t], i) => {
                   const Ic = I as typeof Clock;
                   return <div key={i} className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-5"><Ic className="h-6 w-6 shrink-0 text-[#1565c0]" /><p className="text-slate-700">{t as string}</p></div>;
                 })}
               </div>
+              <p className="mx-auto mt-8 max-w-3xl text-center text-slate-600">A maioria das empresas que atendemos chegou até nós assim: sem um processo estruturado de atendimento, de qualificação e de operação. Não por falta de vontade, mas porque o dono está ocupado demais fazendo o negócio funcionar.</p>
             </div>
           </section>
 
-          {/* P + I — Problema e Implicação */}
+          {/* P — Problema */}
           <section className="py-16">
             <div className="mx-auto max-w-5xl px-4">
               <div className="text-center">
-                <span className="inline-flex items-center gap-2 rounded-full bg-red-50 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-red-600"><TrendingDown className="h-3.5 w-3.5" /> O problema real</span>
-                <h2 className="mt-4 text-2xl font-black md:text-4xl">Sua empresa não tem falta de cliente. <span className={TEXT_GRAD}>Tem falta de tempo para atender todos.</span></h2>
-                <p className="mx-auto mt-4 max-w-3xl text-slate-600">Quem chama no WhatsApp quer resposta agora. A cada minuto sem retorno, a chance de venda cai — e o cliente vai para o concorrente que respondeu primeiro. Você não vê esse prejuízo no extrato, mas ele está lá todo mês. Faça a conta:</p>
+                <span className="inline-flex items-center gap-2 rounded-full bg-red-50 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-red-600"><TrendingDown className="h-3.5 w-3.5" /> O problema de verdade</span>
+                <h2 className="mt-4 text-2xl font-black md:text-4xl">O seu negócio não tem falta de cliente. <span className={TEXT_GRAD}>Ele depende demais de você.</span></h2>
+                <p className="mx-auto mt-4 max-w-3xl text-slate-600">Se você para, o comercial para. Se a equipe demora, o lead esfria. Se ninguém responde fora do horário, a venda vai embora. E para resolver, o caminho de sempre é contratar mais gente: mais salário, mais encargos, mais treinamento e mais dor de cabeça. Quem é pequeno nem consegue dar esse passo. Quem é grande vê o custo subir mais rápido que o faturamento.</p>
               </div>
-              <div className="mt-8"><LossCalc /></div>
+              {/* I — Implicação */}
+              <h3 className="mt-12 text-center text-xl font-black md:text-2xl">Agora faça a conta do que isso custa por mês:</h3>
+              <div className="mt-6"><LossCalc /></div>
+            </div>
+          </section>
+
+          {/* Storytelling — a história do Diego */}
+          <section className="bg-gradient-to-b from-white to-slate-50 py-16">
+            <div className="mx-auto max-w-4xl px-4">
+              <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm md:p-10">
+                <Quote className="h-10 w-10 text-[#0e8fa8]" />
+                <h2 className="mt-3 text-2xl font-black md:text-3xl">Essa também era a minha dor</h2>
+                <div className="mt-4 space-y-4 text-slate-700">
+                  <p>Eu via empresas todos os meses deixando dinheiro na mesa. A equipe comercial demorava para responder porque não dava conta de atender várias pessoas ao mesmo tempo. Uns desistiam. Outros chamavam fora do horário comercial e nunca eram atendidos. E no fim do mês, a meta não batia.</p>
+                  <p>Eu vivia o mesmo no meu negócio. O que eu mais queria era <b>tempo</b>: tempo para pensar nas estratégias que me levariam à escala de verdade, em vez de passar o dia preso respondendo, atendendo e cobrando.</p>
+                  <p>Então eu decidi resolver isso de vez. Criei uma plataforma empresarial capaz de rodar <b>24 horas por dia, 7 dias por semana, no piloto automático</b>: vendendo, cobrando, fazendo marketing e prospectando clientes, sem o dono ficar preso ao negócio. Reduzindo custos, trabalhando menos e lucrando mais.</p>
+                  <p>Foi assim que nasceu a <b className={TEXT_GRAD}>Scala AI</b>.</p>
+                </div>
+                <p className="mt-6 font-bold text-[#0b2342]">— Diego, criador da Scala AI</p>
+              </div>
             </div>
           </section>
 
           {/* N — Necessidade de solução */}
           <section className="bg-[#0b2342] py-16 text-white">
             <div className="mx-auto max-w-5xl px-4 text-center">
-              <h2 className="text-2xl font-black md:text-4xl">E se o seu WhatsApp respondesse em segundos, agendasse e cobrasse <span className="bg-gradient-to-r from-[#5fb3ff] to-[#7dffb8] bg-clip-text text-transparent">sem você tocar no celular?</span></h2>
+              <h2 className="text-2xl font-black md:text-4xl">Imagine acordar amanhã com a sua empresa <span className="bg-gradient-to-r from-[#5fb3ff] to-[#7dffb8] bg-clip-text text-transparent">vendendo enquanto você dormia</span></h2>
               <div className="mt-8 grid gap-4 text-left md:grid-cols-3">
-                {["Você dorme e a IA continua atendendo, tirando dúvidas e marcando horários.", "Cada conversa vira um lead organizado no funil, com etiqueta e próximo passo.", "O cliente paga pelo link e você escuta o som da caixa registradora no celular."].map((t) => (
+                {[
+                  "Os clientes da madrugada foram atendidos, qualificados e já têm reunião marcada na sua agenda.",
+                  "Os pagamentos caíram por Pix e cartão, com o som da caixa registradora no seu celular.",
+                  "Sua equipe chega e vai direto para os clientes quentes, sem perder tempo com o repetitivo.",
+                ].map((t) => (
                   <div key={t} className="rounded-2xl border border-white/10 bg-white/5 p-5"><Check className="mb-2 h-6 w-6 text-[#7dffb8]" /><p className="text-white/85">{t}</p></div>
                 ))}
               </div>
-              <p className="mx-auto mt-8 max-w-2xl text-lg font-semibold">Foi exatamente para isso que criamos a <span className="text-[#7dffb8]">Scala AI</span>.</p>
+              <p className="mx-auto mt-10 max-w-3xl text-lg text-white/90">E você? Você escolhe: pensar em estratégia, trabalhar de onde quiser e quando quiser, ficar com a família ou simplesmente não fazer nada.</p>
             </div>
           </section>
 
-          {/* Solução — tudo o que o sistema faz */}
+          {/* Liberdade */}
           <section className="py-16">
+            <div className="mx-auto max-w-5xl px-4 text-center">
+              <h2 className="text-2xl font-black md:text-4xl">Não é sobre tecnologia. <span className={TEXT_GRAD}>É sobre liberdade.</span></h2>
+              <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {[[Clock, "Mais tempo", "para viver e para pensar no crescimento"], [MapPin, "Mobilidade", "trabalhe de onde e quando quiser"], [TrendingDown, "Menos custo", "sem inchar a folha de pagamento"], [Rocket, "Mais lucro", "ganhar mais, trabalhando menos"]].map(([I, t, d], i) => {
+                  const Ic = I as typeof Clock;
+                  return <div key={i} className="rounded-2xl border border-slate-200 p-6"><span className={`mx-auto flex h-12 w-12 items-center justify-center rounded-2xl text-white ${GRAD}`}><Ic className="h-6 w-6" /></span><h3 className="mt-3 font-black">{t as string}</h3><p className="text-sm text-slate-600">{d as string}</p></div>;
+                })}
+              </div>
+              <p className="mt-8 text-xl font-black">Enfim: um negócio para te dar <span className={TEXT_GRAD}>poder de escolha</span>.</p>
+            </div>
+          </section>
+
+          {/* Solução — a plataforma completa */}
+          <section className="bg-slate-50 py-16">
             <div className="mx-auto max-w-6xl px-4">
               <div className="text-center">
                 <img src="/brand/scala-logo.png" alt="Scala AI" className="mx-auto h-24 w-auto" />
-                <h2 className="mt-3 text-2xl font-black md:text-4xl">Tudo o que sua empresa precisa para atender e vender, num só painel</h2>
+                <h2 className="mt-3 text-2xl font-black md:text-4xl">Muito mais que uma IA de WhatsApp: <span className={TEXT_GRAD}>o seu negócio inteiro no piloto automático</span></h2>
+                <p className="mx-auto mt-3 max-w-3xl text-slate-600">Todo mundo vende “IA de WhatsApp”. A Scala AI é uma plataforma empresarial completa, que cuida de cada etapa do seu comercial, do primeiro contato ao dinheiro no caixa.</p>
               </div>
-              <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {FEATURES.map(({ icon: I, t, d }) => (
-                  <div key={t} className="group rounded-2xl border border-slate-200 bg-white p-5 transition hover:-translate-y-1 hover:shadow-xl">
+              <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {AREAS.map(({ icon: I, t, d, items }) => (
+                  <div key={t} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 transition hover:-translate-y-1 hover:shadow-xl">
                     <span className={`flex h-11 w-11 items-center justify-center rounded-xl text-white ${GRAD}`}><I className="h-5 w-5" /></span>
                     <h3 className="mt-3 font-black">{t}</h3>
                     <p className="mt-1 text-sm text-slate-600">{d}</p>
+                    <ul className="mt-3 space-y-1 text-xs text-slate-600">{items.map((x) => <li key={x} className="flex gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-[#1fbf73]" />{x}</li>)}</ul>
                   </div>
                 ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Objeção: funcionários */}
+          <section className="py-16">
+            <div className="mx-auto max-w-5xl px-4">
+              <div className="grid items-center gap-8 md:grid-cols-2">
+                <div>
+                  <h2 className="text-2xl font-black md:text-3xl">Não estou falando de demitir ninguém.</h2>
+                  <p className="mt-3 text-slate-600">Estou falando de otimizar o seu tempo e o tempo da sua equipe. A plataforma tira do time o trabalho repetitivo e entrega clientes prontos para fechar. E, quando a empresa crescer, você contrata para a operação, onde precisa de mãos, e não para ficar respondendo mensagem.</p>
+                </div>
+                <div className="grid gap-2 text-sm">
+                  {[["Sem a Scala AI", ["Equipe sobrecarregada respondendo o mesmo", "Leads esfriando fora do horário", "Mais contratações para dar conta", "Dono preso ao operacional"]], ["Com a Scala AI", ["Equipe focada em fechar e em atender bem", "Resposta em segundos, 24h", "Custo menor para crescer", "Dono livre para pensar em escala"]]].map(([t, xs], i) => (
+                    <div key={t as string} className={`rounded-2xl p-4 ${i ? "border-2 border-[#1fbf73]/50 bg-[#1fbf73]/5" : "border border-slate-200 bg-slate-50"}`}>
+                      <b>{t as string}</b>
+                      <ul className="mt-1 space-y-1">{(xs as string[]).map((x) => <li key={x} className="flex gap-1.5 text-slate-600">{i ? <Check className="h-4 w-4 shrink-0 text-[#1fbf73]" /> : <X className="h-4 w-4 shrink-0 text-red-400" />}{x}</li>)}</ul>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </section>
@@ -253,7 +319,7 @@ function Offer() {
             <div className="mx-auto max-w-5xl px-4">
               <h2 className="text-center text-2xl font-black md:text-4xl">Comece hoje, em 3 passos</h2>
               <div className="mt-8 grid gap-4 md:grid-cols-3">
-                {[[Sparkles, "1. Escolha o plano", "Mensal ou anual, com suas chaves de IA ou com tudo incluso."], [CreditCard, "2. Pague como preferir", "Pix, cartão ou boleto. O painel é liberado sozinho assim que o pagamento é confirmado."], [QrCode, "3. Conecte o WhatsApp", "Leia o QR Code, ajuste o treinamento da IA e ela começa a atender."]].map(([I, t, d], i) => {
+                {[[Sparkles, "1. Escolha o plano", "Do tamanho do seu negócio, mensal ou anual."], [CreditCard, "2. Pague por Pix ou cartão", "O painel é liberado sozinho assim que o pagamento é confirmado, e o acesso chega no seu WhatsApp e e-mail."], [QrCode, "3. Ligue o piloto automático", "Conecte o WhatsApp pelo QR Code, ajuste seus vendedores de IA e pronto."]].map(([I, t, d], i) => {
                   const Ic = I as typeof Sparkles;
                   return <div key={i} className="rounded-2xl border border-slate-200 bg-white p-6 text-center"><Ic className="mx-auto h-8 w-8 text-[#0e8fa8]" /><h3 className="mt-3 font-black">{t as string}</h3><p className="mt-1 text-sm text-slate-600">{d as string}</p></div>;
                 })}
@@ -265,8 +331,8 @@ function Offer() {
           <section id="planos" className="scroll-mt-20 py-16">
             <div className="mx-auto max-w-6xl px-4">
               <div className="text-center">
-                <h2 className="text-2xl font-black md:text-4xl">Escolha o plano ideal para a sua empresa</h2>
-                <p className="mt-2 text-slate-600">Liberação automática após o pagamento · garantia de 7 dias · sem fidelidade</p>
+                <h2 className="text-2xl font-black md:text-4xl">Se você acredita que o seu comercial pode vender mais, gastando menos, <span className={TEXT_GRAD}>a hora é agora</span></h2>
+                <p className="mt-2 text-slate-600">Liberação automática após o pagamento · Pix Automático ou cartão · garantia de 7 dias · sem fidelidade</p>
                 <div className="mt-5 flex flex-wrap justify-center gap-3">
                   <div className="inline-flex rounded-full border border-slate-200 p-1">{(["mensal", "anual"] as const).map((c) => <button key={c} onClick={() => setCiclo(c)} className={`rounded-full px-4 py-1.5 text-sm font-bold ${ciclo === c ? `${GRAD} text-white` : "text-slate-500"}`}>{c === "mensal" ? "Mensal" : "Anual (2 meses grátis)"}</button>)}</div>
                   <div className="inline-flex rounded-full border border-slate-200 p-1">{[false, true].map((k) => <button key={String(k)} onClick={() => setKeys(k)} className={`rounded-full px-4 py-1.5 text-sm font-bold ${keys === k ? `${GRAD} text-white` : "text-slate-500"}`}>{k ? "Chaves de IA inclusas" : "Minhas chaves de IA"}</button>)}</div>
@@ -288,7 +354,7 @@ function Offer() {
                       <ul className="mt-4 space-y-1.5 text-sm">{p.highlights.map((h) => <li key={h} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#1fbf73]" />{h}</li>)}</ul>
                       <div className="mt-4 flex-1 rounded-2xl bg-slate-50 p-3">
                         <div className="text-[11px] font-black uppercase tracking-wider text-[#0e8fa8]">Ideal para</div>
-                        <ul className="mt-1 space-y-0.5 text-xs text-slate-600">{p.segments.map((s) => <li key={s}>• {s}</li>)}</ul>
+                        <ul className="mt-1 space-y-0.5 text-xs text-slate-600">{p.segments.map((x) => <li key={x}>• {x}</li>)}</ul>
                       </div>
                       <Link href={link(p.id, p.keysOption)} className={`mt-5 flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black ${top ? `${GRAD} text-white shadow-lg` : "border-2 border-[#0e8fa8] text-[#0e8fa8] hover:bg-[#0e8fa8]/5"}`}><Rocket className="h-4 w-4" /> Quero o {p.name}</Link>
                     </div>
@@ -304,8 +370,8 @@ function Offer() {
               <div className="flex flex-col items-center gap-8 rounded-3xl border-2 border-[#1fbf73]/40 bg-white p-8 text-center shadow-[0_20px_60px_rgba(21,101,192,0.12)] md:flex-row md:text-left">
                 <img src="/brand/garantia-7-dias.jpg" alt="7 dias de garantia – 100% do dinheiro de volta" className="w-64 shrink-0 md:w-80" />
                 <div>
-                  <h3 className="text-2xl font-black">Garantia incondicional de 7 dias</h3>
-                  <p className="mt-2 text-slate-600">Use o painel por 7 dias. Se não fizer sentido para a sua empresa, peça o estorno pelo próprio painel, sem burocracia. Pix volta para a conta de origem; cartão vira crédito na fatura em até 10 dias úteis; boleto recebe um link do Asaas para informar os dados bancários (taxa de R$ 5,00). O risco é todo nosso.</p>
+                  <h3 className="text-2xl font-black">O risco é todo nosso: 7 dias de garantia</h3>
+                  <p className="mt-2 text-slate-600">Coloque a Scala AI para trabalhar no seu negócio por 7 dias. Se não fizer sentido para você, peça o estorno pelo próprio painel, sem burocracia e sem precisar explicar o motivo. No Pix o valor volta para a conta de origem; no cartão, aparece como crédito na fatura em até 10 dias úteis.</p>
                 </div>
               </div>
             </div>
@@ -329,9 +395,9 @@ function Offer() {
           {/* CTA final */}
           <section className="py-16">
             <div className={`mx-auto max-w-5xl rounded-[32px] px-6 py-12 text-center text-white ${GRAD}`}>
-              <h2 className="text-2xl font-black md:text-4xl">Cada dia sem resposta automática é cliente indo para o concorrente.</h2>
-              <p className="mx-auto mt-3 max-w-2xl text-white/90">Ative a Scala AI hoje e amanhã sua empresa já acorda com conversas respondidas, horários marcados e pagamentos no caixa.</p>
-              <button onClick={goPlans} className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-8 py-4 text-base font-black text-[#1565c0] shadow-xl"><Rocket className="h-5 w-5" /> Escolher meu plano agora</button>
+              <h2 className="text-2xl font-black md:text-4xl">Você pode continuar preso ao seu negócio. Ou pode fazer ele trabalhar por você.</h2>
+              <p className="mx-auto mt-3 max-w-2xl text-white/90">Cada dia sem o piloto automático é cliente indo para o concorrente, meta que não bate e tempo que não volta. Ative a Scala AI hoje e ganhe mais, trabalhando menos.</p>
+              <button onClick={goPlans} className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-8 py-4 text-base font-black text-[#1565c0] shadow-xl"><Rocket className="h-5 w-5" /> Quero meu negócio no piloto automático</button>
             </div>
           </section>
         </div>

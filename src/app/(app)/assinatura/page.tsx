@@ -8,7 +8,7 @@ import { MODULES, PLANS, PLAN_BY_ID, planFor, planRank, type PlanTier } from "@/
 import { brl, dateBR } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const METHOD: Record<string, string> = { PIX: "Pix", CREDIT_CARD: "Cartão de crédito", DEBIT_CARD: "Cartão de débito", BOLETO: "Boleto", UNDEFINED: "—" };
+const METHOD: Record<string, string> = { PIX: "Pix", CREDIT_CARD: "Cartão de crédito", DEBIT_CARD: "Cartão de débito", BOLETO: "Boleto (antigo)", UNDEFINED: "—" };
 
 function Upgrade({ data, toast, reload }: { data: any; toast: (t: string, tone?: "ok" | "bad") => void; reload: () => void }) {
   const sp = useSearchParams();
@@ -18,6 +18,7 @@ function Upgrade({ data, toast, reload }: { data: any; toast: (t: string, tone?:
   const [ciclo, setCiclo] = useState<"mensal" | "anual">(data.plan === "anual" ? "anual" : "mensal");
   const [keys, setKeys] = useState<boolean>(Boolean(data.keysIncluded));
   const [doc, setDoc] = useState("");
+  const [metodo, setMetodo] = useState<"pix" | "cartao">("pix");
   const [busy, setBusy] = useState("");
   const [waiting, setWaiting] = useState(Boolean(data.pendingUpgrade?.tier));
   const current = data.planTier as string;
@@ -38,7 +39,7 @@ function Upgrade({ data, toast, reload }: { data: any; toast: (t: string, tone?:
     setBusy(tier);
     const win = window.open("", "_blank");
     try {
-      const init = { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include" as const, body: JSON.stringify({ tier, ciclo, keys, document: doc }) };
+      const init = { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include" as const, body: JSON.stringify({ tier, ciclo, keys, document: doc, metodo }) };
       let res = await fetch("/.netlify/functions/asaas-upgrade-plan", init);
       if (res.status === 404) res = await fetch("/api/billing/upgrade", init); // ambiente local
       const r = await res.json().catch(() => ({}));
@@ -59,6 +60,7 @@ function Upgrade({ data, toast, reload }: { data: any; toast: (t: string, tone?:
         <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
           <div className="inline-flex rounded-full border border-line p-1">{(["mensal", "anual"] as const).map((c) => <button key={c} onClick={() => setCiclo(c)} className={`rounded-full px-3 py-1 text-xs font-semibold ${ciclo === c ? "bg-accent text-on-accent" : "text-muted"}`}>{c === "mensal" ? "Mensal" : "Anual"}</button>)}</div>
           <div className="inline-flex rounded-full border border-line p-1">{[false, true].map((k) => <button key={String(k)} onClick={() => setKeys(k)} className={`rounded-full px-3 py-1 text-xs font-semibold ${keys === k ? "bg-accent text-on-accent" : "text-muted"}`}>{k ? "Chaves de IA inclusas" : "Minhas chaves de IA"}</button>)}</div>
+          <div className="inline-flex rounded-full border border-line p-1">{(["pix", "cartao"] as const).map((m) => <button key={m} onClick={() => setMetodo(m)} className={`rounded-full px-3 py-1 text-xs font-semibold ${metodo === m ? "bg-accent text-on-accent" : "text-muted"}`}>{m === "pix" ? "Pix Automático" : "Cartão de crédito"}</button>)}</div>
           {!data.hasDocument && <div className="flex items-center gap-2"><Label>CPF/CNPJ</Label><Input className="w-44 py-1 text-xs" value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="para a cobrança" /></div>}
         </div>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">

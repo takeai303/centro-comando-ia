@@ -342,7 +342,7 @@ function SalesPage({ s, k }: { s: Site; k: Ctx }) {
               {o.price && <span className="text-5xl font-black" style={{ color: A }}>{o.price}</span>}
             </div>
             <div className="mt-8"><Cta big /></div>
-            <p className="mt-4 flex items-center gap-2 text-sm text-white/60">🔒 Pagamento 100% seguro · Pix, cartão ou boleto</p>
+            <p className="mt-4 flex items-center gap-2 text-sm text-white/60">🔒 Pagamento 100% seguro · Pix ou cartão de crédito</p>
           </div>
           <div className="relative">
             <div className="absolute -inset-6 rounded-[2.5rem] opacity-40 blur-3xl" style={{ background: P }} />

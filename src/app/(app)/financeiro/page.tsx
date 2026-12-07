@@ -85,7 +85,7 @@ function ChargeDetails({ id, onClose, onChanged, toast }: { id: string; onClose:
             <Stat label="Líquido" value={<Money value={p.netValue} />} sub={p.billingType} />
           </div>
           {p.invoiceUrl && (
-            <div><Label>Link de pagamento (PIX, boleto ou cartão)</Label>
+            <div><Label>Link de pagamento (Pix ou cartão)</Label>
               <div className="flex gap-2"><Input readOnly value={p.invoiceUrl} /><Button variant="ghost" onClick={() => copy(p.invoiceUrl)}><Copy className="h-4 w-4" /></Button><a href={p.invoiceUrl} target="_blank" rel="noreferrer"><Button variant="ghost"><ExternalLink className="h-4 w-4" /></Button></a></div>
             </div>
           )}
@@ -129,7 +129,7 @@ function NewCharge({ onCreated, toast }: { onCreated: (id: string) => void; toas
       <Card title="Nova cobrança" icon={<Plus className="h-4 w-4" />}>
         <CustomerFields c={c} set={setC} />
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <div><Label>Forma</Label><Select value={f.billingType} onChange={(e) => setF({ ...f, billingType: e.target.value })}><option value="PIX">PIX</option><option value="BOLETO">Boleto</option><option value="CREDIT_CARD">Link de Cartão</option><option value="UNDEFINED">Cliente escolhe</option></Select></div>
+          <div><Label>Forma</Label><Select value={f.billingType} onChange={(e) => setF({ ...f, billingType: e.target.value })}><option value="PIX">Pix</option><option value="CREDIT_CARD">Cartão de crédito</option></Select></div>
           <div><Label>Valor total (R$)</Label><Input type="number" step="0.01" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} /></div>
           <div><Label>Vencimento</Label><Input type="date" value={f.dueDate} onChange={(e) => setF({ ...f, dueDate: e.target.value })} /></div>
           <div><Label>Descrição</Label><Input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div>
@@ -215,7 +215,7 @@ function Subscriptions({ toast }: { toast: Toast }) {
       <Card title="Nova assinatura" icon={<Plus className="h-4 w-4" />}>
         <CustomerFields c={c} set={setC} />
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <div><Label>Forma</Label><Select value={f.billingType} onChange={(e) => setF({ ...f, billingType: e.target.value })}><option value="PIX">PIX</option><option value="BOLETO">Boleto</option><option value="CREDIT_CARD">Cartão</option><option value="UNDEFINED">Cliente escolhe</option></Select></div>
+          <div><Label>Forma</Label><Select value={f.billingType} onChange={(e) => setF({ ...f, billingType: e.target.value })}><option value="PIX">Pix Automático</option><option value="CREDIT_CARD">Cartão de crédito</option></Select></div>
           <div><Label>Valor (R$)</Label><Input type="number" step="0.01" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} /></div>
           <div><Label>Ciclo</Label><Select value={f.cycle} onChange={(e) => setF({ ...f, cycle: e.target.value })}>{CYCLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></div>
           <div><Label>1º vencimento</Label><Input type="date" value={f.nextDueDate} onChange={(e) => setF({ ...f, nextDueDate: e.target.value })} /></div>
@@ -230,7 +230,7 @@ function Subscriptions({ toast }: { toast: Toast }) {
 // ---------------- Links de pagamento ----------------
 function PaymentLinks({ toast }: { toast: Toast }) {
   const list = useApi<any[]>("/api/finance/x/links");
-  const [f, setF] = useState({ name: "", description: "", value: "", billingType: "UNDEFINED", chargeType: "DETACHED", maxInstallmentCount: "12", subscriptionCycle: "MONTHLY", dueDateLimitDays: "3" });
+  const [f, setF] = useState({ name: "", description: "", value: "", billingType: "PIX", chargeType: "DETACHED", maxInstallmentCount: "12", subscriptionCycle: "MONTHLY", dueDateLimitDays: "3" });
   const { busy, run } = useAction(toast);
   return (
     <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
@@ -251,11 +251,11 @@ function PaymentLinks({ toast }: { toast: Toast }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2"><Label>Nome</Label><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Avaliação odontológica" /></div>
           <div><Label hint="(vazio = cliente digita)">Valor (R$)</Label><Input type="number" step="0.01" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} /></div>
-          <div><Label>Forma</Label><Select value={f.billingType} onChange={(e) => setF({ ...f, billingType: e.target.value })}><option value="UNDEFINED">Todas</option><option value="PIX">PIX</option><option value="BOLETO">Boleto</option><option value="CREDIT_CARD">Cartão</option></Select></div>
+          <div><Label>Forma</Label><Select value={f.billingType} onChange={(e) => setF({ ...f, billingType: e.target.value })}><option value="PIX">Pix</option><option value="CREDIT_CARD">Cartão de crédito</option></Select></div>
           <div><Label>Tipo</Label><Select value={f.chargeType} onChange={(e) => setF({ ...f, chargeType: e.target.value })}><option value="DETACHED">Avulso</option><option value="INSTALLMENT">Parcelado</option><option value="RECURRENT">Recorrente</option></Select></div>
           {f.chargeType === "INSTALLMENT" && <div><Label>Máx. parcelas</Label><Input type="number" value={f.maxInstallmentCount} onChange={(e) => setF({ ...f, maxInstallmentCount: e.target.value })} /></div>}
           {f.chargeType === "RECURRENT" && <div><Label>Ciclo</Label><Select value={f.subscriptionCycle} onChange={(e) => setF({ ...f, subscriptionCycle: e.target.value })}>{CYCLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></div>}
-          <div><Label>Dias p/ pagar boleto</Label><Input type="number" value={f.dueDateLimitDays} onChange={(e) => setF({ ...f, dueDateLimitDays: e.target.value })} /></div>
+          <div><Label>Dias para pagar</Label><Input type="number" value={f.dueDateLimitDays} onChange={(e) => setF({ ...f, dueDateLimitDays: e.target.value })} /></div>
           <div className="sm:col-span-2"><Label>Descrição</Label><Input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div>
         </div>
         <Button className="mt-3" loading={busy === "new"} disabled={!f.name} onClick={() => run("new", () => apiFetch("/api/finance/x/link", { method: "POST", json: { ...f, maxInstallmentCount: Number(f.maxInstallmentCount), dueDateLimitDays: Number(f.dueDateLimitDays) } }), "Link criado.", list.reload)}><Link2 className="h-4 w-4" /> Criar link</Button>

@@ -4,6 +4,7 @@ import { withOrg, withSystem, currentOrgId } from "@/lib/context";
 import { MASTER_ORG_ID } from "@/lib/auth";
 import { findOrCreateCustomer, createSubscription, subscriptionPayments } from "@/lib/asaas";
 import { waLimitInfo, WA_MAX } from "@/lib/wa-connections";
+import { normMethod } from "@/lib/checkout";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 26;
@@ -11,7 +12,7 @@ export const maxDuration = 26;
 // Venda de +1 conexão de WhatsApp: assinatura mensal criada na conta Asaas da MATRIZ (plataforma).
 // O webhook do Asaas da Matriz (externalReference "ADDON_WA_<orgId>") libera a conexão automaticamente.
 export const POST = api(async (req) => {
-  const b = await body<{ cpfCnpj?: string; email?: string; phone?: string }>(req);
+  const b = await body<{ cpfCnpj?: string; email?: string; phone?: string; metodo?: string }>(req);
   const orgId = currentOrgId();
   const { limit, price, canBuy } = await waLimitInfo(orgId);
   if (limit >= WA_MAX) throw new Error("Você já tem o máximo de 4 conexões de WhatsApp.");
@@ -24,7 +25,7 @@ export const POST = api(async (req) => {
   const result = await withOrg(MASTER_ORG_ID, async () => {
     const customer = await findOrCreateCustomer({ name, cpfCnpj: doc, email: b.email?.trim() || "", mobilePhone: b.phone || "" });
     const sub = await createSubscription({
-      customerId: customer.id, billingType: "UNDEFINED", value: price, nextDueDate: today, cycle: "MONTHLY",
+      customerId: customer.id, billingType: normMethod(b.metodo), value: price, nextDueDate: today, cycle: "MONTHLY",
       description: `Conexão WhatsApp adicional – ${name}`, externalReference: `ADDON_WA_${orgId}`,
     });
     let invoiceUrl = "";

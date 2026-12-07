@@ -93,6 +93,11 @@ const rand = (min: number, max: number) => Math.round((min + Math.random() * (ma
 export async function tickCampaign(campaignId: string) {
   const now = new Date();
   const c = await prisma.broadcastCampaign.findUnique({ where: { id: campaignId } });
+  // Agendado: vira "enviando" quando chega o dia e a hora escolhidos
+  if (c?.status === "scheduled" && c.nextSendAt && c.nextSendAt <= now) {
+    await prisma.broadcastCampaign.updateMany({ where: { id: c.id, status: "scheduled" }, data: { status: "running" } });
+    c.status = "running";
+  }
   if (!c || c.status !== "running") return { sent: false, reason: c?.status ?? "missing" };
   const claim = await prisma.broadcastCampaign.updateMany({
     where: { id: c.id, status: "running", OR: [{ nextSendAt: null }, { nextSendAt: { lte: now } }] },
@@ -145,6 +150,7 @@ export async function tickCampaign(campaignId: string) {
 
 // Chamado pela função agendada (a cada minuto) para todas as organizações
 export async function runBroadcasts() {
+  await withSystem(() => prisma.broadcastCampaign.updateMany({ where: { status: "scheduled", nextSendAt: { lte: new Date() } }, data: { status: "running" } }));
   const due = await withSystem(() => prisma.broadcastCampaign.findMany({ where: { status: "running", OR: [{ nextSendAt: null }, { nextSendAt: { lte: new Date() } }] }, select: { id: true, organizationId: true }, take: 50 }));
   const results = [];
   for (const c of due) results.push(await withOrg(c.organizationId, () => tickCampaign(c.id)).catch((e) => ({ sent: false, error: (e as Error).message })));

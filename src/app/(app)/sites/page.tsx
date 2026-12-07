@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { Plus, RefreshCw, ExternalLink, Pencil, Wallet, Send, Search, Trash2, Copy, Globe, Star, Sparkles, ImagePlus, Wand2, X, MessageSquareText, Rocket, Smartphone, LayoutTemplate, ShoppingCart } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { SectionTabs } from "@/components/SectionTabs";
 import { apiFetch, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { GooglePlacesSearch } from "@/components/GooglePlacesSearch";
 import { SiteRadar, SiteBatches } from "@/components/SiteRadar";
@@ -171,6 +172,7 @@ export default function Page() {
   return (
     <>
       {node}
+      <SectionTabs area="vitrine" />
       <PageHeader title="Clientes de Sites" subtitle="Gerador de sites com IA (Site Completo, Link na Bio ou Página de Vendas). Crie manualmente ou importe do Google, envie em 2 passos e cobre R$ 39,90/mês pelo Asaas."
         actions={<><Button variant="ghost" onClick={reload}><RefreshCw className="h-4 w-4" /></Button><Button variant="ghost" onClick={() => setGoogle(true)}><Search className="h-4 w-4" /> Buscar no Google</Button><Button onClick={() => setCreate({ ...EMPTY_NEW })}><Plus className="h-4 w-4" /> Criar Novo Site Manualmente</Button></>} />
 

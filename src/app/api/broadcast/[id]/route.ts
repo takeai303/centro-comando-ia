@@ -12,10 +12,16 @@ export const GET = api(async (_req, ctx) => {
   return { ...c, items };
 }, { module: "prospeccao" });
 
-// start | pause | retry (reenviar os com erro) | tick (enviar o próximo se já for a hora)
+// start | schedule | pause | retry (reenviar os com erro) | tick (enviar o próximo se já for a hora)
 export const POST = api(async (req, ctx) => {
   const { id } = await ctx.params;
-  const { action } = await body<{ action: "start" | "pause" | "retry" | "tick" }>(req);
+  const { action, at } = await body<{ action: "start" | "schedule" | "pause" | "retry" | "tick"; at?: string }>(req);
+  // Agendar: começa sozinho no dia e hora escolhidos (a fila roda no servidor a cada minuto)
+  if (action === "schedule") {
+    const when = new Date(at ?? "");
+    if (isNaN(when.getTime()) || when.getTime() < Date.now() - 60_000) throw new Error("Escolha uma data e hora no futuro.");
+    return prisma.broadcastCampaign.update({ where: { id }, data: { status: "scheduled", nextSendAt: when } });
+  }
   if (action === "start") {
     await prisma.broadcastCampaign.update({ where: { id }, data: { status: "running", nextSendAt: new Date() } });
     return tickCampaign(id);

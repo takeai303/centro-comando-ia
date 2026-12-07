@@ -1,4 +1,5 @@
 // Fotos e vídeos dos produtos da Vitrine (enviados do computador, guardados em partes) + envio ao cliente pelo WhatsApp
+import { productPayUrl } from "./checkout";
 import { prisma } from "./db";
 import { currentOrgId, withSystem } from "./context";
 import { appUrl } from "./settings";
@@ -35,7 +36,8 @@ export async function publicMediaBytes(id: string, start: number, endIncl: numbe
 // Envia o produto: foto/vídeo com legenda (nome, preço e link) e depois as demais mídias
 export async function sendProductWhatsapp(to: string, productId: string) {
   const p = await prisma.product.findUniqueOrThrow({ where: { id: productId } });
-  const text = `*${p.name}*\n${p.description ? `${p.description}\n` : ""}💰 ${brl(p.price)}${p.billing === "monthly" ? "/mês" : ""}${p.paymentLink ? `\n\n👉 Pague aqui (Pix, cartão ou boleto): ${p.paymentLink}` : ""}`;
+  const pay = productPayUrl(p);
+  const text = `*${p.name}*\n${p.description ? `${p.description}\n` : ""}💰 ${brl(p.price)}${p.billing === "monthly" ? "/mês" : ""}${pay ? `\n\n👉 Pague aqui (Pix ou cartão): ${pay}` : ""}`;
   const media = await prisma.productMedia.findMany({ where: { productId, ready: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 4 });
   if (!media.length) {
     if (/^https?:\/\//.test(p.imageUrl ?? "")) return sendMedia(to, { mediatype: "image", mimetype: "image/jpeg", base64: p.imageUrl!, fileName: "produto.jpg", caption: text }).catch(() => sendText(to, text));

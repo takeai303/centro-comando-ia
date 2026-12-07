@@ -3,6 +3,8 @@ import crypto from "node:crypto";
 import { runCron } from "@/lib/followup";
 import { runBroadcasts } from "@/lib/broadcast";
 import { runBillingNotices } from "@/lib/billing";
+import { runEmailCampaigns } from "@/lib/email-campaigns";
+import { runFunnels } from "@/lib/funnel";
 
 export const maxDuration = 60;
 
@@ -14,11 +16,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "não autorizado" }, { status: 401 });
   }
   // job=broadcast: chamado a cada minuto (fila do disparo em massa)
-  if (new URL(req.url).searchParams.get("job") === "broadcast") return NextResponse.json(await runBroadcasts());
+  // (inclui a fila do e-mail marketing: envios agendados e em andamento)
+  if (new URL(req.url).searchParams.get("job") === "broadcast") return NextResponse.json({ ...(await runBroadcasts()), email: await runEmailCampaigns().catch((e) => ({ error: (e as Error).message })) });
   return NextResponse.json({
     ...(await runCron()),
     broadcast: await runBroadcasts().catch((e) => ({ error: (e as Error).message })),
+    email: await runEmailCampaigns().catch((e) => ({ error: (e as Error).message })),
     // Assinaturas do painel: aviso de renovação, bloqueio ao vencer e cobrança diária até pagar
     billing: await runBillingNotices().catch((e) => ({ error: (e as Error).message })),
+    // Funil de vendas: oferta seguinte dos produtos e ofertas de upgrade de plano
+    funnel: await runFunnels().catch((e) => ({ error: (e as Error).message })),
   });
 }

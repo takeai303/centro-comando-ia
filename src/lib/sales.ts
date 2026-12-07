@@ -1,4 +1,5 @@
 // Vendas externas (Hotmart & PerfectPay) + faturamento e comissão por vendedor (Asaas, InfinitePay, Hotmart e PerfectPay)
+import { productPayUrl } from "./checkout";
 import crypto from "node:crypto";
 import { prisma, logActivity } from "./db";
 import { currentOrgId } from "./context";
@@ -143,8 +144,8 @@ export async function sellerLinks(code: string) {
     const [name, url] = l.includes("|") ? l.split("|").map((x) => x.trim()) : [l, l];
     return { name, url };
   }).filter((x) => /^https?:\/\//.test(x.url));
-  const products = await prisma.product.findMany({ where: { organizationId, active: true, paymentLink: { not: "" } }, select: { name: true, paymentLink: true } }).catch(() => []);
-  const all = [...base, ...products.filter((p) => p.paymentLink).map((p) => ({ name: p.name, url: p.paymentLink! }))];
+  const products = await prisma.product.findMany({ where: { organizationId, active: true }, select: { id: true, name: true, price: true, paymentLink: true } }).catch(() => []);
+  const all = [...base, ...products.map((p) => ({ name: p.name, url: productPayUrl(p) })).filter((p) => p.url)];
   return all.map((x) => {
     const u = new URL(x.url);
     u.searchParams.set("src", code);
