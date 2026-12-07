@@ -300,6 +300,25 @@ function Offer() {
             </div>
           </section>
 
+          {/* Frase-âncora: ou trabalha para você, ou te coloca para trabalhar */}
+          <section className="py-16">
+            <div className="mx-auto max-w-4xl px-4 text-center">
+              <p className="text-sm font-bold uppercase tracking-widest text-[#0e8fa8]">Empreendedor, preste atenção nisto</p>
+              <h2 className="mt-3 text-3xl font-black leading-tight md:text-5xl">Tudo na vida <span className={TEXT_GRAD}>ou trabalha para você</span>, ou te coloca para trabalhar.</h2>
+              <div className="mx-auto mt-8 grid max-w-3xl gap-3 text-left md:grid-cols-2">
+                <div className="rounded-2xl border border-red-200 bg-red-50 p-5">
+                  <b className="text-red-700">Te coloca para trabalhar</b>
+                  <ul className="mt-2 space-y-1.5 text-sm text-slate-700">{["O celular que não para de apitar", "A equipe que depende de você para tudo", "O cliente que só compra se você responder", "O negócio que para quando você para"].map((x) => <li key={x} className="flex gap-2"><X className="h-4 w-4 shrink-0 text-red-500" />{x}</li>)}</ul>
+                </div>
+                <div className="rounded-2xl border border-[#1fbf73]/40 bg-[#1fbf73]/10 p-5">
+                  <b className="text-[#12965a]">Trabalha para você</b>
+                  <ul className="mt-2 space-y-1.5 text-sm text-slate-700">{["Uma IA que atende, vende e cobra sozinha", "Um processo que funciona sem você olhar", "Clientes atendidos de madrugada e no domingo", "Um negócio que cresce enquanto você vive"].map((x) => <li key={x} className="flex gap-2"><Check className="h-4 w-4 shrink-0 text-[#1fbf73]" />{x}</li>)}</ul>
+                </div>
+              </div>
+              <p className="mx-auto mt-8 max-w-3xl text-lg text-slate-700">Hoje, quem trabalha para quem na sua empresa? Se a resposta é “eu trabalho para o meu negócio”, está na hora de inverter o jogo. A Scala AI foi criada para isso: <b>colocar a tecnologia para trabalhar por você</b>, para você voltar a ser o dono, e não o funcionário mais ocupado da empresa.</p>
+            </div>
+          </section>
+
           {/* Destaque: o poder de ~100 vendedores e ~50 secretárias */}
           <section className="relative overflow-hidden bg-[#0b1a2e] py-16 text-white">
             <div className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[820px] -translate-x-1/2 rounded-full bg-gradient-to-r from-[#1565c0]/30 via-[#0e8fa8]/20 to-[#1fbf73]/30 blur-3xl" />
