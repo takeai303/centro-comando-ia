@@ -274,3 +274,27 @@ export async function removeConnection(c: WaConnRow) {
     await evo(`/instance/delete/${c.instance}`, { method: "DELETE" }, true).catch(() => {});
   });
 }
+
+// Ao trocar de servidor (ex.: Netlify → Railway), reaponta o webhook de todas as instâncias para o endereço atual (APP_URL).
+// Só atualiza a URL do webhook: não cria, não apaga e não desconecta nenhuma instância, nem mexe na URL Mestra ou na chave da Evolution.
+export async function repointAllWebhooks() {
+  const { withSystem, withOrg } = await import("./context");
+  const orgIds = await withSystem(async () => {
+    const a = await prisma.setting.findMany({ where: { key: "WA_INSTANCE" }, select: { organizationId: true } });
+    const b = await prisma.waConnection.findMany({ select: { organizationId: true } });
+    return [...new Set([...a, ...b].map((x) => x.organizationId))];
+  });
+  let ok = 0, fail = 0;
+  for (const orgId of orgIds) {
+    await withOrg(orgId, async () => {
+      const cfg = await getConfig();
+      const base = await webhookUrl();
+      if (cfg.WA_INSTANCE) { try { await setWebhook(cfg.WA_INSTANCE, base); ok++; } catch { fail++; } }
+      const conns = await prisma.waConnection.findMany();
+      for (const c of conns) {
+        try { await withConnection(connCtx(c as WaConnRow), () => setWebhook(c.instance, `${base}&conn=${c.id}`)); ok++; } catch { fail++; }
+      }
+    }).catch(() => { fail++; });
+  }
+  return { ok, fail };
+}

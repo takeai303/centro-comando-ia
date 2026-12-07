@@ -17,6 +17,8 @@ export function startInternalCron() {
     setInterval(() => call("?job=broadcast"), 60_000);
     setInterval(() => call(), 5 * 60_000);
     call();
+    // Webhooks do WhatsApp passam a apontar para este servidor (APP_URL)
+    if (process.env.APP_URL) import("./whatsapp").then((m) => m.repointAllWebhooks()).then((r) => console.log("[whatsapp] webhooks reapontados", r)).catch((e) => console.log("[whatsapp] reapontar falhou", e.message));
   }, 20_000); // espera o servidor subir
   console.log("[cron] agendador interno ligado");
 }
