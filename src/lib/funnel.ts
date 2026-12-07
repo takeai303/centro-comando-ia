@@ -93,14 +93,15 @@ export async function createProductOrder(organizationId: string, d: { productId:
 async function deliverUnlocks(o: { id: string; email: string; phone: string; name: string; buyerOrgId: string }, products: { unlockKey: string; name: string }[], subscriptionId?: string) {
   const notes: string[] = [];
   const keys = [...new Set(products.map((p) => p.unlockKey).filter(Boolean))];
-  // Mentoria Black Arkan: agendamento pela equipe e, na Lancha, os 3 meses do painel
+  // Mentoria Black Arkan: agendamento pela equipe e, na Lancha, os 12 meses do painel
   const mentoria = keys.includes("mentoria_lancha") ? "Lancha (imersão completa)" : keys.includes("mentoria") ? "Online" : "";
   const painel = keys.includes("mentoria_lancha") || keys.includes("painel_3m");
   if (mentoria) notes.push("📅 Em breve a nossa equipe te chama aqui no WhatsApp para agendar o dia e o horário da sua mentoria.");
-  if (painel) notes.push("🚀 Vamos liberar o seu acesso ao painel Scala AI (3 meses) e te mandar o login por aqui.");
+  const meses = keys.includes("mentoria_lancha") ? 12 : 3;
+  if (painel) notes.push(`🚀 Vamos liberar o seu acesso ao painel Scala AI (${meses} meses) e te mandar o login por aqui.`);
   if (mentoria || painel) {
     const { alert } = await import("./crm");
-    await alert(`💰 Venda ${[mentoria && `Black Arkan ${mentoria}`, painel && "painel Scala AI 3 meses"].filter(Boolean).join(" + ")}: ${o.name} · ${o.phone} · ${o.email}. Agende a mentoria e/ou libere o painel.`, "pagamento").catch(() => {});
+    await alert(`💰 Venda ${[mentoria && `Black Arkan ${mentoria}`, painel && `painel Scala AI ${meses} meses`].filter(Boolean).join(" + ")}: ${o.name} · ${o.phone} · ${o.email}. Agende a mentoria e/ou libere o painel.`, "pagamento").catch(() => {});
   }
   for (const key of keys) {
     if (key === "prompts_premium") {
