@@ -19,7 +19,7 @@ declare global { interface Window { YT?: any; onYouTubeIframeAPIReady?: () => vo
 function ytId(u: string) { return u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/)?.[1] ?? ""; }
 function vimeoId(u: string) { return u.match(/vimeo\.com\/(?:video\/)?(\d+)/)?.[1] ?? ""; }
 
-function Vsl({ url, onEnd }: { url: string; onEnd: () => void }) {
+function Vsl({ url, onEnd, poster }: { url: string; onEnd: () => void; poster?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const yt = ytId(url);
   const vm = vimeoId(url);
@@ -58,7 +58,7 @@ function Vsl({ url, onEnd }: { url: string; onEnd: () => void }) {
       <div className="relative aspect-video overflow-hidden rounded-[25px] bg-[#071a2e]">
         {yt ? <div ref={box} className="absolute inset-0 h-full w-full" />
           : vm ? <iframe id="vsl-vimeo" src={`https://player.vimeo.com/video/${vm}?api=1&title=0&byline=0&portrait=0`} className="absolute inset-0 h-full w-full" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />
-          : url ? <video src={url} controls playsInline className="absolute inset-0 h-full w-full" onEnded={onEnd} />
+          : url ? <video src={url} poster={poster} controls playsInline preload="metadata" className="absolute inset-0 h-full w-full bg-[#071a2e]" onEnded={onEnd} />
           : <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/80"><Play className="h-14 w-14 rounded-full bg-white/10 p-4" /><span className="text-sm">Vídeo em breve</span></div>}
       </div>
     </div>
@@ -129,11 +129,13 @@ const FAQ = [
   ["Tem fidelidade?", "Não. A assinatura é mensal ou anual e renova automaticamente. Se não renovar, o acesso fica pausado até o pagamento."],
 ];
 
+const noop = () => {};
+
 function Offer() {
   const sp = useSearchParams();
   const ref = (sp.get("ref") ?? "").replace(/[^\w-]/g, "");
   const setor = (sp.get("setor") ?? "").replace(/[^\w-]/g, "");
-  const [info, setInfo] = useState<{ plans: PlanPrices; vsl: { url: string; revealSeconds: number } } | null>(null);
+  const [info, setInfo] = useState<{ plans: PlanPrices; vsl: { url: string; poster?: string; revealSeconds: number }; tour?: { url: string; poster?: string } } | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [ciclo, setCiclo] = useState<"mensal" | "anual">("mensal");
   const [keys, setKeys] = useState(false);
@@ -188,7 +190,7 @@ function Offer() {
             <span className="text-sm font-semibold text-slate-600 sm:max-w-[180px] sm:text-left">É mais ou menos esse o poder de um só sistema.</span>
           </div>
           <p className="mx-auto mt-4 max-w-2xl text-base text-slate-600 md:text-lg">Assista ao vídeo até o final e veja como colocar o comercial da sua empresa no piloto automático: vendendo, cobrando, prospectando e fazendo marketing 24 horas por dia, enquanto você ganha tempo para viver e para pensar em crescer.</p>
-          <div className="mt-8"><Vsl url={info?.vsl.url ?? ""} onEnd={reveal} /></div>
+          <div className="mt-8"><Vsl url={info?.vsl.url ?? ""} poster={info?.vsl.poster} onEnd={reveal} /></div>
           {!revealed && <p className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-slate-500"><Lock className="h-4 w-4" /> As condições e os planos aparecem aqui embaixo assim que o vídeo terminar.</p>}
           </div>
         </div>
@@ -412,6 +414,18 @@ function Offer() {
               </div>
             </div>
           </section>
+
+          {/* Tour do painel: prova de que o sistema existe e funciona */}
+          {info?.tour?.url && (
+            <section className="bg-slate-50 py-16">
+              <div className="mx-auto max-w-5xl px-4 text-center">
+                <p className="text-sm font-bold uppercase tracking-widest text-[#0e8fa8]">Sem mistério</p>
+                <h2 className="mt-2 text-2xl font-black md:text-4xl">Veja o painel <span className={TEXT_GRAD}>por dentro</span></h2>
+                <p className="mx-auto mt-3 max-w-2xl text-slate-600">Em 4 minutos, cada função na tela de verdade: atendimento, IA, prospecção, disparos, vitrine, financeiro e equipe.</p>
+                <div className="mt-8"><Vsl url={info.tour.url} poster={info.tour.poster} onEnd={noop} /></div>
+              </div>
+            </section>
+          )}
 
           {/* Garantia */}
           <section className="py-10">

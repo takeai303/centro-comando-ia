@@ -88,6 +88,8 @@ export async function GET() {
   const cfg = await getMasterConfig();
   return NextResponse.json({
     open: cfg.SIGNUP_ENABLED !== "0", pay: b.required, prices: b.prices, plans: await planPrices(),
-    vsl: { url: cfg.VSL_VIDEO_URL || "", revealSeconds: Number(cfg.VSL_REVEAL_SECONDS || 0) || 0 },
+    // Sem link cadastrado, usa os vídeos próprios publicados com o site
+    vsl: { url: cfg.VSL_VIDEO_URL || "/videos/vsl-scala-ai.mp4", poster: "/videos/vsl-poster.jpg", revealSeconds: Number(cfg.VSL_REVEAL_SECONDS || 0) || 0 },
+    tour: { url: cfg.TOUR_VIDEO_URL || "/videos/tour-painel-scala-ai.mp4", poster: "/videos/tour-poster.jpg" },
   });
 }

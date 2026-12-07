@@ -126,11 +126,11 @@ function ClientForm({ initial, id, onClose, onSaved, toast }: { initial: Form; i
 }
 
 function SignupCard({ toast }: { toast: (t: string, tone?: "ok" | "bad") => void }) {
-  const { data, reload } = useApi<{ enabled: boolean; globalKeys: boolean; autoBlock: boolean; links: { mensal: string; anual: string }; salesWebhook: boolean; requirePayment: boolean; asaasReady: boolean; priceMonthly: string; priceYearly: string; plans: PlanPrices; vslUrl: string; vslSeconds: string }>("/api/admin/signup");
-  const [vsl, setVsl] = useState<{ url: string; s: string } | null>(null);
-  useEffect(() => { if (data && !vsl) setVsl({ url: data.vslUrl, s: data.vslSeconds }); }, [data, vsl]);
+  const { data, reload } = useApi<{ enabled: boolean; globalKeys: boolean; autoBlock: boolean; links: { mensal: string; anual: string }; salesWebhook: boolean; requirePayment: boolean; asaasReady: boolean; priceMonthly: string; priceYearly: string; plans: PlanPrices; vslUrl: string; vslSeconds: string; tourUrl: string }>("/api/admin/signup");
+  const [vsl, setVsl] = useState<{ url: string; s: string; tour?: string } | null>(null);
+  useEffect(() => { if (data && !vsl) setVsl({ url: data.vslUrl, s: data.vslSeconds, tour: data.tourUrl }); }, [data, vsl]);
   async function saveVsl() {
-    try { await apiFetch("/api/admin/signup", { method: "POST", json: { vslUrl: vsl?.url ?? "", vslSeconds: vsl?.s ?? "0" } }); toast("Vídeo da página de vendas salvo."); reload(); } catch (e) { toast((e as Error).message, "bad"); }
+    try { await apiFetch("/api/admin/signup", { method: "POST", json: { vslUrl: vsl?.url ?? "", vslSeconds: vsl?.s ?? "0", tourUrl: vsl?.tour ?? "" } }); toast("Vídeo da página de vendas salvo."); reload(); } catch (e) { toast((e as Error).message, "bad"); }
   }
   const [prices, setPrices] = useState<PlanPrices | null>(null);
   useEffect(() => { if (data && !prices) setPrices(data.plans ?? DEFAULT_PLAN_PRICES); }, [data, prices]);
@@ -164,8 +164,9 @@ function SignupCard({ toast }: { toast: (t: string, tone?: "ok" | "bad") => void
         <label className="flex items-center gap-2"><Switch checked={data.globalKeys} onChange={(v) => set("globalKeys", v)} /> Novos clientes usam minhas chaves de IA</label>
       </div>
       <div className="mt-3 flex flex-wrap items-end gap-3 rounded-xl border border-line p-3">
-        <div className="min-w-[280px] flex-1"><Label>Vídeo da VSL (link do YouTube, Vimeo ou MP4)</Label><Input value={vsl?.url ?? ""} onChange={(e) => setVsl({ url: e.target.value, s: vsl?.s ?? "0" })} placeholder="https://www.youtube.com/watch?v=…" /></div>
-        <div><Label hint="(0 = só no fim)">Mostrar oferta após (s)</Label><Input className="w-28" value={vsl?.s ?? "0"} onChange={(e) => setVsl({ url: vsl?.url ?? "", s: e.target.value })} /></div>
+        <div className="min-w-[280px] flex-1"><Label>Vídeo da VSL (link do YouTube, Vimeo ou MP4)</Label><Input value={vsl?.url ?? ""} onChange={(e) => setVsl({ ...vsl, url: e.target.value, s: vsl?.s ?? "0" })} placeholder="Vazio = VSL narrada publicada com o site" /></div>
+        <div className="min-w-[280px] flex-1"><Label>Vídeo do tour do painel (abaixo dos planos)</Label><Input value={vsl?.tour ?? ""} onChange={(e) => setVsl({ url: vsl?.url ?? "", s: vsl?.s ?? "0", tour: e.target.value })} placeholder="Vazio = tour narrado publicado com o site" /></div>
+        <div><Label hint="(0 = só no fim)">Mostrar oferta após (s)</Label><Input className="w-28" value={vsl?.s ?? "0"} onChange={(e) => setVsl({ ...vsl, url: vsl?.url ?? "", s: e.target.value })} /></div>
         <Button size="sm" onClick={saveVsl}><Save className="h-3.5 w-3.5" /> Salvar vídeo</Button>
       </div>
       {data.requirePayment && (
