@@ -36,7 +36,7 @@ const CSS = `
 @keyframes baCar{from{opacity:0;transform:translateX(120px) scale(.95)}to{opacity:1;transform:none}}
 .ba .float{animation:baFloat 7s ease-in-out infinite}
 @keyframes baFloat{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-14px) rotate(2deg)}}
-.ba .bgwatch{position:fixed;left:50%;top:50%;width:min(560px,80vw);opacity:.32;pointer-events:none;z-index:0;will-change:transform}
+.ba .bgwatch{position:fixed;left:46%;top:52%;width:min(520px,80vw);pointer-events:none;z-index:0;will-change:transform}
 .ba .gal img{filter:grayscale(1);transition:filter .5s,transform .5s}
 .ba .gal img:hover{filter:none;transform:scale(1.04)}
 @media (prefers-reduced-motion:reduce){.ba .spin,.ba .float,.ba .dot,.ba .neon,.ba .neon-text,.ba .car-in{animation:none}.ba .reveal{opacity:1;transform:none}}
@@ -119,6 +119,35 @@ function Quiz() {
   );
 }
 
+// Implicação do SPIN: quanto custa continuar perdendo vendas
+function LossCalc() {
+  const [lost, setLost] = useState(5);
+  const [ticket, setTicket] = useState(500);
+  const month = lost * ticket;
+  const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  return (
+    <div className="neon mx-auto mt-12 max-w-3xl border border-[#1f9d6b] bg-[#0a0f0d] p-8 sm:p-10">
+      <div className="kicker text-center !text-[#2fd08d]">Faça a conta</div>
+      <h3 className="serif mt-3 text-center text-3xl text-white sm:text-4xl">Quanto você perde deixando a venda escapar?</h3>
+      <div className="mt-8 grid gap-6 sm:grid-cols-2">
+        <label className="block">
+          <span className="text-[13px] text-[#a7acb1]">Vendas que escapam por mês: <b className="text-white">{lost}</b></span>
+          <input type="range" min={1} max={40} value={lost} onChange={(e) => setLost(Number(e.target.value))} className="mt-3 w-full accent-[#2fd08d]" />
+        </label>
+        <label className="block">
+          <span className="text-[13px] text-[#a7acb1]">Valor médio de cada venda: <b className="text-white">{brl(ticket)}</b></span>
+          <input type="range" min={50} max={10000} step={50} value={ticket} onChange={(e) => setTicket(Number(e.target.value))} className="mt-3 w-full accent-[#2fd08d]" />
+        </label>
+      </div>
+      <div className="mt-8 grid gap-4 text-center sm:grid-cols-2">
+        <div className="border border-[#23262a] bg-[#0d0e10] p-5"><div className="kicker">Por mês</div><div className="serif mt-2 text-4xl text-white">{brl(month)}</div></div>
+        <div className="border border-[#2fd08d] bg-[#0d1a14] p-5"><div className="kicker !text-[#2fd08d]">Em 12 meses</div><div className="serif neon-text mt-2 text-4xl text-white">{brl(month * 12)}</div></div>
+      </div>
+      <p className="mt-6 text-center text-[15px] leading-7 text-[#c3c7cb]">Esse é o preço de continuar vendendo no improviso. A mentoria Online custa <b className="text-white">R$ 2.997</b>, uma única vez.</p>
+    </div>
+  );
+}
+
 const FAQ = [
   ["Para quem é a mentoria?", "Para quem vende, atende ou lidera um negócio e quer fechar mais sem depender de sorte: empreendedores, vendedores, prestadores de serviço e infoprodutores."],
   ["Preciso ter experiência em vendas?", "Não. A técnica é explicada do zero e adaptada à sua realidade. Quem já vende acelera; quem está começando aprende do jeito certo."],
@@ -126,6 +155,8 @@ const FAQ = [
   ["O que está incluso na lancha?", "Transporte black buscando e levando você em casa, churrasco, frios, bebidas e drinks por nossa conta, um dia inteiro de mentoria, a mentoria de tráfego pago e 12 meses do painel Scala AI completo."],
   ["O que é o painel Scala AI?", "É a plataforma que atende seus clientes no WhatsApp com IA 24 horas, faz cobranças e prospecção automáticas, organiza o CRM e a agenda. Na Lancha, você leva 12 meses de acesso completo."],
   ["Quem recebe a mentoria de tráfego pago?", "Ela é exclusiva da imersão na Lancha: o sistema de atração de clientes qualificados, com o cliente chegando pré-pronto para comprar direto no seu WhatsApp."],
+  ["Funciona para o meu tipo de negócio?", "Sim. A técnica é sobre conduzir a conversa de venda, e isso existe em todo negócio: serviço, loja, clínica, infoproduto, imóvel ou B2B. Na mentoria, eu adapto os roteiros à sua realidade."],
+  ["Está caro para mim agora.", "Faça a conta acima: quantas vendas escapam por mês e quanto vale cada uma. Na maioria dos negócios, recuperar 1 ou 2 vendas por mês já paga o investimento. Caro é continuar perdendo."],
   ["Quais as formas de pagamento?", "Pix ou cartão de crédito, pelo checkout seguro do botão do plano escolhido."],
   ["Como agendo a minha experiência?", "Assim que o pagamento é confirmado, você recebe a confirmação por WhatsApp e e-mail, e a nossa equipe te chama para agendar o dia e o horário."],
 ];
@@ -168,7 +199,7 @@ export default function Mentoria() {
   return (
     <div className="ba carbon min-h-screen">
       <style>{CSS}</style>
-      <img src="/mentoria/relogio.jpg" alt="" aria-hidden className="bgwatch" style={{ transform: `translate(-50%, calc(-50% + ${Math.round(Math.sin(shift / 900) * 60)}px)) rotate(${Math.round(Math.sin(shift / 1400) * 60) / 10}deg)` }} />
+      <img src="/mentoria/relogio.jpg" alt="" aria-hidden className="bgwatch" style={{ opacity: Math.max(0.3, 0.9 - shift / 900), transform: `translate(-50%, calc(-50% + ${Math.round(Math.sin(shift / 900) * 60)}px)) rotate(${Math.round(Math.sin(shift / 1400) * 60) / 10}deg)` }} />
       <div className="relative z-[1]">
 
       {/* Topo */}
@@ -196,7 +227,7 @@ export default function Mentoria() {
           <h1 className="serif metal mt-2 text-[76px] font-medium leading-[.95] sm:text-[120px]">BLACK<br />ARKAN</h1>
           <p className="serif mt-6 text-3xl italic text-[#e3e5e8]">Precisão. Presença. Fechamento.</p>
           <p className="mt-6 max-w-xl text-[16px] leading-8 text-[#c3c7cb]">
-            Aprenda a conduzir a conversa que faz o cliente decidir. Técnica de vendas de alto nível e quebra de objeções, direto com o mentor: online, ou em um dia inteiro de lancha com churrasco, frios e drinks, tudo por conta da DRB Corporation Digital.
+            Para empreendedores que querem vender com mais facilidade, em qualquer modelo de negócio. Aprenda a conduzir a conversa que faz o cliente decidir: técnica de vendas de alto nível, SPIN Selling e quebra de objeções, direto com o mentor. Online, ou em um dia inteiro de lancha com churrasco, frios e drinks, tudo por conta da DRB Corporation Digital.
           </p>
           <div className="mt-9 flex flex-wrap gap-3">
             <a href="#momento" className="btn-silver">É o meu momento?</a>
@@ -233,6 +264,41 @@ export default function Mentoria() {
           ))}
         </div>
         <p className="serif mx-auto mt-16 max-w-3xl text-center text-4xl italic leading-tight text-white">Quem tem a técnica certa não corre mais: chega mais rápido.</p>
+      </section>
+
+
+      {/* SPIN: Situação, Problema, Implicação (com a conta) e Necessidade de solução */}
+      <section className="reveal mx-auto max-w-6xl px-5 pb-10 pt-4">
+        <Kicker>Seja honesto com você</Kicker>
+        <h2 className="serif mt-5 text-center text-5xl leading-tight text-white sm:text-6xl">Quatro perguntas que <span className="soft">mudam o seu caixa</span></h2>
+        <div className="mt-14 grid gap-5 md:grid-cols-2">
+          {[
+            ["S", "Situação", "Hoje, como o seu cliente chega até você?", "Pelo WhatsApp, Instagram, indicação ou na porta da loja. Ele pergunta, você responde, manda o preço... e espera."],
+            ["P", "Problema", "O que acontece depois que você manda o preço?", "\"Vou pensar.\" \"Está caro.\" \"Depois te chamo.\" E o silêncio. Não é o seu produto: é a conversa que não conduz o cliente até o sim."],
+            ["I", "Implicação", "Quanto essa conversa mal conduzida já te custou?", "Cada cliente que some leva junto o dinheiro, o tempo do atendimento e o anúncio que você pagou. Multiplique por 12 meses: a conta é maior do que parece."],
+            ["N", "Necessidade", "E se cada conversa terminasse em fechamento?", "Mesmo cliente, mesmo produto, mesmo preço. Só que agora você sabe exatamente o que perguntar, quando apresentar o valor e como responder cada objeção."],
+          ].map(([l, t, q, d]) => (
+            <div key={l} className="card relative overflow-hidden p-8">
+              <span className="serif metal pointer-events-none absolute -right-2 -top-6 text-[140px] leading-none opacity-20">{l}</span>
+              <div className="flex items-center gap-3"><span className="dot" /><span className="kicker !text-[#2fd08d]">{t}</span></div>
+              <h3 className="serif mt-4 text-3xl leading-snug text-white">{q}</h3>
+              <p className="mt-3 text-[15px] leading-7 text-[#a7acb1]">{d}</p>
+            </div>
+          ))}
+        </div>
+        <LossCalc />
+      </section>
+
+      {/* Para quem é: todo modelo de negócio */}
+      <section className="reveal mx-auto max-w-6xl px-5 py-20">
+        <Kicker>Para quem é</Kicker>
+        <h2 className="serif mt-5 text-center text-5xl leading-tight text-white sm:text-6xl">Serve para <span className="soft">todo modelo de negócio</span></h2>
+        <p className="mx-auto mt-4 max-w-2xl text-center text-[16px] leading-7 text-[#a7acb1]">Se você precisa convencer alguém a comprar, a técnica funciona. O que muda é o produto; a conversa que faz o cliente decidir é a mesma.</p>
+        <div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {["Prestadores de serviço", "Lojas físicas e e-commerce", "Clínicas, consultórios e estética", "Infoprodutores e mentores", "Imobiliárias e corretores", "Empresas B2B e consultorias", "Autônomos e profissionais liberais", "Equipes comerciais e SDRs"].map((t) => (
+            <div key={t} className="flex items-center gap-3 border border-[#23262a] bg-[#0d0e10] px-5 py-4 text-[14px] text-[#e3e5e8]"><Check className="h-4 w-4 shrink-0 green" />{t}</div>
+          ))}
+        </div>
       </section>
 
       {/* O símbolo */}
@@ -343,6 +409,25 @@ export default function Mentoria() {
         <h2 className="serif mt-5 text-center text-5xl text-white sm:text-6xl">Esse é o <span className="soft">seu momento?</span></h2>
         <p className="mx-auto mb-12 mt-4 max-w-xl text-center text-[16px] leading-7 text-[#a7acb1]">A mentoria não é para todo mundo. Responda cinco perguntas rápidas: o Black Arkan só faz sentido se for o seu momento.</p>
         <Quiz />
+      </section>
+
+      {/* Necessidade de solução: o depois */}
+      <section className="reveal mx-auto max-w-5xl px-5 py-16">
+        <div className="grid gap-5 md:grid-cols-2">
+          <div className="card p-8">
+            <div className="kicker !text-[#8d949b]">Antes do Black Arkan</div>
+            <ul className="mt-5 space-y-3 text-[15px] text-[#8d949b]">
+              {["Manda o preço e torce para o cliente voltar", "Baixa o valor para não perder a venda", "Cada objeção vira uma discussão", "Vende bem nos dias bons e some nos ruins"].map((t) => <li key={t} className="flex gap-3"><span>✕</span>{t}</li>)}
+            </ul>
+          </div>
+          <div className="neon border border-[#1f9d6b] bg-[linear-gradient(180deg,rgba(18,80,60,.35),rgba(6,7,8,.6))] p-8">
+            <div className="kicker !text-[#2fd08d]">Depois do Black Arkan</div>
+            <ul className="mt-5 space-y-3 text-[15px] text-white">
+              {["Conduz a conversa com perguntas que fazem o cliente decidir", "Mostra o valor antes do preço, e vende sem desconto", "Responde \"está caro\" e \"vou pensar\" com segurança", "Tem um processo que vende todos os dias"].map((t) => <li key={t} className="flex gap-3"><Check className="mt-0.5 h-4 w-4 shrink-0 green" />{t}</li>)}
+            </ul>
+          </div>
+        </div>
+        <p className="serif mx-auto mt-12 max-w-3xl text-center text-4xl italic leading-tight text-white">Você não precisa de mais clientes. Precisa fechar os que já chegam até você.</p>
       </section>
 
       {/* Investimento */}
