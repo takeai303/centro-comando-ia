@@ -11,4 +11,5 @@ export default async () => {
   return new Response("ok");
 };
 
-export const config = { schedule: "* * * * *" };
+// Desligado: o sistema agora roda no Railway (agendador interno). Para religar na Netlify, volte o schedule.
+export const config = {};
