@@ -3,7 +3,10 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 type Store = { orgId?: string; bypass?: boolean };
-export const tenantStorage = new AsyncLocalStorage<Store>();
+// Uma única instância por processo (o cliente do banco também é único, guardado em globalThis):
+// assim o contexto vale em qualquer parte do servidor, inclusive no agendador interno.
+const g = globalThis as unknown as { __tenantStorage?: AsyncLocalStorage<Store> };
+export const tenantStorage: AsyncLocalStorage<Store> = (g.__tenantStorage ??= new AsyncLocalStorage<Store>());
 
 export function withOrg<T>(orgId: string, fn: () => Promise<T>): Promise<T> {
   if (!orgId) throw new Error("organizationId obrigatório");

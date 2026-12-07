@@ -17,6 +17,12 @@ export async function POST(req: Request) {
   }
   // job=broadcast: chamado a cada minuto (fila do disparo em massa)
   // (inclui a fila do e-mail marketing: envios agendados e em andamento)
+  // job=webhooks: aponta os webhooks do WhatsApp para este servidor (chamado ao iniciar fora da Netlify)
+  if (new URL(req.url).searchParams.get("job") === "webhooks") {
+    const r = await (await import("@/lib/whatsapp")).repointAllWebhooks();
+    console.log("[whatsapp] webhooks reapontados", r);
+    return NextResponse.json(r);
+  }
   if (new URL(req.url).searchParams.get("job") === "broadcast") return NextResponse.json({ ...(await runBroadcasts()), email: await runEmailCampaigns().catch((e) => ({ error: (e as Error).message })) });
   return NextResponse.json({
     ...(await runCron()),
