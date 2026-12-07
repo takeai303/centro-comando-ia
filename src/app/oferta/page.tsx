@@ -181,6 +181,12 @@ function Offer() {
           <img src="/brand/scala-logo.png" alt="Scala AI" className="mx-auto mb-5 h-36 w-auto md:h-44 xl:hidden" />
           <span className="inline-flex items-center gap-2 rounded-full border border-[#1fbf73]/30 bg-[#1fbf73]/10 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#12965a]"><Zap className="h-3.5 w-3.5" /> Do pequeno ao grande empreendedor</span>
           <h1 className="mt-5 text-3xl font-black leading-tight md:text-5xl">Quem disse que você precisa <span className={TEXT_GRAD}>ficar preso ao seu negócio</span> para ele vender?</h1>
+          <div className="mx-auto mt-5 flex max-w-3xl flex-col items-center justify-center gap-3 rounded-2xl border-2 border-[#1fbf73]/40 bg-white/80 px-5 py-4 shadow-[0_10px_40px_rgba(31,191,115,0.15)] sm:flex-row sm:gap-6">
+            <div className="flex items-center gap-2"><span className={`text-4xl font-black md:text-5xl ${TEXT_GRAD}`}>100</span><span className="text-left text-sm font-bold leading-tight text-slate-700">vendedores<br />trabalhando 24h</span></div>
+            <span className="hidden text-3xl font-black text-slate-300 sm:block">+</span>
+            <div className="flex items-center gap-2"><span className={`text-4xl font-black md:text-5xl ${TEXT_GRAD}`}>50</span><span className="text-left text-sm font-bold leading-tight text-slate-700">secretárias<br />sem folga</span></div>
+            <span className="text-sm font-semibold text-slate-600 sm:max-w-[180px] sm:text-left">É mais ou menos esse o poder de um só sistema.</span>
+          </div>
           <p className="mx-auto mt-4 max-w-2xl text-base text-slate-600 md:text-lg">Assista ao vídeo até o final e veja como colocar o comercial da sua empresa no piloto automático: vendendo, cobrando, prospectando e fazendo marketing 24 horas por dia, enquanto você ganha tempo para viver e para pensar em crescer.</p>
           <div className="mt-8"><Vsl url={info?.vsl.url ?? ""} onEnd={reveal} /></div>
           {!revealed && <p className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-slate-500"><Lock className="h-4 w-4" /> As condições e os planos aparecem aqui embaixo assim que o vídeo terminar.</p>}
@@ -290,6 +296,30 @@ function Offer() {
                     <ul className="mt-3 space-y-1 text-xs text-slate-600">{items.map((x) => <li key={x} className="flex gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-[#1fbf73]" />{x}</li>)}</ul>
                   </div>
                 ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Destaque: o poder de ~100 vendedores e ~50 secretárias */}
+          <section className="relative overflow-hidden bg-[#0b1a2e] py-16 text-white">
+            <div className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[820px] -translate-x-1/2 rounded-full bg-gradient-to-r from-[#1565c0]/30 via-[#0e8fa8]/20 to-[#1fbf73]/30 blur-3xl" />
+            <div className="relative mx-auto max-w-6xl px-4 text-center">
+              <p className="text-sm font-bold uppercase tracking-widest text-[#7dffb8]">Imagine ter esta equipe amanhã de manhã</p>
+              <h2 className="mt-2 text-2xl font-black md:text-5xl">O poder de aproximadamente <span className="text-[#7dffb8]">100 vendedores</span> e <span className="text-[#7dffb8]">50 secretárias</span> trabalhando ao mesmo tempo</h2>
+              <p className="mx-auto mt-4 max-w-3xl text-white/75">Sem salário, sem encargos, sem férias, sem falta e sem “depois eu respondo”. A Scala AI atende centenas de conversas ao mesmo tempo, de dia, de madrugada e no fim de semana, com a mesma qualidade na primeira e na milésima mensagem.</p>
+              <div className="mt-10 grid gap-4 md:grid-cols-2">
+                <div className="rounded-3xl border border-white/15 bg-white/5 p-6 text-left backdrop-blur">
+                  <div className="flex items-center gap-3"><span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${GRAD}`}><Megaphone className="h-6 w-6" /></span><div><div className="text-5xl font-black text-[#7dffb8]">~100</div><div className="text-sm font-bold uppercase tracking-wider text-white/70">vendedores</div></div></div>
+                  <ul className="mt-4 space-y-2 text-sm text-white/85">{["Respondem cada lead na hora, sem fila", "Qualificam com SPIN e quebram objeções", "Enviam produto, preço e link de pagamento (Pix ou cartão)", "Prospectam no Google e por CNAE e disparam no WhatsApp, SMS e e-mail", "Fazem follow-up de quem sumiu, sem esquecer ninguém"].map((x) => <li key={x} className="flex gap-2"><Check className="h-4 w-4 shrink-0 text-[#1fbf73]" />{x}</li>)}</ul>
+                </div>
+                <div className="rounded-3xl border border-white/15 bg-white/5 p-6 text-left backdrop-blur">
+                  <div className="flex items-center gap-3"><span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${GRAD}`}><CalendarDays className="h-6 w-6" /></span><div><div className="text-5xl font-black text-[#7dffb8]">~50</div><div className="text-sm font-bold uppercase tracking-wider text-white/70">secretárias</div></div></div>
+                  <ul className="mt-4 space-y-2 text-sm text-white/85">{["Agendam reuniões no Google Agenda com link do Meet", "Confirmam horários e lembram o cliente", "Cobram, emitem e acompanham pagamentos", "Organizam o CRM, os contatos e as conversas", "Avisam você e a equipe de cada venda, na hora"].map((x) => <li key={x} className="flex gap-2"><Check className="h-4 w-4 shrink-0 text-[#1fbf73]" />{x}</li>)}</ul>
+                </div>
+              </div>
+              <div className="mx-auto mt-8 max-w-3xl rounded-2xl border border-[#1fbf73]/40 bg-[#1fbf73]/10 p-5">
+                <p className="text-lg font-black md:text-xl">Montar essa equipe com pessoas custaria <span className="text-[#7dffb8]">centenas de milhares de reais por mês</span>.</p>
+                <p className="mt-1 text-white/75">Na Scala AI, ela começa a trabalhar hoje, por menos do que o salário de um único funcionário.</p>
               </div>
             </div>
           </section>
