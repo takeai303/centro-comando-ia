@@ -1,7 +1,7 @@
 "use client";
 // Página de vendas da Mentoria Black Arkan (funil 2): Online (porta de entrada) e Lancha (imersão completa).
 // Os botões levam ao checkout próprio (/pagar/p/...), que mostra o bump; depois do pagamento vêm upsell e downsell.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, CreditCard, Plus, Minus } from "lucide-react";
 
 /* eslint-disable @next/next/no-img-element */
@@ -119,7 +119,63 @@ function Quiz() {
   );
 }
 
-// Implicação do SPIN: quanto custa continuar perdendo vendas
+// Cérebro em nuvem de pontos verde neon girando (canvas), com conexões neurais
+function Brain() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current; if (!cv) return;
+    const ctx = cv.getContext("2d"); if (!ctx) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const size = () => { const w = cv.clientWidth; cv.width = w * dpr; cv.height = w * 0.8 * dpr; };
+    size(); window.addEventListener("resize", size);
+    // pontos na superfície de um cérebro: dois hemisférios com dobras, achatado embaixo, cerebelo atrás
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const pts: [number, number, number][] = [];
+    for (let i = 0; i < 1500; i++) {
+      const u = rnd() * 2 - 1, th = rnd() * Math.PI * 2, r0 = Math.sqrt(1 - u * u);
+      let x = r0 * Math.cos(th), y = u, z = r0 * Math.sin(th);
+      const fold = 1 + 0.07 * Math.sin(9 * Math.atan2(y, x) + 3 * z) * Math.cos(7 * y + 2 * x);
+      x *= 1.3 * fold; y *= 0.95 * fold; z *= 1.0 * fold;
+      z += Math.sign(z) * 0.08;
+      if (y < -0.25) y = -0.25 + (y + 0.25) * 0.6;
+      pts.push([x, y, z]);
+    }
+    for (let i = 0; i < 260; i++) { // cerebelo
+      const u = rnd() * 2 - 1, th = rnd() * Math.PI * 2, r0 = Math.sqrt(1 - u * u);
+      pts.push([-0.95 + r0 * Math.cos(th) * 0.42, -0.55 + u * 0.25, r0 * Math.sin(th) * 0.75]);
+    }
+    for (let i = 0; i < 60; i++) pts.push([-0.3 + rnd() * 0.16, -0.42 - rnd() * 0.3, (rnd() - 0.5) * 0.22]); // tronco
+    const links: [number, number][] = [];
+    for (let i = 0; i < pts.length && links.length < 900; i += 2) {
+      for (let j = i + 1; j < pts.length; j += 7) {
+        const dx = pts[i][0] - pts[j][0], dy = pts[i][1] - pts[j][1], dz = pts[i][2] - pts[j][2];
+        if (dx * dx + dy * dy + dz * dz < 0.035) { links.push([i, j]); break; }
+      }
+    }
+    let raf = 0, a = 0, visible = true;
+    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && !raf) raf = requestAnimationFrame(draw); }, { threshold: 0 });
+    io.observe(cv);
+    function draw() {
+      raf = 0; if (!visible || !ctx || !cv) return;
+      a += 0.006;
+      const W = cv.width, H = cv.height, sc = W * 0.3, cx = W / 2, cy = H * 0.5;
+      ctx.clearRect(0, 0, W, H);
+      const ca = Math.cos(a), sa = Math.sin(a), tilt = 0.25, ct = Math.cos(tilt), st = Math.sin(tilt);
+      const P = pts.map(([x, y, z]) => { const X = x * ca + z * sa, Z = -x * sa + z * ca; const Y = y * ct - Z * st, Z2 = y * st + Z * ct; const k = 2.8 / (2.8 + Z2); return [cx + X * sc * k, cy - Y * sc * k, Z2] as const; });
+      ctx.lineWidth = 0.6 * dpr;
+      for (const [i, j] of links) { const p = P[i], q = P[j]; const d = (2 - (p[2] + q[2]) / 2) / 3; ctx.strokeStyle = `rgba(47,208,141,${0.05 + 0.22 * d})`; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+      ctx.shadowColor = "#2fd08d"; ctx.shadowBlur = 8 * dpr;
+      for (const p of P) { const d = Math.max(0.15, Math.min(1, (1.6 - p[2]) / 2.6)); ctx.fillStyle = `rgba(90,255,180,${d})`; ctx.beginPath(); ctx.arc(p[0], p[1], (0.6 + d * 1.5) * dpr, 0, Math.PI * 2); ctx.fill(); }
+      ctx.shadowBlur = 0;
+      raf = requestAnimationFrame(draw);
+    }
+    raf = requestAnimationFrame(draw);
+    return () => { cancelAnimationFrame(raf); io.disconnect(); window.removeEventListener("resize", size); };
+  }, []);
+  return <canvas ref={ref} className="h-auto w-full" aria-label="Cérebro verde neon girando" />;
+}
+
+// Quanto custa continuar perdendo vendas
 function LossCalc() {
   const [lost, setLost] = useState(5);
   const [ticket, setTicket] = useState(500);
@@ -229,7 +285,7 @@ export default function Mentoria() {
           <p className="serif mt-6 text-3xl italic text-[#e3e5e8]">Precisão. Presença. Fechamento.</p>
           <p className="mt-5 border-l-2 border-[#2fd08d] pl-4 text-[17px] font-medium leading-7 text-white">Para quem quer outro nível. Eu já cheguei onde você quer chegar, e vou te mostrar o caminho.</p>
           <p className="mt-6 max-w-xl text-[16px] leading-8 text-[#c3c7cb]">
-            Para empreendedores que querem vender com mais facilidade, em qualquer modelo de negócio. Aprenda a conduzir a conversa que faz o cliente decidir: técnica de vendas de alto nível, SPIN Selling e quebra de objeções, direto com o mentor. Online, ou em um dia inteiro de lancha com churrasco, frios e drinks, tudo por conta da DRB Corporation Digital.
+            Para empreendedores que querem vender com mais facilidade, em qualquer modelo de negócio. Aprenda a conduzir a conversa que faz o cliente decidir: o Método Black Arkan de vendas e quebra de objeções, direto com o mentor. Online, ou em um dia inteiro de lancha com churrasco, frios e drinks, tudo por conta da DRB Corporation Digital.
           </p>
           <div className="mt-9 flex flex-wrap gap-3">
             <a href="#momento" className="btn-silver">É o meu momento?</a>
@@ -269,7 +325,23 @@ export default function Mentoria() {
       </section>
 
 
-      {/* SPIN: Situação, Problema, Implicação (com a conta) e Necessidade de solução */}
+      {/* O Método Black Arkan: a mente do cliente */}
+      <section className="reveal mx-auto grid max-w-6xl items-center gap-10 px-5 py-20 lg:grid-cols-2">
+        <div className="relative">
+          <div className="absolute inset-0 -z-10 rounded-full bg-[radial-gradient(circle,rgba(47,208,141,.22),transparent_65%)] blur-2xl" />
+          <Brain />
+        </div>
+        <div>
+          <div className="flex items-center gap-3"><span className="dot" /><span className="kicker !text-[#2fd08d]">O Método Black Arkan</span></div>
+          <h2 className="serif mt-5 text-5xl leading-tight text-white sm:text-6xl">Imagine entrar na <span className="neon-text text-[#2fd08d]">mente do seu cliente</span>.</h2>
+          <p className="mt-6 text-[17px] leading-8 text-[#c3c7cb]">Uma técnica capaz de falar com o emocional do cliente a ponto de ele <b className="text-white">implorar para comprar de você</b>. Sem pressão, sem desconto, sem correr atrás.</p>
+          <p className="serif mt-6 text-3xl italic text-white">Empresa que não vende, quebra.</p>
+          <p className="mt-4 text-[16px] leading-8 text-[#c3c7cb]">E a maioria não quebra por falta de cliente: quebra porque não sabe conduzir quem já chegou até ela.</p>
+          <p className="neon mt-8 inline-block border border-[#1f9d6b] bg-[#0a0f0d] px-5 py-4 text-[15px] text-white">🔒 A técnica que eu uso para fechar, eu só revelo dentro da mentoria.</p>
+        </div>
+      </section>
+
+      {/* Perguntas que provocam + a conta do que ele perde */}
       <section className="reveal mx-auto max-w-6xl px-5 pb-10 pt-4">
         <Kicker>Seja honesto com você</Kicker>
         <h2 className="serif mt-5 text-center text-5xl leading-tight text-white sm:text-6xl">Quatro perguntas que <span className="soft">mudam o seu caixa</span></h2>
@@ -279,10 +351,9 @@ export default function Mentoria() {
             ["P", "Problema", "O que acontece depois que você manda o preço?", "\"Vou pensar.\" \"Está caro.\" \"Depois te chamo.\" E o silêncio. Não é o seu produto: é a conversa que não conduz o cliente até o sim."],
             ["I", "Implicação", "Quanto essa conversa mal conduzida já te custou?", "Cada cliente que some leva junto o dinheiro, o tempo do atendimento e o anúncio que você pagou. Multiplique por 12 meses: a conta é maior do que parece."],
             ["N", "Necessidade", "E se cada conversa terminasse em fechamento?", "Mesmo cliente, mesmo produto, mesmo preço. Só que agora você sabe exatamente o que perguntar, quando apresentar o valor e como responder cada objeção."],
-          ].map(([l, t, q, d]) => (
+          ].map(([l, , q, d]) => (
             <div key={l} className="card relative overflow-hidden p-8">
-              <span className="serif metal pointer-events-none absolute -right-2 -top-6 text-[140px] leading-none opacity-20">{l}</span>
-              <div className="flex items-center gap-3"><span className="dot" /><span className="kicker !text-[#2fd08d]">{t}</span></div>
+              <span className="dot" />
               <h3 className="serif mt-4 text-3xl leading-snug text-white">{q}</h3>
               <p className="mt-3 text-[15px] leading-7 text-[#a7acb1]">{d}</p>
             </div>
