@@ -10,11 +10,15 @@ export const normMethod = (v: unknown): PayMethod => (/cart|card|credit|credito|
 export const methodLabel = (m: string) => (m === "CREDIT_CARD" ? "cartão de crédito" : "Pix");
 
 // Link de pagamento do produto: links antigos do Asaas (que mostravam boleto) passam a usar o checkout Pix/cartão
-export function productPayUrl(p: { id: string; price: number; paymentLink: string | null }) {
+export function productPayUrl(p: { id: string; price: number; paymentLink: string | null; meetingOnly?: boolean }) {
+  if (p.meetingOnly) return ""; // sob consulta: a IA agenda reunião
   const l = (p.paymentLink ?? "").trim();
+  if (l.startsWith("/")) return `${appUrl()}${l}`; // link interno (ex.: /planos)
   if (l && !/asaas\.com/i.test(l)) return l; // link externo (Hotmart etc.) fica como está
   return p.price > 0 ? `${appUrl()}/pagar/p/${p.id}` : "";
 }
+// Imagem do produto com endereço completo (as imagens próprias ficam em /vitrine/…)
+export const absUrl = (u: string | null | undefined) => (u && u.startsWith("/") ? `${appUrl()}${u}` : u ?? "");
 export const sitePayUrl = (siteId: string) => `${appUrl()}/pagar/s/${siteId}`;
 
 // Link avulso criado pela IA ou pelo secretário (valor, descrição e recorrência)
@@ -24,14 +28,17 @@ export async function createCustomLink(d: { name: string; description?: string; 
   return { id: l.id, url: `${appUrl()}/pagar/l/${l.id}` };
 }
 
-type Item = { orgId: string; orgName: string; hasLogo: boolean; name: string; description: string; value: number; cycle: string; image?: string };
+type Bump = { id: string; name: string; description: string; price: number; image: string; separate: boolean };
+type Item = { orgId: string; orgName: string; hasLogo: boolean; name: string; description: string; value: number; cycle: string; image?: string; bump?: Bump | null };
 export async function resolveCheckout(kind: string, id: string): Promise<Item | null> {
   return withSystem(async () => {
     if (kind === "p") {
       const p = await prisma.product.findUnique({ where: { id } });
-      if (!p || !p.active || !(p.price > 0)) return null;
+      if (!p || !p.active || !(p.price > 0) || p.meetingOnly) return null;
       const o = await prisma.organization.findUnique({ where: { id: p.organizationId }, select: { name: true, logo: true } });
-      return { orgId: p.organizationId, orgName: o?.name ?? "", hasLogo: Boolean(o?.logo), name: p.name, description: p.description ?? "", value: p.price, cycle: p.billing === "monthly" ? "MONTHLY" : "", image: p.imageUrl ?? "" };
+      const b = p.bumpProductId ? await prisma.product.findFirst({ where: { id: p.bumpProductId, active: true, price: { gt: 0 }, meetingOnly: false } }) : null;
+      const bump = b ? { id: b.id, name: b.name, description: b.description, price: b.price, image: b.imageUrl, separate: p.billing === "monthly" || b.billing === "monthly" } : null;
+      return { orgId: p.organizationId, orgName: o?.name ?? "", hasLogo: Boolean(o?.logo), name: p.name, description: p.description ?? "", value: p.price, cycle: p.billing === "monthly" ? "MONTHLY" : "", image: p.imageUrl ?? "", bump };
     }
     if (kind === "s") {
       const s = await prisma.siteClient.findUnique({ where: { id } });
@@ -50,7 +57,7 @@ export async function resolveCheckout(kind: string, id: string): Promise<Item | 
 }
 
 // Cria a cobrança (ou assinatura) na conta Asaas da empresa dona do link e devolve a fatura
-export async function payCheckout(kind: string, id: string, d: { name: string; document: string; email: string; phone: string; method: PayMethod; ref?: string }) {
+export async function payCheckout(kind: string, id: string, d: { name: string; document: string; email: string; phone: string; method: PayMethod; ref?: string; bump?: boolean; org?: string }): Promise<{ invoiceUrl: string; orderId?: string }> {
   const item = await resolveCheckout(kind, id);
   if (!item) throw new Error("Link de pagamento não encontrado ou inativo.");
   const document = d.document.replace(/\D/g, "");
@@ -65,14 +72,14 @@ export async function payCheckout(kind: string, id: string, d: { name: string; d
       const r = await createSiteSubscription(id, { document, email: d.email, method: d.method });
       return { invoiceUrl: r.invoiceUrl ?? "" };
     }
-    const customer = await findOrCreateCustomer({ name: d.name, cpfCnpj: document, email: d.email, mobilePhone: d.phone.replace(/\D/g, "") });
-    // Produto da Vitrine: registra o pedido para o funil (parabéns + link de acesso + oferta seguinte)
-    let extRef = ref;
+    // Produto da Vitrine: pedido do funil (order bump, parabéns, acesso, upsell/downsell) → página do pedido
     if (kind === "p") {
-      const { createProductOrder } = await import("./funnel");
-      const order = await createProductOrder(item.orgId, { productId: id, name: d.name, email: d.email, phone: d.phone, method: d.method, value: item.value });
-      extRef = [`PROD_${order.id}`, ref].filter(Boolean).join(";");
+      const { buyProduct } = await import("./funnel");
+      const o = await buyProduct({ productId: id, buyer: { name: d.name, document, email: d.email, phone: d.phone }, method: d.method, ref: d.ref, bump: d.bump, buyerOrgId: (d.org ?? "").replace(/[^\w-]/g, "").slice(0, 40) });
+      return { invoiceUrl: o.invoiceUrl, orderId: o.id };
     }
+    const customer = await findOrCreateCustomer({ name: d.name, cpfCnpj: document, email: d.email, mobilePhone: d.phone.replace(/\D/g, "") });
+    const extRef = ref;
     if (item.cycle) {
       const sub = await createSubscription({ customerId: customer.id, billingType: d.method, value: item.value, nextDueDate: today, cycle: item.cycle, description: item.name, externalReference: extRef });
       let invoiceUrl = "";

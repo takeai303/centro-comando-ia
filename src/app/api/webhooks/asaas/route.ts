@@ -80,7 +80,7 @@ export async function POST(req: Request) {
           if (msg) { await logActivity("financeiro", msg); await alert(msg, "pagamento").catch(() => {}); }
         }
         // Painel Scala AI pago (cadastro pelo link ou renovação): libera/renova automaticamente
-        const panel = await panelOrgOf(ref, subId);
+        const panel = productOrderRef(ref) ? null : await panelOrgOf(ref, subId); // pedido da Vitrine nunca é assinatura do painel
         if (panel) {
           const msg = await (panel.kind === "upgrade" ? onUpgradePayment(panel.orgId, panel.tier, { ...payment, subscription: subId }) : onPanelPayment(panel.orgId, payment, panel))
             .catch((e) => `Erro ao liberar painel: ${(e as Error).message}`);
@@ -90,7 +90,7 @@ export async function POST(req: Request) {
         }
         // Produto da Vitrine comprado no checkout: parabéns + link de acesso (WhatsApp e e-mail) e oferta seguinte programada
         const orderId = productOrderRef(ref);
-        if (orderId) { const msg = await onProductOrderPaid(orderId, payment.id).catch((e) => `Erro no funil do produto: ${(e as Error).message}`); if (msg) await logActivity("vitrine", msg); }
+        if (orderId) { const msg = await onProductOrderPaid(orderId, payment.id, subId).catch((e) => `Erro no funil do produto: ${(e as Error).message}`); if (msg) await logActivity("vitrine", msg); }
         const code = ref.match(/src=([\w-]+)/i)?.[1] ?? "";
         if (code) {
           const seller = await attributeSeller(code, "", "");
@@ -99,7 +99,7 @@ export async function POST(req: Request) {
         if (seen <= 1) await announceSale(`💰 Venda aprovada (Asaas): ${brl(payment.value)}${site ? ` – Site ${site.name}` : payment.description ? ` – ${payment.description}` : ""}`).catch(() => {});
       } else if (event === "PAYMENT_REFUNDED") {
         const ref = String((payment as AsaasPayment & { externalReference?: string }).externalReference ?? "");
-        const panel = await panelOrgOf(ref, subId);
+        const panel = productOrderRef(ref) ? null : await panelOrgOf(ref, subId); // pedido da Vitrine nunca é assinatura do painel
         if (panel) { const msg = await onPanelRefund(panel.orgId, payment).catch(() => ""); if (msg) await logActivity("financeiro", msg); }
         if (site) { await prisma.siteClient.update({ where: { id: site.id }, data: { status: "overdue" } }); await logActivity("sites", `Estorno do site ${site.name}: ${brl(payment.value)}`, "warn"); }
       } else if (event === "PAYMENT_OVERDUE") {

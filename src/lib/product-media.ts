@@ -1,5 +1,5 @@
 // Fotos e vídeos dos produtos da Vitrine (enviados do computador, guardados em partes) + envio ao cliente pelo WhatsApp
-import { productPayUrl } from "./checkout";
+import { productPayUrl, absUrl } from "./checkout";
 import { prisma } from "./db";
 import { currentOrgId, withSystem } from "./context";
 import { appUrl } from "./settings";
@@ -37,10 +37,12 @@ export async function publicMediaBytes(id: string, start: number, endIncl: numbe
 export async function sendProductWhatsapp(to: string, productId: string) {
   const p = await prisma.product.findUniqueOrThrow({ where: { id: productId } });
   const pay = productPayUrl(p);
-  const text = `*${p.name}*\n${p.description ? `${p.description}\n` : ""}💰 ${brl(p.price)}${p.billing === "monthly" ? "/mês" : ""}${pay ? `\n\n👉 Pague aqui (Pix ou cartão): ${pay}` : ""}`;
+  const price = p.meetingOnly || !(p.price > 0) ? "💬 Valor sob consulta: vamos marcar uma conversa rápida para entender o seu projeto." : `💰 ${brl(p.price)}${p.billing === "monthly" ? "/mês" : ""}`;
+  const text = `*${p.name}*\n${p.description ? `${p.description}\n` : ""}${price}${pay ? `\n\n👉 ${/\/pagar\//.test(pay) ? "Pague aqui (Pix ou cartão)" : "Garanta aqui"}: ${pay}` : ""}`;
+  const image = absUrl(p.imageUrl);
   const media = await prisma.productMedia.findMany({ where: { productId, ready: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 4 });
   if (!media.length) {
-    if (/^https?:\/\//.test(p.imageUrl ?? "")) return sendMedia(to, { mediatype: "image", mimetype: "image/jpeg", base64: p.imageUrl!, fileName: "produto.jpg", caption: text }).catch(() => sendText(to, text));
+    if (/^https?:\/\//.test(image)) return sendMedia(to, { mediatype: "image", mimetype: "image/jpeg", base64: image, fileName: "produto.jpg", caption: text }).catch(() => sendText(to, text));
     return sendText(to, text);
   }
   let first: string | undefined;

@@ -5,7 +5,7 @@ import { getConfig } from "./settings";
 import { deletePaymentLink } from "./asaas";
 import { productPayUrl } from "./checkout";
 
-export type ProductInput = { name: string; description?: string; price: number; imageUrl?: string; paymentLink?: string; billing?: "single" | "monthly"; active?: boolean; keywords?: string; accessUrl?: string; upsellProductId?: string; upsellDays?: number };
+export type ProductInput = { name: string; description?: string; price: number; imageUrl?: string; paymentLink?: string; billing?: "single" | "monthly"; active?: boolean; keywords?: string; accessUrl?: string; upsellProductId?: string; upsellDays?: number; bumpProductId?: string; downsellProductId?: string; meetingOnly?: boolean; featured?: boolean };
 
 async function canCharge(price: number) {
   const cfg = await getConfig();
@@ -19,9 +19,9 @@ export async function createProduct(b: ProductInput) {
   const billing = b.billing === "monthly" ? "monthly" : "single";
   const external = String(b.paymentLink ?? "").trim();
   const count = await prisma.product.count({ where: { organizationId: currentOrgId() } });
-  const p = await prisma.product.create({ data: { organizationId: currentOrgId(), name: b.name.trim(), description: b.description ?? "", price, imageUrl: b.imageUrl ?? "", paymentLink: external, asaasLinkId: null, billing, position: count, keywords: (b.keywords ?? "").slice(0, 500), accessUrl: (b.accessUrl ?? "").trim(), upsellProductId: b.upsellProductId ?? "", upsellDays: Math.max(0, Math.min(90, Number(b.upsellDays ?? 3) || 0)) } });
+  const p = await prisma.product.create({ data: { organizationId: currentOrgId(), name: b.name.trim(), description: b.description ?? "", price, imageUrl: b.imageUrl ?? "", paymentLink: external, asaasLinkId: null, billing, position: count, keywords: (b.keywords ?? "").slice(0, 500), accessUrl: (b.accessUrl ?? "").trim(), upsellProductId: b.upsellProductId ?? "", upsellDays: Math.max(0, Math.min(90, Number(b.upsellDays ?? 3) || 0)), bumpProductId: b.bumpProductId ?? "", downsellProductId: b.downsellProductId ?? "", meetingOnly: Boolean(b.meetingOnly), featured: Boolean(b.featured) } });
   // Sem link externo: checkout próprio (Pix ou cartão de crédito)
-  if (!external && (await canCharge(price))) return prisma.product.update({ where: { id: p.id }, data: { paymentLink: productPayUrl(p) } });
+  if (!external && !b.meetingOnly && (await canCharge(price))) return prisma.product.update({ where: { id: p.id }, data: { paymentLink: productPayUrl(p) } });
   return p;
 }
 
@@ -31,6 +31,9 @@ export async function updateProduct(id: string, b: Partial<ProductInput> & { reg
   for (const k of ["name", "description", "imageUrl", "paymentLink", "billing", "active", "keywords"] as const) if (b[k] !== undefined) data[k] = b[k];
   if (b.accessUrl !== undefined) data.accessUrl = String(b.accessUrl).trim();
   if (b.upsellProductId !== undefined) data.upsellProductId = b.upsellProductId === id ? "" : String(b.upsellProductId);
+  for (const k of ["bumpProductId", "downsellProductId"] as const) if (b[k] !== undefined) data[k] = b[k] === id ? "" : String(b[k]);
+  if (b.meetingOnly !== undefined) data.meetingOnly = Boolean(b.meetingOnly);
+  if (b.featured !== undefined) data.featured = Boolean(b.featured);
   if (b.upsellDays !== undefined) data.upsellDays = Math.max(0, Math.min(90, Number(b.upsellDays) || 0));
   if (b.price !== undefined) data.price = Number(String(b.price).replace(",", "."));
   // Link antigo do Asaas (mostrava boleto) ou vazio → checkout próprio Pix/cartão; o valor é lido na hora do pagamento

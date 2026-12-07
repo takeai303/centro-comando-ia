@@ -41,6 +41,7 @@ model Organization {
   refundStatus      String    @default("") // requested | refunded | failed
   refundAt          DateTime?
   noticeAt          DateTime? // último aviso de renovação/cobrança
+  unlocks           Json      @default("[]") // compras que liberam recursos (ex.: prompts_premium)
   upsellStep        Int       @default(0) // funil de upgrade de plano (ofertas já enviadas)
   upsellAt          DateTime?
   planTier          String    @default("") // essencial | negocio | empresa | agencia ("" = personalizado)
@@ -496,6 +497,11 @@ model Product {
   accessUrl       String      @default("") // link de acesso/entrega enviado no parabéns da compra
   upsellProductId String      @default("") // oferta seguinte do funil
   upsellDays      Int         @default(3)
+  bumpProductId     String    @default("") // order bump: oferta marcada no próprio checkout
+  downsellProductId String    @default("") // oferta mais barata se recusar o upsell
+  meetingOnly       Boolean   @default(false) // a IA agenda reunião em vez de mandar o link
+  unlockKey         String    @default("") // o que a compra libera: prompts_premium | site_order
+  featured          Boolean   @default(false) // produto principal da vitrine
   createdAt      DateTime     @default(now())
 
   @@index([organizationId])
@@ -663,6 +669,12 @@ model ProductOrder {
   phone          String    @default("")
   method         String    @default("")
   value          Float     @default(0)
+  document       String    @default("")
+  bumpProductId  String    @default("")
+  buyerOrgId     String    @default("")
+  parentOrderId  String    @default("")
+  kind           String    @default("main") // main | bump | upsell | downsell
+  invoiceUrl     String    @default("")
   status         String    @default("pending") // pending | paid
   paymentId      String?
   paidAt         DateTime?

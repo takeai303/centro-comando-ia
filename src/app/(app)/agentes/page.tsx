@@ -1,7 +1,7 @@
 "use client";
-import { PROMPT_RECEPTIVO, PROMPT_SDR } from "@/lib/agent-templates";
+import { PremiumOffer } from "@/components/PremiumOffer";
 import { useEffect, useRef, useState } from "react";
-import { Bot, Plus, Sparkles, Save, Trash2, Wand2, Target, Headphones, Copy, Upload, ImageIcon } from "lucide-react";
+import { Bot, Plus, Sparkles, Save, Trash2, Wand2, Target, Headphones, Copy, Upload, ImageIcon, Lock } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { AgentFace, FACES, faceIndex } from "@/components/AgentFace";
@@ -32,6 +32,7 @@ function shrinkPhoto(file: File): Promise<string> {
 export default function Page() {
   const { data, loading, error, reload: reloadList } = useApi<any[]>("/api/agents");
   const lim = useApi<{ limit: number; used: number; nextPlan: string | null }>("/api/agents/limit");
+  const prem = useApi<{ unlocked: boolean; prompts: { receptivo: string; sdr: string } | null; product: { name: string; price: number; buyUrl: string } | null }>("/api/premium-prompts");
   const reload = () => { reloadList(); lim.reload(); };
   const full = Boolean(lim.data?.limit && lim.data.used >= lim.data.limit);
   const [cur, setCur] = useState<any>(null);
@@ -81,6 +82,7 @@ export default function Page() {
   return (
     <>
       {node}
+      <PremiumOfferIfLocked />
       <PageHeader title="Agentes de IA" subtitle="Crie vários agentes (vendedor SDR ou atendimento receptivo), cada um com seu prompt e sua voz. Depois escolha em Configurações → WhatsApp qual agente atende cada número." actions={<div className="flex items-center gap-2">
         {!!lim.data?.limit && <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${full ? "border-warn/50 text-warn" : "border-line text-muted"}`}>{lim.data.used} de {lim.data.limit} agente{lim.data.limit > 1 ? "s" : ""} do plano</span>}
         {full
@@ -151,11 +153,15 @@ export default function Page() {
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {(["sdr", "receptivo"] as const).map((t) => <button key={t} onClick={() => setCur({ ...cur, type: t })} className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold", cur.type === t ? "border-transparent bg-accent text-on-accent" : "border-line")}>Objetivo: {TYPES[t].label}</button>)}
-                  <Button variant="ghost" title="Prompt pronto com SPIN Selling, quebra de objeções, agendamento e venda de sites" onClick={() => {
-                    if (cur.prompt.trim() && !confirm("Substituir o prompt atual pelo modelo pronto?")) return;
-                    setCur({ ...cur, prompt: cur.type === "sdr" ? PROMPT_SDR : PROMPT_RECEPTIVO });
-                    toast("Modelo carregado: troque os trechos entre colchetes pelos dados da sua empresa.");
-                  }}><Sparkles className="h-4 w-4" /> Usar modelo pronto ({TYPES[cur.type]?.label ?? "Receptivo"})</Button>
+                  {prem.data?.unlocked && prem.data.prompts ? (
+                    <Button variant="ghost" title="Prompt Premium com SPIN Selling, quebra de objeções, agendamento e venda de sites" onClick={() => {
+                      if (cur.prompt.trim() && !confirm("Substituir o prompt atual pelo modelo pronto?")) return;
+                      setCur({ ...cur, prompt: cur.type === "sdr" ? prem.data!.prompts!.sdr : prem.data!.prompts!.receptivo });
+                      toast("Prompt Premium carregado: troque os trechos entre colchetes pelos dados da sua empresa.");
+                    }}><Sparkles className="h-4 w-4" /> Usar Prompt Premium ({TYPES[cur.type]?.label ?? "Receptivo"})</Button>
+                  ) : prem.data?.product ? (
+                    <a href={prem.data.product.buyUrl} target="_blank" rel="noreferrer"><Button variant="ghost" title="IA Receptiva + IA SDR com SPIN Selling e quebra de objeções"><Lock className="h-4 w-4" /> Prompts de Vendas Premium – {prem.data.product.price.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} (os 2)</Button></a>
+                  ) : null}
                   <Button className="ml-auto" onClick={generate} loading={busy === "gen"} disabled={!gen.product.trim()}><Wand2 className="h-4 w-4" /> Gerar Prompt Profissional com IA</Button>
                 </div>
                 <p className="mt-2 text-[11px] text-muted">A IA monta identidade, roteiro de conversa, gatilhos mentais, quebra de objeções e condução para o fechamento. Usa a sua chave OpenAI já salva.</p>
@@ -174,4 +180,10 @@ export default function Page() {
       )}
     </>
   );
+}
+
+// Quem ainda não tem os Prompts Premium vê a oferta no topo do Estúdio de Agentes
+function PremiumOfferIfLocked() {
+  const { data } = useApi<{ unlocked: boolean }>("/api/premium-prompts");
+  return data && !data.unlocked ? <PremiumOffer /> : null;
 }

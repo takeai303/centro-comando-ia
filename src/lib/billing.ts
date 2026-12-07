@@ -168,7 +168,13 @@ export async function onPanelPayment(orgId: string, p: AsaasPayment, ref?: Retur
   const text = first
     ? `🎉 Parabéns${org.contactName ? `, ${org.contactName.split(" ")[0]}` : ""}! Pagamento confirmado e o painel Scala AI da ${org.name} já está liberado.\n\n👉 Acesse o seu painel: ${login}\nLogin: o e-mail do cadastro\n${org.planTier || (ref?.kind === "plan" && isPlanTier(ref.tier)) ? `Plano ${PLAN_BY_ID[(org.planTier || ref!.tier) as PlanTier].name} (${plan})` : `Plano ${plan}`} válido até ${fmtDate(expiresAt)}.\n\n${guaranteeShort()}`
     : `✅ Pagamento confirmado! Sua assinatura do painel Scala AI (${org.name}) foi renovada até ${fmtDate(expiresAt)}.${org.blockedReason === "expired" ? "\nSeu acesso já está liberado novamente." : ""}\n\nAcesse: ${login}`;
-  await notifyOrg(orgId, first ? "🎉 Parabéns! Seu painel Scala AI está liberado" : "Assinatura renovada ✅", text);
+  // Funil: no parabéns do 1º pagamento já vai a oferta dos Prompts de Vendas Premium (order bump do painel)
+  let bump = "";
+  if (first) {
+    const prem = await (await import("./premium")).premiumStatus(orgId, false).catch(() => null);
+    if (prem?.product && !prem.unlocked) bump = `\n\n🎁 Para a sua IA vender ainda mais: ${prem.product.name} (IA Receptiva + IA SDR) por ${brl(prem.product.price)}, pagamento único: ${prem.product.buyUrl}`;
+  }
+  await notifyOrg(orgId, first ? "🎉 Parabéns! Seu painel Scala AI está liberado" : "Assinatura renovada ✅", text + bump);
   // Recomeça o funil de upgrade a partir deste 1º pagamento
   if (first) await withSystem(() => prisma.organization.update({ where: { id: orgId }, data: { upsellStep: 0, upsellAt: null } })).catch(() => {});
   return `${first ? "🆕 Painel liberado" : "🔁 Painel renovado"}: ${org.name} (${plan}, ${brl(p.value)}) até ${fmtDate(expiresAt)}`;

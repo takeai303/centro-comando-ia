@@ -2,14 +2,16 @@
 // Checkout Pix ou cartão de crédito (sem boleto) para produtos, sites e links gerados pela IA
 import { Suspense, use, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CreditCard, Loader2, Lock, QrCode, ShieldCheck } from "lucide-react";
+import { CreditCard, Loader2, Lock, QrCode, ShieldCheck, Gift } from "lucide-react";
 import { Button, Input, Label } from "@/components/ui";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 function Checkout({ k, id }: { k: string; id: string }) {
   const sp = useSearchParams();
-  const [item, setItem] = useState<{ orgName: string; name: string; description: string; value: number; cycle: string; image: string } | null>(null);
+  type Bump = { id: string; name: string; description: string; price: number; image: string; separate: boolean };
+  const [item, setItem] = useState<{ orgName: string; name: string; description: string; value: number; cycle: string; image: string; bump: Bump | null } | null>(null);
+  const [bump, setBump] = useState(false);
   const [err, setErr] = useState("");
   const [method, setMethod] = useState<"PIX" | "CREDIT_CARD">(sp.get("metodo") === "cartao" ? "CREDIT_CARD" : "PIX");
   const [f, setF] = useState({ name: "", document: "", email: "", phone: "" });
@@ -21,16 +23,19 @@ function Checkout({ k, id }: { k: string; id: string }) {
   async function pay(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setErr("");
-    const r = await fetch("/api/public/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ k, id, ...f, method, ref: sp.get("ref") ?? sp.get("src") ?? "" }) });
+    const r = await fetch("/api/public/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ k, id, ...f, method, bump, org: sp.get("org") ?? "", ref: sp.get("ref") ?? sp.get("src") ?? "" }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.invoiceUrl) { setBusy(false); return setErr(d.error || "Não foi possível gerar o pagamento. Tente novamente."); }
-    window.location.href = d.invoiceUrl;
+    // Produto da Vitrine: vai para a página do pedido (pagamento, acesso e ofertas); demais: direto para a fatura
+    window.location.href = d.orderId ? `/pedido/${d.orderId}` : d.invoiceUrl;
   }
   const period = item?.cycle === "MONTHLY" ? "/mês" : item?.cycle === "YEARLY" ? "/ano" : "";
+  const total = (item?.value ?? 0) + (bump && item?.bump && !item.bump.separate ? item.bump.price : 0);
   return (
     <main data-palette="scala" className="app-shell grid-bg flex min-h-screen items-center justify-center p-4">
-      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-line bg-panel shadow-[0_20px_60px_rgba(21,101,192,0.15)]">
-        {!item ? <div className="p-10 text-center text-sm text-muted">{err || <Loader2 className="mx-auto h-6 w-6 animate-spin" />}</div> : <>
+      <div className={`w-full overflow-hidden rounded-3xl border border-line bg-panel shadow-[0_20px_60px_rgba(21,101,192,0.15)] ${item?.image ? "max-w-md lg:grid lg:max-w-5xl lg:grid-cols-[1.05fr_1fr]" : "max-w-md"}`}>
+        {item?.image && <div className="bg-[#0b1a2e] lg:flex lg:items-center"><img src={item.image} alt={item.name} className="mx-auto aspect-square w-full max-w-[560px] object-contain" /></div>}
+        {!item ? <div className="p-10 text-center text-sm text-muted">{err || <Loader2 className="mx-auto h-6 w-6 animate-spin" />}</div> : <div>
           <div className="bg-gradient-to-br from-[#0b2a4a] via-[#0f4c75] to-[#12a37a] p-6 text-white">
             {item.orgName && <div className="text-xs font-bold uppercase tracking-widest text-[#7dffb8]">{item.orgName}</div>}
             <h1 className="mt-1 text-xl font-black">{item.name}</h1>
@@ -51,11 +56,18 @@ function Checkout({ k, id }: { k: string; id: string }) {
               <div><Label>WhatsApp</Label><Input value={f.phone} onChange={set("phone")} inputMode="tel" placeholder="(11) 99999-9999" /></div>
             </div>
             <div><Label>E-mail</Label><Input type="email" value={f.email} onChange={set("email")} required autoComplete="email" /></div>
+            {item.bump && (
+              <label className={`flex cursor-pointer gap-3 rounded-2xl border-2 border-dashed p-3 transition ${bump ? "border-[#f5b301] bg-[#f5b301]/10" : "border-[#f5b301]/60 bg-[#f5b301]/5"}`}>
+                <input type="checkbox" checked={bump} onChange={(e) => setBump(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[#f5b301]" />
+                {item.bump.image && <img src={item.bump.image} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" />}
+                <span className="min-w-0 text-sm"><b className="flex items-center gap-1"><Gift className="h-4 w-4 text-[#d99a00]" /> Sim! Quero adicionar</b><span className="block font-semibold">{item.bump.name} por {brl(item.bump.price)}</span><span className="line-clamp-2 block text-xs text-muted">{item.bump.description}</span>{item.bump.separate && <span className="block text-[11px] text-muted">Vai numa cobrança separada.</span>}</span>
+              </label>
+            )}
             {err && <p className="text-sm text-bad">{err}</p>}
-            <Button type="submit" loading={busy} className="w-full py-3">{method === "PIX" ? <QrCode className="h-4 w-4" /> : <CreditCard className="h-4 w-4" />} Pagar com {method === "PIX" ? "Pix" : "cartão"}</Button>
+            <Button type="submit" loading={busy} className="w-full py-3">{method === "PIX" ? <QrCode className="h-4 w-4" /> : <CreditCard className="h-4 w-4" />} Pagar {brl(total)}{period} com {method === "PIX" ? "Pix" : "cartão"}</Button>
             <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted"><Lock className="h-3 w-3" /> Pagamento seguro processado pelo Asaas <ShieldCheck className="h-3 w-3" /></p>
           </form>
-        </>}
+        </div>}
       </div>
     </main>
   );

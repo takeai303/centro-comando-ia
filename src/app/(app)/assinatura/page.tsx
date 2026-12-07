@@ -3,6 +3,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { BadgeCheck, CalendarClock, CreditCard, ShieldCheck, Undo2, Sparkles, Lock, Check, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { PremiumOffer } from "@/components/PremiumOffer";
 import { apiFetch, Badge, Button, Card, ErrorBox, Input, Label, Loading, useApi, useToast } from "@/components/ui";
 import { MODULES, PLANS, PLAN_BY_ID, planFor, planRank, type PlanTier } from "@/lib/modules";
 import { brl, dateBR } from "@/lib/format";
@@ -109,6 +110,7 @@ export default function Page() {
       <PageHeader title="Meu Plano & Upgrade" subtitle="Plano, limites, dias restantes, upgrade e garantia de 7 dias." />
       {loading ? <Loading /> : error ? <ErrorBox error={error} /> : (<>
         <Suspense><Upgrade data={data} toast={toast} reload={reload} /></Suspense>
+        <PremiumOffer />
         <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
           <Card title="Plano" icon={<BadgeCheck className="h-4 w-4" />}>
             <div className="grid gap-3 sm:grid-cols-2">

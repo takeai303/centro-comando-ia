@@ -9,8 +9,8 @@ import { brl, cn, dateTimeBR } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Media = { id: string; kind: string; mime: string; name: string; url: string };
-type P = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; paymentLink: string | null; billing: string; active: boolean; keywords?: string; accessUrl?: string; upsellProductId?: string; upsellDays?: number; media?: Media[] };
-const EMPTY = { name: "", description: "", price: "", imageUrl: "", paymentLink: "", billing: "single", active: true, keywords: "", accessUrl: "", upsellProductId: "", upsellDays: 3, media: [] as Media[] };
+type P = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; paymentLink: string | null; billing: string; active: boolean; keywords?: string; accessUrl?: string; upsellProductId?: string; upsellDays?: number; bumpProductId?: string; downsellProductId?: string; meetingOnly?: boolean; featured?: boolean; media?: Media[] };
+const EMPTY = { name: "", description: "", price: "", imageUrl: "", paymentLink: "", billing: "single", active: true, keywords: "", accessUrl: "", upsellProductId: "", upsellDays: 3, bumpProductId: "", downsellProductId: "", meetingOnly: false, featured: false, media: [] as Media[] };
 const CHUNK = 2 * 1024 * 1024;
 
 const readPart = (b: Blob) => new Promise<string>((ok, err) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] ?? ""); r.onerror = err; r.readAsDataURL(b); });
@@ -81,7 +81,8 @@ export default function Page() {
     catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); }
   }
 
-  const list = data ?? [];
+  const list = [...(data ?? [])].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
+  const nameOf = (pid?: string) => list.find((x) => x.id === pid)?.name ?? "";
   return (
     <>
       {node}
@@ -91,7 +92,7 @@ export default function Page() {
 
       <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
         <div className="kpi-vivid kpi-green"><div className="text-sm font-medium opacity-90">Produtos na vitrine</div><div className="mt-1 text-3xl font-extrabold">{list.length}</div><div className="text-xs font-semibold opacity-90">{list.filter((p) => p.active).length} ativos para a IA</div></div>
-        <div className="kpi-vivid kpi-blue"><div className="text-sm font-medium opacity-90">Com link de pagamento</div><div className="mt-1 text-3xl font-extrabold">{list.filter((p) => p.paymentLink).length}</div><div className="text-xs font-semibold opacity-90">Asaas (Pix, cartão, boleto)</div></div>
+        <div className="kpi-vivid kpi-blue"><div className="text-sm font-medium opacity-90">Com link de pagamento</div><div className="mt-1 text-3xl font-extrabold">{list.filter((p) => p.paymentLink).length}</div><div className="text-xs font-semibold opacity-90">checkout Pix ou cartão</div></div>
         <div className="kpi-vivid kpi-purple"><div className="text-sm font-medium opacity-90">Assinaturas mensais</div><div className="mt-1 text-3xl font-extrabold">{list.filter((p) => p.billing === "monthly").length}</div><div className="text-xs font-semibold opacity-90">cobrança recorrente</div></div>
         <div className="kpi-vivid kpi-orange"><div className="text-sm font-medium opacity-90">Ticket médio</div><div className="mt-1 text-3xl font-extrabold">{brl(list.length ? list.reduce((t, p) => t + p.price, 0) / list.length : 0)}</div><div className="text-xs font-semibold opacity-90">dos produtos cadastrados</div></div>
       </div>
@@ -106,15 +107,24 @@ export default function Page() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {list.map((p) => (
             <div key={p.id} className={cn("group overflow-hidden rounded-2xl border border-line bg-panel shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl", !p.active && "opacity-60")}>
-              <div className="relative aspect-[4/3] bg-gradient-to-br from-emerald-400 via-green-500 to-lime-400">
-                {p.imageUrl ? <img src={p.imageUrl} alt={p.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center"><ShoppingBag className="h-16 w-16 text-white drop-shadow-lg" /></div>}
-                <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-sm font-extrabold text-green-700 shadow">{brl(p.price)}{p.billing === "monthly" ? "/mês" : ""}</span>
+              <div className={cn("relative aspect-square", p.imageUrl ? "bg-[#0b1a2e]" : "bg-gradient-to-br from-emerald-400 via-green-500 to-lime-400")}>
+                {p.imageUrl ? <img src={p.imageUrl} alt={p.name} loading="lazy" className="h-full w-full object-contain" /> : <div className="flex h-full items-center justify-center"><ShoppingBag className="h-16 w-16 text-white drop-shadow-lg" /></div>}
+                <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-sm font-extrabold text-green-700 shadow">{p.meetingOnly || !(p.price > 0) ? "Sob consulta" : `${brl(p.price)}${p.billing === "monthly" ? "/mês" : ""}`}</span>
+                {p.featured && <span className="absolute bottom-3 left-3 rounded-full bg-[#f5b301] px-3 py-1 text-xs font-black text-[#1f1300] shadow">⭐ Produto principal</span>}
                 {!p.active && <span className="absolute right-3 top-3"><Badge tone="warn">inativo</Badge></span>}
                 {!!p.media?.length && <span className="absolute bottom-3 right-3 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">{p.media.filter((m) => m.kind === "image").length} 📷 · {p.media.filter((m) => m.kind === "video").length} 🎬</span>}
               </div>
               <div className="p-4">
                 <b className="block truncate text-base">{p.name}</b>
                 <p className="mt-1 line-clamp-2 min-h-[2.5rem] text-sm text-muted">{p.description || "Sem descrição"}</p>
+                {(p.bumpProductId || p.upsellProductId || p.downsellProductId || p.meetingOnly) && (
+                  <div className="mt-2 flex flex-wrap gap-1 text-[10.5px]">
+                    {p.meetingOnly && <span className="rounded-full bg-accent-2/15 px-2 py-0.5 font-semibold text-accent-2">📅 IA agenda reunião</span>}
+                    {nameOf(p.bumpProductId) && <span className="rounded-full bg-[#f5b301]/15 px-2 py-0.5 font-semibold text-[#b07d00]">+ bump: {nameOf(p.bumpProductId)}</span>}
+                    {nameOf(p.upsellProductId) && <span className="rounded-full bg-ok/15 px-2 py-0.5 font-semibold text-ok">↑ upsell: {nameOf(p.upsellProductId)}</span>}
+                    {nameOf(p.downsellProductId) && <span className="rounded-full bg-warn/15 px-2 py-0.5 font-semibold text-warn">↓ downsell: {nameOf(p.downsellProductId)}</span>}
+                  </div>
+                )}
                 <div className="mt-2 flex items-center gap-2 text-xs">
                   {p.paymentLink ? <><Link2 className="h-3.5 w-3.5 text-accent" /><span className="truncate text-accent">{p.paymentLink}</span></> : <span className="text-muted">Sem link de pagamento</span>}
                 </div>
@@ -172,12 +182,17 @@ export default function Page() {
               <p className="mb-2 text-[11px] text-muted">Quando alguém compra pelo link (Pix ou cartão), recebe na hora um <b>parabéns</b> no WhatsApp e no e-mail com o link de acesso. Depois, recebe a oferta seguinte.</p>
               <div className="space-y-2">
                 <div><Label hint="área de membros, grupo, download, agendamento…">Link de acesso enviado no parabéns</Label><Input value={form.accessUrl ?? ""} onChange={(e) => setForm({ ...form, accessUrl: e.target.value })} placeholder="https://…" /></div>
+                <div><Label hint="aparece marcável no próprio checkout">Order bump (adicional no checkout)</Label><Select value={form.bumpProductId ?? ""} onChange={(e) => setForm({ ...form, bumpProductId: e.target.value })}><option value="">Nenhum</option>{list.filter((x) => x.id !== form.id && x.price > 0 && !x.meetingOnly).map((x) => <option key={x.id} value={x.id}>{x.name} ({brl(x.price)}{x.billing === "monthly" ? "/mês" : ""})</option>)}</Select></div>
                 <div className="grid grid-cols-[1fr_120px] gap-2">
-                  <div><Label>Oferta seguinte (upgrade)</Label><Select value={form.upsellProductId ?? ""} onChange={(e) => setForm({ ...form, upsellProductId: e.target.value })}><option value="">Nenhuma</option>{list.filter((x) => x.id !== form.id).map((x) => <option key={x.id} value={x.id}>{x.name} ({brl(x.price)}{x.billing === "monthly" ? "/mês" : ""})</option>)}</Select></div>
+                  <div><Label>Upsell (oferta após a compra)</Label><Select value={form.upsellProductId ?? ""} onChange={(e) => setForm({ ...form, upsellProductId: e.target.value })}><option value="">Nenhuma</option>{list.filter((x) => x.id !== form.id).map((x) => <option key={x.id} value={x.id}>{x.name} ({brl(x.price)}{x.billing === "monthly" ? "/mês" : ""})</option>)}</Select></div>
                   <div><Label>Enviar após</Label><Select value={String(form.upsellDays ?? 3)} onChange={(e) => setForm({ ...form, upsellDays: Number(e.target.value) })}>{[0, 1, 2, 3, 5, 7, 15, 30].map((d) => <option key={d} value={d}>{d === 0 ? "na hora" : `${d} dia${d > 1 ? "s" : ""}`}</option>)}</Select></div>
                 </div>
+                <div><Label hint="aparece se recusar o upsell">Downsell (oferta mais leve)</Label><Select value={form.downsellProductId ?? ""} onChange={(e) => setForm({ ...form, downsellProductId: e.target.value })}><option value="">Nenhum</option>{list.filter((x) => x.id !== form.id && x.price > 0 && !x.meetingOnly).map((x) => <option key={x.id} value={x.id}>{x.name} ({brl(x.price)}{x.billing === "monthly" ? "/mês" : ""})</option>)}</Select></div>
+                <p className="text-[11px] text-muted">Fluxo: checkout (com o order bump) → página do pedido → depois de pago, mostra o upsell; se recusar, o downsell. O upsell também vai por WhatsApp/e-mail no prazo escolhido.</p>
               </div>
             </div>
+            <div className="flex items-center gap-2 text-sm"><Switch checked={Boolean(form.meetingOnly)} onChange={(x) => setForm({ ...form, meetingOnly: x })} /> Sob consulta: a IA agenda reunião (sem link de pagamento)</div>
+            <div className="flex items-center gap-2 text-sm"><Switch checked={Boolean(form.featured)} onChange={(x) => setForm({ ...form, featured: x })} /> ⭐ Produto principal da vitrine</div>
             <div className="flex items-center gap-2 text-sm"><Switch checked={form.active} onChange={(x) => setForm({ ...form, active: x })} /> Ativo (a IA pode oferecer)</div>
             <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setForm(null)}>Cancelar</Button>{pct && <span className="self-center text-xs text-accent">{pct}</span>}<Button onClick={save} loading={busy === "save"} disabled={!form.name.trim()}>Salvar</Button></div>
           </div>

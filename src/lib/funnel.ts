@@ -3,10 +3,11 @@
 //    e, se o produto tiver "oferta seguinte", envia essa oferta alguns dias depois (upsell).
 // 2) Clientes do painel (Matriz) → depois da garantia, ofertas de upgrade para o próximo plano.
 import { prisma, logActivity } from "./db";
-import { withOrg, withSystem } from "./context";
+import { withOrg, withSystem, currentOrgId } from "./context";
 import { getConfig, appUrl } from "./settings";
 import { sendText } from "./whatsapp";
-import { productPayUrl } from "./checkout";
+import { productPayUrl, type PayMethod } from "./checkout";
+import { findOrCreateCustomer, createCharge, createSubscription, subscriptionPayments } from "./asaas";
 import { MASTER_ORG_ID } from "./auth";
 import { notifyOrg } from "./billing";
 import { PLANS, PLAN_BY_ID, MODULES, planRank, isPlanTier, type PlanTier } from "./modules";
@@ -36,33 +37,165 @@ async function sendWa(phone: string, text: string) {
 
 // ---------- Produtos da Vitrine ----------
 
-// Chamado pelo checkout: registra o pedido para o funil (o id vai no externalReference da cobrança)
+export const productOrderRef = (ref: string) => ref.match(/PROD_([a-z0-9]{10,40})/i)?.[1] ?? "";
+
+type Buyer = { name: string; document: string; email: string; phone: string };
+type BuyInput = { productId: string; buyer: Buyer; method: PayMethod; ref?: string; bump?: boolean; buyerOrgId?: string; kind?: "main" | "bump" | "upsell" | "downsell"; parentOrderId?: string };
+const round2 = (v: number) => Math.round(v * 100) / 100;
+
+// Compra de produto da Vitrine (no contexto da empresa dona do produto): cria o pedido do funil e a cobrança Pix/cartão.
+// Order bump marcado no checkout entra na mesma cobrança; se um dos dois for mensal, vira um pedido separado.
+export async function buyProduct(d: BuyInput): Promise<{ id: string; invoiceUrl: string; extra: { id: string; invoiceUrl: string }[] }> {
+  const p = await prisma.product.findFirst({ where: { id: d.productId, active: true } });
+  if (!p) throw new Error("Produto não encontrado ou inativo.");
+  if (!(p.price > 0) || p.meetingOnly) throw new Error("Este produto é sob consulta: fale com a gente pelo WhatsApp para marcarmos uma conversa.");
+  const bumpP = d.bump && p.bumpProductId ? await prisma.product.findFirst({ where: { id: p.bumpProductId, active: true, price: { gt: 0 }, meetingOnly: false } }) : null;
+  const cycle = p.billing === "monthly" ? "MONTHLY" : "";
+  const joinBump = Boolean(bumpP && !cycle && bumpP.billing !== "monthly");
+  const value = round2(p.price + (joinBump ? bumpP!.price : 0));
+  const b = d.buyer;
+  const order = await prisma.productOrder.create({ data: {
+    organizationId: currentOrgId(), productId: p.id, name: b.name.trim(), email: b.email.trim().toLowerCase(), phone: b.phone.replace(/\D/g, ""), document: b.document.replace(/\D/g, ""),
+    method: d.method, value, kind: d.kind ?? "main", parentOrderId: d.parentOrderId ?? "", buyerOrgId: d.buyerOrgId ?? "", bumpProductId: joinBump ? bumpP!.id : "",
+  } });
+  const customer = await findOrCreateCustomer({ name: b.name, cpfCnpj: b.document.replace(/\D/g, ""), email: b.email, mobilePhone: b.phone.replace(/\D/g, "") });
+  const src = d.ref ? `src=${d.ref.replace(/[^\w-]/g, "").slice(0, 20)}` : "";
+  const extRef = [`PROD_${order.id}`, src].filter(Boolean).join(";");
+  const description = joinBump ? `${p.name} + ${bumpP!.name}` : p.name;
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  let invoiceUrl = "";
+  if (cycle) {
+    const sub = await createSubscription({ customerId: customer.id, billingType: d.method, value, nextDueDate: today, cycle, description, externalReference: extRef });
+    for (let i = 0; i < 4 && !invoiceUrl; i++) {
+      const pays = await subscriptionPayments(sub.id).catch(() => []);
+      invoiceUrl = pays[0]?.invoiceUrl ?? "";
+      if (!invoiceUrl) await new Promise((res) => setTimeout(res, 900));
+    }
+  } else {
+    const r = await createCharge({ customerId: customer.id, billingType: d.method, value, dueDate: today, description, externalReference: extRef });
+    invoiceUrl = r.payment.invoiceUrl ?? "";
+  }
+  await prisma.productOrder.update({ where: { id: order.id }, data: { invoiceUrl } });
+  const extra: { id: string; invoiceUrl: string }[] = [];
+  if (bumpP && !joinBump) {
+    const x = await buyProduct({ ...d, productId: bumpP.id, bump: false, kind: "bump", parentOrderId: order.id });
+    extra.push({ id: x.id, invoiceUrl: x.invoiceUrl });
+  }
+  return { id: order.id, invoiceUrl, extra };
+}
+
+// Compatível com quem já chamava (pedido sem cobrança)
 export async function createProductOrder(organizationId: string, d: { productId: string; name: string; email: string; phone: string; method: string; value: number }) {
   return prisma.productOrder.create({ data: { organizationId, productId: d.productId, name: d.name.trim(), email: d.email.trim().toLowerCase(), phone: d.phone.replace(/\D/g, ""), method: d.method, value: d.value } });
 }
 
-export const productOrderRef = (ref: string) => ref.match(/PROD_([a-z0-9]{10,40})/i)?.[1] ?? "";
+// Libera o que a compra dá direito: prompts premium no painel do comprador e pedido de site (coleta de dados pela IA)
+async function deliverUnlocks(o: { id: string; email: string; phone: string; name: string; buyerOrgId: string }, products: { unlockKey: string; name: string }[], subscriptionId?: string) {
+  const notes: string[] = [];
+  for (const key of [...new Set(products.map((p) => p.unlockKey).filter(Boolean))]) {
+    if (key === "prompts_premium") {
+      const orgId = o.buyerOrgId || (await withSystem(() => prisma.user.findFirst({ where: { email: o.email }, select: { organizationId: true } })))?.organizationId || "";
+      if (orgId) {
+        await withSystem(async () => {
+          const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { unlocks: true } });
+          const cur = Array.isArray(org?.unlocks) ? (org!.unlocks as string[]) : [];
+          if (!cur.includes(key)) await prisma.organization.update({ where: { id: orgId }, data: { unlocks: [...cur, key] } });
+        });
+        notes.push("✅ Os Prompts de Vendas Premium já estão liberados no seu painel: Agentes de IA → “Usar modelo pronto”.");
+      }
+      const { PROMPT_RECEPTIVO, PROMPT_SDR } = await import("./agent-templates");
+      await sendOrgEmail(o.email, o.name, "Seus Prompts de Vendas Premium (IA Receptiva e IA SDR)",
+        `Olá${first(o.name) ? `, ${first(o.name)}` : ""}! Aqui estão os seus 2 prompts. Copie, troque os trechos entre colchetes pelos dados da sua empresa e cole no seu agente de IA.\n\n===== PROMPT DA IA RECEPTIVA =====\n\n${PROMPT_RECEPTIVO}\n\n===== PROMPT DA IA SDR =====\n\n${PROMPT_SDR}`);
+      notes.push("📧 Enviamos os 2 prompts completos (Receptiva e SDR) para o seu e-mail.");
+    }
+    if (key === "site_order") {
+      const { createSiteManual } = await import("./sites");
+      const { onPreviewSitePaid } = await import("./site-order");
+      const phone = brPhone(o.phone);
+      const site = await createSiteManual({ name: o.name ? `Empresa de ${first(o.name)}` : "Novo site", niche: "", category: "", phone, email: o.email, contactName: o.name, useAi: false });
+      const c = (await prisma.siteClient.findUniqueOrThrow({ where: { id: site.id } })).content as Record<string, unknown>;
+      await prisma.siteClient.update({ where: { id: site.id }, data: { ...(subscriptionId ? { asaasSubscriptionId: subscriptionId } : {}), content: { ...c, orderPhone: phone } } });
+      await onPreviewSitePaid(site.id); // pede no WhatsApp: nome, horários, endereço, serviços, Instagram e logo
+      notes.push("🌐 Agora vou te pedir aqui no WhatsApp as informações da sua empresa para deixar o site pronto.");
+    }
+  }
+  return notes;
+}
 
 // Pagamento confirmado (webhook do Asaas, já no contexto da empresa)
-export async function onProductOrderPaid(orderId: string, paymentId: string) {
+export async function onProductOrderPaid(orderId: string, paymentId: string, subscriptionId?: string) {
   const claim = await prisma.productOrder.updateMany({ where: { id: orderId, status: "pending" }, data: { status: "paid", paidAt: new Date(), paymentId } });
   if (claim.count !== 1) return ""; // renovação de assinatura ou aviso repetido: o parabéns vai uma vez só
   const o = await prisma.productOrder.findUniqueOrThrow({ where: { id: orderId } });
   const p = await prisma.product.findUnique({ where: { id: o.productId } });
   if (!p) return "";
+  const bump = o.bumpProductId ? await prisma.product.findUnique({ where: { id: o.bumpProductId } }) : null;
+  const items = [p, ...(bump ? [bump] : [])];
   const cfg = await getConfig();
   const company = cfg.BUSINESS_NAME || "nossa equipe";
-  const text = `🎉 Parabéns${first(o.name) ? `, ${first(o.name)}` : ""}! Sua compra de *${p.name}* foi confirmada.\n\n`
-    + (p.accessUrl ? `👉 Seu acesso: ${p.accessUrl}\n\n` : "")
+  const notes = await deliverUnlocks(o, items, subscriptionId).catch(() => [] as string[]);
+  const access = items.filter((x) => x.accessUrl).map((x) => `👉 Acesso – ${x.name}: ${x.accessUrl}`);
+  const text = `🎉 Parabéns${first(o.name) ? `, ${first(o.name)}` : ""}! Sua compra de *${items.map((x) => x.name).join(" + ")}* foi confirmada.\n\n`
+    + (access.length ? `${access.join("\n")}\n\n` : "")
+    + (notes.length ? `${notes.join("\n")}\n\n` : "")
     + `Obrigado pela confiança! Qualquer dúvida, é só responder esta mensagem.\n— ${company}`;
   const wa = await sendWa(o.phone, text);
   const em = await sendOrgEmail(o.email, o.name, `🎉 Parabéns! Sua compra de ${p.name} foi confirmada`, text.replace(/\*/g, ""));
-  // Oferta seguinte (upsell) programada
-  if (p.upsellProductId) {
+  // Oferta seguinte (upsell) por WhatsApp/e-mail alguns dias depois — só no pedido principal
+  if (p.upsellProductId && o.kind === "main") {
     const next = await prisma.product.findFirst({ where: { id: p.upsellProductId, active: true } });
     if (next) await prisma.productOrder.update({ where: { id: o.id }, data: { upsellAt: new Date(Date.now() + Math.max(0, p.upsellDays) * 86400_000) } });
   }
-  return `🎉 Parabéns enviado para ${o.name || o.email} (${p.name})${wa ? " · WhatsApp" : ""}${em ? " · e-mail" : ""}`;
+  return `🎉 Parabéns enviado para ${o.name || o.email} (${items.map((x) => x.name).join(" + ")})${wa ? " · WhatsApp" : ""}${em ? " · e-mail" : ""}`;
+}
+
+// ---------- Página do pedido (/pedido/[id]) : status, acesso e ofertas upsell → downsell ----------
+type PubProduct = { id: string; name: string; description: string; price: number; billing: string; image: string };
+const pub = (p: { id: string; name: string; description: string; price: number; billing: string; imageUrl: string }): PubProduct => ({ id: p.id, name: p.name, description: p.description, price: p.price, billing: p.billing, image: p.imageUrl });
+
+export async function orderView(id: string) {
+  return withSystem(async () => {
+    const main0 = await prisma.productOrder.findUnique({ where: { id } });
+    if (!main0) return null;
+    const main = main0.parentOrderId ? (await prisma.productOrder.findUnique({ where: { id: main0.parentOrderId } })) ?? main0 : main0;
+    const family = [main, ...(await prisma.productOrder.findMany({ where: { parentOrderId: main.id }, orderBy: { createdAt: "asc" } }))];
+    const ids = [...new Set(family.flatMap((o) => [o.productId, o.bumpProductId]).filter(Boolean))];
+    const prods = await prisma.product.findMany({ where: { id: { in: ids } } });
+    const byId = Object.fromEntries(prods.map((p) => [p.id, p]));
+    const org = await prisma.organization.findUnique({ where: { id: main.organizationId }, select: { name: true, logo: true } });
+    const mp = byId[main.productId];
+    const has = (pid: string) => family.some((o) => o.productId === pid || o.bumpProductId === pid);
+    const offerOf = async (pid: string) => (pid && !has(pid) ? prisma.product.findFirst({ where: { id: pid, active: true, price: { gt: 0 }, meetingOnly: false } }) : null);
+    const up = await offerOf(mp?.upsellProductId ?? "");
+    const down = await offerOf(mp?.downsellProductId ?? "");
+    return {
+      orgName: org?.name ?? "", orgId: org?.logo ? main.organizationId : "", buyerName: first(main.name),
+      items: family.map((o) => {
+        const p = byId[o.productId]; const b = o.bumpProductId ? byId[o.bumpProductId] : null;
+        return { id: o.id, kind: o.kind, name: [p?.name ?? "Produto", b?.name].filter(Boolean).join(" + "), value: o.value, billing: p?.billing ?? "single", status: o.status, invoiceUrl: o.status === "paid" ? "" : o.invoiceUrl,
+          access: o.status === "paid" ? [p, b].filter((x) => x?.accessUrl).map((x) => ({ name: x!.name, url: x!.accessUrl })) : [] };
+      }),
+      mainPaid: main.status === "paid",
+      offers: { upsell: up ? pub(up) : null, downsell: down ? pub(down) : null },
+    };
+  });
+}
+
+// Aceitou a oferta na página do pedido: gera a cobrança com os mesmos dados (1 clique)
+export async function acceptOffer(orderId: string, productId: string) {
+  const main0 = await withSystem(() => prisma.productOrder.findUnique({ where: { id: orderId } }));
+  if (!main0) throw new Error("Pedido não encontrado.");
+  const main = main0.parentOrderId ? (await withSystem(() => prisma.productOrder.findUnique({ where: { id: main0.parentOrderId } }))) ?? main0 : main0;
+  return withOrg(main.organizationId, async () => {
+    const mp = await prisma.product.findUnique({ where: { id: main.productId } });
+    const kind = productId === mp?.upsellProductId ? "upsell" : productId === mp?.downsellProductId ? "downsell" : null;
+    if (!kind) throw new Error("Oferta inválida para este pedido.");
+    const dup = await prisma.productOrder.findFirst({ where: { parentOrderId: main.id, productId } });
+    if (dup) return { id: dup.id, invoiceUrl: dup.status === "paid" ? "" : dup.invoiceUrl };
+    if (!main.document) throw new Error("Pedido sem os dados do comprador. Use o link do produto.");
+    const r = await buyProduct({ productId, buyer: { name: main.name, document: main.document, email: main.email, phone: main.phone }, method: main.method === "CREDIT_CARD" ? "CREDIT_CARD" : "PIX", buyerOrgId: main.buyerOrgId, kind, parentOrderId: main.id });
+    return { id: r.id, invoiceUrl: r.invoiceUrl };
+  });
 }
 
 async function sendProductUpsell(orderId: string) {
@@ -72,7 +205,7 @@ async function sendProductUpsell(orderId: string) {
   const next = p?.upsellProductId ? await prisma.product.findFirst({ where: { id: p.upsellProductId, active: true } }) : null;
   if (!p || !next) return false;
   // Já comprou a oferta? não envia
-  const bought = await prisma.productOrder.count({ where: { productId: next.id, status: "paid", OR: [{ email: o.email || "-" }, { phone: o.phone || "-" }] } });
+  const bought = await prisma.productOrder.count({ where: { OR: [{ productId: next.id }, { bumpProductId: next.id }], status: "paid", AND: [{ OR: [{ email: o.email || "-" }, { phone: o.phone || "-" }] }] } });
   if (bought) return false;
   const link = productPayUrl(next);
   const text = `Oi${first(o.name) ? `, ${first(o.name)}` : ""}! Tudo certo com o *${p.name}*? 😊\n\nQuem comprou ele também está aproveitando o *${next.name}*${next.description ? `: ${next.description.slice(0, 220)}` : "."}\n\n${next.price > 0 ? `Valor: ${brl(next.price)}${next.billing === "monthly" ? "/mês" : ""} (Pix ou cartão)\n` : ""}${link ? `Garanta aqui: ${link}` : "Quer que eu te mande os detalhes?"}`;
