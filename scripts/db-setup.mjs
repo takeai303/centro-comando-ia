@@ -11,7 +11,7 @@ if (!url) {
 }
 const dir = path.join(process.cwd(), "netlify/database/migrations");
 const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
-const client = new pg.Client({ connectionString: url, ssl: url.includes("localhost") ? false : { rejectUnauthorized: false } });
+const client = new pg.Client({ connectionString: url, ssl: /localhost|127\.0\.0\.1|\.railway\.internal|sslmode=disable/.test(url) ? false : { rejectUnauthorized: false } });
 try {
   await client.connect();
   for (const f of files) {
