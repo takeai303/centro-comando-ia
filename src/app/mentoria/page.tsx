@@ -36,7 +36,7 @@ const CSS = `
 @keyframes baCar{from{opacity:0;transform:translateX(120px) scale(.95)}to{opacity:1;transform:none}}
 .ba .float{animation:baFloat 7s ease-in-out infinite}
 @keyframes baFloat{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-14px) rotate(2deg)}}
-.ba .bgwatch{position:fixed;left:46%;top:52%;width:min(520px,80vw);pointer-events:none;z-index:0;will-change:transform}
+.ba .bgwatch{-webkit-mask-image:radial-gradient(ellipse 50% 50% at center,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at center,#000 62%,transparent 100%);position:fixed;left:46%;top:54%;width:min(370px,70vw);transform:translate(-50%,-50%);transition:opacity .4s linear;pointer-events:none;z-index:0;will-change:transform}
 .ba .gal img{filter:grayscale(1);transition:filter .5s,transform .5s}
 .ba .gal img:hover{filter:none;transform:scale(1.04)}
 @media (prefers-reduced-motion:reduce){.ba .spin,.ba .float,.ba .dot,.ba .neon,.ba .neon-text,.ba .car-in{animation:none}.ba .reveal{opacity:1;transform:none}}
@@ -143,7 +143,7 @@ function LossCalc() {
         <div className="border border-[#23262a] bg-[#0d0e10] p-5"><div className="kicker">Por mês</div><div className="serif mt-2 text-4xl text-white">{brl(month)}</div></div>
         <div className="border border-[#2fd08d] bg-[#0d1a14] p-5"><div className="kicker !text-[#2fd08d]">Em 12 meses</div><div className="serif neon-text mt-2 text-4xl text-white">{brl(month * 12)}</div></div>
       </div>
-      <p className="mt-6 text-center text-[15px] leading-7 text-[#c3c7cb]">Esse é o preço de continuar vendendo no improviso. A mentoria Online custa <b className="text-white">R$ 2.997</b>, uma única vez.</p>
+      <p className="mt-6 text-center text-[15px] leading-7 text-[#c3c7cb]">Esse é o preço de continuar vendendo no improviso. A mentoria Online custa <b className="text-white">R$ 3.997</b>, uma única vez.</p>
     </div>
   );
 }
@@ -151,7 +151,7 @@ function LossCalc() {
 const FAQ = [
   ["Para quem é a mentoria?", "Para quem vende, atende ou lidera um negócio e quer fechar mais sem depender de sorte: empreendedores, vendedores, prestadores de serviço e infoprodutores."],
   ["Preciso ter experiência em vendas?", "Não. A técnica é explicada do zero e adaptada à sua realidade. Quem já vende acelera; quem está começando aprende do jeito certo."],
-  ["Qual a diferença entre os dois planos?", "O Online é a técnica de vendas e a quebra de objeções, ao vivo e em até 3 horas, com acompanhamento pelo WhatsApp. A Lancha é a imersão completa: um dia inteiro comigo, transporte black, churrasco e drinks, a mentoria de tráfego pago e 12 meses do painel Scala AI."],
+  ["Qual a diferença entre os dois planos?", "O Online é a técnica de vendas, a quebra de objeções e o funil de vendas com esteira de produtos, ao vivo e em até 3 horas, com acompanhamento pelo WhatsApp. A Lancha é a imersão completa: um dia inteiro comigo, transporte black, churrasco e drinks, a mentoria de tráfego pago e 12 meses do painel Scala AI."],
   ["O que está incluso na lancha?", "Transporte black buscando e levando você em casa, churrasco, frios, bebidas e drinks por nossa conta, um dia inteiro de mentoria, a mentoria de tráfego pago e 12 meses do painel Scala AI completo."],
   ["O que é o painel Scala AI?", "É a plataforma que atende seus clientes no WhatsApp com IA 24 horas, faz cobranças e prospecção automáticas, organiza o CRM e a agenda. Na Lancha, você leva 12 meses de acesso completo."],
   ["Quem recebe a mentoria de tráfego pago?", "Ela é exclusiva da imersão na Lancha: o sistema de atração de clientes qualificados, com o cliente chegando pré-pronto para comprar direto no seu WhatsApp."],
@@ -190,7 +190,8 @@ export default function Mentoria() {
     const els = document.querySelectorAll(".ba .reveal");
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("on"); io.unobserve(e.target); } }), { threshold: 0.12 });
     els.forEach((el) => io.observe(el));
-    const onScroll = () => setShift(window.scrollY);
+    let t = 0;
+    const onScroll = () => { if (!t) t = requestAnimationFrame(() => { t = 0; setShift(window.scrollY > 500 ? 600 : 0); }); };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => { io.disconnect(); window.removeEventListener("scroll", onScroll); };
   }, []);
@@ -199,7 +200,7 @@ export default function Mentoria() {
   return (
     <div className="ba carbon min-h-screen">
       <style>{CSS}</style>
-      <img src="/mentoria/relogio.jpg" alt="" aria-hidden className="bgwatch" style={{ opacity: Math.max(0.3, 0.9 - shift / 900), transform: `translate(-50%, calc(-50% + ${Math.round(Math.sin(shift / 900) * 60)}px)) rotate(${Math.round(Math.sin(shift / 1400) * 60) / 10}deg)` }} />
+      <img src="/mentoria/relogio.jpg" alt="" aria-hidden className="bgwatch" style={{ opacity: shift < 500 ? 0.95 : 0.3 }} />
       <div className="relative z-[1]">
 
       {/* Topo */}
@@ -226,6 +227,7 @@ export default function Mentoria() {
           <div className="serif mt-6 text-3xl tracking-[.5em] text-[#d5d7da] sm:text-4xl">MENTORIA</div>
           <h1 className="serif metal mt-2 text-[76px] font-medium leading-[.95] sm:text-[120px]">BLACK<br />ARKAN</h1>
           <p className="serif mt-6 text-3xl italic text-[#e3e5e8]">Precisão. Presença. Fechamento.</p>
+          <p className="mt-5 border-l-2 border-[#2fd08d] pl-4 text-[17px] font-medium leading-7 text-white">Para quem quer outro nível. Eu já cheguei onde você quer chegar, e vou te mostrar o caminho.</p>
           <p className="mt-6 max-w-xl text-[16px] leading-8 text-[#c3c7cb]">
             Para empreendedores que querem vender com mais facilidade, em qualquer modelo de negócio. Aprenda a conduzir a conversa que faz o cliente decidir: técnica de vendas de alto nível, SPIN Selling e quebra de objeções, direto com o mentor. Online, ou em um dia inteiro de lancha com churrasco, frios e drinks, tudo por conta da DRB Corporation Digital.
           </p>
@@ -331,6 +333,8 @@ export default function Mentoria() {
             ["04", "Explicações e bate-papo", "Tire todas as suas dúvidas de vendas direto com o mentor e siga com acompanhamento pelo WhatsApp."],
             ["05", "Materiais de apoio", "Roteiros e guias para aplicar na segunda-feira, não só durante a experiência."],
             ["06", "Postura e presença", "Como se posicionar, falar e conduzir a conversa como quem já fechou a venda na cabeça."],
+            ["07", "Funil de vendas", "Como montar o caminho que leva o cliente do primeiro contato até a compra, com oferta principal, order bump, upsell e downsell."],
+            ["08", "Esteira de produtos", "Como fazer o mesmo cliente comprar de você várias vezes: a próxima oferta certa, na hora certa, aumentando o ticket e o lucro de cada venda."],
           ].map(([n, t, d], k) => (
             <div key={n} className={`flex gap-6 border-b py-8 line ${k % 2 === 0 ? "md:border-r md:pr-10" : "md:pl-10"}`}>
               <div className="serif soft text-4xl">{n}</div>
@@ -347,8 +351,8 @@ export default function Mentoria() {
         <p className="mx-auto mt-4 max-w-xl text-center text-[16px] leading-7 text-[#a7acb1]">Do online à lancha: você escolhe o nível de imersão. Quanto maior a experiência, mais tempo, mais acesso e mais bônus.</p>
         <div className="mt-14 grid gap-5 md:grid-cols-2">
           {[
-            ["3", "HORAS", "Online", "Mentoria ao vivo, de onde você estiver, em até 3 horas: a técnica de vendas, a quebra de objeções e um bate-papo para tirar as suas dúvidas, com acompanhamento pelo WhatsApp."],
-            ["1", "DIA", "Lancha", "Um dia inteiro a bordo comigo, com transporte black buscando e levando você em casa, churrasco, frios, bebidas e drinks por conta da DRB Corporation Digital. É a imersão completa, com a mentoria de tráfego pago e 12 meses do painel Scala AI."],
+            ["3", "HORAS", "Online", "Mentoria ao vivo, de onde você estiver, em até 3 horas: a técnica de vendas, a quebra de objeções, o funil de vendas com esteira de produtos para o cliente comprar várias vezes e um bate-papo para tirar as suas dúvidas, com acompanhamento pelo WhatsApp."],
+            ["1", "DIA", "Lancha", "Um dia inteiro a bordo comigo, com transporte black buscando e levando você em casa, churrasco, frios, bebidas e drinks por conta da DRB Corporation Digital. É a imersão completa, com funil de vendas e esteira de produtos, a mentoria de tráfego pago e 12 meses do painel Scala AI."],
           ].map(([n, u, t, d]) => (
             <div key={t} className="card border-t-2 !border-t-[#cfd2d6] p-8">
               <div className="flex items-end gap-2"><span className="serif metal text-8xl leading-none">{n}</span><span className="serif mb-2 text-2xl tracking-[.25em] text-[#c9ccd0]">{u}</span></div>
@@ -358,7 +362,7 @@ export default function Mentoria() {
           ))}
         </div>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          {["Transporte black de casa e volta", "Churrasco, frios e drinks por nossa conta", "WhatsApp direto do mentor", "Mentoria de tráfego pago na lancha", "12 meses do painel Scala AI"].map((c) => <span key={c} className="chip">{c}</span>)}
+          {["Transporte black de casa e volta", "Churrasco, frios e drinks por nossa conta", "WhatsApp direto do mentor", "Funil de vendas e esteira de produtos", "Mentoria de tráfego pago na lancha", "12 meses do painel Scala AI"].map((c) => <span key={c} className="chip">{c}</span>)}
         </div>
       </section>
 
@@ -375,6 +379,7 @@ export default function Mentoria() {
           <div>
             <Kicker center={false}>Quem será o seu mentor</Kicker>
             <h2 className="serif mt-5 text-6xl text-white">Diego <span className="soft">Rodrigues</span></h2>
+            <p className="serif mt-5 text-2xl italic text-white">"Eu já cheguei onde você quer chegar. A mentoria é para quem quer outro nível."</p>
             <p className="mt-6 text-[16px] leading-8 text-[#c3c7cb]">Empresário do marketing digital, à frente da DRB Corporation Digital, com faturamento de mais de 6 dígitos.</p>
             <p className="mt-4 text-[16px] leading-8 text-[#c3c7cb]">Na mentoria, você não recebe teoria de livro: recebe o que eu aplico para atrair, qualificar e fechar clientes, explicado de perto e adaptado ao seu negócio.</p>
             <p className="mt-4 text-[16px] leading-8 text-[#c3c7cb]">Vendas é o produto principal do Black Arkan. É o que eu faço todos os dias, e é o que você vai levar do nosso encontro.</p>
@@ -458,9 +463,9 @@ export default function Mentoria() {
             <div className="kicker">Porta de entrada</div>
             <h3 className="serif mt-2 text-4xl text-white">Online Mentorship</h3>
             <div className="kicker mt-1 !text-[#8d949b]">Até 3 horas ao vivo</div>
-            <div className="mt-8 flex items-start gap-1"><span className="serif mt-3 text-2xl text-[#8d949b]">R$</span><span className="serif metal text-7xl">2.997</span></div>
+            <div className="mt-8 flex items-start gap-1"><span className="serif mt-3 text-2xl text-[#8d949b]">R$</span><span className="serif metal text-7xl">3.997</span></div>
             <ul className="mt-8 flex-1 space-y-0 text-[15px]">
-              {["Até 3 horas de mentoria online ao vivo", "Técnica de vendas e quebra de objeções", "Bate-papo para tirar as suas dúvidas", "Acompanhamento pelo WhatsApp", "Materiais de apoio"].map((t) => <li key={t} className="flex gap-3 border-b py-4 line text-[#e3e5e8]"><span className="green">—</span>{t}</li>)}
+              {["Até 3 horas de mentoria online ao vivo", "Técnica de vendas e quebra de objeções", "Funil de vendas com esteira de produtos: o cliente compra de você várias vezes", "Bate-papo para tirar as suas dúvidas", "Acompanhamento pelo WhatsApp", "Materiais de apoio"].map((t) => <li key={t} className="flex gap-3 border-b py-4 line text-[#e3e5e8]"><span className="green">—</span>{t}</li>)}
               {["Dia inteiro na lancha", "Mentoria de tráfego pago", "12 meses do painel Scala AI"].map((t) => <li key={t} className="flex gap-3 border-b py-4 line text-[#5d6268] line-through"><span>—</span>{t}</li>)}
             </ul>
             <a href={buy(ONLINE)} className="btn-line mt-8 text-center">Comprar Online Mentorship →</a>
@@ -474,16 +479,16 @@ export default function Mentoria() {
             <div className="kicker mt-1 !text-[#8d949b]">1 dia inteiro na lancha</div>
             <div className="mt-8 flex items-start gap-1"><span className="serif mt-3 text-2xl text-[#8d949b]">R$</span><span className="serif metal text-7xl">10.846</span></div>
             <ul className="mt-8 space-y-0 text-[15px]">
-              {["Um dia inteiro de mentoria exclusiva na lancha", "Transporte black: buscamos e levamos você em casa", "Churrasco, frios, bebidas e drinks, tudo pago pela DRB", "Técnica de vendas e quebra de objeções", "Acesso direto ao WhatsApp do mentor e materiais de apoio"].map((t) => <li key={t} className="flex gap-3 border-b py-4 line text-[#e3e5e8]"><span className="green">—</span>{t}</li>)}
+              {["Um dia inteiro de mentoria exclusiva na lancha", "Transporte black: buscamos e levamos você em casa", "Churrasco, frios, bebidas e drinks, tudo pago pela DRB", "Técnica de vendas e quebra de objeções", "Funil de vendas com esteira de produtos: o cliente compra de você várias vezes", "Acesso direto ao WhatsApp do mentor e materiais de apoio"].map((t) => <li key={t} className="flex gap-3 border-b py-4 line text-[#e3e5e8]"><span className="green">—</span>{t}</li>)}
               <li className="flex gap-3 border-b py-4 line text-[#e3e5e8]"><span className="green">—</span><span><b>Bônus: mentoria de tráfego pago</b>, o sistema de atração de clientes qualificados</span></li>
               <li className="flex gap-3 border-b py-4 line text-[#e3e5e8]"><span className="green">—</span><span><b>12 meses do painel Scala AI completo:</b> atendimento, cobrança e prospecção automáticos</span></li>
             </ul>
             <div className="neon mt-6 border border-dashed border-[#1f9d6b] p-5 text-[14px]">
               <div className="neon-text mb-3 text-[11px] font-bold uppercase tracking-[.25em] green">Se fosse comprar separado</div>
-              {[["Dia inteiro na lancha com transporte black, churrasco e drinks", "R$ 8.000"], ["Mentoria de tráfego pago", "R$ 5.000"], ["Técnica de vendas e quebra de objeções", "R$ 2.997"], ["12 meses do painel Scala AI completo", "R$ 6.000"]].map(([t, v]) => (
+              {[["Dia inteiro na lancha com transporte black, churrasco e drinks", "R$ 8.000"], ["Mentoria de tráfego pago", "R$ 5.000"], ["Técnica de vendas e quebra de objeções", "R$ 2.997"], ["Funil de vendas e esteira de produtos", "R$ 4.000"], ["12 meses do painel Scala AI completo", "R$ 6.000"]].map(([t, v]) => (
                 <div key={t} className="flex justify-between gap-4 py-1 text-[#c3c7cb]"><span>{t}</span><span className="shrink-0 line-through">{v}</span></div>
               ))}
-              <div className="mt-3 flex justify-between border-t border-[#2a2d31] pt-3 font-semibold text-white"><span>Total</span><span className="line-through">R$ 21.997</span></div>
+              <div className="mt-3 flex justify-between border-t border-[#2a2d31] pt-3 font-semibold text-white"><span>Total</span><span className="line-through">R$ 25.997</span></div>
               <p className="mt-3 leading-6 text-[#2fd08d]">Só os 12 meses do sistema já valem ouro: é a força de aproximadamente 100 vendedores e 50 secretárias trabalhando 24 horas por dia, o ano inteiro. E ainda vem o dia inteiro comigo na lancha.</p>
             </div>
             <a href={buy(LANCHA)} className="neon btn-green mt-8 text-center">Comprar Yacht Mentorship →</a>
