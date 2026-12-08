@@ -65,6 +65,7 @@ function Checkout({ k, id }: { k: string; id: string }) {
             )}
             {err && <p className="text-sm text-bad">{err}</p>}
             <Button type="submit" loading={busy} className="w-full py-3">{method === "PIX" ? <QrCode className="h-4 w-4" /> : <CreditCard className="h-4 w-4" />} Pagar {brl(total)}{period} com {method === "PIX" ? "Pix" : "cartão"}</Button>
+            <p className="text-center text-xs text-muted">🧾 A nota fiscal sai no CPF/CNPJ e no e-mail informados e também é enviada no seu WhatsApp.</p>
             <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted"><Lock className="h-3 w-3" /> Pagamento seguro processado pelo Asaas <ShieldCheck className="h-3 w-3" /></p>
           </form>
         </div>}

@@ -320,7 +320,7 @@ function AutoInvoice({ toast }: { toast: Toast }) {
   }
   return (
     <Card title="🧾 Nota fiscal automática" icon={<FileText className="h-4 w-4" />}>
-      <p className="mb-3 text-sm text-muted">Ligada, toda cobrança paga no Asaas (planos, sites, produtos da vitrine) gera a nota fiscal de serviço sozinha, no mesmo dia, para o cliente.</p>
+      <p className="mb-3 text-sm text-muted">Ligada, toda cobrança paga no Asaas (planos, sites, produtos da vitrine) gera a nota fiscal de serviço sozinha, no mesmo dia, e a IA envia o PDF para o cliente no WhatsApp e no e-mail. Se você não escolher o serviço, usamos “licenciamento de software” (código 1.05).</p>
       <label className="mb-3 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={Boolean(v.on)} onChange={(e) => set({ on: e.target.checked })} /> Emitir nota fiscal automaticamente</label>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">

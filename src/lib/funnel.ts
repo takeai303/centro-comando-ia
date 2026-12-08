@@ -7,7 +7,7 @@ import { withOrg, withSystem, currentOrgId } from "./context";
 import { getConfig, appUrl } from "./settings";
 import { sendText } from "./whatsapp";
 import { productPayUrl, type PayMethod } from "./checkout";
-import { findOrCreateCustomer, createCharge, createSubscription, subscriptionPayments } from "./asaas";
+import { findOrCreateCustomer, createCharge, createSubscription, subscriptionPayments, nfAutoOn } from "./asaas";
 import { MASTER_ORG_ID } from "./auth";
 import { notifyOrg } from "./billing";
 import { PLANS, PLAN_BY_ID, MODULES, planRank, isPlanTier, type PlanTier } from "./modules";
@@ -149,6 +149,7 @@ export async function onProductOrderPaid(orderId: string, paymentId: string, sub
   const text = `🎉 Parabéns${first(o.name) ? `, ${first(o.name)}` : ""}! Sua compra de *${items.map((x) => x.name).join(" + ")}* foi confirmada.\n\n`
     + (access.length ? `${access.join("\n")}\n\n` : "")
     + (notes.length ? `${notes.join("\n")}\n\n` : "")
+    + (nfAutoOn(cfg) ? "🧾 A nota fiscal é emitida automaticamente e enviada aqui no WhatsApp e no seu e-mail.\n\n" : "")
     + `Obrigado pela confiança! Qualquer dúvida, é só responder esta mensagem.\n— ${company}`;
   const wa = await sendWa(o.phone, text);
   const em = await sendOrgEmail(o.email, o.name, `🎉 Parabéns! Sua compra de ${p.name} foi confirmada`, text.replace(/\*/g, ""));

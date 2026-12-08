@@ -252,6 +252,27 @@ function Offer() {
             </div>
           </section>
 
+          {/* Quem criou a tecnologia: autoridade */}
+          <section className="py-16">
+            <div className="mx-auto grid max-w-5xl items-center gap-10 px-4 md:grid-cols-[.8fr_1.2fr]">
+              <div className="relative mx-auto max-w-[360px]">
+                <div className={`absolute -inset-2 rounded-[28px] opacity-80 blur-xl ${GRAD}`} />
+                <img src="/mentoria/diego.jpg" alt="Diego Rodrigues, criador da Scala AI, com os reconhecimentos de faturamento" className="relative w-full rounded-3xl border-4 border-white shadow-2xl" />
+              </div>
+              <div>
+                <p className="text-sm font-bold uppercase tracking-widest text-[#0e8fa8]">Quem criou a tecnologia</p>
+                <h2 className="mt-2 text-2xl font-black md:text-4xl">Diego Rodrigues: <span className={TEXT_GRAD}>mais de 6 dígitos faturados no piloto automático</span></h2>
+                <p className="mt-4 text-slate-700">A Scala AI não nasceu em laboratório. Ela foi criada por quem já faturou mais de 6 dígitos com vendas no piloto automático, usando na prática a mesma estratégia que hoje está dentro do painel.</p>
+                <div className="mt-6 grid grid-cols-2 gap-3">
+                  {["Prestação de serviços", "Infoprodutos", "Produtos físicos", "Softwares"].map((t) => (
+                    <div key={t} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold shadow-sm"><Check className="h-4 w-4 shrink-0 text-[#1fbf73]" />{t}</div>
+                  ))}
+                </div>
+                <p className="mt-5 text-slate-600">À frente da DRB Corporation Digital, Diego transformou o que funcionou no próprio negócio em uma plataforma para qualquer empresa vender, atender, cobrar e prospectar sozinha, 24 horas por dia.</p>
+              </div>
+            </div>
+          </section>
+
           {/* N — Necessidade de solução */}
           <section className="bg-[#0b2342] py-16 text-white">
             <div className="mx-auto max-w-5xl px-4 text-center">

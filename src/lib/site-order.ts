@@ -32,6 +32,33 @@ function pickNiche(segment: string) {
 
 const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
 
+// Atendimento receptivo: com 3 respostas (empresa, segmento, o que vende) já monta a prévia com IA.
+// Fica como "preview": o cliente vê por 1 minuto, paga pelo ativar_site e depois manda logo, fotos e vídeo.
+export async function createSitePreviewForContact(d: { company: string; segment: string; offer?: string; format?: string }, contact: { id: string; phone: string; name: string }) {
+  const existing = await prisma.siteClient.findFirst({ where: { organizationId: currentOrgId(), OR: [{ whatsapp: contact.phone }, { content: { path: ["orderPhone"], equals: contact.phone } }] }, orderBy: { updatedAt: "desc" } });
+  if (existing) return { previa: siteUrl(existing.slug), id: existing.id, ja_existia: true };
+  const site = await createSiteManual({
+    name: d.company, niche: pickNiche(d.segment), category: d.segment, format: d.format || "site", phone: contact.phone, info: d.offer, contactName: contact.name, useAi: false,
+  });
+  const gen = await withTimeout(generateSiteContent({ niche: nicheOf(site.niche, site.category), name: site.name, city: site.city, info: d.offer ?? "", format: site.format }), 15000).catch(() => null);
+  await prisma.siteClient.update({
+    where: { id: site.id },
+    data: {
+      status: "preview",
+      ...(gen?.ai ? { description: gen.content.about, services: gen.content.services.map((x) => x.name), color: gen.content.palette.primary } : {}),
+      content: { ...(gen?.ai ? { ...gen.content, contactName: contact.name } : (site.content as object)), orderPhone: contact.phone, orderContactId: contact.id, orderInfo: d.offer ?? "" },
+    },
+  });
+  await logActivity("sites", `👀 Prévia de site criada no atendimento: ${d.company} (${d.segment})`);
+  return { previa: siteUrl(site.slug), id: site.id, ja_existia: false };
+}
+
+// Imagens que o cliente mandou no WhatsApp nas últimas 6 h (da mais antiga para a mais nova)
+async function inboundImages(phone: string, take = 7) {
+  const list = await prisma.storedImage.findMany({ where: { organizationId: currentOrgId(), prompt: `wa-in:${phone}`, createdAt: { gt: new Date(Date.now() - 6 * 3600_000) } }, orderBy: { createdAt: "desc" }, select: { id: true }, take });
+  return list.reverse();
+}
+
 export async function createSiteOrder(d: SiteOrderInput, contact: { id: string; phone: string; name: string }) {
   const doc = d.document.replace(/\D/g, "");
   if (doc.length !== 11 && doc.length !== 14) throw new Error("CPF (11 dígitos) ou CNPJ (14 dígitos) inválido.");
@@ -137,7 +164,7 @@ export async function onPreviewSitePaid(siteId: string, payment?: { id: string; 
   });
   if (!first) return;
   const to = String(c.orderPhone || site.whatsapp);
-  const text = `🎉 Pagamento confirmado! Obrigado pela confiança.\n\nAgora vou deixar o site da ${site.name} 100% com a cara da sua empresa. Me envie aqui, por favor:\n1. Nome exato da empresa\n2. Horários de funcionamento\n3. Endereço completo\n4. Principais serviços ou produtos (e preços, se quiser mostrar)\n5. Instagram\n6. A logo (pode mandar a imagem aqui mesmo)\n\nAssim que você me mandar, o site fica pronto e eu te envio o link no ar. 🚀`;
+  const text = `🎉 Pagamento confirmado! Obrigado pela confiança.\n\n🧾 A nota fiscal é emitida automaticamente e eu te envio aqui e no seu e-mail.\n\nAgora vou deixar o site da ${site.name} completo, com a cara da sua empresa. Me envie aqui, por favor:\n1. Nome exato da empresa\n2. Horários de funcionamento\n3. Endereço completo\n4. Principais serviços ou produtos (e preços, se quiser mostrar)\n5. Instagram\n6. A logo (primeira imagem que você mandar)\n7. Até 6 fotos da empresa, dos produtos ou dos serviços (imagens de até 5 MB cada)\n8. Vídeo: mande o link do YouTube (vídeos não precisam ser enviados como arquivo; se o vídeo for grande, suba no YouTube e me mande o link)\n\nAssim que você me mandar, o site fica pronto e eu te envio o link no ar. 🚀`;
   if (to) {
     await sendText(to, text).catch(() => {});
     const contact = await prisma.contact.findFirst({ where: { organizationId: currentOrgId(), phone: to } });
@@ -147,20 +174,25 @@ export async function onPreviewSitePaid(siteId: string, payment?: { id: string; 
 }
 
 // IA: recebeu as informações completas → atualiza dados, gera o conteúdo com IA, usa a logo enviada e entrega no ar
-export async function finalizeSite(siteId: string, d: { name?: string; hours?: string; address?: string; city?: string; services?: string; instagram?: string; extra?: string; useLastImage?: boolean }, contactPhone: string) {
+export async function finalizeSite(siteId: string, d: { name?: string; hours?: string; address?: string; city?: string; services?: string; instagram?: string; extra?: string; useLastImage?: boolean; videoUrl?: string; usePhotos?: boolean }, contactPhone: string) {
   const site = await prisma.siteClient.findUniqueOrThrow({ where: { id: siteId } });
   const old = (site.content ?? {}) as any;
   const name = d.name?.trim() || site.name;
   const info = [d.services && `Serviços/produtos: ${d.services}`, d.hours && `Horários: ${d.hours}`, d.address && `Endereço: ${d.address}`, d.extra].filter(Boolean).join("\n");
   const gen = await withTimeout(generateSiteContent({ niche: nicheOf(site.niche, site.category), name, city: d.city || site.city, info, format: site.format }), 15000).catch(() => null);
-  const img = d.useLastImage !== false ? await lastInboundImage(contactPhone) : null;
-  const content = { ...(gen?.ai ? gen.content : old), contactName: old.contactName ?? "", hours: d.hours ?? old.hours ?? "", paidAt: old.paidAt, paymentId: old.paymentId, paymentMethod: old.paymentMethod, paymentValue: old.paymentValue, orderPhone: old.orderPhone, awaitingInfo: false, edits: old.edits };
+  // Primeira imagem enviada = logo; as demais = fotos do site
+  const imgs = await inboundImages(contactPhone);
+  const img = d.useLastImage !== false ? (imgs[0] ?? null) : null;
+  const photos = d.usePhotos !== false ? imgs.slice(img ? 1 : 0).map((x) => `/api/public/site-image/${x.id}`) : [];
+  const videoUrl = /youtu\.?be/i.test(d.videoUrl ?? "") ? String(d.videoUrl).trim() : old.videoUrl ?? "";
+  const content = { ...(gen?.ai ? gen.content : old), contactName: old.contactName ?? "", hours: d.hours ?? old.hours ?? "", paidAt: old.paidAt, paymentId: old.paymentId, paymentMethod: old.paymentMethod, paymentValue: old.paymentValue, orderPhone: old.orderPhone, awaitingInfo: false, edits: old.edits, videoUrl };
   await prisma.siteClient.update({
     where: { id: site.id },
     data: {
       name, content, status: "active",
       ...(d.address ? { address: d.address } : {}), ...(d.city ? { city: d.city } : {}), ...(d.instagram ? { instagram: d.instagram.replace(/^@/, "") } : {}),
       ...(img ? { logoUrl: `/api/public/site-image/${img.id}` } : {}),
+      ...(photos.length ? { images: photos } : {}),
       ...(gen?.ai ? { description: gen.content.about, services: gen.content.services.map((x) => x.name), color: gen.content.palette.primary } : {}),
     },
   });

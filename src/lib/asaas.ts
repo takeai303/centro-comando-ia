@@ -357,18 +357,35 @@ export async function subscriptionPayments(id: string) {
 }
 
 // ---------------- Nota fiscal automática ----------------
-// Pagamento confirmado → agenda a NFS-e para hoje (o Asaas emite sozinho) com o serviço escolhido no Financeiro.
+// Ligada por padrão na Matriz (só desliga se escolher "off"); nos clientes, só quando eles ligam.
+export const nfAutoOn = (cfg: Record<string, string>) => cfg.NF_AUTO === "on" || (currentOrgId() === "org_matriz" && cfg.NF_AUTO !== "off");
+
+// Serviço da nota: o escolhido no Financeiro; se ninguém escolheu, procura "licenciamento de software" (código 1.05) na prefeitura
+async function nfService(cfg: Record<string, string>) {
+  if (cfg.NF_SERVICE_NAME && (cfg.NF_SERVICE_ID || cfg.NF_SERVICE_CODE)) return { id: cfg.NF_SERVICE_ID || undefined, code: cfg.NF_SERVICE_ID ? undefined : cfg.NF_SERVICE_CODE, name: cfg.NF_SERVICE_NAME, iss: Number(String(cfg.NF_ISS || "0").replace(",", ".")) || 0 };
+  for (const q of ["1.05", "licenciamento", "software", "programas de computa"]) {
+    const list = await municipalServices(q).catch(() => []);
+    if (list[0]) return { id: list[0].id, code: undefined, name: list[0].description, iss: Number(list[0].issTax ?? 0) || 0 };
+  }
+  return { id: undefined, code: "1.05", name: "Licenciamento ou cessão de direito de uso de programas de computação", iss: 0 };
+}
+
+// Pagamento confirmado → agenda a NFS-e para hoje (o Asaas emite sozinho)
 export async function autoInvoice(p: { id: string; value: number; description?: string | null }) {
   const cfg = await getConfig();
-  if (cfg.NF_AUTO !== "on") return "";
-  if (!cfg.NF_SERVICE_NAME || !(cfg.NF_SERVICE_ID || cfg.NF_SERVICE_CODE)) return "Nota fiscal automática ligada, mas falta escolher o serviço em Financeiro → Notas fiscais.";
+  if (!nfAutoOn(cfg)) return "";
+  const sv = await nfService(cfg);
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const inv = await scheduleInvoice({
     payment: p.id,
     serviceDescription: String(p.description || cfg.BUSINESS_NAME || "Prestação de serviços").slice(0, 250),
+    observations: "Nota fiscal emitida automaticamente.",
     value: p.value, effectiveDate: today,
-    municipalServiceId: cfg.NF_SERVICE_ID || undefined, municipalServiceCode: cfg.NF_SERVICE_ID ? undefined : cfg.NF_SERVICE_CODE,
-    municipalServiceName: cfg.NF_SERVICE_NAME, iss: Number(String(cfg.NF_ISS || "0").replace(",", ".")) || 0,
+    municipalServiceId: sv.id, municipalServiceCode: sv.code, municipalServiceName: sv.name, iss: sv.iss,
   });
-  return `🧾 Nota fiscal automática agendada para hoje (${inv?.id ?? ""}).`;
+  return `🧾 Nota fiscal automática agendada para hoje (${inv?.id ?? ""}) – serviço: ${sv.name}.`;
+}
+
+export async function getCustomer(id: string) {
+  return (await asaas(`/customers/${id}`)) as { id: string; name: string; email?: string; mobilePhone?: string; phone?: string };
 }

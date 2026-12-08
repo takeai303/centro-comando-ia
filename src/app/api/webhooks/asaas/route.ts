@@ -1,5 +1,5 @@
 import { attributeSeller, announceSale } from "@/lib/sales";
-import { onProductOrderPaid, productOrderRef } from "@/lib/funnel";
+import { onProductOrderPaid, productOrderRef, sendOrgEmail } from "@/lib/funnel";
 import { NextResponse } from "next/server";
 import { prisma, logActivity } from "@/lib/db";
 import { getConfig } from "@/lib/settings";
@@ -22,9 +22,10 @@ async function panelOrgOf(ref: string, subId?: string) {
   return { kind: "panel" as const, tier: "", sector: "", orgId: o.id };
 }
 import { orgFromQuery } from "@/lib/webhook-org";
-import { autoInvoice, mirrorPayment, type AsaasPayment } from "@/lib/asaas";
+import { autoInvoice, getCustomer, mirrorPayment, type AsaasPayment } from "@/lib/asaas";
 import { brl } from "@/lib/format";
 import { alert } from "@/lib/crm";
+import { sendText } from "@/lib/whatsapp";
 
 // Webhook do Asaas por cliente: /api/webhooks/asaas?org=<organizationId>
 export async function POST(req: Request) {
@@ -39,6 +40,20 @@ export async function POST(req: Request) {
     const event: string = data.event ?? "UNKNOWN";
     await prisma.webhookEvent.create({ data: { organizationId: currentOrgId(), source: "ASAAS", event, payload: data } });
     if (event.startsWith("INVOICE_")) await logActivity("financeiro", `Nota fiscal: ${event.replace("INVOICE_", "").toLowerCase()} (${data.invoice?.number ?? data.invoice?.id ?? ""})`);
+    // Nota fiscal autorizada: a IA envia o PDF para o cliente no WhatsApp e no e-mail
+    if (event === "INVOICE_AUTHORIZED" && data.invoice?.customer) {
+      const inv = data.invoice as { id: string; customer: string; pdfUrl?: string; number?: string; value?: number; serviceDescription?: string };
+      const sent = await prisma.webhookEvent.count({ where: { organizationId: currentOrgId(), source: "ASAAS", event: "INVOICE_AUTHORIZED", payload: { path: ["invoice", "id"], equals: inv.id } } }).catch(() => 1);
+      if (sent <= 1 && inv.pdfUrl) {
+        const cli = await getCustomer(inv.customer).catch(() => null);
+        const first = String(cli?.name ?? "").split(" ")[0];
+        const text = `Olá${first ? ` ${first}` : ""}! 🧾 Sua nota fiscal${inv.number ? ` nº ${inv.number}` : ""} foi emitida${inv.value ? ` (${brl(inv.value)})` : ""}.\n\nBaixe aqui: ${inv.pdfUrl}\n\nEla também foi enviada para o seu e-mail. Obrigado pela confiança!`;
+        const phone = String(cli?.mobilePhone || cli?.phone || "").replace(/\D/g, "");
+        if (phone) await sendText(phone.startsWith("55") ? phone : `55${phone}`, text).catch(() => {});
+        if (cli?.email) await sendOrgEmail(cli.email, cli.name ?? "", `Sua nota fiscal${inv.number ? ` nº ${inv.number}` : ""}`, text).catch(() => {});
+        await logActivity("financeiro", `🧾 Nota fiscal enviada ao cliente${cli?.name ? ` ${cli.name}` : ""} (WhatsApp${cli?.email ? " e e-mail" : ""})`);
+      }
+    }
     const payment = data.payment as AsaasPayment | undefined;
     if (payment?.id) {
       await mirrorPayment(payment);

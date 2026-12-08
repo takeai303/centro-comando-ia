@@ -166,8 +166,8 @@ export async function onPanelPayment(orgId: string, p: AsaasPayment, ref?: Retur
   }));
   const login = `${appUrl()}/login`;
   const text = first
-    ? `🎉 Parabéns${org.contactName ? `, ${org.contactName.split(" ")[0]}` : ""}! Pagamento confirmado e o painel Scala AI da ${org.name} já está liberado.\n\n👉 Acesse o seu painel: ${login}\nLogin: o e-mail do cadastro\n${org.planTier || (ref?.kind === "plan" && isPlanTier(ref.tier)) ? `Plano ${PLAN_BY_ID[(org.planTier || ref!.tier) as PlanTier].name} (${plan})` : `Plano ${plan}`} válido até ${fmtDate(expiresAt)}.\n\n${guaranteeShort()}`
-    : `✅ Pagamento confirmado! Sua assinatura do painel Scala AI (${org.name}) foi renovada até ${fmtDate(expiresAt)}.${org.blockedReason === "expired" ? "\nSeu acesso já está liberado novamente." : ""}\n\nAcesse: ${login}`;
+    ? `🎉 Parabéns${org.contactName ? `, ${org.contactName.split(" ")[0]}` : ""}! Pagamento confirmado e o painel Scala AI da ${org.name} já está liberado.\n\n🧾 A nota fiscal é emitida automaticamente e enviada no seu WhatsApp e e-mail.\n\n👉 Acesse o seu painel: ${login}\nLogin: o e-mail do cadastro\n${org.planTier || (ref?.kind === "plan" && isPlanTier(ref.tier)) ? `Plano ${PLAN_BY_ID[(org.planTier || ref!.tier) as PlanTier].name} (${plan})` : `Plano ${plan}`} válido até ${fmtDate(expiresAt)}.\n\n${guaranteeShort()}`
+    : `✅ Pagamento confirmado! Sua assinatura do painel Scala AI (${org.name}) foi renovada até ${fmtDate(expiresAt)}. A nota fiscal chega no seu WhatsApp e e-mail assim que for emitida.${org.blockedReason === "expired" ? "\nSeu acesso já está liberado novamente." : ""}\n\nAcesse: ${login}`;
   // Funil: no parabéns do 1º pagamento já vai a oferta dos Prompts de Vendas Premium (order bump do painel)
   let bump = "";
   if (first) {

@@ -162,6 +162,23 @@ function Ico({ i, className = "h-6 w-6" }: { i: number; className?: string }) {
   return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={ICONS[i % ICONS.length]} /></svg>;
 }
 
+// Vídeo do cliente (link do YouTube enviado depois do pagamento)
+function ytEmbed(u?: string) {
+  const m = String(u ?? "").match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);
+  return m ? `https://www.youtube.com/embed/${m[1]}` : "";
+}
+function VideoBlock({ s, dark = false }: { s: Site; dark?: boolean }) {
+  const src = ytEmbed((s.content as { videoUrl?: string } | null)?.videoUrl);
+  if (!src) return null;
+  return (
+    <section className={dark ? "bg-slate-950 py-14" : "bg-slate-50 py-14"}>
+      <div className="mx-auto max-w-4xl px-5">
+        <div className="relative aspect-video overflow-hidden rounded-3xl shadow-2xl"><iframe src={src} title={s.name} className="absolute inset-0 h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>
+      </div>
+    </section>
+  );
+}
+
 function FullSite({ s, k }: { s: Site; k: Ctx }) {
   const { c, P, S, images } = k;
   const words = c.headline.split(" ");
@@ -306,6 +323,7 @@ function FullSite({ s, k }: { s: Site; k: Ctx }) {
       <section className="bg-[#fafafa]"><div className="mx-auto max-w-3xl px-5 py-20"><h2 className="mb-8 text-center text-3xl font-extrabold italic" style={{ color: S }}>Perguntas frequentes</h2><Faq c={c} P={P} /></div></section>
 
       {/* rodapé */}
+      <VideoBlock s={s} />
       <footer style={{ background: S }} className="text-white">
         <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-3">
           <div><b className="text-xl">{s.name}</b><p className="mt-3 text-sm leading-relaxed text-white/75">{c.about}</p></div>
@@ -441,6 +459,7 @@ function SalesPage({ s, k }: { s: Site; k: Ctx }) {
           {k.wa() && <a href={k.wa()!} className="mt-5 inline-flex items-center gap-2 text-sm text-white/70 underline-offset-4 hover:underline"><WaIcon className="h-4 w-4" /> Tirar dúvidas no WhatsApp</a>}
         </div>
       </section>
+      <VideoBlock s={s} />
       <footer className="py-8 text-center text-sm text-slate-400">© {new Date().getFullYear()} {s.name}</footer>
 
       <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-slate-200 bg-white/95 p-3 backdrop-blur md:hidden">
