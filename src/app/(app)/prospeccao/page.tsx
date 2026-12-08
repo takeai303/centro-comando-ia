@@ -45,7 +45,7 @@ function CaptureModal({ onClose, onImported, toast, initial = "file" }: { onClos
         <button onClick={() => setTab("google")} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", tab === "google" ? "border-accent/40 bg-accent/10 text-accent" : "border-line text-muted")}><MapPin className="h-4 w-4" /> Google Meu Negócio</button>
       </div>
       {tab === "file" ? <FileTab onImported={onImported} toast={toast} /> : tab === "cnae" ? <CnaeTab onImported={onImported} toast={toast} /> : !hasMod("radar") ? <LockedFeature module="radar" /> : (
-        <div><p className="mb-3 text-xs text-muted">Busca oficial no Google (Places API). Empresas <b className="text-red-600">SEM SITE NO GOOGLE</b> ganham um site pronto (prévia no ar) em Clientes de Sites e viram leads com as variáveis {"{cidade}"}, {"{nota}"} e {"{link_site}"}.</p><MapsExtensionCard toast={toast} /><GooglePlacesSearch toast={toast} onImported={onImported} /></div>
+        <div><p className="mb-3 text-xs text-muted">Use a <b>extensão grátis</b> abaixo (não precisa de chave). A busca por Nicho/Cidade usa a chave do Google Places, se você tiver; sem chave, ela abre o Google Maps para você capturar com a extensão. Empresas <b className="text-red-600">SEM SITE NO GOOGLE</b> ganham um site pronto (prévia no ar) em Clientes de Sites e viram leads com as variáveis {"{cidade}"}, {"{nota}"} e {"{link_site}"}.</p><MapsExtensionCard toast={toast} /><GooglePlacesSearch toast={toast} onImported={onImported} /></div>
       )}
     </Modal>
   );

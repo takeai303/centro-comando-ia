@@ -30,6 +30,8 @@ export function GooglePlacesSearch({ onImported, toast }: { onImported?: (r: any
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [onlyNoSite, setOnlyNoSite] = useState(false);
   const [busy, setBusy] = useState("");
+  const [noKey, setNoKey] = useState(false);
+  const mapsUrl = `https://www.google.com/maps/search/${encodeURIComponent(`${nicho} em ${cidade}`)}`;
 
   async function run(more = false) {
     setBusy(more ? "more" : "search");
@@ -40,7 +42,11 @@ export function GooglePlacesSearch({ onImported, toast }: { onImported?: (r: any
       setToken(d.nextPageToken);
       setSel(new Set(list.filter((p) => p.semSite).map((p) => p.placeId)));
       if (!d.places.length) toast("Nenhuma empresa encontrada.", "bad");
-    } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); }
+    } catch (e) {
+      const m = (e as Error).message;
+      // Sem chave do Google Places: usa a extensão gratuita direto no Google Maps
+      if (/places/i.test(m) && /configur|key|chave/i.test(m)) setNoKey(true); else toast(m, "bad");
+    } finally { setBusy(""); }
   }
   async function importSel() {
     const chosen = places.filter((p) => sel.has(p.placeId));
@@ -62,6 +68,17 @@ export function GooglePlacesSearch({ onImported, toast }: { onImported?: (r: any
         <div><Label>Cidade</Label><Input value={cidade} onChange={(e) => setCidade(e.target.value)} placeholder="Ex.: Campinas SP" onKeyDown={(e) => e.key === "Enter" && run()} /></div>
         <div className="flex items-end"><Button onClick={() => run()} loading={busy === "search"} disabled={!nicho.trim() || !cidade.trim()}><Search className="h-4 w-4" /> Buscar no Google</Button></div>
       </div>
+      {noKey && (
+        <div className="rounded-xl border border-ok/40 bg-ok/10 p-3 text-sm">
+          <p className="font-semibold">✅ Sem chave do Google? Use a extensão grátis:</p>
+          <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-xs">
+            <li>Clique no botão abaixo: abre o Google Maps já pesquisando <b>{nicho} em {cidade}</b>.</li>
+            <li>No Google Maps, clique no botão verde <b>Capturar</b> da extensão Scala AI (canto da tela).</li>
+            <li>Os contatos caem sozinhos aqui na Prospecção, e quem não tem site já ganha a prévia.</li>
+          </ol>
+          <a href={mapsUrl} target="_blank" rel="noreferrer"><Button className="mt-2"><MapPin className="h-4 w-4" /> Abrir no Google Maps</Button></a>
+        </div>
+      )}
       {!!places.length && (
         <>
           <div className="flex flex-wrap items-center gap-2 text-sm">
