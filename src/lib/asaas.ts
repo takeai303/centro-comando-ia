@@ -260,8 +260,20 @@ export type SubscriptionInput = { customerId: string; billingType: ChargeInput["
 export async function listSubscriptions() {
   return ((await asaas("/subscriptions", { query: { limit: 100 } })).data ?? []) as any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
-export const createSubscription = (s: SubscriptionInput) =>
-  asaas("/subscriptions", { method: "POST", body: { customer: s.customerId, billingType: onlyPixCard(s.billingType), value: s.value, nextDueDate: s.nextDueDate, cycle: s.cycle, description: s.description, externalReference: s.externalReference, ...(s.split?.length ? { split: s.split } : {}) } });
+// Assinatura no Pix sempre com Pix Automático (o cliente autoriza uma vez e o débito é mensal, sem esquecer de pagar).
+// Se a conta ou a assinatura não estiverem aptas, o Asaas recusa o modo explícito: cria de novo sem ele para não perder a venda.
+export async function createSubscription(s: SubscriptionInput) {
+  const billingType = onlyPixCard(s.billingType);
+  const body = { customer: s.customerId, billingType, value: s.value, nextDueDate: s.nextDueDate, cycle: s.cycle, description: s.description, externalReference: s.externalReference, ...(s.split?.length ? { split: s.split } : {}) };
+  if (billingType !== "PIX") return asaas("/subscriptions", { method: "POST", body });
+  try {
+    return await asaas("/subscriptions", { method: "POST", body: { ...body, pixAutomaticAuthorizationMode: "OPTIONAL" } });
+  } catch (e) {
+    if (!/\(400\)/.test(String((e as Error).message))) throw e;
+    console.warn("[asaas] Pix Automático indisponível para esta assinatura, criando como Pix comum:", (e as Error).message);
+    return asaas("/subscriptions", { method: "POST", body });
+  }
+}
 // Split (repasse automático) para a carteira de um vendedor/afiliado
 export type AsaasSplit = { walletId: string; percentualValue: number };
 // Ativa/atualiza o split de uma assinatura existente (vale para as próximas cobranças)
@@ -342,4 +354,21 @@ export const deleteCustomer = (id: string) => asaas(`/customers/${id}`, { method
 // Cobranças geradas por uma assinatura (a 1ª traz o invoiceUrl para o cliente pagar)
 export async function subscriptionPayments(id: string) {
   return ((await asaas(`/subscriptions/${id}/payments`, { query: { limit: 10 } })).data ?? []) as AsaasPayment[];
+}
+
+// ---------------- Nota fiscal automática ----------------
+// Pagamento confirmado → agenda a NFS-e para hoje (o Asaas emite sozinho) com o serviço escolhido no Financeiro.
+export async function autoInvoice(p: { id: string; value: number; description?: string | null }) {
+  const cfg = await getConfig();
+  if (cfg.NF_AUTO !== "on") return "";
+  if (!cfg.NF_SERVICE_NAME || !(cfg.NF_SERVICE_ID || cfg.NF_SERVICE_CODE)) return "Nota fiscal automática ligada, mas falta escolher o serviço em Financeiro → Notas fiscais.";
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  const inv = await scheduleInvoice({
+    payment: p.id,
+    serviceDescription: String(p.description || cfg.BUSINESS_NAME || "Prestação de serviços").slice(0, 250),
+    value: p.value, effectiveDate: today,
+    municipalServiceId: cfg.NF_SERVICE_ID || undefined, municipalServiceCode: cfg.NF_SERVICE_ID ? undefined : cfg.NF_SERVICE_CODE,
+    municipalServiceName: cfg.NF_SERVICE_NAME, iss: Number(String(cfg.NF_ISS || "0").replace(",", ".")) || 0,
+  });
+  return `🧾 Nota fiscal automática agendada para hoje (${inv?.id ?? ""}).`;
 }

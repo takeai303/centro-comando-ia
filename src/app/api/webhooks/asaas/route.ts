@@ -22,7 +22,7 @@ async function panelOrgOf(ref: string, subId?: string) {
   return { kind: "panel" as const, tier: "", sector: "", orgId: o.id };
 }
 import { orgFromQuery } from "@/lib/webhook-org";
-import { mirrorPayment, type AsaasPayment } from "@/lib/asaas";
+import { autoInvoice, mirrorPayment, type AsaasPayment } from "@/lib/asaas";
 import { brl } from "@/lib/format";
 import { alert } from "@/lib/crm";
 
@@ -96,6 +96,8 @@ export async function POST(req: Request) {
           const seller = await attributeSeller(code, "", "");
           if (seller) await prisma.payment.update({ where: { id: payment.id }, data: { sellerId: seller.id, commissionPct: seller.commissionPct } }).catch(() => {});
         }
+        // Nota fiscal automática (se ligada em Financeiro → Notas fiscais)
+        if (seen <= 1) { const nf = await autoInvoice(payment).catch((e) => `Erro na nota fiscal automática: ${(e as Error).message}`); if (nf) await logActivity("financeiro", nf, nf.startsWith("Erro") ? "warn" : "info"); }
         if (seen <= 1) await announceSale(`💰 Venda aprovada (Asaas): ${brl(payment.value)}${site ? ` – Site ${site.name}` : payment.description ? ` – ${payment.description}` : ""}`).catch(() => {});
       } else if (event === "PAYMENT_REFUNDED") {
         const ref = String((payment as AsaasPayment & { externalReference?: string }).externalReference ?? "");

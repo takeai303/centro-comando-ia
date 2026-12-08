@@ -78,6 +78,11 @@ export const SETTINGS: SettingDef[] = [
   { key: "ASAAS_ENV", label: "Ambiente", group: "asaas", type: "select", default: "sandbox", options: [ { value: "sandbox", label: "Sandbox (testes)" }, { value: "production", label: "Produção" } ] },
   { key: "SITE_MONTHLY_PRICE", label: "Mensalidade padrão dos Sites (R$)", group: "asaas", type: "number", default: "39.90", help: "Valor da assinatura 'Site Profissional + Hospedagem' cobrada dos Clientes de Sites." },
   { key: "ASAAS_WEBHOOK_TOKEN", label: "Token do webhook (authToken)", group: "asaas", type: "password", help: "Invente um token e cole o mesmo valor no campo 'Token de autenticação' do webhook no Asaas." },
+  { key: "NF_AUTO", label: "Emitir nota fiscal automática", group: "asaas", type: "switch", default: "off", help: "A cada pagamento confirmado no Asaas, a NFS-e é emitida sozinha para o cliente. Escolha o serviço em Financeiro → Notas fiscais." },
+  { key: "NF_SERVICE_ID", label: "NF: ID do serviço municipal", group: "asaas", hidden: true },
+  { key: "NF_SERVICE_CODE", label: "NF: código do serviço", group: "asaas", hidden: true },
+  { key: "NF_SERVICE_NAME", label: "NF: nome do serviço", group: "asaas", hidden: true },
+  { key: "NF_ISS", label: "NF: alíquota de ISS (%)", group: "asaas", hidden: true },
 
   { key: "META_ACCESS_TOKEN", label: "Token de acesso do Instagram", group: "instagram", type: "password", help: "Token da Página/Instagram com instagram_basic, instagram_manage_messages e pages_messaging (Meta for Developers)." },
   { key: "INSTAGRAM_BUSINESS_ID", label: "Instagram Business ID", group: "instagram" },

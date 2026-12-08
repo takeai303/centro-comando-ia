@@ -109,7 +109,7 @@ export async function startPanelCheckout(orgId: string, plan: Plan, d: { name: s
     const customer = await findOrCreateCustomer({ name: d.company || d.name, cpfCnpj: d.document, email: d.email, mobilePhone: d.phone });
     const sub = await subscriptionWithSplit(orgId, {
       customerId: customer.id, billingType: o.method ?? "PIX", value, nextDueDate: today, cycle: plan === "anual" ? "YEARLY" : "MONTHLY", // Pix (com Pix Automático) ou cartão
-      description: `Scala AI – ${label} – ${plan} – ${d.company}`, externalReference: ref,
+      description: `Scala AI – ${label} – ${plan} – ${d.company}. Sem pagamento até o vencimento, o acesso ao painel é suspenso automaticamente.`, externalReference: ref,
     });
     let invoiceUrl = "";
     for (let i = 0; i < 4 && !invoiceUrl; i++) {
@@ -242,12 +242,12 @@ export async function runBillingNotices() {
     if (!link) continue;
     const days = org.expiresAt ? Math.ceil((org.expiresAt.getTime() - Date.now()) / 86400_000) : null;
     const text = org.blockedReason === "awaiting_payment"
-      ? `Olá! Seu cadastro no painel Scala AI (${org.name}) está quase pronto — falta só o pagamento para liberar o acesso.\n\nPague por aqui (Pix ou cartão): ${link}\n\nAssim que o pagamento for identificado, o painel é liberado automaticamente.`
+      ? `Olá! Seu cadastro no painel Scala AI (${org.name}) está quase pronto — falta só o pagamento para liberar o acesso.\n\nPague por aqui (Pix Automático ou cartão): ${link}\n\nAssim que o pagamento for identificado, o painel é liberado automaticamente.`
       : days !== null && days > 0
-        ? `Olá! Sua assinatura do painel Scala AI (${org.name}) vence em ${days} dia${days > 1 ? "s" : ""} (${fmtDate(org.expiresAt!)}).\n\nRenove por aqui para não perder o acesso: ${link}`
+        ? `Olá! Sua assinatura do painel Scala AI (${org.name}) vence em ${days} dia${days > 1 ? "s" : ""} (${fmtDate(org.expiresAt!)}).\n\nRenove por aqui para não perder o acesso: ${link}\n\n⚠️ Importante: se o pagamento não for feito até o vencimento, o acesso ao painel é suspenso automaticamente. Pagando no Pix Automático, a renovação é automática e você não corre esse risco.`
         : org.status === "BLOCKED"
           ? `Olá! Sua assinatura do painel Scala AI (${org.name}) venceu${org.expiresAt ? ` em ${fmtDate(org.expiresAt)}` : ""} e o acesso está bloqueado.\n\nPague por aqui e o painel é liberado na hora: ${link}`
-          : `Olá! Sua assinatura do painel Scala AI (${org.name}) vence hoje.\n\nRenove por aqui: ${link}`;
+          : `Olá! Sua assinatura do painel Scala AI (${org.name}) vence hoje.\n\nRenove por aqui: ${link}\n\n⚠️ Importante: se o pagamento não for feito até o vencimento, o acesso ao painel é suspenso automaticamente. Pagando no Pix Automático, a renovação é automática e você não corre esse risco.`;
     await notifyOrg(org.id, "Renovação da assinatura – Scala AI", text);
     await withSystem(() => prisma.organization.update({ where: { id: org.id }, data: { noticeAt: new Date(), invoiceUrl: link } }));
     notices++;
@@ -276,7 +276,7 @@ export async function startUpgrade(orgId: string, tier: PlanTier, plan: Plan, ke
     const customer = await findOrCreateCustomer({ name: org.name, cpfCnpj: document, email, mobilePhone: org.phone });
     const sub = await subscriptionWithSplit(orgId, {
       customerId: customer.id, billingType: d.method ?? "PIX", value, nextDueDate: today, cycle: plan === "anual" ? "YEARLY" : "MONTHLY",
-      description: `Scala AI – upgrade para o plano ${PLAN_BY_ID[tier].name}${k ? " (chaves inclusas)" : ""} – ${plan} – ${org.name}`, externalReference: `UPGRADE_${tier}_${orgId}`,
+      description: `Scala AI – upgrade para o plano ${PLAN_BY_ID[tier].name}${k ? " (chaves inclusas)" : ""} – ${plan} – ${org.name}. Sem pagamento até o vencimento, o acesso ao painel é suspenso automaticamente.`, externalReference: `UPGRADE_${tier}_${orgId}`,
     });
     let invoiceUrl = "";
     for (let i = 0; i < 4 && !invoiceUrl; i++) {

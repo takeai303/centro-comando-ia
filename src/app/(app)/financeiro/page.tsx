@@ -306,6 +306,44 @@ function InvoiceForm({ initial, payment, onDone, toast }: { initial: any; paymen
   );
 }
 
+// Nota fiscal automática: a cada pagamento confirmado, a NFS-e é emitida sozinha
+function AutoInvoice({ toast }: { toast: Toast }) {
+  const cur = useApi<any>("/api/finance/nf-auto");
+  const [f, setF] = useState<any>(null);
+  const [q, setQ] = useState("");
+  const [services, setServices] = useState<any[] | null>(null);
+  const { busy, run } = useAction(toast);
+  const v = f ?? cur.data ?? { on: false, serviceId: "", serviceCode: "", serviceName: "", iss: "" };
+  const set = (x: any) => setF({ ...v, ...x });
+  async function search() {
+    try { setServices(await apiFetch<any[]>(`/api/finance/x/municipal?q=${encodeURIComponent(q)}`)); } catch (e) { toast((e as Error).message, "bad"); }
+  }
+  return (
+    <Card title="🧾 Nota fiscal automática" icon={<FileText className="h-4 w-4" />}>
+      <p className="mb-3 text-sm text-muted">Ligada, toda cobrança paga no Asaas (planos, sites, produtos da vitrine) gera a nota fiscal de serviço sozinha, no mesmo dia, para o cliente.</p>
+      <label className="mb-3 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={Boolean(v.on)} onChange={(e) => set({ on: e.target.checked })} /> Emitir nota fiscal automaticamente</label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <Label>Serviço municipal da nota</Label>
+          <div className="flex gap-2"><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar (ex.: software, licenciamento, consultoria)" /><Button variant="ghost" onClick={search}>Buscar</Button></div>
+          {services && (services.length ? (
+            <Select className="mt-2" value={v.serviceId} onChange={(e) => { const s = services.find((x) => x.id === e.target.value); set({ serviceId: e.target.value, serviceName: s?.description ?? "", iss: s?.issTax ?? v.iss }); }}>
+              <option value="">Escolha…</option>{services.map((s) => <option key={s.id} value={s.id}>{s.description}</option>)}
+            </Select>
+          ) : <p className="mt-1 text-xs text-muted">Sua prefeitura não lista serviços pela API: preencha código e nome abaixo.</p>)}
+          {v.serviceName && <p className="mt-1 text-xs text-ok">Serviço escolhido: <b>{v.serviceName}</b></p>}
+        </div>
+        {!v.serviceId && <>
+          <div><Label>Código do serviço</Label><Input value={v.serviceCode} onChange={(e) => set({ serviceCode: e.target.value })} placeholder="ex.: 1.05" /></div>
+          <div><Label>Nome do serviço</Label><Input value={v.serviceName} onChange={(e) => set({ serviceName: e.target.value })} /></div>
+        </>}
+        <div><Label>ISS (%)</Label><Input type="number" step="0.01" value={v.iss} onChange={(e) => set({ iss: e.target.value })} /></div>
+      </div>
+      <Button className="mt-3" loading={busy === "nfauto"} onClick={() => run("nfauto", () => apiFetch("/api/finance/nf-auto", { method: "POST", json: v }), v.on ? "Pronto! As próximas cobranças pagas geram nota fiscal sozinhas." : "Emissão automática desligada.", () => { setF(null); cur.reload(); })}>Salvar</Button>
+    </Card>
+  );
+}
+
 function Invoices({ toast }: { toast: Toast }) {
   const [status, setStatus] = useState("");
   const list = useApi<any[]>(`/api/finance/x/invoices?status=${status}`);
@@ -315,6 +353,7 @@ function Invoices({ toast }: { toast: Toast }) {
   return (
     <div className="space-y-4">
       {fiscal.data && !fiscal.data.info && <ErrorBox error="Sua conta Asaas ainda não tem configuração fiscal. Configure em Asaas > Notas Fiscais antes de emitir NFS-e." />}
+      <AutoInvoice toast={toast} />
       <Card title="Notas fiscais de serviço" icon={<FileText className="h-4 w-4" />} actions={<>
         <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-auto py-1 text-xs"><option value="">Todas</option><option value="SCHEDULED">Agendadas</option><option value="AUTHORIZED">Emitidas</option><option value="CANCELED">Canceladas</option><option value="ERROR">Com erro</option></Select>
         <Button size="sm" onClick={() => setForm(!form)}><Plus className="h-3.5 w-3.5" /> Nota avulsa</Button>
