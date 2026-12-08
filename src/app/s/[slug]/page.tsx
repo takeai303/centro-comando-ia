@@ -373,6 +373,22 @@ const STEPS: Record<"food" | "service", [string, string][]> = {
 };
 const STEP_ICONS = ["M12 6v6l4 2M12 3a9 9 0 100 18 9 9 0 000-18z", "M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z", "M4 12l5 5L20 6", "M4 5h16v11H8l-4 4z"];
 
+
+// Selos das formas de pagamento aceitas (Pix e principais bandeiras de cartão)
+function PayBadges({ dark = true }: { dark?: boolean }) {
+  const box = `flex h-8 items-center justify-center rounded-md px-2.5 ${dark ? "bg-white" : "bg-white border border-black/10"}`;
+  return (
+    <div className="flex flex-wrap items-center gap-2" aria-label="Formas de pagamento: Pix, Visa, Mastercard, Elo, American Express e Hipercard">
+      <span className={box} title="Pix"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="#32BCAD"><path d="M12 2.5l3.4 3.4-3.4 3.4-3.4-3.4zM5.9 8.6L9.3 12l-3.4 3.4L2.5 12zm12.2 0l3.4 3.4-3.4 3.4-3.4-3.4zM12 14.7l3.4 3.4-3.4 3.4-3.4-3.4z" /></svg><b className="ml-1 text-[11px] text-[#32BCAD]">pix</b></span>
+      <span className={box} title="Visa"><b className="text-[13px] italic tracking-tight text-[#1A1F71]">VISA</b></span>
+      <span className={box} title="Mastercard"><svg viewBox="0 0 36 22" className="h-5 w-8"><circle cx="13" cy="11" r="9" fill="#EB001B" /><circle cx="23" cy="11" r="9" fill="#F79E1B" fillOpacity=".9" /></svg></span>
+      <span className={box} title="Elo"><b className="text-[13px] text-black">elo</b></span>
+      <span className={box} title="American Express"><b className="rounded bg-[#2E77BC] px-1 text-[9px] text-white">AMEX</b></span>
+      <span className={box} title="Hipercard"><b className="text-[10px] text-[#B3131B]">Hipercard</b></span>
+    </div>
+  );
+}
+
 const LIGHT = new Set(["odontologia", "clinica", "fisioterapia", "nutricao", "psicologia", "estetica"]);
 const TRUST: Record<"food" | "service", [string, string, string][]> = {
   food: [["Ingredientes frescos", "Escolhidos todos os dias", "M12 3c4 3 6 6 6 9a6 6 0 01-12 0c0-3 2-6 6-9z"], ["Feito na hora", "Do preparo direto para você", "M12 6v6l4 2M12 3a9 9 0 100 18 9 9 0 000-18z"], ["Entrega ou retirada", "Você escolhe como receber", "M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zm10 0a2 2 0 100-4 2 2 0 000 4z"], ["Pagamento seguro", "Pix e cartão", "M3 6h18v12H3zM3 10h18"]],
@@ -540,6 +556,23 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
         </div>
       </section>
 
+      {/* explore (círculos com foto, como nos modelos) */}
+      {svc.length >= 3 && (
+        <section className="pt-20">
+          <div className="mx-auto max-w-7xl px-5">
+            <div className="pm-rv">{kicker(kind === "food" ? "Explore" : "Escolha")}<H2 a={kind === "food" ? "Explore o nosso" : "Encontre o seu"} b={kind === "food" ? "cardápio" : "serviço"} /></div>
+            <div className="mt-10 flex gap-6 overflow-x-auto pb-2 md:justify-between">
+              {svc.map((x, i) => (
+                <a key={x.name} href={k.wa(kind === "food" ? `Olá, ${s.name}! Quero pedir: ${x.name}.` : `Olá, ${s.name}! Quero agendar: ${x.name}.`) ?? "#servicos"} className="pm-rv group flex w-28 shrink-0 flex-col items-center text-center" style={{ animationDelay: `${i * 0.06}s` }}>
+                  <span className="relative block h-24 w-24 overflow-hidden rounded-full border-2 transition group-hover:scale-105" style={{ borderColor: `${HL}88` }}><Photo src={img(i + 1)} k={k} className="pm-zoom h-full w-full" /></span>
+                  <span className="mt-3 text-xs font-bold uppercase tracking-wider">{x.name}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* serviços / cardápio em cartões com foto */}
       <section id="servicos" className="py-24">
         <div className="mx-auto max-w-7xl px-5">
@@ -643,6 +676,8 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
               <p className="mb-3 text-[11px] font-bold uppercase tracking-[.25em]" style={{ color: light ? A : HL }}>{kind === "food" ? "Peça agora" : "Agende agora"}</p>
               <h2 className={`text-4xl md:text-[3.4rem] ${upper ? "uppercase" : "font-black"}`} style={{ fontFamily: display }}>{kind === "food" ? "Monte o seu pedido" : "Seu horário em 30 segundos"}</h2>
               <p className="mt-5 max-w-md text-white/70">{kind === "food" ? "Escolha os itens, diga como quer receber e mande direto para o nosso WhatsApp. A gente confirma rapidinho." : "Escolha o serviço, o dia e o período. A mensagem chega pronta no nosso WhatsApp e a gente confirma o horário."}</p>
+              <p className="mt-8 mb-2 text-[11px] font-bold uppercase tracking-widest text-white/50">Formas de pagamento</p>
+              <PayBadges />
             </div>
             <div className="pm-rv"><OrderCard kind={kind} name={s.name} whatsapp={s.whatsapp} services={svc.map((x) => ({ name: x.name, price: x.price }))} primary={P} display={display} /></div>
           </div>
@@ -723,7 +758,10 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
           <div><p className="mb-3 text-xs font-bold uppercase tracking-widest text-white/50">Contato</p><ul className="space-y-1.5 text-sm text-white/75">{s.phone && <li>{s.phone}</li>}{s.address && <li>{s.address}</li>}{s.instagram && <li>@{s.instagram}</li>}</ul></div>
           <div><p className="mb-3 text-xs font-bold uppercase tracking-widest text-white/50">Horários</p><div className="text-white/75"><Hours hours={k.hours} /></div></div>
         </div>
-        <p className="mx-auto mt-12 max-w-7xl border-t border-white/10 px-5 pt-6 text-xs text-white/40">© {new Date().getFullYear()} {s.name}{s.city ? ` · ${s.city}` : ""}</p>
+        <div className="mx-auto mt-12 flex max-w-7xl flex-wrap items-center justify-between gap-4 border-t border-white/10 px-5 pt-6">
+          <p className="text-xs text-white/40">© {new Date().getFullYear()} {s.name}{s.city ? ` · ${s.city}` : ""}</p>
+          <div className="flex items-center gap-3"><span className="text-[11px] font-bold uppercase tracking-widest text-white/50">Aceitamos</span><PayBadges /></div>
+        </div>
       </footer>
 
       {wa && (
