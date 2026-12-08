@@ -90,7 +90,7 @@ const TUTS: Tut[] = [
       "Volte aqui no painel: clique em **Colar no painel** abaixo, cole em **API Key da Brevo**, preencha **Nome do Remetente** e **E-mail do Remetente** (o mesmo que você confirmou) e clique em **Salvar**.",
     ],
     paste: { label: "Colar no painel (Configurações → E-mail Marketing)", href: "/configuracoes#brevo" },
-    tip: "Para cair menos no spam, autentique o seu domínio na Brevo (Remetentes, domínios e IPs → Domínios).",
+    tip: "IMPORTANTE: não use remetente @gmail, @outlook ou @hotmail — o Gmail e o Outlook recusam ou mandam para o spam. Use um domínio próprio (ex.: contato@suaempresa.com.br, cerca de R$ 40/ano no registro.br) e autentique na Brevo em Remetentes, domínio, IPs → Domínios. E deixe o bloqueio de IPs desativado em Segurança.",
   },
   {
     id: "maps", emoji: "🗺️", title: "Captura do Google Maps (extensão grátis)", what: "Pega empresas do Google Maps (nome, telefone, nota, endereço e se tem site) direto para a Prospecção, sem chave do Google e sem custo.",

@@ -35,6 +35,7 @@ export default function Page() {
       {node}
       <PageHeader title="E-mail Marketing" subtitle="Envie agora ou agende (dia, data e hora) e acompanhe aberturas, cliques e conversões."
         actions={<Link href="/configuracoes#brevo"><Button variant="ghost"><Settings className="h-4 w-4" /> Configurar Brevo</Button></Link>} />
+      <SenderWarning />
       <div className="mb-4 flex gap-1">
         {([["new", "Nova campanha", PenSquare], ["metrics", "Campanhas e métricas", BarChart3]] as const).map(([k, l, I]) => (
           <button key={k} onClick={() => setTab(k)} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", tab === k ? "border-accent/40 bg-accent/15 font-medium text-accent" : "border-line text-muted hover:text-ink")}><I className="h-4 w-4" />{l}</button>
@@ -316,5 +317,23 @@ function CampaignDetail({ id, toast, onChanged, onDeleted }: { id: string; toast
         ))}
       </div>
     </Card>
+  );
+}
+
+// Aviso: remetente Gmail/Outlook/Hotmail não chega na caixa de entrada — precisa de domínio próprio
+function SenderWarning() {
+  const d = useApi<{ sender: string; freemail: boolean; configured: boolean }>("/api/email-campaigns/sender");
+  if (!d.data || (d.data.configured && !d.data.freemail)) return null;
+  return (
+    <div className="mb-4 rounded-xl border border-warn/40 bg-warn/10 p-4 text-sm">
+      <p className="font-semibold">⚠️ {d.data.configured ? <>Seus e-mails podem não chegar: o remetente é <b>{d.data.sender}</b></> : "Configure a Brevo para enviar e-mails"}</p>
+      {d.data.configured && <p className="mt-1 text-muted">Gmail, Outlook e Yahoo recusam ou mandam para o spam e-mails enviados pela Brevo com remetente @gmail, @outlook ou @hotmail. A Brevo aceita o envio, mas o e-mail não chega. A saída é usar um <b>domínio próprio</b>:</p>}
+      <ol className="mt-2 list-decimal space-y-1 pl-5">
+        <li><b>Compre um domínio</b> (cerca de R$ 40/ano) em <a className="underline" href="https://registro.br" target="_blank" rel="noreferrer">registro.br</a>, ex.: <i>suaempresa.com.br</i>.</li>
+        <li>Na Brevo: <b>engrenagem → Remetentes, domínio, IPs → Domínios → Adicionar domínio</b>. Ela mostra alguns códigos (registros DNS).</li>
+        <li>No Registro.br: abra o domínio → <b>DNS</b> → cole os códigos da Brevo. Volte na Brevo e clique em <b>Autenticar</b> (pode levar algumas horas).</li>
+        <li>Aqui no painel: <Link className="underline" href="/configuracoes#brevo">Configurações → E-mail Marketing</Link> → troque o <b>E-mail do Remetente</b> para <i>contato@suaempresa.com.br</i>.</li>
+      </ol>
+    </div>
   );
 }
