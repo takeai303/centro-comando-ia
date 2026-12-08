@@ -20,6 +20,7 @@ export function RevenueGrowth({ data, title = "Faturamento" }: { data: Point[]; 
   const [loading, setLoading] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(600);
+  const [hov, setHov] = useState<number | null>(null);
 
   useEffect(() => { if (period === "12m") setPts(data); }, [data, period]);
   useEffect(() => {
@@ -82,7 +83,7 @@ export function RevenueGrowth({ data, title = "Faturamento" }: { data: Point[]; 
           {chip("tudo", "Todo o período")}
         </div>
       </div>
-      <div ref={box} className={`mt-2 transition-opacity ${loading ? "opacity-40" : ""}`}>
+      <div ref={box} className={`relative mt-2 transition-opacity ${loading ? "opacity-40" : ""}`} onMouseLeave={() => setHov(null)}>
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block max-w-full" role="img" aria-label={`${title}: gráfico do período`}>
           <style>{`
             .rg-bar{animation:rgGrow .7s cubic-bezier(.2,.8,.2,1) both}
@@ -111,7 +112,7 @@ export function RevenueGrowth({ data, title = "Faturamento" }: { data: Point[]; 
             return (
               <g key={p.key}>
                 {p.value > 0 && (
-                  <rect key={`${period}-${p.key}`} className="rg-bar" style={{ animationDelay: `${i * 60}ms`, transformOrigin: `0 ${H - B}px` }} x={x(i) - bw / 2} y={H - B - h} width={bw} height={h} rx={bw / 2} fill={`url(#bar${id})`} opacity={i === pts.length - 1 ? 1 : 0.8}>
+                  <rect key={`${period}-${p.key}`} className="rg-bar" style={{ animationDelay: `${i * 60}ms`, transformOrigin: `0 ${H - B}px` }} x={x(i) - bw / 2} y={H - B - h} width={bw} height={h} rx={bw / 2} fill={`url(#bar${id})`} opacity={hov === null ? (i === pts.length - 1 ? 1 : 0.8) : hov === i ? 1 : 0.35}>
                     <title>{`${p.label}: ${hidden ? "oculto" : brl(p.value)}`}</title>
                   </rect>
                 )}
@@ -129,7 +130,29 @@ export function RevenueGrowth({ data, title = "Faturamento" }: { data: Point[]; 
               </g>
             </g>
           )}
+          {hov !== null && pts[hov] && (
+            <g pointerEvents="none">
+              <line x1={x(hov)} x2={x(hov)} y1={T} y2={H - B} stroke="#2bff88" strokeOpacity=".35" strokeDasharray="2 3" />
+              <circle cx={x(hov)} cy={y(pts[hov].value)} r="4.5" fill="#07121f" stroke="#2bff88" strokeWidth="2" />
+            </g>
+          )}
+          {pts.map((p, i) => (
+            <rect key={`hit-${p.key}`} x={L + cw * i} y={0} width={cw} height={H} fill="transparent" style={{ cursor: "pointer" }}
+              onMouseEnter={() => setHov(i)} onClick={() => setHov(i)} onTouchStart={() => setHov(i)} />
+          ))}
         </svg>
+        {hov !== null && pts[hov] && (() => {
+          const p = pts[hov], pv = pts[hov - 1]?.value ?? 0;
+          const d = pv > 0 ? ((p.value - pv) / pv) * 100 : null;
+          const left = Math.min(Math.max(x(hov), 70), W - 70);
+          return (
+            <div className="pointer-events-none absolute -translate-x-1/2 rounded-lg border border-[#2bff88]/30 bg-[#07121f]/95 px-2.5 py-1.5 text-center shadow-lg" style={{ left, top: Math.max(0, y(p.value) - 52) }}>
+              <div className="text-[10px] uppercase tracking-wider text-white/60">{p.label}{period.startsWith("ano:") ? ` ${period.slice(4)}` : ""}</div>
+              <div className="text-sm font-black text-[#2bff88]">{hidden ? "R$ •••" : brl(p.value)}</div>
+              {d !== null && <div className={`text-[10px] font-semibold ${d >= 0 ? "text-[#7fe9c0]" : "text-red-300"}`}>{d >= 0 ? "▲ +" : "▼ "}{d.toFixed(0)}% vs anterior</div>}
+            </div>
+          );
+        })()}
       </div>
       {!total && !loading && <p className="text-center text-[11px] text-white/50">Nenhum pagamento recebido neste período.</p>}
     </div>
