@@ -10,7 +10,7 @@ const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curren
 function Checkout({ k, id }: { k: string; id: string }) {
   const sp = useSearchParams();
   type Bump = { id: string; name: string; description: string; price: number; image: string; separate: boolean };
-  const [item, setItem] = useState<{ orgName: string; name: string; description: string; value: number; cycle: string; image: string; bump: Bump | null } | null>(null);
+  const [item, setItem] = useState<{ orgName: string; name: string; description: string; value: number; cycle: string; image: string; bump: Bump | null; setup?: number } | null>(null);
   const [bump, setBump] = useState(false);
   const [err, setErr] = useState("");
   const [method, setMethod] = useState<"PIX" | "CREDIT_CARD">(sp.get("metodo") === "cartao" ? "CREDIT_CARD" : "PIX");
@@ -40,7 +40,12 @@ function Checkout({ k, id }: { k: string; id: string }) {
             {item.orgName && <div className="text-xs font-bold uppercase tracking-widest text-[#7dffb8]">{item.orgName}</div>}
             <h1 className="mt-1 text-xl font-black">{item.name}</h1>
             {item.description && <p className="mt-1 text-sm text-white/75">{item.description}</p>}
-            <div className="mt-3 text-3xl font-black">{brl(item.value)}<span className="text-sm font-semibold text-white/70">{period}</span></div>
+            {item.setup ? (
+              <div className="mt-3">
+                <div className="text-3xl font-black">{brl(item.setup)}<span className="text-sm font-semibold text-white/70"> hoje (criação)</span></div>
+                <div className="text-sm text-white/80">+ {brl(item.value)}/mês de hospedagem, só a partir do mês que vem</div>
+              </div>
+            ) : <div className="mt-3 text-3xl font-black">{brl(item.value)}<span className="text-sm font-semibold text-white/70">{period}</span></div>}
           </div>
           <form onSubmit={pay} className="space-y-3 p-6">
             <div className="grid grid-cols-2 gap-2">
@@ -64,7 +69,7 @@ function Checkout({ k, id }: { k: string; id: string }) {
               </label>
             )}
             {err && <p className="text-sm text-bad">{err}</p>}
-            <Button type="submit" loading={busy} className="w-full py-3">{method === "PIX" ? <QrCode className="h-4 w-4" /> : <CreditCard className="h-4 w-4" />} Pagar {brl(total)}{period} com {method === "PIX" ? "Pix" : "cartão"}</Button>
+            <Button type="submit" loading={busy} className="w-full py-3">{method === "PIX" ? <QrCode className="h-4 w-4" /> : <CreditCard className="h-4 w-4" />} Pagar {item.setup ? brl(item.setup) : <>{brl(total)}{period}</>} com {method === "PIX" ? "Pix" : "cartão"}</Button>
             <p className="text-center text-xs text-muted">🧾 A nota fiscal sai no CPF/CNPJ e no e-mail informados e também é enviada no seu WhatsApp.</p>
             <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted"><Lock className="h-3 w-3" /> Pagamento seguro processado pelo Asaas <ShieldCheck className="h-3 w-3" /></p>
           </form>

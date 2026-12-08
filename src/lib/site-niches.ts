@@ -160,3 +160,24 @@ export const SITE_FORMATS = [
   { id: "bio", label: "Link na Bio (Instagram)", desc: "Página mobile-first com logo, botões rápidos, serviços e pagamento." },
   { id: "vendas", label: "Página de Vendas", desc: "Oferta única, benefícios, garantia e botão direto para o checkout." },
 ] as const;
+
+// ===== Preço sugerido da criação do site (pagamento único) por nicho + mensalidade de hospedagem =====
+const SETUP: Record<string, [number, number]> = {
+  barbearia: [350, 700], salao: [350, 700], estetica: [497, 997], odontologia: [697, 1497], clinica: [697, 1497], advocacia: [697, 1497],
+  contabilidade: [597, 1197], imobiliaria: [697, 1497], pizzaria: [397, 797], restaurante: [397, 897], hamburgueria: [397, 797], lanchonete: [297, 597],
+  confeitaria: [297, 597], academia: [497, 997], oficina: [397, 797], petshop: [350, 700], veterinaria: [497, 997], psicologia: [397, 797],
+  fisioterapia: [397, 797], nutricao: [397, 797], solar: [697, 1497], construcao: [497, 997], autoescola: [497, 997], escola: [497, 997],
+  fotografia: [397, 797], eventos: [497, 997], moda: [397, 797], limpeza: [297, 597], outro: [350, 700],
+};
+export const setupRange = (nicheId: string): [number, number] => SETUP[nicheId] ?? SETUP.outro;
+
+// Sugestão dentro da faixa: negócio com mais avaliações e nota alta (mais movimento) → mais perto do teto. Termina em 7 (ex.: R$ 497).
+export function suggestSetup(nicheId: string, o: { score?: number; rating?: number | null; ratingCount?: number | null } = {}) {
+  const [min, max] = setupRange(nicheId);
+  const reviews = Math.min(1, Math.log10(1 + (o.ratingCount ?? 0)) / 2.5);
+  const stars = o.rating ? Math.max(0, (o.rating - 3.5) / 1.5) : 0.4;
+  const f = Math.max(0, Math.min(1, 0.45 * reviews + 0.25 * stars + 0.3 * Math.min(1, (o.score ?? 50) / 100)));
+  const raw = min + (max - min) * f;
+  const v = Math.max(min, Math.min(max, Math.round((raw + 3) / 10) * 10 - 3));
+  return v;
+}

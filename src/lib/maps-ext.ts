@@ -69,7 +69,8 @@ const CONTENT = `(() => {
       category = parts[0];
       address = parts.slice(1).find((p) => !/^(Aberto|Fechado|Fecha|Abre|Open|Closed)/i.test(p) && !/\\(\\d{2}\\)/.test(p)) || "";
     }
-    return { name, phone, rating, ratingCount, category, address, website, placeId, url: href.split("?")[0] };
+    const ll = href.match(/!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)/);
+    return { name, phone, rating, ratingCount, category, address, website, placeId, url: href.split("?")[0], lat: ll ? Number(ll[1]) : null, lng: ll ? Number(ll[2]) : null };
   }
 
   function send(payload) { return new Promise((res) => chrome.runtime.sendMessage({ type: "send", payload }, (r) => res(r || { error: "Sem resposta" }))); }
@@ -160,7 +161,7 @@ export async function buildMapsExtension() {
   const manifest = {
     manifest_version: 3,
     name: "Scala AI – Captura do Google Maps",
-    version: "1.2.0",
+    version: "1.3.0",
     description: "Captura empresas do Google Maps (nome, telefone, nota, endereço e se tem site) direto para a Prospecção do painel Scala AI.",
     background: { service_worker: "bg.js" },
     host_permissions: [`${origin}/*`],

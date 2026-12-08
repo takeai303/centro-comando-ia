@@ -7,6 +7,7 @@ import { WhatsAppLogo } from "@/components/BrandLogos";
 import { NICHES, NICHE_BY_ID } from "@/lib/site-niches";
 import { cn } from "@/lib/format";
 import type { Place } from "@/components/GooglePlacesSearch";
+import { SitesMap } from "@/components/SitesMap";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Toast = (t: string, tone?: "ok" | "bad") => void;
@@ -193,11 +194,25 @@ export function SiteBatches({ sites, toast, reload, onEdit, initialBatch }: { si
   const [msg, setMsg] = useState<any>(null);
   const [busy, setBusy] = useState("");
   const [disp, setDisp] = useState(false);
+  const [showMap, setShowMap] = useState(true);
+  const [priceEdit, setPriceEdit] = useState<{ id: string; v: string } | null>(null);
   const active = batches.find(([b]) => b === cur) ?? batches[0];
   if (!active) return <Card><Empty>Nenhuma remessa ainda. Use o Radar para criar vários sites de uma vez.</Empty></Card>;
   const [name, list] = active;
   const sent = list.filter((s) => s.contactedAt).length;
   const toSend = list.filter((s) => s.whatsapp && !s.contactedAt && s.status !== "active").length;
+  const open = list.filter((s) => s.status !== "active");
+  const inPlay = open.reduce((t, s) => t + (s.setup || 0), 0);
+  const monthly = open.reduce((t, s) => t + (s.price || 0), 0);
+  const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: v % 1 ? 2 : 0 });
+  async function savePrice() {
+    if (!priceEdit) return;
+    try { await apiFetch(`/api/sites/${priceEdit.id}`, { method: "PATCH", json: { setupPrice: Number(priceEdit.v.replace(/\D/g, "")) || 0 } }); toast("Preço atualizado. O link de pagamento já usa o novo valor."); setPriceEdit(null); reload(); }
+    catch (e) { toast((e as Error).message, "bad"); }
+  }
+  function copyPay(s: any) {
+    navigator.clipboard?.writeText(s.payUrl).then(() => toast("Link de pagamento copiado.")).catch(() => window.prompt("Copie o link de pagamento:", s.payUrl));
+  }
   async function dispatchAll() {
     setBusy("dispatch");
     try {
@@ -230,6 +245,15 @@ export function SiteBatches({ sites, toast, reload, onEdit, initialBatch }: { si
           <span className="ml-auto text-xs text-muted"><b className="text-ink">{list.length}</b> sites prontos · <b className="text-ink">{sent}</b> contatados</span>
           <Button size="sm" onClick={() => setDisp(true)} disabled={!toSend}><Rocket className="h-3.5 w-3.5" /> Disparar para a remessa ({toSend})</Button>
         </div>
+        <div className="mb-4 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-2xl border border-line bg-bg/40 p-3"><div className="text-[11px] font-bold uppercase tracking-wider text-muted">Negócios sem site</div><div className="text-2xl font-black">{open.length}</div></div>
+          <div className="rounded-2xl border border-accent/30 bg-accent/10 p-3"><div className="text-[11px] font-bold uppercase tracking-wider text-accent">Em jogo nesta busca</div><div className="text-2xl font-black text-accent">{money(inPlay)}</div><div className="text-[11px] text-muted">soma das criações sugeridas</div></div>
+          <div className="rounded-2xl border border-line bg-bg/40 p-3"><div className="text-[11px] font-bold uppercase tracking-wider text-muted">Recorrente possível</div><div className="text-2xl font-black">{money(monthly)}<span className="text-sm font-semibold text-muted">/mês</span></div></div>
+        </div>
+        <div className="mb-4">
+          <button onClick={() => setShowMap(!showMap)} className="mb-2 text-xs font-semibold text-accent">{showMap ? "Esconder mapa" : "🗺️ Ver no mapa"}</button>
+          {showMap && <SitesMap sites={list} onPick={(x) => window.open(x.url, "_blank")} />}
+        </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {list.map((s) => (
             <div key={s.id} className="overflow-hidden rounded-2xl border border-line bg-panel transition hover:-translate-y-0.5 hover:shadow-xl">
@@ -239,6 +263,24 @@ export function SiteBatches({ sites, toast, reload, onEdit, initialBatch }: { si
                 <div className="absolute inset-x-3 bottom-3 text-white"><div className="font-serif text-lg leading-tight drop-shadow">{s.content?.headline}</div><div className="mt-0.5 text-[10px] uppercase tracking-widest opacity-80">{s.name}</div></div>
                 <span className={cn("absolute right-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-bold", s.status === "active" ? "bg-green-500 text-white" : s.contactedAt ? "bg-sky-500 text-white" : "bg-white/90 text-slate-800")}>{s.status === "active" ? "Ativo" : s.contactedAt ? "Contatado" : "● Novo"}</span>
               </a>
+              {s.status !== "active" && (
+                <div className="flex items-center gap-2 border-b border-line px-2.5 py-2 text-xs">
+                  {priceEdit?.id === s.id ? (
+                    <>
+                      <span className="text-muted">Criação R$</span>
+                      <input autoFocus value={priceEdit?.v ?? ""} onChange={(e) => setPriceEdit({ id: s.id, v: e.target.value })} onKeyDown={(e) => e.key === "Enter" && savePrice()} className="w-20 rounded-md border border-line bg-bg px-2 py-1" inputMode="numeric" />
+                      <Button size="sm" onClick={savePrice}><Check className="h-3 w-3" /></Button>
+                      <Button size="sm" variant="ghost" onClick={() => setPriceEdit(null)}><X className="h-3 w-3" /></Button>
+                    </>
+                  ) : (
+                    <>
+                      <button title="Alterar o preço da criação" onClick={() => setPriceEdit({ id: s.id, v: String(s.setup || 0) })} className="rounded-lg bg-accent/12 px-2 py-1 font-bold text-accent hover:bg-accent/20">{s.setup ? `${money(s.setup)} + ${money(s.price)}/mês` : `${money(s.price)}/mês`} ✎</button>
+                      <span className="truncate text-[10px] text-muted">faixa {money(s.setupRange?.[0] ?? 0)}–{money(s.setupRange?.[1] ?? 0)}</span>
+                      <button onClick={() => copyPay(s)} className="ml-auto shrink-0 font-semibold text-accent hover:underline">Link de pagamento</button>
+                    </>
+                  )}
+                </div>
+              )}
               <div className="flex items-center gap-1.5 p-2.5">
                 <b className="min-w-0 flex-1 truncate text-sm">{s.name}</b>
                 <Button size="sm" onClick={() => setMsg({ site: s, text: s.preview })} disabled={!s.whatsapp}><WhatsAppLogo className="h-3.5 w-3.5" /> WhatsApp</Button>

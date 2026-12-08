@@ -29,7 +29,7 @@ export async function createCustomLink(d: { name: string; description?: string; 
 }
 
 type Bump = { id: string; name: string; description: string; price: number; image: string; separate: boolean };
-type Item = { orgId: string; orgName: string; hasLogo: boolean; name: string; description: string; value: number; cycle: string; image?: string; bump?: Bump | null };
+type Item = { orgId: string; orgName: string; hasLogo: boolean; name: string; description: string; value: number; cycle: string; image?: string; bump?: Bump | null; setup?: number };
 export async function resolveCheckout(kind: string, id: string): Promise<Item | null> {
   return withSystem(async () => {
     if (kind === "p") {
@@ -44,7 +44,9 @@ export async function resolveCheckout(kind: string, id: string): Promise<Item | 
       const s = await prisma.siteClient.findUnique({ where: { id } });
       if (!s) return null;
       const o = await prisma.organization.findUnique({ where: { id: s.organizationId }, select: { name: true, logo: true } });
-      return { orgId: s.organizationId, orgName: o?.name ?? "", hasLogo: Boolean(o?.logo), name: `Site ${s.name}`, description: "Site profissional + hospedagem", value: s.price || 39.9, cycle: "MONTHLY" };
+      const { siteSetup } = await import("./sites");
+      const setup = siteSetup(s);
+      return { orgId: s.organizationId, orgName: o?.name ?? "", hasLogo: Boolean(o?.logo), name: `Site ${s.name}`, description: setup ? `Criação do site profissional (pagamento único) + hospedagem mensal de ${(s.price || 39.9).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} a partir do mês que vem` : "Site profissional + hospedagem", value: s.price || 39.9, cycle: "MONTHLY", setup };
     }
     if (kind === "l") {
       const l = await prisma.checkoutLink.findUnique({ where: { id } });

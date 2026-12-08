@@ -66,6 +66,9 @@ export async function POST(req: Request) {
         site = await prisma.siteClient.findFirst({ where: { organizationId: currentOrgId(), asaasLinkId: linkId } });
         if (site && subId && !site.asaasSubscriptionId) site = await prisma.siteClient.update({ where: { id: site.id }, data: { asaasSubscriptionId: subId, ...(payment.invoiceUrl ? { invoiceUrl: payment.invoiceUrl } : {}) } });
       }
+      // Criação do site (pagamento único) gerada no checkout próprio: referência "site:{id}"
+      const extRef = String((payment as AsaasPayment & { externalReference?: string }).externalReference ?? "");
+      if (!site && extRef.startsWith("site:")) site = await prisma.siteClient.findFirst({ where: { organizationId: currentOrgId(), id: extRef.slice(5) } });
       if (event === "PAYMENT_RECEIVED" || event === "PAYMENT_CONFIRMED") {
         await logActivity("financeiro", `💰 Pagamento ${event === "PAYMENT_RECEIVED" ? "recebido" : "confirmado"}: ${brl(payment.value)} (${payment.billingType})${site ? ` – Site ${site.name}` : ""}`);
         // Pedido de site feito pelo WhatsApp: pagou → a IA cria o site e entrega o link no ar
@@ -121,7 +124,8 @@ export async function POST(req: Request) {
         if (site) { await prisma.siteClient.update({ where: { id: site.id }, data: { status: "overdue" } }); await logActivity("sites", `Estorno do site ${site.name}: ${brl(payment.value)}`, "warn"); }
       } else if (event === "PAYMENT_OVERDUE") {
         await logActivity("financeiro", `Cobrança vencida: ${brl(payment.value)}${site ? ` – Site ${site.name}` : ""}`, "warn");
-        if (site) await prisma.siteClient.update({ where: { id: site.id }, data: { status: "overdue" } });
+        // Só fica inadimplente quem já tinha pago antes (prévia nunca paga continua prévia, com o minuto de amostra)
+        if (site && (site.content as { paidAt?: string } | null)?.paidAt) await prisma.siteClient.update({ where: { id: site.id }, data: { status: "overdue" } });
       }
     }
     // Asaas exige resposta 200 para não pausar a fila de webhooks

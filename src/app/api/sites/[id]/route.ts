@@ -1,6 +1,6 @@
 import { api, body } from "@/lib/api";
 import { prisma } from "@/lib/db";
-import { createSiteSubscription, siteUrl, siteWhatsappMessage, stepOneMessage, stepTwoMessage, ensureActivationLink, previewMessage, markContacted, sendPreview } from "@/lib/sites";
+import { createSiteSubscription, siteSetup, siteUrl, siteWhatsappMessage, stepOneMessage, stepTwoMessage, ensureActivationLink, previewMessage, markContacted, sendPreview } from "@/lib/sites";
 import { sitePayUrl } from "@/lib/checkout";
 import { aiEditSite, generateSitePhoto, generateSiteContent, addSiteImage, contentOf, sanitizeContent, nicheOf } from "@/lib/site-ai";
 import { sendText } from "@/lib/whatsapp";
@@ -25,9 +25,15 @@ export const PATCH = api(async (req, ctx) => {
     const site = await prisma.siteClient.findUniqueOrThrow({ where: { id } });
     const c = sanitizeContent(b.content, contentOf({ ...site, ...(data as object) } as typeof site));
     if (typeof data.color === "string" && /^#[0-9a-f]{6}$/i.test(data.color as string)) c.palette.primary = data.color as string;
-    data.content = c;
+    data.content = { ...((site.content ?? {}) as object), ...c }; // mantém dados internos (fotos, preço de criação, prospecção…)
     data.description = c.about;
     data.services = c.services.map((x) => x.name);
+  }
+  // Preço da criação (pagamento único) negociado com o cliente; 0 = só mensalidade
+  if (b.setupPrice !== undefined) {
+    const site = await prisma.siteClient.findUniqueOrThrow({ where: { id } });
+    const cur = (data.content ?? site.content ?? {}) as Record<string, unknown>;
+    data.content = { ...cur, setupPrice: Math.max(0, Math.round(Number(b.setupPrice) || 0)) };
   }
   if (typeof data.whatsapp === "string") { const w = (data.whatsapp as string).replace(/\D/g, ""); data.whatsapp = w && !w.startsWith("55") ? `55${w}` : w; }
   return prisma.siteClient.update({ where: { id }, data });
@@ -76,7 +82,7 @@ export const POST = api(async (req, ctx) => {
   if (!site.whatsapp) throw new Error("Esta empresa não tem WhatsApp cadastrado.");
   if (b.action === "send_invoice") {
     await ensureActivationLink(id);
-    await sendText(site.whatsapp, `Segue o link para ativar o seu site (${siteUrl(site.slug)}) por R$ ${site.price.toFixed(2).replace(".", ",")}/mês – Pix ou cartão:\n${sitePayUrl(site.id)}`);
+    await sendText(site.whatsapp, `Segue o link para ativar o seu site (${siteUrl(site.slug)}): ${(() => { const v = siteSetup(site); const m = `R$ ${site.price.toFixed(2).replace(".", ",")}`; return v ? `criação de R$ ${v.toFixed(2).replace(".", ",")} (pagamento único) + ${m}/mês de hospedagem a partir do mês que vem` : `${m}/mês`; })()} – Pix ou cartão:\n${sitePayUrl(site.id)}`);
     return { ok: true };
   }
   await sendText(site.whatsapp, b.text?.trim() || siteWhatsappMessage(site));

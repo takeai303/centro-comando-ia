@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   const u = new URL(req.url);
   const item = await resolveCheckout(u.searchParams.get("k") ?? "", u.searchParams.get("id") ?? "");
   if (!item) return NextResponse.json({ error: "Link de pagamento não encontrado." }, { status: 404 });
-  return NextResponse.json({ orgName: item.orgName, orgId: item.hasLogo ? item.orgId : "", name: item.name, description: item.description, value: item.value, cycle: item.cycle, image: item.image ?? "", bump: item.bump ?? null });
+  return NextResponse.json({ orgName: item.orgName, orgId: item.hasLogo ? item.orgId : "", name: item.name, description: item.description, value: item.value, cycle: item.cycle, image: item.image ?? "", bump: item.bump ?? null, setup: item.setup ?? 0 });
 }
 
 export async function POST(req: Request) {

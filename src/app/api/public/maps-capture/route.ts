@@ -3,13 +3,13 @@ import { timingSafeEqual } from "node:crypto";
 import { prisma, logActivity } from "@/lib/db";
 import { withOrg, currentOrgId } from "@/lib/context";
 import { getConfig } from "@/lib/settings";
-import { createSiteFromPlace, attachPlacePhotos, siteUrl } from "@/lib/sites";
+import { createSiteFromPlace, attachPlacePhotos, enrichSite, siteUrl } from "@/lib/sites";
 import { opportunity, toWhatsapp, type PlaceResult } from "@/lib/places";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-type Item = { photos?: string[]; name?: string; phone?: string; rating?: number | null; ratingCount?: number | null; category?: string; address?: string; website?: string; placeId?: string; url?: string };
+type Item = { lat?: number | null; lng?: number | null; photos?: string[]; name?: string; phone?: string; rating?: number | null; ratingCount?: number | null; category?: string; address?: string; website?: string; placeId?: string; url?: string };
 const SOCIAL = /instagram\.com|facebook\.com|fb\.com|wa\.me|whatsapp\.com|linktr\.ee|tiktok\.com/i;
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
@@ -45,6 +45,7 @@ export async function POST(req: Request) {
         rating: typeof it.rating === "number" ? it.rating : null, ratingCount: typeof it.ratingCount === "number" ? it.ratingCount : null,
         category: String(it.category ?? "").slice(0, 80), hours: [], semSite: !website, socialOnly: Boolean(website) && SOCIAL.test(website),
         mobile: whatsapp.length === 13,
+        lat: typeof it.lat === "number" && Math.abs(it.lat) <= 90 ? it.lat : null, lng: typeof it.lng === "number" && Math.abs(it.lng) <= 180 ? it.lng : null,
         // Fotos do perfil do Google Meu Negócio capturadas pela extensão (até 6; a 1ª vira a capa/logo)
         ...(() => { const ph = (Array.isArray(it.photos) ? it.photos : []).map(String).filter((u) => /^https:\/\/[^/]*(googleusercontent\.com|ggpht\.com)\//.test(u)).slice(0, 6); return { photo: ph[0] ?? "", photos: ph }; })(),
       };
@@ -57,6 +58,7 @@ export async function POST(req: Request) {
         if (Date.now() - started > 40000) { p.photo = ""; p.photos = []; } // perto do limite de tempo: cria sem fotos
         const r = ex ? { site: ex, created: false } : await createSiteFromPlace(p, city, { batch }).catch(() => null);
         if (r && !r.created && p.photos?.length && Date.now() - started < 40000) await attachPlacePhotos(r.site, p.photos).catch(() => 0);
+        if (r && !r.created) await enrichSite(r.site, p).catch(() => null);
         if (r) { link = siteUrl(r.site.slug); siteId = r.site.id; if (r.created) sites++; }
       }
       if (!whatsapp) continue;
