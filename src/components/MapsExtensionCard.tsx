@@ -37,7 +37,8 @@ export function MapsExtensionCard({ toast }: { toast: (m: string, t?: "ok" | "ba
         <a href="/tutoriais#t-maps"><Button size="sm" variant="ghost"><GraduationCap className="h-3.5 w-3.5" /> Como instalar (passo a passo)</Button></a>
         <Button size="sm" variant="ghost" onClick={regen} loading={busy === "rg"}><RefreshCw className="h-3.5 w-3.5" /> Gerar chave nova</Button>
       </div>
-      <p className="mt-2 text-[11px] text-muted">Funciona no computador (Chrome ou Edge). Dica: capture em lotes de até 100 empresas e com calma; buscas muito seguidas podem fazer o Google pedir verificação.</p>
+      <p className="mt-2 text-[11px] text-muted">Funciona no computador (Chrome ou Edge). Dica: capture em lotes de até 100 empresas e com calma; buscas muito seguidas podem fazer o Google pedir verificação. A extensão também puxa até 6 fotos do perfil no Google para a prévia do site.</p>
+      <p className="mt-1 rounded-lg bg-accent/10 p-2 text-[11px]">📱 <b>Pelo celular:</b> o Chrome do celular não aceita extensões. No celular use <b>Captar / Importar → Extrator CNPJ / CNAE</b>: ele traz o nome do dono, marca quem está sem site e tem o botão <b>Criar prévias de site + disparar</b>. Depois acompanhe em Clientes de Sites → Remessas.</p>
     </div>
   );
 }

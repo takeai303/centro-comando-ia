@@ -108,7 +108,7 @@ const CONTENT = `(() => {
     for (let i = 0; i < items.length && running; i++) {
       const d = items[i];
       status("📞 Abrindo cada empresa para pegar o telefone: <b>" + (i + 1) + "</b> de " + items.length + " · com telefone: <b>" + withPhone + "</b><br><span style=opacity:.7>Não mexa no Maps enquanto isso.</span>");
-      if (!d.phone || !d.website) {
+      if (!d.phone || !d.website || createSites) {
         const a = [...document.querySelectorAll('a.hfpxzc, a[href*="/maps/place/"]')].find((x) => (x.href || "").split("?")[0] === d.url);
         if (a) {
           a.scrollIntoView({ block: "center" }); a.click();
@@ -124,11 +124,26 @@ const CONTENT = `(() => {
           if (w && w.href) d.website = w.href;
           const ad = document.querySelector('button[data-item-id="address"]');
           if (ad) d.address = ((ad.getAttribute("aria-label") || ad.innerText || "").replace(/^Endere[çc]o:\s*/i, "")).trim() || d.address;
+          // Fotos do Google Meu Negócio (até 6, a 1ª costuma ser a capa/logo) para a prévia do site
+          if (createSites && !d.website) {
+            const mains = [...document.querySelectorAll('div[role="main"]')];
+            const main = mains.find((m) => (m.getAttribute("aria-label") || "").trim().toLowerCase() === d.name.toLowerCase()) || mains.find((m) => m.querySelector("h1.DUwDvf") && !m.querySelector('div[role="feed"]'));
+            if (main) {
+            const sc = main.querySelector('div.m6QErb.DxyBCb') || main;
+            try { sc.scrollBy(0, 900); await sleep(700); sc.scrollBy(0, -900); } catch (e) {}
+            const seenP = new Set();
+            d.photos = [...main.querySelectorAll("img")].map((im) => im.currentSrc || im.src || "")
+              .filter((u) => /googleusercontent\\.com\\/(p\\/|gps-cs|geougc|gps-proxy)/.test(u))
+              .map((u) => u.replace(/=[whsk][^\\/]*$/, "=w1200-h900-k-no"))
+              .filter((u) => { const k = u.split("=")[0]; if (seenP.has(k)) return false; seenP.add(k); return true; })
+              .slice(0, 6);
+            }
+          }
         }
       }
       if (d.phone) withPhone++;
       buf.push(d);
-      if (buf.length >= 20) { status("📤 Enviando para o painel…"); await flush(); }
+      if (buf.length >= (createSites ? 5 : 20)) { status("📤 Enviando para o painel…"); await flush(); }
     }
     if (!errors) await flush();
     running = false; $("sc-go").textContent = "Capturar";
@@ -145,7 +160,7 @@ export async function buildMapsExtension() {
   const manifest = {
     manifest_version: 3,
     name: "Scala AI – Captura do Google Maps",
-    version: "1.1.0",
+    version: "1.2.0",
     description: "Captura empresas do Google Maps (nome, telefone, nota, endereço e se tem site) direto para a Prospecção do painel Scala AI.",
     background: { service_worker: "bg.js" },
     host_permissions: [`${origin}/*`],

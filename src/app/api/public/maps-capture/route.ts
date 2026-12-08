@@ -9,7 +9,7 @@ import { opportunity, toWhatsapp, type PlaceResult } from "@/lib/places";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-type Item = { name?: string; phone?: string; rating?: number | null; ratingCount?: number | null; category?: string; address?: string; website?: string; placeId?: string; url?: string };
+type Item = { photos?: string[]; name?: string; phone?: string; rating?: number | null; ratingCount?: number | null; category?: string; address?: string; website?: string; placeId?: string; url?: string };
 const SOCIAL = /instagram\.com|facebook\.com|fb\.com|wa\.me|whatsapp\.com|linktr\.ee|tiktok\.com/i;
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
@@ -33,6 +33,7 @@ export async function POST(req: Request) {
     const batch = `Maps · ${query || "captura"} · ${new Date().toLocaleDateString("pt-BR")}`;
     const organizationId = currentOrgId();
     let leads = 0, sites = 0;
+    const started = Date.now();
     for (const it of items) {
       const name = String(it.name ?? "").trim().slice(0, 120);
       if (!name) continue;
@@ -43,7 +44,9 @@ export async function POST(req: Request) {
         placeId: String(it.placeId ?? ""), name, address: String(it.address ?? "").slice(0, 200), phone, whatsapp, website,
         rating: typeof it.rating === "number" ? it.rating : null, ratingCount: typeof it.ratingCount === "number" ? it.ratingCount : null,
         category: String(it.category ?? "").slice(0, 80), hours: [], semSite: !website, socialOnly: Boolean(website) && SOCIAL.test(website),
-        mobile: whatsapp.length === 13, photo: "",
+        mobile: whatsapp.length === 13,
+        // Fotos do perfil do Google Meu Negócio capturadas pela extensão (até 6; a 1ª vira a capa/logo)
+        ...(() => { const ph = (Array.isArray(it.photos) ? it.photos : []).map(String).filter((u) => /^https:\/\/[^/]*(googleusercontent\.com|ggpht\.com)\//.test(u)).slice(0, 6); return { photo: ph[0] ?? "", photos: ph }; })(),
       };
       const op = opportunity(p);
       p.score = op.score;
@@ -51,6 +54,7 @@ export async function POST(req: Request) {
       let siteId = "";
       if (canSites && (p.semSite || p.socialOnly) && whatsapp) {
         const ex = !p.placeId ? await prisma.siteClient.findFirst({ where: { organizationId, whatsapp } }) : null;
+        if (Date.now() - started > 40000) { p.photo = ""; p.photos = []; } // perto do limite de tempo: cria sem fotos
         const r = ex ? { site: ex, created: false } : await createSiteFromPlace(p, city, { batch }).catch(() => null);
         if (r) { link = siteUrl(r.site.slug); siteId = r.site.id; if (r.created) sites++; }
       }

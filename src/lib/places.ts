@@ -75,6 +75,19 @@ export async function searchPlaces(nicho: string, cidade: string, pageToken?: st
 // Baixa a 1ª foto real da empresa no Google (servidor), para usar como capa do site
 export async function downloadPlacePhoto(photoName: string): Promise<{ base64: string; mime: string } | null> {
   if (!photoName) return null;
+  // Foto capturada pela extensão do Maps (URL pública do Google): baixa direto, só de domínios de imagem do Google
+  if (/^https:\/\//.test(photoName)) {
+    let host = "";
+    try { host = new URL(photoName).hostname; } catch { return null; }
+    if (!/(^|\.)(googleusercontent\.com|ggpht\.com)$/.test(host)) return null;
+    const r = await fetch(photoName, { signal: AbortSignal.timeout(8000), redirect: "follow" }).catch(() => null);
+    if (!r?.ok) return null;
+    const mime = r.headers.get("content-type") || "image/jpeg";
+    if (!mime.startsWith("image/")) return null;
+    const b = Buffer.from(await r.arrayBuffer());
+    if (b.length < 3000 || b.length > 5_000_000) return null;
+    return { base64: b.toString("base64"), mime: mime.split(";")[0] };
+  }
   const cfg = await getConfig();
   if (!cfg.GOOGLE_PLACES_API_KEY) return null;
   const res = await fetch(`${process.env.DRB_TEST_PLACES_URL || "https://places.googleapis.com"}/v1/${photoName}/media?maxWidthPx=1600&key=${encodeURIComponent(cfg.GOOGLE_PLACES_API_KEY.trim())}`, { signal: AbortSignal.timeout(7000) }).catch(() => null);

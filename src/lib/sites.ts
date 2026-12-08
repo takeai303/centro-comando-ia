@@ -68,7 +68,7 @@ export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { nic
   const content = { ...defaultContent(niche, p.name, city), palette: vr.palette, headline: vr.headline, photoShift: vr.photoShift, variant: vr.variant, ...(p.website ? { siteAtual: p.website } : {}), ...(opts.contactName ? { contactName: opts.contactName } : {}), ...(opts.owners?.length ? { owners: opts.owners } : {}) };
   // Capa com a foto real da empresa no Google (quando houver)
   // Fotos reais da empresa no Google (até 4): capa, sobre e galeria
-  const names = (p.photo ? (p.photos?.length ? p.photos : [p.photo]) : []).slice(0, 4);
+  const names = (p.photo ? (p.photos?.length ? p.photos : [p.photo]) : []).slice(0, 6);
   const got = await Promise.all(names.map((n) => downloadPlacePhoto(n).catch(() => null)));
   const images: string[] = [];
   for (const photo of got) {
