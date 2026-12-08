@@ -561,7 +561,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
         <section className="pt-20">
           <div className="mx-auto max-w-7xl px-5">
             <div className="pm-rv">{kicker(kind === "food" ? "Explore" : "Escolha")}<H2 a={kind === "food" ? "Explore o nosso" : "Encontre o seu"} b={kind === "food" ? "cardápio" : "serviço"} /></div>
-            <div className="mt-10 flex gap-6 overflow-x-auto pb-2 md:justify-between">
+            <div className="mt-10 flex gap-6 overflow-x-auto pb-2 md:justify-center md:gap-12">
               {svc.map((x, i) => (
                 <a key={x.name} href={k.wa(kind === "food" ? `Olá, ${s.name}! Quero pedir: ${x.name}.` : `Olá, ${s.name}! Quero agendar: ${x.name}.`) ?? "#servicos"} className="pm-rv group flex w-28 shrink-0 flex-col items-center text-center" style={{ animationDelay: `${i * 0.06}s` }}>
                   <span className="relative block h-24 w-24 overflow-hidden rounded-full border-2 transition group-hover:scale-105" style={{ borderColor: `${HL}88` }}><Photo src={img(i + 1)} k={k} className="pm-zoom h-full w-full" /></span>
