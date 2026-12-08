@@ -21,7 +21,7 @@ const n = (id: string, label: string, emoji: string, primary: string, secondary:
 });
 
 export const NICHES: Niche[] = [
-  n("barbearia", "Barbearia", "💈", "#d62828", "#0b0b0d", "#ff6b6b", "Seu estilo, no corte perfeito", "Cortes modernos, barba alinhada e um ambiente feito para você relaxar.",
+  n("barbearia", "Barbearia", "💈", "#8b5a2b", "#0f0b08", "#d9b48a", "Seu estilo, no corte perfeito", "Cortes modernos, barba alinhada e um ambiente feito para você relaxar.",
     [["Corte masculino", "Tesoura ou máquina, finalizado com pomada.", "R$ 45"], ["Barba completa", "Toalha quente, navalha e hidratação.", "R$ 35"], ["Corte + barba", "O combo mais pedido da casa.", "R$ 70"], ["Pigmentação", "Disfarce de falhas no cabelo e barba.", "R$ 30"]],
     ["Rafael M.", "Melhor barbearia da região! Atendimento top, ambiente massa e o corte ficou exatamente como eu queria."], H_COM, ["+5.000 cortes realizados", "Barbeiros certificados", "Agendamento sem fila"], "modern barbershop interior, barber cutting hair of a client, warm moody lighting, leather chairs"),
   n("odontologia", "Odontologia", "🦷", "#0ea5e9", "#0c4a6e", "#7dd3fc", "Seu sorriso merece o melhor cuidado", "Tratamentos odontológicos modernos, sem dor e com atendimento humanizado.",
@@ -129,21 +129,31 @@ export const VARIANT_PALETTES = [
 ];
 
 // Variação visual de um site novo: paleta, foto de capa e título diferentes (o 1º sorteio mantém o padrão do nicho)
-// Paletas que combinam com cada segmento (sem cores que destoam, ex.: rosa em barbearia)
+// Paletas "de luxo" por segmento: tons sóbrios e realistas (preto, madeira, vinho, conhaque, marinho, champanhe).
+// Nada de neon nem cores que destoam do ramo. Formato: primária (botões/faixas), fundo escuro, destaque (títulos).
 const P = (primary: string, secondary: string, accent: string) => ({ primary, secondary, accent });
+const WOOD = P("#8b5a2b", "#0f0b08", "#d9b48a"), WINE = P("#7b1e2b", "#0e0a0a", "#e8c39e"), COGNAC = P("#9c6644", "#0d0a08", "#e6ccb2");
+const WHISKY = P("#a0522d", "#100c09", "#f0cfa5"), NAVY = P("#1f3a5f", "#090d13", "#c9a96e"), COFFEE = P("#5d3a2a", "#0d0907", "#e3c9a8");
+const BORDO = P("#6d2932", "#0f0a0b", "#e9c8b8"), CHAMPAGNE = P("#a88b5f", "#110f0c", "#eadcc0"), FOREST = P("#2f4f3e", "#0a0f0c", "#d6c7a1");
+const ROSE = P("#b07d62", "#140f0d", "#ecd2c2"), PETROL = P("#1d4e5f", "#081013", "#b9d6d0"), RUST = P("#9a3412", "#110b08", "#f5d0a9");
+export const LUXURY_PALETTES = [WOOD, WINE, COGNAC, WHISKY, NAVY, COFFEE, BORDO, CHAMPAGNE];
 export const NICHE_PALETTES: Record<string, { primary: string; secondary: string; accent: string }[]> = {
-  barbearia: [P("#d62828", "#0b0b0d", "#ff6b6b"), P("#1d4ed8", "#070b16", "#ef4444"), P("#ea580c", "#0c0a09", "#fdba74"), P("#059669", "#04100c", "#6ee7b7"), P("#0ea5e9", "#050a12", "#7dd3fc"), P("#b91c1c", "#0f1115", "#f8fafc")],
-  oficina: [P("#ea580c", "#0c0a09", "#fdba74"), P("#dc2626", "#0b0b0d", "#fca5a5"), P("#2563eb", "#070b16", "#93c5fd"), P("#eab308", "#0c0b06", "#fde047")],
-  academia: [P("#84cc16", "#0a0a0a", "#d9f99d"), P("#eab308", "#0a0a0a", "#fde047"), P("#dc2626", "#0a0a0a", "#fca5a5"), P("#06b6d4", "#05090c", "#67e8f9"), P("#f97316", "#0a0a0a", "#fdba74")],
-  advocacia: [P("#b08d57", "#0f172a", "#e2c99a"), P("#1d4ed8", "#0a1020", "#93c5fd"), P("#0f766e", "#06120f", "#5eead4"), P("#7f1d1d", "#120a0a", "#fca5a5")],
-  pizzaria: [P("#dc2626", "#14120f", "#f5b942"), P("#16a34a", "#0b120d", "#fbbf24"), P("#ea580c", "#140d08", "#fde68a"), P("#b91c1c", "#0f0d0c", "#fef3c7")],
-  hamburgueria: [P("#ea580c", "#0c0a09", "#facc15"), P("#dc2626", "#0c0a09", "#fbbf24"), P("#eab308", "#0c0a09", "#fef08a")],
+  barbearia: [WOOD, WINE, COGNAC, WHISKY, COFFEE, BORDO],
+  salao: [BORDO, ROSE, CHAMPAGNE, WINE], estetica: [ROSE, CHAMPAGNE, BORDO, COFFEE], moda: [BORDO, CHAMPAGNE, COFFEE, WINE],
+  advocacia: [WINE, NAVY, COFFEE, FOREST], contabilidade: [NAVY, FOREST, PETROL, COFFEE], imobiliaria: [NAVY, WOOD, CHAMPAGNE, FOREST],
+  odontologia: [PETROL, NAVY, CHAMPAGNE], clinica: [PETROL, NAVY, FOREST], fisioterapia: [PETROL, NAVY, FOREST], nutricao: [FOREST, PETROL, CHAMPAGNE],
+  psicologia: [BORDO, FOREST, CHAMPAGNE, PETROL], veterinaria: [FOREST, PETROL, WOOD], petshop: [WOOD, FOREST, COGNAC],
+  pizzaria: [WINE, RUST, WOOD, BORDO], restaurante: [WINE, WOOD, COFFEE, FOREST], hamburgueria: [RUST, WHISKY, WOOD, WINE],
+  lanchonete: [RUST, WHISKY, WOOD, COGNAC], confeitaria: [COFFEE, ROSE, BORDO, CHAMPAGNE], eventos: [CHAMPAGNE, BORDO, WINE],
+  academia: [RUST, WINE, P("#a16207", "#0b0a08", "#f2d27a"), COFFEE], oficina: [RUST, P("#a16207", "#0b0a08", "#f2d27a"), WINE, COFFEE],
+  construcao: [WOOD, RUST, COFFEE, NAVY], solar: [NAVY, P("#a16207", "#0b0a08", "#f2d27a"), PETROL], autoescola: [NAVY, WINE, PETROL],
+  escola: [NAVY, FOREST, WINE], fotografia: [COFFEE, CHAMPAGNE, BORDO], limpeza: [PETROL, NAVY, FOREST], outro: LUXURY_PALETTES,
 };
 
 export function siteVariant(niche: Niche, city = "") {
   const v = Math.floor(Math.random() * 1000);
-  const own = NICHE_PALETTES[niche.id];
-  const palette = own ? own[v % own.length] : v % 4 === 0 ? niche.palette : VARIANT_PALETTES[v % VARIANT_PALETTES.length];
+  const own = NICHE_PALETTES[niche.id] ?? LUXURY_PALETTES;
+  const palette = own[v % own.length];
   const l = niche.label.toLowerCase();
   const heads = [niche.headline, city ? `${niche.label} de confiança em ${city}` : `${niche.label} de confiança perto de você`, `O melhor de ${l} perto de você`, `Qualidade que você sente na primeira visita`, `Atendimento de primeira, do jeito que você merece`];
   return { variant: v, palette, photoShift: v % 7, headline: heads[v % heads.length] };

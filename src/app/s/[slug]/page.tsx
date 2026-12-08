@@ -411,13 +411,13 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
         @keyframes pmGlow{0%,100%{opacity:.55}50%{opacity:.9}}
         .pm-in{animation:pmUp .9s cubic-bezier(.2,.8,.2,1) both}
         .pm-marq{animation:pmMarq 28s linear infinite}
-        .pm-spin{animation:pmSpin 18s linear infinite}
+        .pm-spin{animation:pmSpin 30s linear infinite}
         .pm-float{animation:pmFloat 6s ease-in-out infinite}
         .pm-glow{animation:pmGlow 5s ease-in-out infinite}
         @supports (animation-timeline: view()){.pm-rv{animation:pmUp linear both;animation-timeline:view();animation-range:entry 0% cover 28%}}
         .pm-js .pm-rv{opacity:0;transform:translateY(32px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
         .pm-js .pm-rv.pm-on{opacity:1;transform:none}
-        @keyframes pmWord{from{opacity:0;transform:translateY(.5em) rotate(2deg);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+        @keyframes pmWord{from{opacity:0;transform:translateY(.45em)}to{opacity:1;transform:none}}
         .pm-w{display:inline-block;animation:pmWord .8s cubic-bezier(.2,.8,.2,1) both}
         @keyframes pmKb{from{transform:scale(1)}to{transform:scale(1.14) translate(-2%,-2%)}}
         .pm-kb>div:last-child{animation:pmKb 16s ease-in-out infinite alternate}
@@ -434,7 +434,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
         @keyframes pmTw{0%,100%{opacity:.15}50%{opacity:.9}}
         .pm-tw{animation:pmTw 3s ease-in-out infinite}
         .pm-tilt{transition:transform .5s cubic-bezier(.2,.8,.2,1),box-shadow .5s}
-        .pm-tilt:hover{transform:perspective(900px) rotateX(4deg) rotateY(-5deg) translateY(-6px);box-shadow:0 30px 60px -20px ${P}66}
+        .pm-tilt:hover{transform:translateY(-6px);box-shadow:0 30px 60px -24px rgba(0,0,0,.85)}
         @keyframes pmNudge{0%,86%,100%{transform:translateY(0)}90%{transform:translateY(-8px)}94%{transform:translateY(0)}97%{transform:translateY(-4px)}}
         .pm-nudge{animation:pmNudge 4s ease-in-out infinite}
         @keyframes pmBubble{0%,8%{opacity:0;transform:translateY(8px) scale(.9)}12%,88%{opacity:1;transform:none}96%,100%{opacity:0;transform:translateY(8px) scale(.9)}}
@@ -462,13 +462,11 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
 
       {/* hero */}
       <section className="pm-grain relative">
-        <div className="pm-glow pm-drift pointer-events-none absolute -left-40 top-10 h-[520px] w-[520px] rounded-full blur-[120px]" style={{ background: P, opacity: 0.35 }} />
-        <div className="pm-drift pointer-events-none absolute -right-32 bottom-0 h-[380px] w-[380px] rounded-full blur-[110px]" style={{ background: A, opacity: 0.14, animationDelay: "-6s" }} />
-        {[[12, 18], [28, 72], [46, 30], [64, 84], [80, 12], [90, 58], [8, 88], [56, 6]].map(([t, l], i) => <span key={i} className="pm-tw pointer-events-none absolute h-1 w-1 rounded-full bg-white" style={{ top: `${t}%`, left: `${l}%`, animationDelay: `${i * 0.4}s` }} />)}
+        <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(90% 70% at 15% 20%, ${P}2e 0%, transparent 60%), radial-gradient(70% 60% at 100% 100%, #00000099 0%, transparent 70%)` }} />
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-14 md:grid-cols-[1.05fr_.95fr] md:pt-20">
           <div className="pm-in relative">
             <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[.2em] text-white/80">
-              <span className="h-2 w-2 animate-pulse rounded-full" style={{ background: A }} />{k.niche.id === "outro" ? (s.category || "Atendimento") : k.niche.label}{s.city ? ` · ${s.city}` : ""}
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: A }} />{k.niche.id === "outro" ? (s.category || "Atendimento") : k.niche.label}{s.city ? ` · ${s.city}` : ""}
             </p>
             <h1 className={`text-[44px] leading-[.98] sm:text-6xl md:text-7xl ${upper ? "uppercase tracking-tight" : "font-black tracking-tight"}`} style={{ fontFamily: display }}>
               {h1a.split(" ").map((w, i) => <span key={i}><span className="pm-w" style={{ animationDelay: `${0.1 + i * 0.08}s` }}>{w}</span>{" "}</span>)}
@@ -476,7 +474,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
             </h1>
             <p className="mt-6 max-w-lg text-lg leading-relaxed text-white/70">{c.subtitle}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              {wa && <a href={wa} className="pm-shine inline-flex items-center gap-2 rounded-full px-7 py-4 text-sm font-bold uppercase tracking-wider text-white shadow-[0_18px_40px_-12px] transition hover:-translate-y-0.5" style={{ background: P, boxShadow: `0 18px 40px -12px ${P}` }}><WaIcon className="h-5 w-5" /> {ctaLabel}</a>}
+              {wa && <a href={wa} className="pm-shine inline-flex items-center gap-2 rounded-full px-7 py-4 text-sm font-bold uppercase tracking-wider text-white shadow-[0_18px_40px_-12px] transition hover:-translate-y-0.5" style={{ background: P, boxShadow: "0 18px 40px -14px rgba(0,0,0,.8)" }}><WaIcon className="h-5 w-5" /> {ctaLabel}</a>}
               <a href="#servicos" className="inline-flex items-center gap-2 rounded-full border border-white/25 px-7 py-4 text-sm font-bold uppercase tracking-wider text-white/90 transition hover:bg-white/10">{kind === "food" ? "Ver cardápio" : "Ver serviços"}</a>
             </div>
             {rating && (
@@ -489,21 +487,21 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
             {kind === "food" ? (
               <div className="relative aspect-square">
                 <div className="absolute inset-0 rounded-full p-4 shadow-[0_40px_120px_-30px_rgba(0,0,0,.9)]" style={{ background: `conic-gradient(from 200deg, ${P}, #3b2414, ${P}aa, #2a1a0f, ${P})` }}>
-                  <Photo src={hero} k={k} className="pm-kb h-full w-full rounded-full" emoji />
+                  <Photo src={hero} k={k} className="pm-kb h-full w-full rounded-full" />
                 </div>
                 <svg viewBox="0 0 200 200" className="pm-spin absolute -right-4 -top-4 h-32 w-32 drop-shadow-xl">
                   <circle cx="100" cy="100" r="78" fill={A} />
                   <defs><path id="pmc" d="M100,100 m-60,0 a60,60 0 1,1 120,0 a60,60 0 1,1 -120,0" /></defs>
                   <text fontSize="17" fontWeight="800" letterSpacing="3" fill="#111"><textPath href="#pmc">FEITO NA HORA • FEITO NA HORA • </textPath></text>
-                  <text x="100" y="112" textAnchor="middle" fontSize="34">{k.niche.emoji}</text>
+                  <circle cx="100" cy="100" r="34" fill="none" stroke="#111" strokeWidth="2" />
+                  <text x="100" y="108" textAnchor="middle" fontSize="22" fontWeight="900" fill="#111" fontFamily="Georgia, serif">{k.initials}</text>
                 </svg>
               </div>
             ) : (
               <div className="relative">
                 <div className="absolute -inset-3 translate-x-5 translate-y-5 rounded-[2.2rem] border-2" style={{ borderColor: `${A}66` }} />
                 <div className="relative">
-                  <span className="pm-ring" />
-                  <Photo src={hero} k={k} className="pm-kb relative z-[1] aspect-[4/5] w-full rounded-[2rem] shadow-[0_40px_120px_-30px_rgba(0,0,0,.9)]" emoji />
+                  <Photo src={hero} k={k} className="pm-kb relative z-[1] aspect-[4/5] w-full rounded-[2rem] shadow-[0_40px_120px_-30px_rgba(0,0,0,.9)]" />
                 </div>
                 <div className="pm-float absolute -bottom-6 -left-6 z-10 rounded-2xl border border-white/10 bg-black/70 px-5 py-4 backdrop-blur-md">
                   <p className="text-[10px] font-bold uppercase tracking-widest text-white/60">Atendimento</p>
@@ -674,7 +672,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
             {wa && <a href={wa} className="mt-6 inline-flex items-center gap-2 rounded-full px-7 py-4 text-sm font-bold uppercase tracking-wider text-white" style={{ background: P }}><WaIcon className="h-5 w-5" /> Falar no WhatsApp</a>}
           </div>
           <div className="pm-rv min-h-[320px] overflow-hidden rounded-3xl border border-white/10">
-            {map ? <iframe src={map} title={`Mapa ${s.name}`} loading="lazy" className="h-full min-h-[320px] w-full grayscale-[.4] invert-[.9] hue-rotate-180" /> : <Photo src={images[2] ?? hero} k={k} className="h-full min-h-[320px] w-full" emoji />}
+            {map ? <iframe src={map} title={`Mapa ${s.name}`} loading="lazy" className="h-full min-h-[320px] w-full grayscale-[.4] invert-[.9] hue-rotate-180" /> : <Photo src={images[2] ?? hero} k={k} className="h-full min-h-[320px] w-full" />}
           </div>
         </div>
       </section>

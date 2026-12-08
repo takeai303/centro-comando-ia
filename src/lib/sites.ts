@@ -129,7 +129,8 @@ export async function createSiteManual(d: ManualSiteInput) {
   const niche = nicheOf(d.niche ?? "", d.category ?? "");
   const format = ["site", "bio", "vendas"].includes(String(d.format)) ? String(d.format) : "site";
   const gen = d.useAi === false ? { content: defaultContent(niche, d.name, d.city), ai: false } : await generateSiteContent({ niche, name: d.name, city: d.city, info: d.info, format });
-  const content = { ...gen.content, contactName: d.contactName?.trim() ?? "", offer: { ...gen.content.offer, checkoutUrl: d.paymentLink?.trim() ?? "" } };
+  const lux = siteVariant(niche, d.city ?? "");
+  const content = { ...gen.content, palette: lux.palette, photoShift: lux.photoShift, variant: lux.variant, contactName: d.contactName?.trim() ?? "", offer: { ...gen.content.offer, checkoutUrl: d.paymentLink?.trim() ?? "" } };
   const wa = String(d.phone ?? "").replace(/\D/g, "");
   const site = await prisma.siteClient.create({
     data: {
