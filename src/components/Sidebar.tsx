@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
-import { Menu, X, Lock } from "lucide-react";
+import { GraduationCap, Menu, X, Lock } from "lucide-react";
 import { BadgeCheck, LayoutDashboard, Wallet, CalendarDays, Settings, LogOut, AudioLines, Users, KanbanSquare, BrainCircuit, BarChart3, Send, Megaphone, UserCog, FileSpreadsheet, Globe, Store, MessagesSquare, LayoutGrid, Trophy, Bot, Building, MapPin, Building2, Upload, MessageSquareText, ChevronDown } from "lucide-react";
 import { IconTile } from "./IconTile";
 import { WhatsAppLogo, InstagramLogo, FacebookLogo } from "./BrandLogos";
@@ -44,6 +44,7 @@ const NAV: Item[] = [
   { group: "Equipe", href: "/escritorio", label: "Escritório Virtual", icon: Building, color: "teal", module: "escritorio", contador: true, vendedor: true },
   { group: "Equipe", href: "/equipe", label: "Equipe & Comissões", icon: UserCog, color: "cyan", anyModule: ["equipe", "contador"], ownerOnly: true, sub: true },
 
+  { group: "Sistema", href: "/tutoriais", label: "Tutoriais & Chaves", icon: GraduationCap, color: "green" },
   { group: "Sistema", href: "/configuracoes", label: "Configurações", icon: Settings, color: "slate" },
   { group: "Sistema", href: "/admin/clientes", label: "Gerenciar Clientes", icon: Users, color: "indigo", superAdmin: true },
 ];
