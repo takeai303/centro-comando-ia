@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Download, RefreshCw, MapPin, GraduationCap } from "lucide-react";
 import { apiFetch, Button } from "@/components/ui";
+import { MapsTutorialVideo } from "@/components/MapsTutorialVideo";
 
 export function MapsExtensionCard({ toast }: { toast: (m: string, t?: "ok" | "bad") => void }) {
   const [busy, setBusy] = useState("");
@@ -34,6 +35,7 @@ export function MapsExtensionCard({ toast }: { toast: (m: string, t?: "ok" | "ba
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button size="sm" onClick={download} loading={busy === "dl"}><Download className="h-3.5 w-3.5" /> Baixar extensão</Button>
+        <MapsTutorialVideo />
         <a href="/tutoriais#t-maps"><Button size="sm" variant="ghost"><GraduationCap className="h-3.5 w-3.5" /> Como instalar (passo a passo)</Button></a>
         <Button size="sm" variant="ghost" onClick={regen} loading={busy === "rg"}><RefreshCw className="h-3.5 w-3.5" /> Gerar chave nova</Button>
       </div>

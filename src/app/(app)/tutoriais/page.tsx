@@ -11,7 +11,7 @@ type Status = { openai: boolean; gemini: boolean; comtele: boolean; brevo: boole
 type Step = string;
 type Tut = {
   id: keyof Status; emoji: string; title: string; what: string; signup?: { label: string; url: string }; open?: { label: string; url: string };
-  steps: Step[]; paste: { label: string; href: string }; tip?: string; cost?: string;
+  steps: Step[]; paste: { label: string; href: string }; tip?: string; cost?: string; extraVideo?: { src: string; poster: string; title: string };
 };
 
 // **texto** vira negrito (nome exato do botão ou menu)
@@ -103,9 +103,11 @@ const TUTS: Tut[] = [
       "Clique em **Carregar sem compactação** e escolha a pasta **scala-captura-maps**. A extensão **Scala AI – Captura do Google Maps** aparece na lista.",
       "Abra **google.com/maps** e pesquise o que quer prospectar, por exemplo **farmácia em Aracaju**. Espere a lista de empresas aparecer do lado esquerdo.",
       "No quadro verde **Scala AI · Captura do Maps** (canto inferior direito), escolha quantas empresas quer, deixe marcado **Criar prévia de site para quem NÃO tem site** e clique em **Capturar**.",
-      "A extensão rola a lista sozinha. No final ela mostra quantas empresas foram para o painel. Volte em **Prospecção**: os contatos estão lá (origem **maps**) prontos para o disparo, com a prévia do site em **{link_site}**.",
+      "A extensão rola a lista sozinha e depois abre cada empresa para pegar **telefone, endereço e fotos** (versão 1.4). Não mexa no Maps enquanto o quadro mostrar o andamento. Se você já tinha a extensão, baixe de novo e troque a pasta para pegar a versão nova.",
+      "No final ela mostra quantas empresas foram para o painel. Volte em **Prospecção**: os contatos estão lá (origem **maps**) prontos para o disparo, com a prévia do site em **{link_site}**.",
     ],
     paste: { label: "Abrir a captura (Prospecção Google)", href: "/prospeccao?captar=google" },
+    extraVideo: { src: "/videos/tutoriais/maps-real.mp4", poster: "/videos/tutoriais/maps-real.jpg", title: "Na prática: captura real no Google Maps (vídeo acelerado, clique por clique)" },
     tip: "Capture com calma, em lotes de até 100 empresas. Muitas buscas seguidas podem fazer o Google pedir uma verificação; é só esperar alguns minutos.",
   },
   {
@@ -167,6 +169,14 @@ export default function Tutoriais() {
                   <div className="mb-5 overflow-hidden rounded-2xl border border-line bg-black shadow">
                     <video src={`/videos/tutoriais/${t.id}.mp4`} poster={`/videos/tutoriais/${t.id}.jpg`} controls playsInline preload="none" className="aspect-video w-full" />
                   </div>
+                  {t.extraVideo && (
+                    <div className="mb-5">
+                      <p className="mb-2 text-sm font-bold">▶ {t.extraVideo.title}</p>
+                      <div className="overflow-hidden rounded-2xl border border-line bg-black shadow">
+                        <video src={t.extraVideo.src} poster={t.extraVideo.poster} controls playsInline preload="none" className="aspect-video w-full" />
+                      </div>
+                    </div>
+                  )}
                   {t.cost && <p className="mb-4 text-sm"><b>Custo:</b> <span className="text-muted">{t.cost}</span></p>}
                   <div className="mb-5 flex flex-wrap gap-2">
                     {t.signup && <a href={t.signup.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-bold text-white shadow hover:opacity-90"><ExternalLink className="h-4 w-4" />{t.signup.label}</a>}

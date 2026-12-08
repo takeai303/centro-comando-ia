@@ -8,6 +8,7 @@ import { NICHES, NICHE_BY_ID } from "@/lib/site-niches";
 import { cn } from "@/lib/format";
 import type { Place } from "@/components/GooglePlacesSearch";
 import { SitesMap } from "@/components/SitesMap";
+import { MapsTutorialVideo } from "@/components/MapsTutorialVideo";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Toast = (t: string, tone?: "ok" | "bad") => void;
@@ -120,6 +121,7 @@ export function SiteRadar({ toast, onCreated }: { toast: Toast; onCreated: (batc
           <div><Label>Cidade</Label><Input value={city} onChange={(e) => setCity(e.target.value)} placeholder="ex.: Curitiba PR" onKeyDown={(e) => e.key === "Enter" && city.trim() && scan()} /></div>
           <div className="flex items-end"><Button onClick={() => scan()} loading={busy === "scan"} disabled={!city.trim()}><Radar className="h-4 w-4" /> Varrer cidade</Button></div>
         </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-[#1FBF73]/40 bg-[#1FBF73]/5 p-2 text-xs"><span className="flex-1">🗺️ <b>Novo:</b> capture empresas direto do Google Maps com a extensão grátis (telefone, fotos e prévia do site automática).</span><MapsTutorialVideo /><a href="/prospeccao?captar=google" className="font-bold text-accent underline">Baixar extensão</a></div>
         <p className="mt-2 text-xs text-muted">O radar varre a cidade no Google e ordena os negócios do ramo pela <b>nota de oportunidade</b>: sem site, só Instagram/Facebook, boa avaliação e WhatsApp para contato.</p>
         {noKey && (
           <div className="mt-3 rounded-xl border border-ok/40 bg-ok/10 p-3 text-sm">
