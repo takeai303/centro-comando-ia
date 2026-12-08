@@ -126,6 +126,8 @@ const FAQ = [
   ["A IA vai falar besteira com meus clientes?", "Ela responde com base no treinamento que você define. Você pode pausar a IA e assumir qualquer conversa, e ela transfere para um humano quando o cliente pede."],
   ["Como recebo o acesso?", "Você escolhe o plano, preenche seus dados e paga por Pix Automático ou cartão de crédito. Assim que o pagamento é confirmado, o painel é liberado sozinho e o acesso chega no seu WhatsApp e no seu e-mail."],
   ["E se eu não gostar?", "Você tem 7 dias de garantia. Pede o estorno pelo próprio painel: no Pix, o valor volta para a conta de origem; no cartão, aparece como crédito na fatura em até 10 dias úteis."],
+  ["Preciso de VPS, servidor ou deixar o computador ligado?", "Não. A Scala AI roda 100% na nuvem. Você não contrata VPS, não instala nada e não precisa deixar computador nem celular ligados: a IA atende, vende, agenda e cobra 24 horas por dia, mesmo com tudo desligado. Você acessa pelo celular, tablet ou computador."],
+  ["Emite nota fiscal?", "Sim. Ligando a nota fiscal automática no Financeiro, cada pagamento confirmado gera a nota fiscal de serviço sozinha para o seu cliente, sem você precisar emitir uma por uma."],
   ["Tem fidelidade?", "Não. A assinatura é mensal ou anual e renova automaticamente. Se não renovar, o acesso fica pausado até o pagamento."],
 ];
 
@@ -302,6 +304,26 @@ function Offer() {
             </div>
           </section>
 
+          {/* 100% na nuvem: sem VPS, funciona com tudo desligado, no celular e no tablet */}
+          <section className="relative overflow-hidden bg-[#0b1a2e] py-16 text-white">
+            <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 lg:grid-cols-2">
+              <div>
+                <p className="text-sm font-bold uppercase tracking-widest text-[#5BE3A0]">100% na nuvem</p>
+                <h2 className="mt-2 text-2xl font-black md:text-4xl">Pode desligar o computador. <span className="text-[#5BE3A0]">A Scala AI continua vendendo.</span></h2>
+                <p className="mt-4 text-slate-300">Você não precisa contratar VPS, configurar servidor nem instalar nada. O sistema roda na nuvem, 24 horas por dia, e funciona mesmo com o seu computador e o seu celular desligados.</p>
+                <ul className="mt-6 space-y-3">
+                  {[["☁️", "Sem VPS e sem servidor", "nada para instalar, atualizar ou manter"], ["🔌", "Funciona com tudo desligado", "a IA atende, vende, agenda e cobra sozinha, dia e noite"], ["📱", "Celular, tablet ou computador", "acesse o painel de onde estiver"], ["🧾", "Nota fiscal automática", "cada pagamento confirmado já gera a nota fiscal do seu cliente"]].map(([e, t, d]) => (
+                    <li key={t} className="flex gap-3"><span className="text-2xl">{e}</span><span><b>{t}</b><span className="block text-sm text-slate-400">{d}</span></span></li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <Vsl url="/videos/celular-tablet-scala-ai.mp4" poster="/videos/celular-tablet-poster.jpg" onEnd={noop} />
+                <p className="mt-3 text-center text-sm text-slate-400">Em 1 minuto: o painel funcionando no celular e no tablet.</p>
+              </div>
+            </div>
+          </section>
+
           {/* Frase-âncora: ou trabalha para você, ou te coloca para trabalhar */}
           <section className="py-16">
             <div className="mx-auto max-w-4xl px-4 text-center">
@@ -370,7 +392,7 @@ function Offer() {
             <div className="mx-auto max-w-5xl px-4">
               <h2 className="text-center text-2xl font-black md:text-4xl">Comece hoje, em 3 passos</h2>
               <div className="mt-8 grid gap-4 md:grid-cols-3">
-                {[[Sparkles, "1. Escolha o plano", "Do tamanho do seu negócio, mensal ou anual."], [CreditCard, "2. Pague por Pix ou cartão", "O painel é liberado sozinho assim que o pagamento é confirmado, e o acesso chega no seu WhatsApp e e-mail."], [QrCode, "3. Ligue o piloto automático", "Conecte o WhatsApp pelo QR Code, ajuste seus vendedores de IA e pronto."]].map(([I, t, d], i) => {
+                {[[Sparkles, "1. Escolha o plano", "Do tamanho do seu negócio, mensal ou anual."], [CreditCard, "2. Pague por Pix Automático ou cartão", "O painel é liberado sozinho assim que o pagamento é confirmado, o acesso chega no seu WhatsApp e e-mail e a nota fiscal é emitida automaticamente."], [QrCode, "3. Ligue o piloto automático", "Conecte o WhatsApp pelo QR Code, ajuste seus vendedores de IA e pronto."]].map(([I, t, d], i) => {
                   const Ic = I as typeof Sparkles;
                   return <div key={i} className="rounded-2xl border border-slate-200 bg-white p-6 text-center"><Ic className="mx-auto h-8 w-8 text-[#0e8fa8]" /><h3 className="mt-3 font-black">{t as string}</h3><p className="mt-1 text-sm text-slate-600">{d as string}</p></div>;
                 })}
