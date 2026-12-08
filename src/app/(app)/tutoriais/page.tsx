@@ -134,7 +134,7 @@ export default function Tutoriais() {
   const done = s ? TUTS.filter((t) => s[t.id]).length : 0;
   return (
     <div>
-      <PageHeader title="Tutoriais & Minhas Chaves" subtitle="Passo a passo, clique por clique, para conectar tudo sozinho em poucos minutos." />
+      <PageHeader title="Tutoriais & Minhas Chaves" subtitle="Vídeo e passo a passo, clique por clique, para conectar tudo sozinho em poucos minutos." />
 
       <Card className="mb-5" title="🔑 Minhas chaves e conexões" icon={<KeyRound className="h-4 w-4" />} actions={s ? <Badge tone={done === TUTS.length ? "ok" : "accent"}>{done} de {TUTS.length} prontas</Badge> : null}>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -142,7 +142,7 @@ export default function Tutoriais() {
             <button key={t.id} onClick={() => { setOpen(t.id); setTimeout(() => document.getElementById(`t-${t.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
               className="flex items-center gap-3 rounded-xl border border-line bg-panel px-3 py-2.5 text-left text-sm transition hover:border-accent">
               {s?.[t.id] ? <CheckCircle2 className="h-5 w-5 shrink-0 text-ok" /> : <Circle className="h-5 w-5 shrink-0 text-muted" />}
-              <span className="flex-1"><b>{t.emoji} {t.title}</b><span className="block text-xs text-muted">{s?.[t.id] ? "Configurada" : "Falta configurar: ver passo a passo"}</span></span>
+              <span className="flex-1"><b>{t.emoji} {t.title}</b><span className="block text-xs text-muted">{s?.[t.id] ? "Configurada" : "Falta configurar: ver o vídeo"}</span></span>
             </button>
           ))}
         </div>
@@ -164,6 +164,9 @@ export default function Tutoriais() {
               </button>
               {isOpen && (
                 <div className="border-t border-line px-5 pb-6 pt-4">
+                  <div className="mb-5 overflow-hidden rounded-2xl border border-line bg-black shadow">
+                    <video src={`/videos/tutoriais/${t.id}.mp4`} poster={`/videos/tutoriais/${t.id}.jpg`} controls playsInline preload="none" className="aspect-video w-full" />
+                  </div>
                   {t.cost && <p className="mb-4 text-sm"><b>Custo:</b> <span className="text-muted">{t.cost}</span></p>}
                   <div className="mb-5 flex flex-wrap gap-2">
                     {t.signup && <a href={t.signup.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-bold text-white shadow hover:opacity-90"><ExternalLink className="h-4 w-4" />{t.signup.label}</a>}
