@@ -111,7 +111,8 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
           instagram: a.instagram, details: a.servicos_e_detalhes, contactName: a.nome_responsavel, format: a.formato, useLastImage: a.usar_imagem_enviada_como_logo !== false, method: a.forma_pagamento,
         }, { id: c.contact.id, phone: c.contact.phone, name: c.contact.name });
         if (r.invoiceUrl) out.paymentLink = r.invoiceUrl;
-        return { sucesso: true, link_pagamento: r.invoiceUrl, valor: `${brl(sitePrice)}/mês`, entrega: "o site é criado e o link enviado aqui automaticamente assim que o pagamento for confirmado" };
+        const previa = r.site?.slug ? siteUrl(r.site.slug) : "";
+        return { sucesso: true, link_pagamento: r.invoiceUrl, valor: `${brl(sitePrice)}/mês`, ...(previa ? { previa_do_site: previa } : {}), entrega: "o site completo entra no ar e o link é enviado aqui automaticamente assim que o pagamento for confirmado (Pix Automático ou cartão)", observacao: previa ? "Envie ao cliente o link da prévia do site (previa_do_site) e avise que a prévia fica disponível por apenas 1 minuto a partir da primeira abertura; para ver o site completo e colocar no ar é só pagar pelo link de pagamento." : "" };
       },
     });
   }

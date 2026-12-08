@@ -132,7 +132,7 @@ export async function ensureActivationLink(siteId: string) {
 // Passo 2: link do site + link de ativação Asaas
 export function stepTwoMessage(site: { id?: string; name: string; slug: string; price: number; asaasLinkUrl: string | null; invoiceUrl: string | null }) {
   const pay = site.id ? sitePayUrl(site.id) : site.asaasLinkUrl || site.invoiceUrl;
-  return `Aqui está a prévia do site da ${site.name} 👇\n${siteUrl(site.slug)}\n\nPara deixar ele no ar definitivamente, com hospedagem, domínio no ar 24h e botão de WhatsApp para seus clientes, é só R$ ${(site.price || 39.9).toFixed(2).replace(".", ",")}/mês.${pay ? `\n\nAtive por aqui (Pix ou cartão):\n${pay}` : ""}\n\nQualquer ajuste no texto, fotos ou serviços é só me pedir! 😉`;
+  return `Aqui está a prévia do site da ${site.name} 👇\n${siteUrl(site.slug)}\n\n⏳ A prévia fica disponível por 1 minuto depois que você abrir.\n\nPara deixar ele no ar definitivamente, com hospedagem, domínio no ar 24h e botão de WhatsApp para seus clientes, é só R$ ${(site.price || 39.9).toFixed(2).replace(".", ",")}/mês.${pay ? `\n\nAtive por aqui (Pix ou cartão):\n${pay}` : ""}\n\nQualquer ajuste no texto, fotos ou serviços é só me pedir! 😉`;
 }
 
 // Assinatura mensal no Asaas (Pix Automático ou cartão de crédito) e link da 1ª cobrança
@@ -168,7 +168,7 @@ export function siteWhatsappMessage(site: { name: string; city: string; rating: 
 export function previewMessage(site: { name: string; slug: string; content: unknown }) {
   const c = (site.content ?? {}) as { contactName?: string };
   const nome = c.contactName?.trim();
-  return `Olá${nome ? ` ${nome}` : ""}! Vi a ${site.name} no Google e montei uma prévia de site para vocês verem:\n${siteUrl(site.slug)}\n\nJá está funcionando no celular, com botão de WhatsApp e mapa. Fiz sem compromisso, só queria saber a opinião de vocês: o que acharam?`;
+  return `Olá${nome ? ` ${nome}` : ""}! Vi a ${site.name} no Google e montei uma prévia de site para vocês verem:\n${siteUrl(site.slug)}\n\n⏳ A prévia fica disponível por 1 minuto depois que você abrir.\n\nJá está funcionando no celular, com botão de WhatsApp e mapa. Fiz sem compromisso, só queria saber a opinião de vocês: o que acharam?`;
 }
 
 // Marca como contatado e coloca o dono no CRM (etapa Novo Lead, etiqueta "Prévia de site") para a conversa seguir no Kanban
@@ -192,5 +192,8 @@ export async function sendPreview(siteId: string, text?: string) {
   const site = await prisma.siteClient.findUniqueOrThrow({ where: { id: siteId } });
   if (!site.whatsapp) throw new Error("Esta empresa não tem WhatsApp cadastrado.");
   await sendText(site.whatsapp, text?.trim() || previewMessage(site));
+  // Prévia reenviada: o cliente ganha mais 1 minuto para ver
+  const c = (site.content ?? {}) as Record<string, unknown>;
+  if (c.previewSeenAt && !c.paidAt) await prisma.siteClient.update({ where: { id: siteId }, data: { content: { ...c, previewSeenAt: null } as never } });
   return markContacted(siteId);
 }

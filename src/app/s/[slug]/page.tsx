@@ -5,6 +5,56 @@ import { withSystem } from "@/lib/context";
 import { contentOf, nicheOf, type SiteContent } from "@/lib/site-ai";
 import { nichePhotos } from "@/lib/site-niches";
 import { appUrl } from "@/lib/settings";
+import { cookies, headers } from "next/headers";
+import { SESSION_COOKIE, verifySession } from "@/lib/jwt";
+
+// Prévia de site ainda não pago: fica aberta por 1 minuto a partir da primeira visita do cliente.
+// Depois disso, só o pagamento (Pix Automático ou cartão) libera o site completo. Robôs de pré-visualização
+// de link (WhatsApp, Facebook…) e quem está logado no painel não gastam o minuto.
+const PREVIEW_SECONDS = 60;
+const BOT_UA = /bot|crawl|spider|whatsapp|facebookexternalhit|telegram|slack|discord|preview|curl|wget|python|headless|lighthouse/i;
+const UNPAID = new Set(["preview", "pending", "order"]);
+async function previewGate(s: { id: string; status: string; content: unknown }) {
+  if (!UNPAID.has(s.status)) return { mode: "full" as const };
+  const c = (s.content ?? {}) as { previewSeenAt?: string; paidAt?: string };
+  if (c.paidAt) return { mode: "full" as const };
+  const ua = (await headers()).get("user-agent") ?? "";
+  const panel = await verifySession((await cookies()).get(SESSION_COOKIE)?.value).catch(() => null);
+  if (panel || BOT_UA.test(ua)) return { mode: "full" as const };
+  let seen = c.previewSeenAt ? new Date(c.previewSeenAt).getTime() : 0;
+  if (!seen) {
+    seen = Date.now();
+    await withSystem(() => prisma.siteClient.update({ where: { id: s.id }, data: { content: { ...(s.content as object), previewSeenAt: new Date(seen).toISOString() } } })).catch(() => {});
+  }
+  const left = Math.ceil((seen + PREVIEW_SECONDS * 1000 - Date.now()) / 1000);
+  return left > 0 ? { mode: "preview" as const, left } : { mode: "expired" as const };
+}
+
+function PreviewBar({ left, pay }: { left: number; pay: string | null }) {
+  return (
+    <>
+      <div className="fixed inset-x-0 top-0 z-[100] flex flex-wrap items-center justify-center gap-3 bg-black/90 px-4 py-2.5 text-center text-sm font-semibold text-white shadow-lg">
+        <span>👀 Prévia do seu site: disponível por <b id="pv-left">{left}</b>s</span>
+        {pay && <a href={pay} className="rounded-full bg-[#22c55e] px-4 py-1 text-xs font-black uppercase tracking-wide text-black">Ativar agora</a>}
+      </div>
+      <script dangerouslySetInnerHTML={{ __html: `(function(){var t=${left};var el=document.getElementById('pv-left');var i=setInterval(function(){t--;if(el)el.textContent=String(Math.max(0,t));if(t<=0){clearInterval(i);location.reload();}},1000);})();` }} />
+    </>
+  );
+}
+
+function PreviewExpired({ name, pay }: { name: string; pay: string | null }) {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-900 to-slate-800 p-6 text-center text-white">
+      <div className="max-w-md">
+        <div className="text-5xl">⏳</div>
+        <h1 className="mt-4 text-2xl font-black">A prévia do site da {name} foi encerrada</h1>
+        <p className="mt-3 text-slate-300">A prévia fica disponível por 1 minuto. Para ver o site completo e deixá-lo no ar para os seus clientes, é só ativar. Assim que o pagamento for confirmado, o site entra no ar na hora.</p>
+        {pay ? <a href={pay} className="mt-6 inline-block rounded-full bg-[#22c55e] px-8 py-3 font-black text-black shadow-lg">Ativar meu site (Pix Automático ou cartão)</a>
+          : <p className="mt-6 text-sm text-slate-400">Peça o link de ativação pelo WhatsApp de quem te enviou esta prévia.</p>}
+      </div>
+    </main>
+  );
+}
 
 // Site público do cliente – 3 formatos: Site Completo, Link na Bio e Página de Vendas (design de agência premium)
 export const dynamic = "force-dynamic";
@@ -404,13 +454,10 @@ function SalesPage({ s, k }: { s: Site; k: Ctx }) {
 export default async function SitePage({ params }: { params: Promise<{ slug: string }> }) {
   const s = await load((await params).slug);
   if (!s) notFound();
-  if (s.status === "order") return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6 text-center">
-      <div><h1 className="text-2xl font-black text-slate-800">{s.name}</h1><p className="mt-2 text-slate-500">Site em preparação. Volte em instantes! 🚀</p></div>
-    </main>
-  );
+  const gate = await previewGate(s);
+  const activate = s.asaasLinkUrl || s.invoiceUrl || null;
+  if (gate.mode === "expired") return <PreviewExpired name={s.name} pay={activate} />;
   const k = ctx(s);
-  if (s.format === "bio") return <BioPage s={s} k={k} />;
-  if (s.format === "vendas") return <SalesPage s={s} k={k} />;
-  return <FullSite s={s} k={k} />;
+  const page = s.format === "bio" ? <BioPage s={s} k={k} /> : s.format === "vendas" ? <SalesPage s={s} k={k} /> : <FullSite s={s} k={k} />;
+  return gate.mode === "preview" ? <>{page}<PreviewBar left={gate.left} pay={activate} /></> : page;
 }

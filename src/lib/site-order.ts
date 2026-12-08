@@ -30,6 +30,8 @@ function pickNiche(segment: string) {
   return hit?.id ?? "";
 }
 
+const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+
 export async function createSiteOrder(d: SiteOrderInput, contact: { id: string; phone: string; name: string }) {
   const doc = d.document.replace(/\D/g, "");
   if (doc.length !== 11 && doc.length !== 14) throw new Error("CPF (11 dígitos) ou CNPJ (14 dígitos) inválido.");
@@ -43,25 +45,29 @@ export async function createSiteOrder(d: SiteOrderInput, contact: { id: string; 
     instagram: d.instagram, info: d.details, contactName: d.contactName || contact.name, useAi: false,
   });
   const img = d.useLastImage !== false ? await lastInboundImage(contact.phone) : null;
+  // Já monta o site com IA para o cliente ver a prévia (1 minuto) antes de pagar; depois do pagamento ele só entra no ar
+  const gen = await withTimeout(generateSiteContent({ niche: nicheOf(site.niche, site.category), name: site.name, city: site.city, info: d.details ?? "", format: site.format }), 15000).catch(() => null);
+  const base = gen?.ai ? { ...gen.content, contactName: (site.content as any)?.contactName ?? "" } : (site.content as object);
   await prisma.siteClient.update({
     where: { id: site.id },
     data: {
       status: "order", ...(img ? { logoUrl: `/api/public/site-image/${img.id}` } : {}),
-      content: { ...(site.content as object), orderPhone: contact.phone, orderContactId: contact.id, orderInfo: d.details ?? "" },
+      ...(gen?.ai ? { description: gen.content.about, services: gen.content.services.map((x) => x.name), color: gen.content.palette.primary } : {}),
+      content: { ...base, orderPhone: contact.phone, orderContactId: contact.id, orderInfo: d.details ?? "", ...(gen?.ai ? { orderPreviewAi: true } : {}) },
     },
   });
   await logActivity("sites", `🛒 Pedido de site pelo WhatsApp: ${d.company} (${d.segment}) – aguardando pagamento`);
   return createSiteSubscription(site.id, { document: doc, email: d.email, method: normMethod(d.method) });
 }
 
-const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
 
 // Chamado pelo webhook do Asaas quando o pedido é pago: gera o site com IA e entrega o link
 export async function deliverSiteOrder(siteId: string, payment?: { id: string; billingType: string; value: number }) {
   const site = await prisma.siteClient.findUnique({ where: { id: siteId } });
   if (!site || site.status !== "order") return null;
   const old = (site.content ?? {}) as any;
-  const gen = await withTimeout(generateSiteContent({ niche: nicheOf(site.niche, site.category), name: site.name, city: site.city, info: old.orderInfo, format: site.format }), 15000).catch(() => null);
+  // A prévia já foi gerada com IA no pedido: entra no ar exatamente o que o cliente viu
+  const gen = old.orderPreviewAi ? null : await withTimeout(generateSiteContent({ niche: nicheOf(site.niche, site.category), name: site.name, city: site.city, info: old.orderInfo, format: site.format }), 15000).catch(() => null);
   const content = gen?.ai ? { ...gen.content, contactName: old.contactName ?? "", offer: { ...gen.content.offer, checkoutUrl: old.offer?.checkoutUrl ?? "" } } : old;
   const paid = { paidAt: new Date().toISOString(), paymentId: payment?.id ?? "", paymentMethod: payment?.billingType ?? "", paymentValue: payment?.value ?? site.price };
   await prisma.siteClient.update({
