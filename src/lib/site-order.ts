@@ -34,8 +34,11 @@ const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Prom
 // Atendimento receptivo: com 3 respostas (empresa, segmento, o que vende) já monta a prévia com IA.
 // Fica como "preview": o cliente vê por 1 minuto, paga pelo ativar_site e depois manda logo, fotos e vídeo.
 export async function createSitePreviewForContact(d: { company: string; segment: string; offer?: string; format?: string }, contact: { id: string; phone: string; name: string }) {
-  const existing = await prisma.siteClient.findFirst({ where: { organizationId: currentOrgId(), OR: [{ whatsapp: contact.phone }, { content: { path: ["orderPhone"], equals: contact.phone } }] }, orderBy: { updatedAt: "desc" } });
-  if (existing) return { previa: siteUrl(existing.slug), id: existing.id, ja_existia: true };
+  // Só reaproveita a prévia se for da MESMA empresa (o mesmo contato pode pedir sites de empresas diferentes)
+  const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const mine = await prisma.siteClient.findMany({ where: { organizationId: currentOrgId(), OR: [{ whatsapp: contact.phone }, { content: { path: ["orderPhone"], equals: contact.phone } }] }, orderBy: { updatedAt: "desc" }, take: 20 });
+  const existing = mine.find((x) => norm(x.name) === norm(d.company));
+  if (existing) { await prisma.siteClient.update({ where: { id: existing.id }, data: { updatedAt: new Date() } }); return { previa: siteUrl(existing.slug), id: existing.id, ja_existia: true }; }
   const site = await createSiteManual({
     name: d.company, niche: pickNiche(d.segment), category: d.segment, format: d.format || "site", phone: contact.phone, info: d.offer, contactName: contact.name, useAi: false,
   });
