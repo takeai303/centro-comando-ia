@@ -19,8 +19,16 @@ declare global { interface Window { YT?: any; onYouTubeIframeAPIReady?: () => vo
 function ytId(u: string) { return u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/)?.[1] ?? ""; }
 function vimeoId(u: string) { return u.match(/vimeo\.com\/(?:video\/)?(\d+)/)?.[1] ?? ""; }
 
-function Vsl({ url, onEnd, poster }: { url: string; onEnd: () => void; poster?: string }) {
+function Vsl({ url, onEnd, poster, lock = false }: { url: string; onEnd: () => void; poster?: string; lock?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
+  // VSL travada: não deixa adiantar o vídeo (só voltar até onde já assistiu) nem acelerar
+  const maxT = useRef(0);
+  const vRef = useRef<HTMLVideoElement>(null);
+  const guard = {
+    onTimeUpdate: () => { const v = vRef.current; if (v && !v.seeking && v.currentTime > maxT.current) maxT.current = v.currentTime; },
+    onSeeking: () => { const v = vRef.current; if (v && v.currentTime > maxT.current + 0.6) v.currentTime = maxT.current; },
+    onRateChange: () => { const v = vRef.current; if (v && v.playbackRate !== 1) v.playbackRate = 1; },
+  };
   const yt = ytId(url);
   const vm = vimeoId(url);
   useEffect(() => {
@@ -29,7 +37,7 @@ function Vsl({ url, onEnd, poster }: { url: string; onEnd: () => void; poster?: 
     const make = () => {
       player = new window.YT.Player(box.current, {
         videoId: yt, width: "100%", height: "100%",
-        playerVars: { rel: 0, modestbranding: 1, playsinline: 1, controls: 1 },
+        playerVars: { rel: 0, modestbranding: 1, playsinline: 1, controls: lock ? 0 : 1, disablekb: lock ? 1 : 0 },
         events: { onStateChange: (e: any) => { if (e.data === 0) onEnd(); } },
       });
     };
@@ -40,7 +48,7 @@ function Vsl({ url, onEnd, poster }: { url: string; onEnd: () => void; poster?: 
       if (!document.getElementById("yt-api")) { const s = document.createElement("script"); s.id = "yt-api"; s.src = "https://www.youtube.com/iframe_api"; document.body.appendChild(s); }
     }
     return () => { try { player?.destroy(); } catch { /* ignore */ } };
-  }, [yt, onEnd]);
+  }, [yt, onEnd, lock]);
   useEffect(() => {
     if (!vm) return;
     const onMsg = (e: MessageEvent) => {
@@ -58,7 +66,7 @@ function Vsl({ url, onEnd, poster }: { url: string; onEnd: () => void; poster?: 
       <div className="relative aspect-video overflow-hidden rounded-[25px] bg-[#071a2e]">
         {yt ? <div ref={box} className="absolute inset-0 h-full w-full" />
           : vm ? <iframe id="vsl-vimeo" src={`https://player.vimeo.com/video/${vm}?api=1&title=0&byline=0&portrait=0`} className="absolute inset-0 h-full w-full" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />
-          : url ? <video src={url} poster={poster} controls playsInline preload="metadata" className="absolute inset-0 h-full w-full bg-[#071a2e]" onEnded={onEnd} />
+          : url ? <video ref={vRef} src={url} poster={poster} controls playsInline preload="metadata" className="absolute inset-0 h-full w-full bg-[#071a2e]" onEnded={onEnd} {...(lock ? { ...guard, controlsList: "nodownload noplaybackrate", disablePictureInPicture: true, onContextMenu: (e: React.MouseEvent) => e.preventDefault() } : {})} />
           : <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/80"><Play className="h-14 w-14 rounded-full bg-white/10 p-4" /><span className="text-sm">Vídeo em breve</span></div>}
       </div>
     </div>
@@ -177,9 +185,9 @@ function Offer() {
       {/* Hero + VSL */}
       <section className="relative overflow-hidden">
         <div className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-gradient-to-r from-[#1565c0]/15 via-[#0e8fa8]/10 to-[#1fbf73]/15 blur-3xl" />
-        <div className="relative mx-auto max-w-7xl px-4 pb-10 pt-10 md:pt-14 xl:grid xl:grid-cols-[300px_minmax(0,1fr)] xl:items-center xl:gap-12">
-          <div className="hidden xl:flex xl:items-center xl:justify-center">
-            <img src="/brand/scala-logo.png" alt="Scala AI" className="w-full max-w-[300px] drop-shadow-[0_20px_40px_rgba(21,101,192,0.18)]" />
+        <div className="relative mx-auto max-w-7xl px-4 pb-10 pt-10 md:pt-14 xl:grid xl:max-w-[1680px] xl:grid-cols-[minmax(220px,1fr)_minmax(0,896px)_minmax(220px,1fr)] xl:gap-10">
+          <div className="hidden xl:flex xl:items-end xl:justify-start xl:pb-24">
+            <img src="/brand/scala-logo.png" alt="Scala AI" className="w-full max-w-[280px] drop-shadow-[0_20px_40px_rgba(21,101,192,0.18)]" />
           </div>
           <div className="mx-auto max-w-4xl text-center">
           <img src="/brand/scala-logo.png" alt="Scala AI" className="mx-auto mb-5 h-36 w-auto md:h-44 xl:hidden" />
@@ -192,7 +200,7 @@ function Offer() {
             <span className="text-sm font-semibold text-slate-600 sm:max-w-[180px] sm:text-left">É mais ou menos esse o poder de um só sistema.</span>
           </div>
           <p className="mx-auto mt-4 max-w-2xl text-base text-slate-600 md:text-lg">Assista ao vídeo até o final e veja como colocar o comercial da sua empresa no piloto automático: vendendo, cobrando, prospectando e fazendo marketing 24 horas por dia, enquanto você ganha tempo para viver e para pensar em crescer.</p>
-          <div className="mt-8"><Vsl url={info?.vsl.url ?? ""} poster={info?.vsl.poster} onEnd={reveal} /></div>
+          <div className="mt-8"><Vsl url={info?.vsl.url ?? ""} poster={info?.vsl.poster} onEnd={reveal} lock /></div>
           {!revealed && <p className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-slate-500"><Lock className="h-4 w-4" /> As condições e os planos aparecem aqui embaixo assim que o vídeo terminar.</p>}
           </div>
         </div>
