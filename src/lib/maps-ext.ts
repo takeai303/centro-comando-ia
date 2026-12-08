@@ -97,15 +97,42 @@ const CONTENT = `(() => {
     const items = [...seen.values()];
     const query = (document.querySelector("#searchboxinput") || {}).value || "";
     const createSites = $("sc-site").checked;
-    let leads = 0, sites = 0, errors = "";
-    for (let i = 0; i < items.length; i += 20) {
-      status("📤 Enviando para o painel: " + Math.min(i + 20, items.length) + " de " + items.length + "…");
-      const r = await send({ query, createSites, items: items.slice(i, i + 20) });
-      if (r.error) { errors = r.error; break; }
+    let leads = 0, sites = 0, errors = "", withPhone = 0, buf = [];
+    const flush = async () => {
+      if (!buf.length) return;
+      const r = await send({ query, createSites, items: buf }); buf = [];
+      if (r.error) { errors = r.error; running = false; return; }
       leads += r.leads || 0; sites += r.sites || 0;
+    };
+    running = true;
+    for (let i = 0; i < items.length && running; i++) {
+      const d = items[i];
+      status("📞 Abrindo cada empresa para pegar o telefone: <b>" + (i + 1) + "</b> de " + items.length + " · com telefone: <b>" + withPhone + "</b><br><span style=opacity:.7>Não mexa no Maps enquanto isso.</span>");
+      if (!d.phone || !d.website) {
+        const a = [...document.querySelectorAll('a.hfpxzc, a[href*="/maps/place/"]')].find((x) => (x.href || "").split("?")[0] === d.url);
+        if (a) {
+          a.scrollIntoView({ block: "center" }); a.click();
+          for (let t = 0; t < 25; t++) {
+            await sleep(250);
+            const h = document.querySelector("h1.DUwDvf") || document.querySelector('div[role="main"] h1');
+            if (h && d.name && h.innerText.trim().toLowerCase() === d.name.toLowerCase()) break;
+          }
+          await sleep(700 + Math.random() * 500);
+          const ph = document.querySelector('[data-item-id^="phone:tel:"]');
+          if (ph) d.phone = (ph.getAttribute("data-item-id") || "").replace("phone:tel:", "");
+          const w = document.querySelector('a[data-item-id="authority"]');
+          if (w && w.href) d.website = w.href;
+          const ad = document.querySelector('button[data-item-id="address"]');
+          if (ad) d.address = ((ad.getAttribute("aria-label") || ad.innerText || "").replace(/^Endere[çc]o:\s*/i, "")).trim() || d.address;
+        }
+      }
+      if (d.phone) withPhone++;
+      buf.push(d);
+      if (buf.length >= 20) { status("📤 Enviando para o painel…"); await flush(); }
     }
+    if (!errors) await flush();
     running = false; $("sc-go").textContent = "Capturar";
-    status(errors ? "❌ " + errors : "✅ Pronto! <b>" + items.length + "</b> empresas lidas, <b>" + leads + "</b> com telefone foram para a Prospecção" + (createSites ? " e <b>" + sites + "</b> prévias de site criadas" : "") + ".");
+    status(errors ? "❌ " + errors : "✅ Pronto! <b>" + items.length + "</b> empresas lidas, <b>" + leads + "</b> com telefone foram para o painel (Prospecção Google)" + (createSites ? " e <b>" + sites + "</b> prévias de site criadas (Clientes de Sites)" : "") + ". Nada foi enviado aos clientes.");
   };
 })();
 `;
@@ -118,7 +145,7 @@ export async function buildMapsExtension() {
   const manifest = {
     manifest_version: 3,
     name: "Scala AI – Captura do Google Maps",
-    version: "1.0.0",
+    version: "1.1.0",
     description: "Captura empresas do Google Maps (nome, telefone, nota, endereço e se tem site) direto para a Prospecção do painel Scala AI.",
     background: { service_worker: "bg.js" },
     host_permissions: [`${origin}/*`],
