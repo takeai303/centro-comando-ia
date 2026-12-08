@@ -57,6 +57,9 @@ function Composer({ toast, onCreated }: { toast: (m: string, t?: any) => void; o
   const [schedOn, setSchedOn] = useState(false);
   const [schedAt, setSchedAt] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [steps, setSteps] = useState<{ subject: string; body: string; delayDays: number }[]>([]);
+  const [testTo, setTestTo] = useState("");
+  const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const list: Recipient[] = useMemo(() => {
     const m = new Map<string, Recipient>();
@@ -73,10 +76,23 @@ function Composer({ toast, onCreated }: { toast: (m: string, t?: any) => void; o
     if (mode === "now" && !confirm(`Enviar agora para ${list.length} contato(s)?`)) return;
     setBusy(mode);
     try {
-      const c = await apiFetch<any>("/api/email-campaigns", { method: "POST", json: { name, subject, body, recipients: list, start: mode === "now", scheduledAt: mode === "schedule" ? localInputToIso(schedAt) : null } });
+      const c = await apiFetch<any>("/api/email-campaigns", { method: "POST", json: { name, subject, body, steps, recipients: list, start: mode === "now", scheduledAt: mode === "schedule" ? localInputToIso(schedAt) : null } });
       toast(mode === "schedule" ? `Campanha agendada para ${fmtWhen(schedAt)}.` : mode === "now" ? "Envio iniciado!" : "Rascunho salvo.");
       onCreated(c.id);
     } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(null); }
+  }
+
+  async function sendTest() {
+    if (!subject.trim() || !body.trim()) return toast("Escreva o assunto e a mensagem antes do teste.", "bad");
+    setBusy("test"); setTestMsg(null);
+    try { const r = await apiFetch<any>("/api/email-campaigns", { method: "POST", json: { test: testTo, subject, body } }); setTestMsg({ ok: true, text: r.message }); }
+    catch (e) { setTestMsg({ ok: false, text: (e as Error).message }); } finally { setBusy(null); }
+  }
+  function applyTemplate() {
+    setSteps([
+      { delayDays: 2, subject: "{nome}, você viu o meu último e-mail?", body: "Olá {nome},\n\nPassando para lembrar do que te mandei há poucos dias. Muita gente me pergunta se vale a pena, então separei a resposta: vale, e o resultado aparece rápido.\n\nSe quiser, é só clicar no link e garantir o seu: COLE_SEU_LINK\n\nQualquer dúvida, é só responder este e-mail." },
+      { delayDays: 3, subject: "Últimas vagas, {nome}", body: "Olá {nome},\n\nEste é o meu último lembrete: a condição especial termina em breve.\n\nGaranta aqui antes de acabar: COLE_SEU_LINK\n\nUm abraço!" },
+    ]);
   }
 
   return (
@@ -119,6 +135,32 @@ function Composer({ toast, onCreated }: { toast: (m: string, t?: any) => void; o
           <div><Label>Nome da campanha</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Black Friday clientes antigos" /></div>
           <div><Label>Assunto</Label><Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Ex.: {nome}, uma condição especial para você" /></div>
           <div><Label hint="— use {nome} para o primeiro nome; aceita HTML; links são rastreados automaticamente">Corpo do e-mail</Label><Textarea rows={12} value={body} onChange={(e) => setBody(e.target.value)} /></div>
+          <div className="rounded-xl border border-accent/30 bg-accent/5 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <b className="text-sm">🔁 Funil de e-mails (sequência de 3 a 6)</b>
+              <div className="flex gap-1.5">
+                {!steps.length && <Button size="sm" variant="ghost" onClick={applyTemplate}>Usar modelo de 3 e-mails</Button>}
+                {steps.length < 5 && <Button size="sm" variant="ghost" onClick={() => setSteps([...steps, { subject: "", body: "Olá {nome},\n\n", delayDays: 2 }])}>+ E-mail seguinte</Button>}
+              </div>
+            </div>
+            <p className="mt-1 text-[11px] text-muted">O e-mail acima é o 1º. Os seguintes saem sozinhos, X dias depois do anterior. Quem comprar sai da sequência automaticamente.</p>
+            {steps.map((st, i) => (
+              <div key={i} className="mt-3 space-y-2 rounded-lg border border-line bg-panel p-2.5">
+                <div className="flex items-center gap-2 text-sm"><b>E-mail {i + 2}</b><span className="text-muted">enviar</span>
+                  <select value={st.delayDays} onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, delayDays: Number(e.target.value) } : x)))} className="rounded-md border border-line bg-panel px-2 py-1 text-sm">{[1, 2, 3, 4, 5, 7, 10, 14, 21, 30].map((d) => <option key={d} value={d}>{d} dia{d > 1 ? "s" : ""}</option>)}</select>
+                  <span className="text-muted">depois do anterior</span><span className="flex-1" />
+                  <button className="text-xs text-bad" onClick={() => setSteps(steps.filter((_, j) => j !== i))}>remover</button>
+                </div>
+                <Input value={st.subject} onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, subject: e.target.value } : x)))} placeholder="Assunto" />
+                <Textarea rows={5} value={st.body} onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, body: e.target.value } : x)))} />
+              </div>
+            ))}
+          </div>
+          <div className="rounded-xl border border-line p-3">
+            <Label hint="— manda só este e-mail, na hora, para conferir se chega">Enviar teste para</Label>
+            <div className="flex gap-2"><Input value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="seuemail@gmail.com" /><Button variant="ghost" onClick={sendTest} loading={busy === "test"} disabled={!!busy || !testTo}>Enviar teste</Button></div>
+            {testMsg && <p className={cn("mt-2 rounded-lg p-2.5 text-xs", testMsg.ok ? "bg-ok/10 text-ok" : "bg-bad/10 text-bad")}>{testMsg.ok ? "✅ " : "❌ "}{testMsg.text}</p>}
+          </div>
           <SchedulePicker enabled={schedOn} onEnabled={setSchedOn} value={schedAt} onChange={setSchedAt} label="Agendar o envio (dia, data e hora)" />
           <div className="flex flex-wrap gap-2">
             {schedOn
@@ -224,6 +266,16 @@ function CampaignDetail({ id, toast, onChanged, onDeleted }: { id: string; toast
         <Stat label="Cliques" value={`${s.clickRate}%`} sub={`${s.clicked} clicaram`} />
         <Stat label="Conversão" value={`${s.convRate}%`} sub={`${s.converted} compraram`} tone="ok" />
       </div>
+      {Array.isArray(c.steps) && c.steps.length > 0 && (
+        <div className="mb-3 rounded-xl border border-accent/30 bg-accent/5 p-2.5 text-xs">
+          <b className="text-sm">🔁 Funil de {c.steps.length + 1} e-mails</b>{c.waiting ? <span className="text-muted"> · {c.waiting} aguardando o próximo e-mail</span> : null}
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <span className="rounded-full bg-panel px-2 py-0.5">E-mail 1: {s.sent} enviados</span>
+            {c.steps.map((st: any, i: number) => <span key={i} className="rounded-full bg-panel px-2 py-0.5">E-mail {i + 2} (+{st.delayDays}d): {c.funnel?.[i] ?? 0} enviados</span>)}
+          </div>
+        </div>
+      )}
+      {(() => { const e = c.recipients.find((r: any) => r.error)?.error; return e ? <p className="mb-3 rounded-lg bg-bad/10 p-2.5 text-xs text-bad">❌ Último erro da Brevo: {e}</p> : null; })()}
       <div className="mb-3 h-2 overflow-hidden rounded-full bg-panel-2"><div className="h-full bg-accent transition-all" style={{ width: `${total ? ((s.sent + s.errors) / total) * 100 : 0}%` }} /></div>
       <div className="mb-3 flex flex-wrap gap-2">
         {editable && <Button size="sm" onClick={() => act("start")} loading={busy === "start"}><Play className="h-4 w-4" /> Enviar agora</Button>}

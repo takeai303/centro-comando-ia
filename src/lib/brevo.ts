@@ -13,8 +13,19 @@ export async function sendBrevo(mail: BrevoMail) {
     body: JSON.stringify({ sender: { name: cfg.BREVO_SENDER_NAME || cfg.BUSINESS_NAME || cfg.BREVO_SENDER_EMAIL, email: cfg.BREVO_SENDER_EMAIL }, ...mail }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`Brevo (HTTP ${res.status}): ${data.message ?? data.code ?? res.statusText}`);
+  if (!res.ok) { const raw = String(data.message ?? data.code ?? res.statusText); throw new Error(`Brevo (HTTP ${res.status}): ${raw}${brevoHint(raw, res.status)}`); }
   return { messageId: data.messageId as string | undefined };
+}
+
+// Explica em português o que fazer em cada erro comum da Brevo
+export function brevoHint(raw: string, status = 0) {
+  const m = raw.toLowerCase();
+  if (/unrecogni[sz]ed ip|ip address|authorised ip|authorized ip/.test(m)) return " → A Brevo bloqueou o servidor do painel por IP. Na Brevo: seu nome → Segurança → IPs autorizados → desative o bloqueio de IPs desconhecidos (ou autorize todos).";
+  if (/sender.*(not valid|invalid|not verified|not exist)|valid sender/.test(m)) return " → O e-mail do remetente não está validado na Brevo. Na Brevo: engrenagem → Remetentes, domínios e IPs → valide o remetente com o código enviado ao e-mail, e use exatamente esse e-mail em Configurações → E-mail Marketing.";
+  if (/not yet activated|not activated|account.*(suspend|validation|under review)|smtp account/.test(m)) return " → Sua conta da Brevo ainda não está liberada para envios. Termine o cadastro da empresa na Brevo e, se pedir, fale com o suporte da Brevo para ativar o envio transacional.";
+  if (/key not found|invalid api key|unauthori[sz]ed/.test(m) || status === 401) return " → A chave de API da Brevo está errada ou foi apagada. Gere uma nova em SMTP e API → Chaves de API e cole em Configurações → E-mail Marketing.";
+  if (/credit|quota|limit/.test(m)) return " → Você atingiu o limite de envios do plano da Brevo (o grátis envia 300 por dia).";
+  return "";
 }
 
 // Texto simples (com quebras de linha) → HTML de e-mail bonito e responsivo

@@ -8,7 +8,19 @@ import { escapeHtml } from "./email";
 
 const BATCH = 25; // e-mails por rodada (a fila roda a cada minuto e também enquanto o painel está aberto)
 
-export type NewEmailCampaign = { name?: string; subject: string; body: string; recipients: { email: string; name?: string }[]; scheduledAt?: string | null; start?: boolean };
+export type FunnelStep = { subject: string; body: string; delayDays: number };
+export type NewEmailCampaign = { name?: string; subject: string; body: string; recipients: { email: string; name?: string }[]; scheduledAt?: string | null; start?: boolean; steps?: FunnelStep[] };
+const DAY = 86400_000;
+const stepsOf = (c: unknown): FunnelStep[] => { const s = (c as { steps?: unknown })?.steps; return Array.isArray(s) ? (s as FunnelStep[]) : []; };
+
+// Valida os e-mails seguintes do funil (até 5, ou seja, sequência de até 6 e-mails)
+function cleanSteps(steps?: FunnelStep[]) {
+  return (steps ?? []).slice(0, 5).map((s, i) => {
+    const subject = String(s.subject ?? "").trim(), body = String(s.body ?? "").trim();
+    if (!subject || !body) throw new Error(`Escreva o assunto e a mensagem do e-mail ${i + 2} do funil.`);
+    return { subject, body, delayDays: Math.max(1, Math.min(60, Math.round(Number(s.delayDays) || 1))) };
+  });
+}
 
 export async function createEmailCampaign(organizationId: string, d: NewEmailCampaign) {
   if (!d.subject?.trim() || !d.body?.trim()) throw new Error("Escreva o assunto e a mensagem.");
@@ -25,7 +37,8 @@ export async function createEmailCampaign(organizationId: string, d: NewEmailCam
     if (scheduledAt.getTime() < Date.now() - 60_000) throw new Error("Escolha uma data e hora no futuro.");
     status = "scheduled";
   }
-  const c = await prisma.emailCampaign.create({ data: { organizationId, name: d.name?.trim() || d.subject.slice(0, 60), subject: d.subject, body: d.body, status, scheduledAt } });
+  const steps = cleanSteps(d.steps);
+  const c = await prisma.emailCampaign.create({ data: { organizationId, name: d.name?.trim() || d.subject.slice(0, 60), subject: d.subject, body: d.body, status, scheduledAt, steps } as never });
   await prisma.emailRecipient.createMany({ data: list.map((r) => ({ organizationId, campaignId: c.id, email: r.email, name: r.name })) });
   await logActivity("marketing", `Campanha de e-mail ${status === "scheduled" ? `agendada para ${scheduledAt!.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : "criada"}: ${c.name} (${list.length} contatos)`);
   return c;
@@ -50,7 +63,31 @@ export async function tickEmailCampaign(id: string) {
     c.status = "sending";
   }
   if (c.status !== "sending") return { sent: 0, status: c.status };
+  const steps = stepsOf(c);
   const batch = await prisma.emailRecipient.findMany({ where: { campaignId: id, status: "PENDING" }, orderBy: { id: "asc" }, take: BATCH });
+  if (!batch.length && steps.length) {
+    // Funil: manda o próximo e-mail para quem já chegou no dia (quem comprou sai da sequência)
+    const due = await prisma.emailRecipient.findMany({ where: { campaignId: id, status: "SENT", convertedAt: null, nextAt: { lte: new Date() } } as never, orderBy: { id: "asc" }, take: BATCH }) as unknown as { id: string; email: string; name: string; step: number }[];
+    let sentF = 0;
+    for (const r of due) {
+      const st = steps[r.step];
+      const claim = await prisma.emailRecipient.updateMany({ where: { id: r.id, step: r.step, nextAt: { lte: new Date() } } as never, data: { nextAt: null } as never });
+      if (claim.count !== 1 || !st) continue;
+      try {
+        await sendBrevo({ to: [{ email: r.email, name: r.name || undefined }], subject: fillName(st.subject, r.name), htmlContent: trackedHtml(fillName(st.body, r.name), r.id) });
+        const nx = steps[r.step + 1];
+        await prisma.emailRecipient.update({ where: { id: r.id }, data: { step: r.step + 1, nextAt: nx ? new Date(Date.now() + nx.delayDays * DAY) : null, error: null } as never });
+        sentF++;
+      } catch (e) {
+        const msg = (e as Error).message.slice(0, 300);
+        await prisma.emailRecipient.update({ where: { id: r.id }, data: { error: `E-mail ${r.step + 2} do funil: ${msg}`, nextAt: new Date(Date.now() + 3600_000) } as never });
+        if (/HTTP 40[13]|api key|unauthori|IP/i.test(msg)) return { sent: sentF, status: "sending", error: msg };
+      }
+    }
+    if (sentF || due.length) return { sent: sentF, status: "sending" };
+    const waiting = await prisma.emailRecipient.count({ where: { campaignId: id, status: "SENT", convertedAt: null, nextAt: { not: null } } as never });
+    if (waiting) return { sent: 0, status: "sending" };
+  }
   if (!batch.length) {
     await prisma.emailRecipient.updateMany({ where: { campaignId: id, status: "SENDING" }, data: { status: "ERROR", error: "Envio interrompido. Use “Reenviar erros”." } });
     await prisma.emailCampaign.update({ where: { id }, data: { status: "done" } });
@@ -63,7 +100,7 @@ export async function tickEmailCampaign(id: string) {
     if (claim.count !== 1) continue;
     try {
       await sendBrevo({ to: [{ email: r.email, name: r.name || undefined }], subject: fillName(c.subject, r.name), htmlContent: trackedHtml(fillName(c.body, r.name), r.id) });
-      await prisma.emailRecipient.update({ where: { id: r.id }, data: { status: "SENT", sentAt: new Date(), error: null } });
+      await prisma.emailRecipient.update({ where: { id: r.id }, data: { status: "SENT", sentAt: new Date(), error: null, nextAt: steps[0] ? new Date(Date.now() + steps[0].delayDays * DAY) : null } as never });
       sent++;
     } catch (e) {
       const msg = (e as Error).message.slice(0, 300);

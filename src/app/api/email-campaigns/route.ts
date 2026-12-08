@@ -13,9 +13,18 @@ export const GET = api(async () => {
   return { total: await emailStats(), campaigns: items };
 }, { module: "marketing" });
 
-// Cria a campanha: enviar agora (start) ou agendar (scheduledAt)
+// Cria a campanha: enviar agora (start) ou agendar (scheduledAt). test: manda só para um e-mail, na hora, e devolve o erro da Brevo se houver
+
 export const POST = api(async (req) => {
-  const b = await body<NewEmailCampaign>(req);
+  const b = await body<NewEmailCampaign & { test?: string }>(req);
+  if (b.test) {
+    const { sendBrevo, textToEmailHtml } = await import("@/lib/brevo");
+    const to = String(b.test).trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(to)) throw new Error("Informe um e-mail válido para o teste.");
+    const fill = (s: string) => s.replace(/\{nome\}/gi, "Teste");
+    const r = await sendBrevo({ to: [{ email: to }], subject: `[TESTE] ${fill(b.subject || "Teste do e-mail marketing")}`, htmlContent: textToEmailHtml(fill(b.body || "Teste")) });
+    return { ok: true, messageId: r.messageId ?? "", message: `A Brevo aceitou o envio para ${to}. Confira a caixa de entrada e o spam em 1 a 2 minutos. Se não chegar, veja o histórico em Brevo → Transacional → Logs.` };
+  }
   const c = await createEmailCampaign(currentOrgId(), b);
   if (c.status === "sending") await tickEmailCampaign(c.id).catch(() => {});
   return c;

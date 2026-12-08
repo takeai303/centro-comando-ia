@@ -9,7 +9,10 @@ export const GET = api(async (_req, ctx) => {
   const { id } = await ctx.params;
   const c = await prisma.emailCampaign.findUniqueOrThrow({ where: { id } });
   const recipients = await prisma.emailRecipient.findMany({ where: { campaignId: id }, orderBy: { id: "asc" }, take: 2000 });
-  return { ...c, stats: await emailStats(id), recipients };
+  const steps = Array.isArray((c as { steps?: unknown }).steps) ? ((c as { steps?: unknown[] }).steps as unknown[]) : [];
+  const funnel = steps.length ? await Promise.all(steps.map((_, i) => prisma.emailRecipient.count({ where: { campaignId: id, step: { gte: i + 1 } } as never }))) : [];
+  const waiting = steps.length ? await prisma.emailRecipient.count({ where: { campaignId: id, nextAt: { not: null }, convertedAt: null } as never }) : 0;
+  return { ...c, stats: await emailStats(id), recipients, funnel, waiting };
 }, { module: "marketing" });
 
 // start (enviar agora) | schedule (agendar) | pause | retry (reenviar erros) | tick (próxima leva)

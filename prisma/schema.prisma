@@ -633,6 +633,7 @@ model EmailCampaign {
   body           String           @default("")
   status         String           @default("draft") // draft | scheduled | sending | paused | done
   scheduledAt    DateTime?
+  steps          Json             @default("[]") // funil: e-mails seguintes [{ subject, body, delayDays }]
   createdAt      DateTime         @default(now())
   recipients     EmailRecipient[]
 
@@ -655,6 +656,8 @@ model EmailRecipient {
   clicks         Int           @default(0)
   clickedAt      DateTime?
   convertedAt    DateTime?
+  step           Int           @default(0) // quantos e-mails seguintes do funil já recebeu
+  nextAt         DateTime? // quando vai o próximo e-mail do funil (null = acabou)
 
   @@index([campaignId, status], map: "EmailRecipient_campaign_idx")
   @@index([organizationId, email], map: "EmailRecipient_email_idx")
