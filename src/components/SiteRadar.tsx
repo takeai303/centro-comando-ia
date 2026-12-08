@@ -79,6 +79,7 @@ export function SiteRadar({ toast, onCreated }: { toast: Toast; onCreated: (batc
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [focus, setFocus] = useState<string | null>(null);
   const [busy, setBusy] = useState("");
+  const [noKey, setNoKey] = useState(false);
   const n = NICHE_BY_ID[niche];
 
   async function scan(more = false) {
@@ -91,7 +92,10 @@ export function SiteRadar({ toast, onCreated }: { toast: Toast; onCreated: (batc
       setSel(new Set(all.filter((p: any) => p.badge && p.whatsapp && (p.score ?? 0) >= 60).slice(0, 10).map((p: any) => p.placeId)));
       setFocus(all[0]?.placeId ?? null);
       if (!d.places.length) toast("Nenhum negócio encontrado.", "bad");
-    } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); }
+    } catch (e) {
+      const m = (e as Error).message;
+      if (/places/i.test(m) && /configur|key|chave/i.test(m)) setNoKey(true); else toast(m, "bad");
+    } finally { setBusy(""); }
   }
   async function create(ids: string[]) {
     const chosen = list.filter((p) => ids.includes(p.placeId));
@@ -116,6 +120,17 @@ export function SiteRadar({ toast, onCreated }: { toast: Toast; onCreated: (batc
           <div className="flex items-end"><Button onClick={() => scan()} loading={busy === "scan"} disabled={!city.trim()}><Radar className="h-4 w-4" /> Varrer cidade</Button></div>
         </div>
         <p className="mt-2 text-xs text-muted">O radar varre a cidade no Google e ordena os negócios do ramo pela <b>nota de oportunidade</b>: sem site, só Instagram/Facebook, boa avaliação e WhatsApp para contato.</p>
+        {noKey && (
+          <div className="mt-3 rounded-xl border border-ok/40 bg-ok/10 p-3 text-sm">
+            <p className="font-semibold">✅ Sem chave do Google? Use a extensão grátis do Google Maps:</p>
+            <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-xs">
+              <li>Instale a extensão (menu <b>Prospecção Google → Baixar extensão</b>). Se já instalou antes, baixe de novo: a versão nova pega o telefone.</li>
+              <li>Clique no botão abaixo: abre o Google Maps já pesquisando <b>{term.trim() || n.label} em {city}</b>.</li>
+              <li>Clique em <b>Capturar</b> no painel verde da extensão. Quem não tem site ganha a prévia e aparece aqui em <b>Clientes de Sites</b>.</li>
+            </ol>
+            <a href={`https://www.google.com/maps/search/${encodeURIComponent(`${term.trim() || n.label} em ${city}`)}`} target="_blank" rel="noreferrer"><Button className="mt-2"><MapPin className="h-4 w-4" /> Abrir no Google Maps</Button></a>
+          </div>
+        )}
       </Card>
 
       {list.length > 0 && (
