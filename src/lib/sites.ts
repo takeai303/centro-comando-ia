@@ -63,19 +63,12 @@ export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { nic
     if (ex) return { site: ex, created: false };
   }
   const cfg = await getConfig();
-  const niche = (opts.niche && NICHE_BY_ID[opts.niche]) || guessNiche(p.category);
+  const niche = (opts.niche && NICHE_BY_ID[opts.niche]) || guessNiche(`${p.category} ${p.name}`);
   const vr = siteVariant(niche, city);
   const content = { ...defaultContent(niche, p.name, city), palette: vr.palette, headline: vr.headline, photoShift: vr.photoShift, variant: vr.variant, ...(p.website ? { siteAtual: p.website } : {}), ...(opts.contactName ? { contactName: opts.contactName } : {}), ...(opts.owners?.length ? { owners: opts.owners } : {}) };
   // Capa com a foto real da empresa no Google (quando houver)
   // Fotos reais da empresa no Google (até 4): capa, sobre e galeria
-  const names = (p.photo ? (p.photos?.length ? p.photos : [p.photo]) : []).slice(0, 6);
-  const got = await Promise.all(names.map((n) => downloadPlacePhoto(n).catch(() => null)));
-  const images: string[] = [];
-  for (const photo of got) {
-    if (!photo) continue;
-    const img = await prisma.storedImage.create({ data: { organizationId, data: photo.base64, mimeType: photo.mime, prompt: `site:google:${p.placeId}` } });
-    images.push(`/api/public/site-image/${img.id}`);
-  }
+  const images = await storePlacePhotos(organizationId, (p.photo ? (p.photos?.length ? p.photos : [p.photo]) : []), p.placeId);
   const site = await prisma.siteClient.create({
     data: {
       organizationId, slug: await uniqueSlug(p.name), name: p.name, category: p.category, description: content.about, services: content.services.map((x) => x.name),
@@ -85,6 +78,27 @@ export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { nic
     },
   });
   return { site, created: true };
+}
+
+// Baixa até 6 fotos (Google Places ou capturadas pela extensão do Maps) e guarda como imagens públicas do site
+async function storePlacePhotos(organizationId: string, names: string[], tag = "") {
+  const got = await Promise.all(names.slice(0, 6).map((n) => downloadPlacePhoto(n).catch(() => null)));
+  const images: string[] = [];
+  for (const photo of got) {
+    if (!photo) continue;
+    const img = await prisma.storedImage.create({ data: { organizationId, data: photo.base64, mimeType: photo.mime, prompt: `site:google:${tag}` } });
+    images.push(`/api/public/site-image/${img.id}`);
+  }
+  return images;
+}
+
+// Prévia que já existia sem fotos (capturada antes): recebe as fotos do Google na nova captura
+export async function attachPlacePhotos(site: { id: string; organizationId: string; images: unknown; status: string }, names: string[]) {
+  const cur = (Array.isArray(site.images) ? site.images : []) as string[];
+  if (cur.length || !names.length || site.status === "active") return 0;
+  const images = await storePlacePhotos(site.organizationId, names, site.id);
+  if (images.length) await prisma.siteClient.update({ where: { id: site.id }, data: { images } });
+  return images.length;
 }
 
 export type ManualSiteInput = {

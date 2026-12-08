@@ -26,7 +26,9 @@ export function nicheOf(id: string, category = ""): Niche {
 export function defaultContent(niche: Niche, name: string, city = ""): SiteContent {
   return {
     headline: niche.headline, subtitle: niche.subtitle,
-    about: `${name} é referência em ${niche.label.toLowerCase()}${city ? ` em ${city}` : ""}. Atendimento de qualidade, preço justo e o cuidado que você merece. Fale com a gente pelo WhatsApp!`,
+    about: niche.id === "outro"
+      ? `A ${name} atende${city ? ` em ${city}` : ""} com qualidade, preço justo e o cuidado que você merece. Fale com a gente pelo WhatsApp e tire suas dúvidas na hora!`
+      : `${name} é referência em ${niche.label.toLowerCase().replace(/ e .*$/, "")}${city ? ` em ${city}` : ""}. Atendimento de qualidade, preço justo e o cuidado que você merece. Fale com a gente pelo WhatsApp!`,
     cta: niche.cta, contactName: "", showTestimonials: false,
     services: niche.services, testimonials: [niche.testimonial], highlights: niche.highlights,
     faq: [

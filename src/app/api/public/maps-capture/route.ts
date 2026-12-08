@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { prisma, logActivity } from "@/lib/db";
 import { withOrg, currentOrgId } from "@/lib/context";
 import { getConfig } from "@/lib/settings";
-import { createSiteFromPlace, siteUrl } from "@/lib/sites";
+import { createSiteFromPlace, attachPlacePhotos, siteUrl } from "@/lib/sites";
 import { opportunity, toWhatsapp, type PlaceResult } from "@/lib/places";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +56,7 @@ export async function POST(req: Request) {
         const ex = !p.placeId ? await prisma.siteClient.findFirst({ where: { organizationId, whatsapp } }) : null;
         if (Date.now() - started > 40000) { p.photo = ""; p.photos = []; } // perto do limite de tempo: cria sem fotos
         const r = ex ? { site: ex, created: false } : await createSiteFromPlace(p, city, { batch }).catch(() => null);
+        if (r && !r.created && p.photos?.length && Date.now() - started < 40000) await attachPlacePhotos(r.site, p.photos).catch(() => 0);
         if (r) { link = siteUrl(r.site.slug); siteId = r.site.id; if (r.created) sites++; }
       }
       if (!whatsapp) continue;
