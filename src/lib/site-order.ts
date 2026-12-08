@@ -118,7 +118,7 @@ export async function deliverSiteOrder(siteId: string, payment?: { id: string; b
     },
   });
   const url = siteUrl(site.slug);
-  const text = `🎉 Pagamento confirmado! O site da ${site.name} já está no ar:\n${url}\n\nEle já tem botão de WhatsApp, mapa e funciona no celular. Quer mudar algum texto, foto, serviço ou cor? É só me pedir aqui (seu plano inclui até 2 alterações por mês).\n\n🛡️ Garantia de ${GUARANTEE_DAYS} dias: se não gostar, é só pedir o estorno por aqui dentro de ${GUARANTEE_DAYS} dias.`;
+  const text = `🎉 Pagamento confirmado! O site da ${site.name} já está no ar:\n${url}\n\nEle já tem botão de WhatsApp, mapa e funciona no celular. Quer mudar algum texto, foto, serviço ou cor? É só me pedir aqui (seu plano inclui até 3 alterações por mês e suporte direto aqui pelo WhatsApp).\n\n🛡️ Garantia de ${GUARANTEE_DAYS} dias: se não gostar, é só pedir o estorno por aqui dentro de ${GUARANTEE_DAYS} dias.`;
   const to = String(old.orderPhone || site.whatsapp);
   if (to) {
     await sendText(to, text).catch(() => {});
@@ -162,7 +162,7 @@ export async function refundSiteGuarantee(siteId: string) {
 
 // ===================== Site da prévia (disparo) pago → coleta os dados completos e entrega pronto =====================
 const monthKey = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
-export const SITE_EDITS_PER_MONTH = 2;
+export const SITE_EDITS_PER_MONTH = 3;
 
 // Webhook: a prévia enviada no disparo foi paga → pede as informações completas para finalizar o site
 export async function onPreviewSitePaid(siteId: string, payment?: { id: string; billingType: string; value: number }) {

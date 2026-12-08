@@ -37,7 +37,7 @@ PLANOS DO PAINEL (preços atuais, sem fidelidade, garantia de 7 dias com estorno
 ${plans}
 
 OUTROS PRODUTOS:
-- Site profissional para empresas: ${brl(sitePrice)}/mês com hospedagem, por Pix Automático ou cartão.
+- Site profissional para empresas (suporte direto pelo WhatsApp e até 3 alterações por mês; não há tutorial em vídeo para o site): ${brl(sitePrice)}/mês com hospedagem, por Pix Automático ou cartão.
 - Prompts Premium (IA Receptiva + IA Ativa): pagamento único, liberado no painel após a compra.
 - Mentoria Black Arkan (com o Diego): Online R$ 3.997 (técnica de vendas e quebra de objeções, até 3 h, acompanhamento no WhatsApp, funil de vendas com esteira de produtos) e Lancha R$ 10.846 (dia de lancha, mentoria de tráfego pago, técnica, funil e 12 meses do painel Scala AI). Pagamento único. Página: ${url}/mentoria
 - Os demais produtos, preços e links estão na VITRINE DE PRODUTOS desta conversa: use enviar_produto.
