@@ -104,7 +104,7 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
   const sitePrice = Number(cfg.SITE_MONTHLY_PRICE || 39.9) || 39.9;
   if (sellSite) {
     tools.push({
-      def: { type: "function", function: { name: "gerar_previa_site", description: "Cria na hora a PRÉVIA do site ou página de vendas do cliente com IA, só com 3 informações. Devolve o link da prévia (fica aberta por 1 minuto). Use ANTES de pedir CPF/CNPJ ou e-mail.", parameters: S({
+      def: { type: "function", function: { name: "gerar_previa_site", description: "Cria na hora a PRÉVIA do site ou página de vendas do cliente, só com 3 informações. Devolve o link da prévia (fica aberta por 1 minuto). Use ANTES de pedir CPF/CNPJ ou e-mail.", parameters: S({
         nome_empresa: str("Nome da empresa ou da marca"), segmento: str("Segmento/ramo em que a empresa atua"), o_que_vende: str("Principal produto ou serviço que quer divulgar"),
         formato: { type: "string", enum: ["site", "vendas", "bio"], description: "site = site da empresa; vendas = página de vendas de um produto/serviço; bio = link na bio" },
       }, ["nome_empresa", "segmento", "o_que_vende"]) } },

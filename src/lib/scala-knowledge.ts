@@ -29,7 +29,7 @@ TUDO QUE O PAINEL FAZ:
 - Vitrine de Produtos: a IA envia fotos, vídeos, preço e link de pagamento de cada produto; funil com order bump, upsell e downsell.
 - Financeiro Asaas: links de pagamento, assinaturas com Pix Automático ou cartão de crédito (não existe boleto), cobrança automática, nota fiscal (NFS-e) emitida sozinha e enviada no WhatsApp e no e-mail; quem não paga tem o acesso suspenso automaticamente.
 - Prospecção: extrator de empresas por CNAE (dados da Receita, com o nome do dono), captura do Google Maps por extensão grátis do Chrome, importação de planilhas, disparo em massa no WhatsApp com variação por IA e intervalo anti-bloqueio, disparo de SMS (Comtele), e-mail marketing com funil de 3 a 6 e-mails (Brevo).
-- Clientes de Sites: gerador de sites com IA (27 nichos), radar de empresas sem site, prévia pronta para enviar ao dono e cobrança mensal automática.
+- Clientes de Sites: criação de sites profissionais para 27 segmentos, radar de empresas sem site, prévia pronta para enviar ao dono e cobrança mensal automática. (Ao falar com o cliente, nunca diga como os sites são feitos.)
 - Equipe: vendedores, comissões, Escritório Virtual com chat, acesso do contador e relatório contábil; secretário por voz; vendas Hotmart/PerfectPay; Gmail e Outlook no painel.
 - Tutoriais em vídeo clique a clique dentro do painel (OpenAI, Gemini, Google Agenda, Comtele, Brevo, Asaas e extensão do Maps).
 
