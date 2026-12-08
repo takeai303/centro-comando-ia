@@ -32,3 +32,32 @@ export const STOCK: Record<string, string[]> = {
   outro: ["1556740758-90de374c12ad", "1556742049-0cfed4f6a45d", "1531058240690-006c446962d8", "1508766917616-d22f3f1eea14", "1543269664-56d93c1b41a6", "1520333789090-1afc82db536a", "1664575602276-acd073f104c1"],
 };
 export const unsplash = (id: string, w = 1600) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=80`;
+
+// Foto certa para cada produto/serviço (ex.: "Pizza Calabresa" → pizza de calabresa; "Barba" → barba sendo feita)
+const T: Record<string, [RegExp, string][]> = {
+  pizzaria: [[/calabres|pepperoni|salame/, "1534308983496-4fabb1a015ee"], [/margherit|marguerit|manjeric/, "1593560708920-61dd98c46a4e"], [/queij|mussarel|muçarel|mozzarel/, "1593504049359-74330189a345"], [/portugues|presunto|frango/, "1628840042765-356cda07504e"], [/combo|famil|bebida/, "1769521140317-5c6dcd1266e7"]],
+  hamburgueria: [[/bacon|duplo|double|supreme/, "1572802419224-296b0aeee0d9"], [/combo|batata|frita/, "1502998070258-dc1338445ac2"], [/cheese|queijo|classic|cl[aá]ssico/, "1568901346375-23c9450c58cd"], [/smash/, "1607013251379-e6eecfffe234"]],
+  barbearia: [[/barba/, "1599011176306-4a96f1516d4d"], [/navalh|risco|acabamento/, "1599351431202-1e0f0137899a"], [/pigment|produto|pomada/, "1621605815971-fbc98d665033"], [/corte|degrad|fade|cabelo/, "1647140655214-e4a2d914971f"], [/infantil|kids/, "1503951914875-452162b0f3f1"]],
+  odontologia: [[/clare|sorriso|lente|faceta/, "1489278353717-f64c6ee8a4d2"], [/implant|protese|prótese/, "1593022356769-11f762e25ed9"], [/limpez|profilax|t[aá]rtaro/, "1606811971618-4486d14f3f99"], [/avalia|consult/, "1777331903190-341a3dd0441b"], [/raio|radiograf|exame/, "1588776814546-1ffcf47267a5"]],
+  estetica: [[/limpeza de pele|facial|peeling/, "1761718209708-9ab9ba1c7252"], [/drenag|massag|modelad/, "1706795033728-9232ef548a16"], [/botox|harmoniz|preench/, "1555820585-c5ae44394b79"], [/mascar|máscar|hidrat/, "1570172619644-dfd03ed5d881"]],
+  salao: [[/unha|manicure|pedicure|gel/, "1632345031435-8727f6897d53"], [/escova|progressiv|alis/, "1580618672591-eb180b1a973f"], [/maqui|make/, "1596462502278-27bfdc403348"], [/c[ií]lio|sobrancel/, "1589710751893-f9a6770ad71b"], [/corte|color|mecha|luzes/, "1634449571010-02389ed0f9b0"]],
+  academia: [[/muscula|plano|mensal|anual/, "1517836357463-d25dfeac3438"], [/funcional|aula|spinning|dan[cç]a/, "1534438327276-14e5300c3a48"], [/avalia|bioimped/, "1571902943202-507ec2618e8f"], [/personal/, "1605296867304-46d5465a13f1"]],
+  oficina: [[/[oó]leo|lubrif/, "1487754180451-c456f719a1fc"], [/pneu|alinhament|balance/, "1645445522156-9ac06bc7a767"], [/freio|revis/, "1625047509248-ec889cbff17f"], [/diagn|scanner|el[eé]tric/, "1615906655593-ad0386982a0f"], [/motor/, "1486262715619-67b85e0b08d3"]],
+  petshop: [[/tosa/, "1719464454959-9cf304ef4774"], [/banho/, "1772437883387-8076cf660c65"], [/ra[cç][aã]o|acess/, "1537151608828-ea2b11777ee8"]],
+  veterinaria: [[/vacin/, "1770836037275-38b44e4b101f"], [/consult|exame/, "1770836037289-e00e5f351d11"], [/gato|felin/, "1596272875729-ed2ff7d6d9c5"]],
+  fisioterapia: [[/pilates/, "1586401100295-7a8096fd231a"], [/rpg|coluna|postur|quiropr/, "1768507423533-b87b62769758"], [/massag|domicil/, "1645005512968-0c1fe99f0093"], [/ortop|les[aã]o|joelho/, "1649751361457-01d3a696c7e6"]],
+  lanchonete: [[/pastel|empanad/, "1769254870299-338bfd99aabd"], [/salgad|coxinh|esfih/, "1762207654337-73ccc93a80c4"], [/combo|caldo|bebida|refri/, "1767065625953-e45e73416f37"], [/caf[eé]/, "1509042239860-f550ce710b93"]],
+  confeitaria: [[/bolo de festa|bolo/, "1621303837174-89787a7d4729"], [/doce|brigadeir|docinho/, "1534432182912-63863115e106"], [/pote|torta/, "1583338917451-face2751d8d5"], [/cesta|caf[eé] da manh/, "1555507036-ab1f4038808a"], [/cookie|biscoit/, "1558961363-fa8fdf82db35"]],
+  restaurante: [[/executiv|almo[cç]o|prato/, "1414235077428-338989a2e8c0"], [/peixe|salm[aã]o|frutos do mar/, "1467003909585-2f8a72700288"], [/evento|anivers|confratern/, "1600891964599-f61ba0e24092"], [/rod[ií]zio|massa/, "1504674900247-0877df9cc836"]],
+  imobiliaria: [[/venda|compra/, "1613977257363-707ba9348227"], [/loca[cç]|aluguel/, "1778731660397-6a66493be391"], [/avalia/, "1580587771525-78b9dba3b914"]],
+  advocacia: [[/trabalh/, "1758518731462-d091b0b4ed0d"], [/fam[ií]lia|div[oó]rcio/, "1568992687947-868a62a9f521"], [/previd|inss|aposent/, "1505664194779-8beaceb93744"], [/civil|contrat/, "1787532378729-fe4241197405"]],
+  contabilidade: [[/abertura|cnpj/, "1454165804606-c3d57bc86b40"], [/imposto de renda|irpf/, "1554224154-26032ffc0d07"], [/mensal|mei|simples/, "1772588627327-1eeddcf73c11"], [/consult|tribut/, "1707157284454-553ef0a4ed0d"]],
+  solar: [[/residenc/, "1658298775754-5839ffd434cc"], [/empresa/, "1764885518069-84608997f900"], [/manuten|limpez/, "1668097613572-40b7c11c8727"]],
+  construcao: [[/pintur/, "1599619585752-c3edb42a414c"], [/reforma|obra/, "1772442198624-4fc4d7281e89"], [/acabament|piso|gesso|drywall/, "1731168273756-e02cae42265b"]],
+  limpeza: [[/residenc|diarista|faxina/, "1758273238415-01ec03d9ef27"], [/p[oó]s-obra|pesad/, "1740657254989-42fe9c3b8cce"], [/comercial|escrit/, "1585421514284-efb74c2b69ba"], [/estofad|sof[aá]/, "1686178827149-6d55c72d81df"]],
+};
+export function serviceStock(niche: string, name: string, w = 900): string | null {
+  const n = name.normalize("NFC").toLowerCase();
+  const hit = (T[niche] ?? []).find(([r]) => r.test(n));
+  return hit ? unsplash(hit[1], w) : null;
+}

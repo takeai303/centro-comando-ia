@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { withSystem } from "@/lib/context";
 import { contentOf, nicheOf, type SiteContent } from "@/lib/site-ai";
 import { nichePhotos } from "@/lib/site-niches";
+import { serviceStock } from "@/lib/site-photos";
 import { appUrl } from "@/lib/settings";
 import { cookies, headers } from "next/headers";
 import { OrderCard } from "./OrderCard";
@@ -411,6 +412,8 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
   const slides = images.slice(0, 3);
   const pool = images.length ? images : [""];
   const img = (i: number) => pool[i % pool.length];
+  // Foto do produto/serviço: a que combina com o nome (ex.: calabresa, barba, clareamento); senão, as fotos do site em sequência
+  const svcImg = (name: string, i: number) => serviceStock(k.niche.id, name) ?? img(i + 1);
   const svc = c.services.slice(0, 6);
   const tape = [...svc.map((x) => x.name), ...c.highlights].filter(Boolean);
   const wa = k.wa(kind === "food" ? `Olá, ${s.name}! Quero fazer um pedido.` : `Olá, ${s.name}! Vi o site e quero agendar um horário.`);
@@ -564,7 +567,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
             <div className="mt-10 flex gap-6 overflow-x-auto pb-2 md:justify-center md:gap-12">
               {svc.map((x, i) => (
                 <a key={x.name} href={k.wa(kind === "food" ? `Olá, ${s.name}! Quero pedir: ${x.name}.` : `Olá, ${s.name}! Quero agendar: ${x.name}.`) ?? "#servicos"} className="pm-rv group flex w-28 shrink-0 flex-col items-center text-center" style={{ animationDelay: `${i * 0.06}s` }}>
-                  <span className="relative block h-24 w-24 overflow-hidden rounded-full border-2 transition group-hover:scale-105" style={{ borderColor: `${HL}88` }}><Photo src={img(i + 1)} k={k} className="pm-zoom h-full w-full" /></span>
+                  <span className="relative block h-24 w-24 overflow-hidden rounded-full border-2 transition group-hover:scale-105" style={{ borderColor: `${HL}88` }}><Photo src={svcImg(x.name, i)} k={k} className="pm-zoom h-full w-full" /></span>
                   <span className="mt-3 text-xs font-bold uppercase tracking-wider">{x.name}</span>
                 </a>
               ))}
@@ -584,7 +587,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
             {svc.map((x, i) => (
               <article key={x.name} className={`pm-rv pm-card group overflow-hidden ${card}`} style={{ animationDelay: `${(i % 3) * 0.08}s` }}>
                 <div className="relative">
-                  <Photo src={img(i + 1)} k={k} className="pm-zoom aspect-[4/3] w-full" />
+                  <Photo src={svcImg(x.name, i)} k={k} className="pm-zoom aspect-[4/3] w-full" />
                   {i === 0 && <span className="absolute left-4 top-4 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white" style={{ background: P }}>{kind === "food" ? "Mais pedido" : "Mais procurado"}</span>}
                 </div>
                 <div className="p-6">

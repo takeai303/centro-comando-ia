@@ -30,6 +30,12 @@ export const PATCH = api(async (req, ctx) => {
     data.services = c.services.map((x) => x.name);
   }
   // Preço da criação (pagamento único) negociado com o cliente; 0 = só mensalidade
+  // Visual do site: "" (premium para prévias; sites já ativos ficam no clássico), "premium" ou "classico"
+  if (typeof b.layout === "string" && ["", "premium", "classico"].includes(b.layout)) {
+    const site = await prisma.siteClient.findUniqueOrThrow({ where: { id } });
+    const cur = (data.content ?? site.content ?? {}) as Record<string, unknown>;
+    data.content = { ...cur, layout: b.layout };
+  }
   if (b.setupPrice !== undefined) {
     const site = await prisma.siteClient.findUniqueOrThrow({ where: { id } });
     const cur = (data.content ?? site.content ?? {}) as Record<string, unknown>;

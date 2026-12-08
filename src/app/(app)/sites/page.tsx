@@ -355,6 +355,10 @@ export default function Page() {
                     <div><Label>Mensalidade</Label><Input type="number" step="0.01" value={edit.price} onChange={(e) => setEdit({ ...edit, price: e.target.value })} /></div>
                     <div><Label>Status</Label><Select value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value })}>{Object.entries(STATUS).map(([k, x]) => <option key={k} value={k}>{x.label}</option>)}</Select></div>
                   </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <div><Label>Visual do site</Label><Select value={edit.layout ?? ""} onChange={(e) => setEdit({ ...edit, layout: e.target.value })}><option value="">Premium (padrão)</option><option value="premium">Premium (fixo)</option><option value="classico">Clássico</option></Select></div>
+                    <div><Label>Criação (R$, único)</Label><Input type="number" step="1" value={edit.setupPrice ?? edit.setup ?? 0} onChange={(e) => setEdit({ ...edit, setupPrice: e.target.value })} /></div>
+                  </div>
                 </div>
               </div>
             </div>
