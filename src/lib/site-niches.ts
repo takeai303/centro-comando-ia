@@ -21,7 +21,7 @@ const n = (id: string, label: string, emoji: string, primary: string, secondary:
 });
 
 export const NICHES: Niche[] = [
-  n("barbearia", "Barbearia", "💈", "#c8a15a", "#141414", "#e8d3a3", "Seu estilo, no corte perfeito", "Cortes modernos, barba alinhada e um ambiente feito para você relaxar.",
+  n("barbearia", "Barbearia", "💈", "#d62828", "#0b0b0d", "#ff6b6b", "Seu estilo, no corte perfeito", "Cortes modernos, barba alinhada e um ambiente feito para você relaxar.",
     [["Corte masculino", "Tesoura ou máquina, finalizado com pomada.", "R$ 45"], ["Barba completa", "Toalha quente, navalha e hidratação.", "R$ 35"], ["Corte + barba", "O combo mais pedido da casa.", "R$ 70"], ["Pigmentação", "Disfarce de falhas no cabelo e barba.", "R$ 30"]],
     ["Rafael M.", "Melhor barbearia da região! Atendimento top, ambiente massa e o corte ficou exatamente como eu queria."], H_COM, ["+5.000 cortes realizados", "Barbeiros certificados", "Agendamento sem fila"], "modern barbershop interior, barber cutting hair of a client, warm moody lighting, leather chairs"),
   n("odontologia", "Odontologia", "🦷", "#0ea5e9", "#0c4a6e", "#7dd3fc", "Seu sorriso merece o melhor cuidado", "Tratamentos odontológicos modernos, sem dor e com atendimento humanizado.",
@@ -129,9 +129,21 @@ export const VARIANT_PALETTES = [
 ];
 
 // Variação visual de um site novo: paleta, foto de capa e título diferentes (o 1º sorteio mantém o padrão do nicho)
+// Paletas que combinam com cada segmento (sem cores que destoam, ex.: rosa em barbearia)
+const P = (primary: string, secondary: string, accent: string) => ({ primary, secondary, accent });
+export const NICHE_PALETTES: Record<string, { primary: string; secondary: string; accent: string }[]> = {
+  barbearia: [P("#d62828", "#0b0b0d", "#ff6b6b"), P("#1d4ed8", "#070b16", "#ef4444"), P("#ea580c", "#0c0a09", "#fdba74"), P("#059669", "#04100c", "#6ee7b7"), P("#0ea5e9", "#050a12", "#7dd3fc"), P("#b91c1c", "#0f1115", "#f8fafc")],
+  oficina: [P("#ea580c", "#0c0a09", "#fdba74"), P("#dc2626", "#0b0b0d", "#fca5a5"), P("#2563eb", "#070b16", "#93c5fd"), P("#eab308", "#0c0b06", "#fde047")],
+  academia: [P("#84cc16", "#0a0a0a", "#d9f99d"), P("#eab308", "#0a0a0a", "#fde047"), P("#dc2626", "#0a0a0a", "#fca5a5"), P("#06b6d4", "#05090c", "#67e8f9"), P("#f97316", "#0a0a0a", "#fdba74")],
+  advocacia: [P("#b08d57", "#0f172a", "#e2c99a"), P("#1d4ed8", "#0a1020", "#93c5fd"), P("#0f766e", "#06120f", "#5eead4"), P("#7f1d1d", "#120a0a", "#fca5a5")],
+  pizzaria: [P("#dc2626", "#14120f", "#f5b942"), P("#16a34a", "#0b120d", "#fbbf24"), P("#ea580c", "#140d08", "#fde68a"), P("#b91c1c", "#0f0d0c", "#fef3c7")],
+  hamburgueria: [P("#ea580c", "#0c0a09", "#facc15"), P("#dc2626", "#0c0a09", "#fbbf24"), P("#eab308", "#0c0a09", "#fef08a")],
+};
+
 export function siteVariant(niche: Niche, city = "") {
   const v = Math.floor(Math.random() * 1000);
-  const palette = v % 4 === 0 ? niche.palette : VARIANT_PALETTES[v % VARIANT_PALETTES.length];
+  const own = NICHE_PALETTES[niche.id];
+  const palette = own ? own[v % own.length] : v % 4 === 0 ? niche.palette : VARIANT_PALETTES[v % VARIANT_PALETTES.length];
   const l = niche.label.toLowerCase();
   const heads = [niche.headline, city ? `${niche.label} de confiança em ${city}` : `${niche.label} de confiança perto de você`, `O melhor de ${l} perto de você`, `Qualidade que você sente na primeira visita`, `Atendimento de primeira, do jeito que você merece`];
   return { variant: v, palette, photoShift: v % 7, headline: heads[v % heads.length] };
