@@ -2,7 +2,7 @@
 import { Suspense, use, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Rocket, Check, ShieldCheck, CreditCard, Loader2, KeyRound } from "lucide-react";
+import { Rocket, Check, ShieldCheck, CreditCard, Loader2, KeyRound, Gift, Crown } from "lucide-react";
 import { ScalaLogo } from "@/components/Brand";
 import { Button, Input, Label } from "@/components/ui";
 import { PLAN_BY_ID, SECTORS, isPlanTier, type PlanPrices, type PlanTier } from "@/lib/modules";
@@ -16,20 +16,24 @@ function Checkout({ tier }: { tier: PlanTier }) {
   const [ciclo, setCiclo] = useState<"mensal" | "anual">(sp.get("ciclo") === "anual" || sp.get("plano") === "anual" ? "anual" : "mensal");
   const [keys, setKeys] = useState(plan.keysOption && sp.get("chaves") === "1");
   const [metodo, setMetodo] = useState<"pix" | "cartao">(sp.get("metodo") === "cartao" ? "cartao" : "pix");
-  const [info, setInfo] = useState<{ open: boolean; pay: boolean; plans: PlanPrices } | null>(null);
+  type Offer = { id: string; name: string; description: string; price: number; image?: string; imageUrl?: string; billing?: string; separate?: boolean };
+  const [info, setInfo] = useState<{ open: boolean; pay: boolean; plans: PlanPrices; bumps?: Offer[]; upsell?: Offer[] } | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [extras, setExtras] = useState<{ name: string; invoiceUrl: string }[]>([]);
+  const [step, setStep] = useState(0); // oferta da mentoria após o pagamento: 0 = a mais completa, 1 = Online
   const [payUrl, setPayUrl] = useState("");
   const [paid, setPaid] = useState(false);
   const [f, setF] = useState({ name: "", company: "", email: "", phone: "", document: "", password: "", website: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
-  useEffect(() => { fetch("/api/public/signup").then((r) => r.json()).then(setInfo).catch(() => {}); }, []);
+  useEffect(() => { fetch(`/api/public/signup${sp.get("de") ? `?de=${encodeURIComponent(sp.get("de")!)}` : ""}`).then((r) => r.json()).then(setInfo).catch(() => {}); }, [sp]);
   // Aguardando o Asaas confirmar: consulta a cada 5 s e entra no painel assim que liberar
   useEffect(() => {
     if (!payUrl) return;
     const t = setInterval(async () => {
       const r = await fetch("/api/public/signup/status").then((x) => x.json()).catch(() => null);
-      if (r?.status === "active") { setPaid(true); clearInterval(t); setTimeout(() => { window.location.href = "/"; }, 1800); }
+      if (r?.status === "active") { setPaid(true); clearInterval(t); }
     }, 5000);
     return () => clearInterval(t);
   }, [payUrl]);
@@ -39,11 +43,16 @@ function Checkout({ tier }: { tier: PlanTier }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true); setError("");
-    const res = await fetch("/api/public/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, tier, ciclo, keys, setor, metodo, ref: sp.get("ref") ?? "" }) });
+    const res = await fetch("/api/public/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, tier, ciclo, keys, setor, metodo, bumps: picked, de: sp.get("de") ?? "", ref: sp.get("ref") ?? "" }) });
     const data = await res.json().catch(() => ({}));
     setLoading(false);
     if (!res.ok) return setError(data.error || "Não foi possível concluir a assinatura.");
-    if (data.pay) { setPayUrl(data.invoiceUrl || "#"); if (data.invoiceUrl) window.location.href = data.invoiceUrl; return; }
+    if (data.pay) {
+      setPayUrl(data.invoiceUrl || "#"); setExtras(data.extras ?? []);
+      // Com adicionais, fica na tela com um botão para cada pagamento; sem adicionais, vai direto para a fatura
+      if (data.invoiceUrl && !(data.extras ?? []).length) window.location.href = data.invoiceUrl;
+      return;
+    }
     window.location.href = "/";
   }
 
@@ -64,11 +73,34 @@ function Checkout({ tier }: { tier: PlanTier }) {
         </div>
         {payUrl ? (
           <div className="flex flex-col items-center justify-center gap-4 p-8 text-center">
-            {paid ? <><Check className="h-14 w-14 rounded-full bg-ok/15 p-3 text-ok" /><h1 className="text-xl font-black">Pagamento confirmado!</h1><p className="text-sm text-muted">Seu painel foi liberado. Entrando…</p></> : <>
+            {paid ? (() => {
+              const up = info?.upsell?.[step];
+              if (!up) return <><Check className="h-14 w-14 rounded-full bg-ok/15 p-3 text-ok" /><h1 className="text-xl font-black">Pagamento confirmado!</h1><p className="text-sm text-muted">Seu painel foi liberado.</p><a href="/" className="w-full max-w-xs rounded-xl bg-gradient-to-r from-[#1565c0] to-[#22c55e] px-5 py-3 font-bold text-white shadow-lg">Entrar no meu painel</a></>;
+              return (
+                <div className="w-full max-w-md text-left">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-ok"><Check className="h-4 w-4" /> Pagamento confirmado! Seu painel já está liberado.</p>
+                  <div className="mt-4 overflow-hidden rounded-2xl border-2 border-[#f5b301]/70 bg-[#0b1220] text-white shadow-xl">
+                    {(up.imageUrl || up.image) && <img src={up.imageUrl || up.image} alt={up.name} className="aspect-[16/9] w-full object-cover" />}
+                    <div className="p-5">
+                      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#f5b301]"><Crown className="h-3.5 w-3.5" /> {step === 0 ? "Oferta exclusiva para quem acabou de entrar" : "Espera! Uma opção mais acessível"}</p>
+                      <h2 className="mt-1 text-xl font-black">{up.name}</h2>
+                      <p className="mt-1 line-clamp-3 text-sm text-white/75">{up.description}</p>
+                      <p className="mt-3 text-2xl font-black text-[#7dffb8]">{brl(up.price)}</p>
+                      <a href={`/pagar/p/${up.id}`} className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#f5b301] to-[#ff8a00] px-5 py-3 font-black text-black">Quero a mentoria →</a>
+                      <a href="/mentoria" target="_blank" rel="noreferrer" className="mt-2 block text-center text-xs text-white/60 underline">Ver todos os detalhes da mentoria</a>
+                    </div>
+                  </div>
+                  <button onClick={() => setStep(step + 1)} className="mt-3 w-full text-center text-xs text-muted underline">{step === 0 && (info?.upsell?.length ?? 0) > 1 ? "Não, obrigado" : "Não, quero ir para o meu painel"}</button>
+                  {step > 0 && <a href="/" className="mt-1 block text-center text-xs text-accent underline">Ir para o painel</a>}
+                </div>
+              );
+            })() : <>
               <CreditCard className="h-14 w-14 rounded-full bg-accent/15 p-3 text-accent" />
               <h1 className="text-xl font-black">Falta só o pagamento</h1>
               <p className="max-w-sm text-sm text-muted">Plano {plan.name} {ciclo} de <b className="text-ink">{brl(price)}</b>. Assim que o Asaas confirmar, o painel é liberado automaticamente.</p>
-              <a href={payUrl} target="_blank" rel="noreferrer" className="w-full max-w-xs rounded-xl bg-gradient-to-r from-[#1565c0] to-[#22c55e] px-5 py-3 font-bold text-white shadow-lg">Pagar agora</a>
+              <a href={payUrl} target="_blank" rel="noreferrer" className="w-full max-w-xs rounded-xl bg-gradient-to-r from-[#1565c0] to-[#22c55e] px-5 py-3 font-bold text-white shadow-lg">{extras.length ? `1. Pagar o plano ${plan.name}` : "Pagar agora"}</a>
+              {extras.map((x, i) => <a key={x.invoiceUrl} href={x.invoiceUrl} target="_blank" rel="noreferrer" className="w-full max-w-xs rounded-xl border-2 border-[#f5b301] px-5 py-3 text-sm font-bold text-[#b07d00]">{i + 2}. Pagar {x.name}</a>)}
+              {extras.length > 0 && <p className="max-w-xs text-[11px] text-muted">Cada item é uma cobrança separada. Os links também chegam no seu e-mail e WhatsApp.</p>}
               <p className="flex items-center gap-2 text-xs text-muted"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Aguardando a confirmação do pagamento…</p>
             </>}
           </div>
@@ -123,6 +155,16 @@ function Checkout({ tier }: { tier: PlanTier }) {
             <div><Label>E-mail (será seu login)</Label><Input type="email" value={f.email} onChange={set("email")} required autoComplete="email" /></div>
             <div><Label>Crie uma senha</Label><Input type="password" value={f.password} onChange={set("password")} required minLength={6} placeholder="mín. 6 caracteres" autoComplete="new-password" /></div>
             <input value={f.website} onChange={set("website")} tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
+            {(info?.bumps ?? []).map((b) => {
+              const on = picked.includes(b.id);
+              return (
+                <label key={b.id} className={`flex cursor-pointer gap-3 rounded-2xl border-2 border-dashed p-3 transition ${on ? "border-[#f5b301] bg-[#f5b301]/10" : "border-[#f5b301]/60 bg-[#f5b301]/5"}`}>
+                  <input type="checkbox" checked={on} onChange={(e) => setPicked((p) => e.target.checked ? [...p, b.id] : p.filter((x) => x !== b.id))} className="mt-1 h-5 w-5 shrink-0 accent-[#f5b301]" />
+                  {b.image && <img src={b.image} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" />}
+                  <span className="min-w-0 text-sm"><b className="flex items-center gap-1"><Gift className="h-4 w-4 text-[#d99a00]" /> Sim! Quero adicionar</b><span className="block font-semibold">{b.name} por {brl(b.price)}{b.billing === "monthly" ? "/mês" : ""}</span><span className="line-clamp-2 block text-xs text-muted">{b.description}</span></span>
+                </label>
+              );
+            })}
             {error && <p className="text-sm text-bad">{error}</p>}
             <Button type="submit" loading={loading} className="w-full py-3"><Rocket className="h-4 w-4" /> Assinar Agora {p ? `· ${brl(price)}/${ciclo === "anual" ? "ano" : "mês"}` : ""}</Button>
             <p className="flex items-start gap-1.5 text-[11px] text-muted"><ShieldCheck className="h-4 w-4 shrink-0 text-ok" /> Garantia de 7 dias: não gostou, pede o estorno pelo próprio painel. No Pix o valor volta para a conta de origem; no cartão vira crédito na fatura em até 10 dias úteis.</p>

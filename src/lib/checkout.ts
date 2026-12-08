@@ -29,16 +29,20 @@ export async function createCustomLink(d: { name: string; description?: string; 
 }
 
 type Bump = { id: string; name: string; description: string; price: number; image: string; separate: boolean };
-type Item = { orgId: string; orgName: string; hasLogo: boolean; name: string; description: string; value: number; cycle: string; image?: string; bump?: Bump | null; setup?: number };
-export async function resolveCheckout(kind: string, id: string): Promise<Item | null> {
+type Item = { orgId: string; orgName: string; hasLogo: boolean; name: string; description: string; value: number; cycle: string; image?: string; bump?: Bump | null; bumps?: (Bump & { billing?: string })[]; setup?: number };
+export async function resolveCheckout(kind: string, id: string, opts?: { hideSite?: boolean }): Promise<Item | null> {
   return withSystem(async () => {
     if (kind === "p") {
       const p = await prisma.product.findUnique({ where: { id } });
       if (!p || !p.active || !(p.price > 0) || p.meetingOnly) return null;
       const o = await prisma.organization.findUnique({ where: { id: p.organizationId }, select: { name: true, logo: true } });
-      const b = p.bumpProductId ? await prisma.product.findFirst({ where: { id: p.bumpProductId, active: true, price: { gt: 0 }, meetingOnly: false } }) : null;
-      const bump = b ? { id: b.id, name: b.name, description: b.description, price: b.price, image: b.imageUrl, separate: p.billing === "monthly" || b.billing === "monthly" } : null;
-      return { orgId: p.organizationId, orgName: o?.name ?? "", hasLogo: Boolean(o?.logo), name: p.name, description: p.description ?? "", value: p.price, cycle: p.billing === "monthly" ? "MONTHLY" : "", image: p.imageUrl ?? "", bump };
+      // Até 2 order bumps; "?de=site" (cliente que já comprou o site) esconde o bump de site
+      const ids = [p.bumpProductId, (p as unknown as { bump2ProductId?: string }).bump2ProductId ?? ""].filter(Boolean);
+      const found = ids.length ? await prisma.product.findMany({ where: { id: { in: ids }, active: true, price: { gt: 0 }, meetingOnly: false } }) : [];
+      const bumps = ids.map((bid) => found.find((x) => x.id === bid)).filter((b): b is NonNullable<typeof b> => Boolean(b) && !(opts?.hideSite && b!.unlockKey === "site_order"))
+        .map((b) => ({ id: b.id, name: b.name, description: b.description, price: b.price, image: b.imageUrl, separate: p.billing === "monthly" || b.billing === "monthly", billing: b.billing }));
+      const bump = bumps[0] ?? null;
+      return { orgId: p.organizationId, orgName: o?.name ?? "", hasLogo: Boolean(o?.logo), name: p.name, description: p.description ?? "", value: p.price, cycle: p.billing === "monthly" ? "MONTHLY" : "", image: p.imageUrl ?? "", bump, bumps };
     }
     if (kind === "s") {
       const s = await prisma.siteClient.findUnique({ where: { id } });
@@ -59,7 +63,7 @@ export async function resolveCheckout(kind: string, id: string): Promise<Item | 
 }
 
 // Cria a cobrança (ou assinatura) na conta Asaas da empresa dona do link e devolve a fatura
-export async function payCheckout(kind: string, id: string, d: { name: string; document: string; email: string; phone: string; method: PayMethod; ref?: string; bump?: boolean; org?: string }): Promise<{ invoiceUrl: string; orderId?: string }> {
+export async function payCheckout(kind: string, id: string, d: { name: string; document: string; email: string; phone: string; method: PayMethod; ref?: string; bump?: boolean; bumps?: string[]; org?: string }): Promise<{ invoiceUrl: string; orderId?: string }> {
   const item = await resolveCheckout(kind, id);
   if (!item) throw new Error("Link de pagamento não encontrado ou inativo.");
   const document = d.document.replace(/\D/g, "");
@@ -77,7 +81,7 @@ export async function payCheckout(kind: string, id: string, d: { name: string; d
     // Produto da Vitrine: pedido do funil (order bump, parabéns, acesso, upsell/downsell) → página do pedido
     if (kind === "p") {
       const { buyProduct } = await import("./funnel");
-      const o = await buyProduct({ productId: id, buyer: { name: d.name, document, email: d.email, phone: d.phone }, method: d.method, ref: d.ref, bump: d.bump, buyerOrgId: (d.org ?? "").replace(/[^\w-]/g, "").slice(0, 40) });
+      const o = await buyProduct({ productId: id, buyer: { name: d.name, document, email: d.email, phone: d.phone }, method: d.method, ref: d.ref, bump: d.bump, bumps: d.bumps, buyerOrgId: (d.org ?? "").replace(/[^\w-]/g, "").slice(0, 40) });
       return { invoiceUrl: o.invoiceUrl, orderId: o.id };
     }
     const customer = await findOrCreateCustomer({ name: d.name, cpfCnpj: document, email: d.email, mobilePhone: d.phone.replace(/\D/g, "") });

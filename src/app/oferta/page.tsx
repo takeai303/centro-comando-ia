@@ -158,7 +158,7 @@ function Offer() {
       else if (d.vsl.revealSeconds > 0) setTimeout(() => setRevealed(true), d.vsl.revealSeconds * 1000);
     }).catch(() => setRevealed(true));
   }, [sp]);
-  const link = (id: string, keysOk: boolean) => `/assinar/${id}?ciclo=${ciclo}${keys && keysOk ? "&chaves=1" : ""}${setor ? `&setor=${setor}` : ""}${ref ? `&ref=${ref}` : ""}`;
+  const link = (id: string, keysOk: boolean) => `/assinar/${id}?ciclo=${ciclo}${keys && keysOk ? "&chaves=1" : ""}${setor ? `&setor=${setor}` : ""}${ref ? `&ref=${ref}` : ""}${sp.get("de") ? `&de=${encodeURIComponent(sp.get("de")!)}` : ""}`;
   const goPlans = () => document.getElementById("planos")?.scrollIntoView({ behavior: "smooth" });
 
   return (

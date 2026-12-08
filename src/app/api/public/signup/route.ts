@@ -8,10 +8,15 @@ import { getMasterConfig } from "@/lib/settings";
 import { PLAN_DAYS } from "@/lib/subscription";
 import { panelBilling, planPrices, startPanelCheckout } from "@/lib/billing";
 import { sellerByRef } from "@/lib/affiliates";
-import { normMethod } from "@/lib/checkout";
+import { normMethod, resolveCheckout } from "@/lib/checkout";
+import { buyProduct } from "@/lib/funnel";
 import { SESSION_COOKIE, signSession, cookieOptions } from "@/lib/jwt";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 40;
+
+// Produto principal do funil padrão (Plataforma Scala AI): de onde vêm os order bumps e as ofertas após a compra
+const MAIN_PRODUCT = "prod_scala_ai";
 
 // Link universal: o próprio cliente cria a conta e já entra no painel completo (sem as funções de Super Admin)
 export async function POST(req: Request) {
@@ -68,10 +73,20 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: `Não foi possível gerar a cobrança: ${(e as Error).message}` }, { status: 400 });
       }
     }
+    // Order bumps marcados no checkout (ex.: Criação de Sites e Script de Vendas): cada um vira uma cobrança própria da Matriz
+    const extras: { name: string; invoiceUrl: string }[] = [];
+    if (pay && Array.isArray(b.bumps) && b.bumps.length) {
+      const offer = await resolveCheckout("p", MAIN_PRODUCT, { hideSite: b.de === "site" }).catch(() => null);
+      const allowed = new Map((offer?.bumps ?? []).map((x) => [x.id, x.name]));
+      for (const id of (b.bumps as unknown[]).map(String).filter((x) => allowed.has(x)).slice(0, 2)) {
+        const r = await withOrg(MASTER_ORG_ID, () => buyProduct({ productId: id, buyer: { name, document, email, phone }, method: normMethod(b.metodo), kind: "bump", buyerOrgId: user.orgId, ref: b.ref ? String(b.ref) : undefined })).catch(() => null);
+        if (r?.invoiceUrl) extras.push({ name: allowed.get(id) ?? "Adicional", invoiceUrl: r.invoiceUrl });
+      }
+    }
     await withOrg(MASTER_ORG_ID, () => logActivity("admin", `🆕 Novo cliente pelo link universal: ${company} (${email}) – plano ${plan}`)).catch(() => {});
 
     const token = await signSession({ sub: user.id, email: user.email, name: user.name });
-    const res = NextResponse.json({ ok: true, pay, invoiceUrl });
+    const res = NextResponse.json({ ok: true, pay, invoiceUrl, extras });
     res.cookies.set(SESSION_COOKIE, token, cookieOptions());
     // Painel do cliente começa no tema claro
     res.cookies.set("theme", "light", { path: "/", maxAge: 31536000, sameSite: "lax" });
@@ -83,11 +98,17 @@ export async function POST(req: Request) {
 }
 
 // Preços e regras exibidos na tela de cadastro
-export async function GET() {
+export async function GET(req: Request) {
   const b = await panelBilling();
+  const de = new URL(req.url).searchParams.get("de");
+  const offer = await resolveCheckout("p", MAIN_PRODUCT, { hideSite: de === "site" }).catch(() => null);
+  const ups = await withOrg(MASTER_ORG_ID, () => prisma.product.findMany({ where: { id: { in: ["prod_ba_lancha", "prod_ba_online"] }, active: true }, select: { id: true, name: true, description: true, price: true, imageUrl: true } })).catch(() => []);
   const cfg = await getMasterConfig();
   return NextResponse.json({
     open: cfg.SIGNUP_ENABLED !== "0", pay: b.required, prices: b.prices, plans: await planPrices(),
+    bumps: offer?.bumps ?? [],
+    // Depois do pagamento: oferta da mentoria (primeiro a mais completa, depois a Online)
+    upsell: ["prod_ba_lancha", "prod_ba_online"].map((id) => ups.find((x) => x.id === id)).filter(Boolean),
     // Sem link cadastrado, usa os vídeos próprios publicados com o site
     vsl: { url: cfg.VSL_VIDEO_URL || "/videos/vsl-scala-ai.mp4", poster: "/videos/vsl-poster.jpg", revealSeconds: Number(cfg.VSL_REVEAL_SECONDS || 0) || 0 },
     tour: { url: cfg.TOUR_VIDEO_URL || "/videos/tour-painel-scala-ai.mp4", poster: "/videos/tour-poster.jpg" },

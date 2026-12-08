@@ -9,9 +9,9 @@ import { brl, cn, dateTimeBR } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Media = { id: string; kind: string; mime: string; name: string; url: string };
-type P = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; paymentLink: string | null; billing: string; active: boolean; keywords?: string; accessUrl?: string; salesUrl?: string; upsellProductId?: string; upsellDays?: number; bumpProductId?: string; downsellProductId?: string; meetingOnly?: boolean; featured?: boolean; media?: Media[] };
+type P = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; paymentLink: string | null; billing: string; active: boolean; keywords?: string; accessUrl?: string; salesUrl?: string; upsellProductId?: string; upsellDays?: number; bumpProductId?: string; bump2ProductId?: string; downsellProductId?: string; meetingOnly?: boolean; featured?: boolean; media?: Media[] };
 const abs = (u?: string | null) => (u && u.startsWith("/") && typeof window !== "undefined" ? window.location.origin + u : u ?? "");
-const EMPTY = { name: "", description: "", price: "", imageUrl: "", paymentLink: "", billing: "single", active: true, keywords: "", accessUrl: "", salesUrl: "", upsellProductId: "", upsellDays: 3, bumpProductId: "", downsellProductId: "", meetingOnly: false, featured: false, media: [] as Media[] };
+const EMPTY = { name: "", description: "", price: "", imageUrl: "", paymentLink: "", billing: "single", active: true, keywords: "", accessUrl: "", salesUrl: "", upsellProductId: "", upsellDays: 3, bumpProductId: "", bump2ProductId: "", downsellProductId: "", meetingOnly: false, featured: false, media: [] as Media[] };
 const CHUNK = 2 * 1024 * 1024;
 
 const readPart = (b: Blob) => new Promise<string>((ok, err) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] ?? ""); r.onerror = err; r.readAsDataURL(b); });
@@ -118,10 +118,11 @@ export default function Page() {
               <div className="p-4">
                 <b className="block truncate text-base">{p.name}</b>
                 <p className="mt-1 line-clamp-2 min-h-[2.5rem] text-sm text-muted">{p.description || "Sem descrição"}</p>
-                {(p.bumpProductId || p.upsellProductId || p.downsellProductId || p.meetingOnly) && (
+                {(p.bumpProductId || p.bump2ProductId || p.upsellProductId || p.downsellProductId || p.meetingOnly) && (
                   <div className="mt-2 flex flex-wrap gap-1 text-[10.5px]">
                     {p.meetingOnly && <span className="rounded-full bg-accent-2/15 px-2 py-0.5 font-semibold text-accent-2">📅 IA agenda reunião</span>}
                     {nameOf(p.bumpProductId) && <span className="rounded-full bg-[#f5b301]/15 px-2 py-0.5 font-semibold text-[#b07d00]">+ bump: {nameOf(p.bumpProductId)}</span>}
+                    {nameOf(p.bump2ProductId) && <span className="rounded-full bg-[#f5b301]/15 px-2 py-0.5 font-semibold text-[#b07d00]">+ bump 2: {nameOf(p.bump2ProductId)}</span>}
                     {nameOf(p.upsellProductId) && <span className="rounded-full bg-ok/15 px-2 py-0.5 font-semibold text-ok">↑ upsell: {nameOf(p.upsellProductId)}</span>}
                     {nameOf(p.downsellProductId) && <span className="rounded-full bg-warn/15 px-2 py-0.5 font-semibold text-warn">↓ downsell: {nameOf(p.downsellProductId)}</span>}
                   </div>
@@ -192,6 +193,7 @@ export default function Page() {
               <div className="space-y-2">
                 <div><Label hint="área de membros, grupo, download, agendamento…">Link de acesso enviado no parabéns</Label><Input value={form.accessUrl ?? ""} onChange={(e) => setForm({ ...form, accessUrl: e.target.value })} placeholder="https://…" /></div>
                 <div><Label hint="aparece marcável no próprio checkout">Order bump (adicional no checkout)</Label><Select value={form.bumpProductId ?? ""} onChange={(e) => setForm({ ...form, bumpProductId: e.target.value })}><option value="">Nenhum</option>{list.filter((x) => x.id !== form.id && x.price > 0 && !x.meetingOnly).map((x) => <option key={x.id} value={x.id}>{x.name} ({brl(x.price)}{x.billing === "monthly" ? "/mês" : ""})</option>)}</Select></div>
+                <div><Label hint="aparece marcável no próprio checkout">2º order bump (opcional)</Label><Select value={form.bump2ProductId ?? ""} onChange={(e) => setForm({ ...form, bump2ProductId: e.target.value })}><option value="">Nenhum</option>{list.filter((x) => x.id !== form.id && x.id !== form.bumpProductId && x.price > 0 && !x.meetingOnly).map((x) => <option key={x.id} value={x.id}>{x.name} ({brl(x.price)}{x.billing === "monthly" ? "/mês" : ""})</option>)}</Select></div>
                 <div className="grid grid-cols-[1fr_120px] gap-2">
                   <div><Label>Upsell (oferta após a compra)</Label><Select value={form.upsellProductId ?? ""} onChange={(e) => setForm({ ...form, upsellProductId: e.target.value })}><option value="">Nenhuma</option>{list.filter((x) => x.id !== form.id).map((x) => <option key={x.id} value={x.id}>{x.name} ({brl(x.price)}{x.billing === "monthly" ? "/mês" : ""})</option>)}</Select></div>
                   <div><Label>Enviar após</Label><Select value={String(form.upsellDays ?? 3)} onChange={(e) => setForm({ ...form, upsellDays: Number(e.target.value) })}>{[0, 1, 2, 3, 5, 7, 15, 30].map((d) => <option key={d} value={d}>{d === 0 ? "na hora" : `${d} dia${d > 1 ? "s" : ""}`}</option>)}</Select></div>

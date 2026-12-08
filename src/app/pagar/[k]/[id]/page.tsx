@@ -9,28 +9,30 @@ const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curren
 
 function Checkout({ k, id }: { k: string; id: string }) {
   const sp = useSearchParams();
-  type Bump = { id: string; name: string; description: string; price: number; image: string; separate: boolean };
-  const [item, setItem] = useState<{ orgName: string; name: string; description: string; value: number; cycle: string; image: string; bump: Bump | null; setup?: number } | null>(null);
-  const [bump, setBump] = useState(false);
+  type Bump = { id: string; name: string; description: string; price: number; image: string; separate: boolean; billing?: string };
+  const [item, setItem] = useState<{ orgName: string; name: string; description: string; value: number; cycle: string; image: string; bump: Bump | null; bumps?: (Bump & { billing?: string })[]; setup?: number } | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const bump = picked.length > 0;
   const [err, setErr] = useState("");
   const [method, setMethod] = useState<"PIX" | "CREDIT_CARD">(sp.get("metodo") === "cartao" ? "CREDIT_CARD" : "PIX");
   const [f, setF] = useState({ name: "", document: "", email: "", phone: "" });
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    fetch(`/api/public/checkout?k=${k}&id=${id}`).then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error); setItem(d); }).catch((e) => setErr((e as Error).message));
-  }, [k, id]);
+    fetch(`/api/public/checkout?k=${k}&id=${id}${sp.get("de") ? `&de=${encodeURIComponent(sp.get("de")!)}` : ""}`).then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error); setItem(d); }).catch((e) => setErr((e as Error).message));
+  }, [k, id, sp]);
   const set = (x: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [x]: e.target.value });
   async function pay(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setErr("");
-    const r = await fetch("/api/public/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ k, id, ...f, method, bump, org: sp.get("org") ?? "", ref: sp.get("ref") ?? sp.get("src") ?? "" }) });
+    const r = await fetch("/api/public/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ k, id, ...f, method, bump, bumps: picked, org: sp.get("org") ?? "", ref: sp.get("ref") ?? sp.get("src") ?? "" }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.invoiceUrl) { setBusy(false); return setErr(d.error || "Não foi possível gerar o pagamento. Tente novamente."); }
     // Produto da Vitrine: vai para a página do pedido (pagamento, acesso e ofertas); demais: direto para a fatura
     window.location.href = d.orderId ? `/pedido/${d.orderId}` : d.invoiceUrl;
   }
   const period = item?.cycle === "MONTHLY" ? "/mês" : item?.cycle === "YEARLY" ? "/ano" : "";
-  const total = (item?.value ?? 0) + (bump && item?.bump && !item.bump.separate ? item.bump.price : 0);
+  const bumps = item?.bumps ?? (item?.bump ? [item.bump] : []);
+  const total = (item?.value ?? 0) + bumps.filter((b) => picked.includes(b.id) && !b.separate).reduce((t, b) => t + b.price, 0);
   return (
     <main data-palette="scala" className="app-shell grid-bg flex min-h-screen items-center justify-center p-4">
       <div className={`w-full overflow-hidden rounded-3xl border border-line bg-panel shadow-[0_20px_60px_rgba(21,101,192,0.15)] ${item?.image ? "max-w-md lg:grid lg:max-w-5xl lg:grid-cols-[1.05fr_1fr]" : "max-w-md"}`}>
@@ -61,13 +63,16 @@ function Checkout({ k, id }: { k: string; id: string }) {
               <div><Label>WhatsApp</Label><Input value={f.phone} onChange={set("phone")} inputMode="tel" placeholder="(11) 99999-9999" /></div>
             </div>
             <div><Label>E-mail</Label><Input type="email" value={f.email} onChange={set("email")} required autoComplete="email" /></div>
-            {item.bump && (
-              <label className={`flex cursor-pointer gap-3 rounded-2xl border-2 border-dashed p-3 transition ${bump ? "border-[#f5b301] bg-[#f5b301]/10" : "border-[#f5b301]/60 bg-[#f5b301]/5"}`}>
-                <input type="checkbox" checked={bump} onChange={(e) => setBump(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[#f5b301]" />
-                {item.bump.image && <img src={item.bump.image} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" />}
-                <span className="min-w-0 text-sm"><b className="flex items-center gap-1"><Gift className="h-4 w-4 text-[#d99a00]" /> Sim! Quero adicionar</b><span className="block font-semibold">{item.bump.name} por {brl(item.bump.price)}</span><span className="line-clamp-2 block text-xs text-muted">{item.bump.description}</span>{item.bump.separate && <span className="block text-[11px] text-muted">Vai numa cobrança separada.</span>}</span>
-              </label>
-            )}
+            {bumps.map((b) => {
+              const on = picked.includes(b.id);
+              return (
+                <label key={b.id} className={`flex cursor-pointer gap-3 rounded-2xl border-2 border-dashed p-3 transition ${on ? "border-[#f5b301] bg-[#f5b301]/10" : "border-[#f5b301]/60 bg-[#f5b301]/5"}`}>
+                  <input type="checkbox" checked={on} onChange={(e) => setPicked((p) => e.target.checked ? [...p, b.id] : p.filter((x) => x !== b.id))} className="mt-1 h-5 w-5 shrink-0 accent-[#f5b301]" />
+                  {b.image && <img src={b.image} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" />}
+                  <span className="min-w-0 text-sm"><b className="flex items-center gap-1"><Gift className="h-4 w-4 text-[#d99a00]" /> Sim! Quero adicionar</b><span className="block font-semibold">{b.name} por {brl(b.price)}{b.billing === "monthly" ? "/mês" : ""}</span><span className="line-clamp-2 block text-xs text-muted">{b.description}</span>{b.separate && <span className="block text-[11px] text-muted">Vai numa cobrança separada.</span>}</span>
+                </label>
+              );
+            })}
             {err && <p className="text-sm text-bad">{err}</p>}
             <Button type="submit" loading={busy} className="w-full py-3">{method === "PIX" ? <QrCode className="h-4 w-4" /> : <CreditCard className="h-4 w-4" />} Pagar {item.setup ? brl(item.setup) : <>{brl(total)}{period}</>} com {method === "PIX" ? "Pix" : "cartão"}</Button>
             <p className="text-center text-xs text-muted">🧾 A nota fiscal sai no CPF/CNPJ e no e-mail informados e também é enviada no seu WhatsApp.</p>

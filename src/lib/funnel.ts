@@ -40,7 +40,7 @@ async function sendWa(phone: string, text: string) {
 export const productOrderRef = (ref: string) => ref.match(/PROD_([a-z0-9]{10,40})/i)?.[1] ?? "";
 
 type Buyer = { name: string; document: string; email: string; phone: string };
-type BuyInput = { productId: string; buyer: Buyer; method: PayMethod; ref?: string; bump?: boolean; buyerOrgId?: string; kind?: "main" | "bump" | "upsell" | "downsell"; parentOrderId?: string };
+type BuyInput = { productId: string; buyer: Buyer; method: PayMethod; ref?: string; bump?: boolean; bumps?: string[]; buyerOrgId?: string; kind?: "main" | "bump" | "upsell" | "downsell"; parentOrderId?: string };
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
 // Compra de produto da Vitrine (no contexto da empresa dona do produto): cria o pedido do funil e a cobrança Pix/cartão.
@@ -49,8 +49,12 @@ export async function buyProduct(d: BuyInput): Promise<{ id: string; invoiceUrl:
   const p = await prisma.product.findFirst({ where: { id: d.productId, active: true } });
   if (!p) throw new Error("Produto não encontrado ou inativo.");
   if (!(p.price > 0) || p.meetingOnly) throw new Error("Este produto é sob consulta: fale com a gente pelo WhatsApp para marcarmos uma conversa.");
-  const bumpP = d.bump && p.bumpProductId ? await prisma.product.findFirst({ where: { id: p.bumpProductId, active: true, price: { gt: 0 }, meetingOnly: false } }) : null;
+  // Order bumps escolhidos no checkout (até 2). O 1º avulso entra na mesma cobrança; os demais viram pedidos separados.
+  const allowed = [p.bumpProductId, (p as unknown as { bump2ProductId?: string }).bump2ProductId ?? ""].filter(Boolean);
+  const wanted = (d.bumps?.length ? d.bumps.filter((x) => allowed.includes(x)) : d.bump && p.bumpProductId ? [p.bumpProductId] : []).slice(0, 2);
+  const bumpList = wanted.length ? (await prisma.product.findMany({ where: { id: { in: wanted }, active: true, price: { gt: 0 }, meetingOnly: false } })).sort((a, b) => wanted.indexOf(a.id) - wanted.indexOf(b.id)) : [];
   const cycle = p.billing === "monthly" ? "MONTHLY" : "";
+  const bumpP = bumpList.find((x) => !cycle && x.billing !== "monthly") ?? bumpList[0] ?? null;
   const joinBump = Boolean(bumpP && !cycle && bumpP.billing !== "monthly");
   const value = round2(p.price + (joinBump ? bumpP!.price : 0));
   const b = d.buyer;
@@ -77,8 +81,9 @@ export async function buyProduct(d: BuyInput): Promise<{ id: string; invoiceUrl:
   }
   await prisma.productOrder.update({ where: { id: order.id }, data: { invoiceUrl } });
   const extra: { id: string; invoiceUrl: string }[] = [];
-  if (bumpP && !joinBump) {
-    const x = await buyProduct({ ...d, productId: bumpP.id, bump: false, kind: "bump", parentOrderId: order.id });
+  for (const bp of bumpList) {
+    if (joinBump && bp.id === bumpP!.id) continue;
+    const x = await buyProduct({ ...d, productId: bp.id, bump: false, bumps: [], kind: "bump", parentOrderId: order.id });
     extra.push({ id: x.id, invoiceUrl: x.invoiceUrl });
   }
   return { id: order.id, invoiceUrl, extra };

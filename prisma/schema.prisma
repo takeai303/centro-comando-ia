@@ -499,6 +499,7 @@ model Product {
   upsellProductId String      @default("") // oferta seguinte do funil
   upsellDays      Int         @default(3)
   bumpProductId     String    @default("") // order bump: oferta marcada no próprio checkout
+  bump2ProductId    String    @default("") // 2º order bump no checkout
   downsellProductId String    @default("") // oferta mais barata se recusar o upsell
   meetingOnly       Boolean   @default(false) // a IA agenda reunião em vez de mandar o link
   unlockKey         String    @default("") // o que a compra libera: prompts_premium | site_order
