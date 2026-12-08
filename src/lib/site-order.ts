@@ -21,7 +21,7 @@ export type SiteOrderInput = {
 
 // Última imagem que o cliente mandou no WhatsApp (até 6 h) — usada como logo
 async function lastInboundImage(phone: string) {
-  return prisma.storedImage.findFirst({ where: { organizationId: currentOrgId(), prompt: `wa-in:${phone}`, createdAt: { gt: new Date(Date.now() - 6 * 3600_000) } }, orderBy: { createdAt: "desc" }, select: { id: true } });
+  return prisma.storedImage.findFirst({ where: { organizationId: currentOrgId(), prompt: `wa-in:${phone}`, mimeType: { startsWith: "image/" }, createdAt: { gt: new Date(Date.now() - 6 * 3600_000) } }, orderBy: { createdAt: "desc" }, select: { id: true } });
 }
 
 function pickNiche(segment: string) {
@@ -55,8 +55,16 @@ export async function createSitePreviewForContact(d: { company: string; segment:
 
 // Imagens que o cliente mandou no WhatsApp nas últimas 6 h (da mais antiga para a mais nova)
 async function inboundImages(phone: string, take = 7) {
-  const list = await prisma.storedImage.findMany({ where: { organizationId: currentOrgId(), prompt: `wa-in:${phone}`, createdAt: { gt: new Date(Date.now() - 6 * 3600_000) } }, orderBy: { createdAt: "desc" }, select: { id: true }, take });
+  const list = await prisma.storedImage.findMany({ where: { organizationId: currentOrgId(), prompt: `wa-in:${phone}`, mimeType: { startsWith: "image/" }, createdAt: { gt: new Date(Date.now() - 6 * 3600_000) } }, orderBy: { createdAt: "desc" }, select: { id: true }, take });
   return list.reverse();
+}
+// Último vídeo curto (até 16 MB) que o cliente mandou no WhatsApp
+async function inboundVideo(phone: string) {
+  return prisma.storedImage.findFirst({ where: { organizationId: currentOrgId(), prompt: `wa-in:${phone}`, mimeType: { startsWith: "video/" }, createdAt: { gt: new Date(Date.now() - 24 * 3600_000) } }, orderBy: { createdAt: "desc" }, select: { id: true } });
+}
+// Marca as mídias usadas como do site (só assim ficam públicas em /api/public/site-image)
+async function publishMedia(siteId: string, ids: string[]) {
+  if (ids.length) await prisma.storedImage.updateMany({ where: { id: { in: ids }, organizationId: currentOrgId() }, data: { prompt: `site:${siteId}` } });
 }
 
 export async function createSiteOrder(d: SiteOrderInput, contact: { id: string; phone: string; name: string }) {
@@ -72,6 +80,7 @@ export async function createSiteOrder(d: SiteOrderInput, contact: { id: string; 
     instagram: d.instagram, info: d.details, contactName: d.contactName || contact.name, useAi: false,
   });
   const img = d.useLastImage !== false ? await lastInboundImage(contact.phone) : null;
+  if (img) await publishMedia(site.id, [img.id]);
   // Já monta o site com IA para o cliente ver a prévia (1 minuto) antes de pagar; depois do pagamento ele só entra no ar
   const gen = await withTimeout(generateSiteContent({ niche: nicheOf(site.niche, site.category), name: site.name, city: site.city, info: d.details ?? "", format: site.format }), 15000).catch(() => null);
   const base = gen?.ai ? { ...gen.content, contactName: (site.content as any)?.contactName ?? "" } : (site.content as object);
@@ -164,7 +173,7 @@ export async function onPreviewSitePaid(siteId: string, payment?: { id: string; 
   });
   if (!first) return;
   const to = String(c.orderPhone || site.whatsapp);
-  const text = `🎉 Pagamento confirmado! Obrigado pela confiança.\n\n🧾 A nota fiscal é emitida automaticamente e eu te envio aqui e no seu e-mail.\n\nAgora vou deixar o site da ${site.name} completo, com a cara da sua empresa. Me envie aqui, por favor:\n1. Nome exato da empresa\n2. Horários de funcionamento\n3. Endereço completo\n4. Principais serviços ou produtos (e preços, se quiser mostrar)\n5. Instagram\n6. A logo (primeira imagem que você mandar)\n7. Até 6 fotos da empresa, dos produtos ou dos serviços (imagens de até 5 MB cada)\n8. Vídeo: mande o link do YouTube (vídeos não precisam ser enviados como arquivo; se o vídeo for grande, suba no YouTube e me mande o link)\n\nAssim que você me mandar, o site fica pronto e eu te envio o link no ar. 🚀`;
+  const text = `🎉 Pagamento confirmado! Obrigado pela confiança.\n\n🧾 A nota fiscal é emitida automaticamente e eu te envio aqui e no seu e-mail.\n\nAgora vou deixar o site da ${site.name} completo, com a cara da sua empresa. Me envie aqui, por favor:\n1. Nome exato da empresa\n2. Horários de funcionamento\n3. Endereço completo\n4. Principais serviços ou produtos (e preços, se quiser mostrar)\n5. Instagram\n6. A logo (primeira imagem que você mandar)\n7. Até 6 fotos da empresa, dos produtos ou dos serviços (imagens de até 5 MB cada)\n8. Um vídeo curto de até 16 MB pode mandar aqui mesmo (cerca de 1 a 3 minutos). Se o vídeo for maior, suba no YouTube e me mande o link\n\nAssim que você me mandar, o site fica pronto e eu te envio o link no ar. 🚀`;
   if (to) {
     await sendText(to, text).catch(() => {});
     const contact = await prisma.contact.findFirst({ where: { organizationId: currentOrgId(), phone: to } });
@@ -185,7 +194,10 @@ export async function finalizeSite(siteId: string, d: { name?: string; hours?: s
   const img = d.useLastImage !== false ? (imgs[0] ?? null) : null;
   const photos = d.usePhotos !== false ? imgs.slice(img ? 1 : 0).map((x) => `/api/public/site-image/${x.id}`) : [];
   const videoUrl = /youtu\.?be/i.test(d.videoUrl ?? "") ? String(d.videoUrl).trim() : old.videoUrl ?? "";
-  const content = { ...(gen?.ai ? gen.content : old), contactName: old.contactName ?? "", hours: d.hours ?? old.hours ?? "", paidAt: old.paidAt, paymentId: old.paymentId, paymentMethod: old.paymentMethod, paymentValue: old.paymentValue, orderPhone: old.orderPhone, awaitingInfo: false, edits: old.edits, videoUrl };
+  const vid = await inboundVideo(contactPhone);
+  const videoFile = vid ? `/api/public/site-image/${vid.id}` : old.videoFile ?? "";
+  await publishMedia(site.id, [...imgs.map((x) => x.id), ...(vid ? [vid.id] : [])]);
+  const content = { ...(gen?.ai ? gen.content : old), contactName: old.contactName ?? "", hours: d.hours ?? old.hours ?? "", paidAt: old.paidAt, paymentId: old.paymentId, paymentMethod: old.paymentMethod, paymentValue: old.paymentValue, orderPhone: old.orderPhone, awaitingInfo: false, edits: old.edits, videoUrl, videoFile };
   await prisma.siteClient.update({
     where: { id: site.id },
     data: {

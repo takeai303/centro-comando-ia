@@ -168,7 +168,13 @@ function ytEmbed(u?: string) {
   return m ? `https://www.youtube.com/embed/${m[1]}` : "";
 }
 function VideoBlock({ s, dark = false }: { s: Site; dark?: boolean }) {
-  const src = ytEmbed((s.content as { videoUrl?: string } | null)?.videoUrl);
+  const c = (s.content ?? {}) as { videoUrl?: string; videoFile?: string };
+  const src = ytEmbed(c.videoUrl);
+  if (c.videoFile) return (
+    <section className={dark ? "bg-slate-950 py-14" : "bg-slate-50 py-14"}>
+      <div className="mx-auto max-w-4xl px-5"><video src={c.videoFile} controls playsInline preload="metadata" className="w-full rounded-3xl bg-black shadow-2xl" /></div>
+    </section>
+  );
   if (!src) return null;
   return (
     <section className={dark ? "bg-slate-950 py-14" : "bg-slate-50 py-14"}>

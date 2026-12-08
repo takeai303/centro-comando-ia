@@ -16,6 +16,8 @@ function extractText(m: any): string {
     ?? m?.buttonsResponseMessage?.selectedDisplayText ?? m?.listResponseMessage?.title ?? m?.templateButtonReplyMessage?.selectedDisplayText ?? "";
 }
 
+const SITE_VIDEO_MAX = 16 * 1024 * 1024; // limite de vídeo enviado como mídia no WhatsApp
+
 function unknownType(m: any, messageType?: string): string | undefined {
   if (m?.stickerMessage) return "figurinha";
   if (m?.imageMessage) return "imagem";
@@ -90,7 +92,7 @@ async function processEvent(body: any, cfg: Config, connectionId: string) {
       const jid: string = key.remoteJid ?? "";
       if (!jid || jid === "status@broadcast" || jid.endsWith("@newsletter")) continue;
       const msg = d.message ?? {};
-      const text = extractText(msg);
+      let text = extractText(msg);
 
       // Grupos: só responde quando mencionada (número ou palavra-chave)
       if (jid.endsWith("@g.us")) {
@@ -144,6 +146,23 @@ async function processEvent(body: any, cfg: Config, connectionId: string) {
             await prisma.storedImage.create({ data: { organizationId: currentOrgId(), data: String(b64).replace(/^data:[^,]+,/, ""), mimeType: msg.imageMessage.mimetype ?? "image/jpeg", prompt: `wa-in:${phone}` } }).catch(() => {});
             imageNote = "[o cliente enviou uma imagem – pode ser a logo da empresa]";
           }
+        }
+      }
+      // Vídeo curto (até 16 MB, o limite de vídeo do WhatsApp): guarda para o site do cliente; maior → pedir link do YouTube
+      if (msg.videoMessage) {
+        const org = await prisma.organization.findUnique({ where: { id: currentOrgId() }, select: { modules: true, isMaster: true } });
+        const mods = Array.isArray(org?.modules) ? (org!.modules as string[]) : [];
+        if (org?.isMaster || mods.includes("sites")) {
+          const size = Number(msg.videoMessage.fileLength ?? 0);
+          if (size > SITE_VIDEO_MAX) imageNote = `[o cliente enviou um vídeo de ${(size / 1048576).toFixed(0)} MB, acima do limite de 16 MB: peça para subir no YouTube e mandar o link]`;
+          else {
+            const b64 = msg.base64 ?? d.base64 ?? (key.id ? await mediaBase64(key.id) : null);
+            if (b64) {
+              await prisma.storedImage.create({ data: { organizationId: currentOrgId(), data: String(b64).replace(/^data:[^,]+,/, ""), mimeType: msg.videoMessage.mimetype ?? "video/mp4", prompt: `wa-in:${phone}` } }).catch(() => {});
+              imageNote = "[o cliente enviou um vídeo curto – pode ir para o site da empresa]";
+            }
+          }
+          if (msg.videoMessage.caption && !text) text = String(msg.videoMessage.caption);
         }
       }
       const unknown = !text && !isAudio && !imageNote ? unknownType(msg, d.messageType) : undefined;
