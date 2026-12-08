@@ -1,13 +1,13 @@
 "use client";
 // Central de tutoriais: passo a passo (clique por clique) para o cliente criar e organizar as próprias chaves
 // sem precisar do suporte. Mostra o que já está configurado e leva direto ao campo certo das Configurações.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, Circle, ExternalLink, KeyRound, ChevronDown, ChevronUp, ShieldCheck, Lightbulb } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge, Card, useApi } from "@/components/ui";
 import { cn } from "@/lib/format";
 
-type Status = { openai: boolean; gemini: boolean; comtele: boolean; brevo: boolean; google: boolean; asaas: boolean };
+type Status = { openai: boolean; gemini: boolean; comtele: boolean; brevo: boolean; google: boolean; asaas: boolean; maps: boolean };
 type Step = string;
 type Tut = {
   id: keyof Status; emoji: string; title: string; what: string; signup?: { label: string; url: string }; open?: { label: string; url: string };
@@ -93,6 +93,22 @@ const TUTS: Tut[] = [
     tip: "Para cair menos no spam, autentique o seu domínio na Brevo (Remetentes, domínios e IPs → Domínios).",
   },
   {
+    id: "maps", emoji: "🗺️", title: "Captura do Google Maps (extensão grátis)", what: "Pega empresas do Google Maps (nome, telefone, nota, endereço e se tem site) direto para a Prospecção, sem chave do Google e sem custo.",
+    cost: "Grátis. Funciona no computador, no Chrome ou no Edge.",
+    steps: [
+      "No painel, vá em **Marketing & Prospecção → Prospecção Google** (ou clique em **Abrir a captura** abaixo) e clique em **Baixar extensão**. Vai baixar o arquivo **scala-captura-maps.zip**.",
+      "Na pasta Downloads, clique com o botão direito no arquivo e escolha **Extrair tudo** (no Mac, é só dar dois cliques). Vai aparecer a pasta **scala-captura-maps**. Não apague essa pasta depois.",
+      "No Chrome, digite na barra de endereço **chrome://extensions** e aperte Enter. (No Edge: **edge://extensions**.)",
+      "No canto superior direito, ligue a chave **Modo do desenvolvedor**.",
+      "Clique em **Carregar sem compactação** e escolha a pasta **scala-captura-maps**. A extensão **Scala AI – Captura do Google Maps** aparece na lista.",
+      "Abra **google.com/maps** e pesquise o que quer prospectar, por exemplo **farmácia em Aracaju**. Espere a lista de empresas aparecer do lado esquerdo.",
+      "No quadro verde **Scala AI · Captura do Maps** (canto inferior direito), escolha quantas empresas quer, deixe marcado **Criar prévia de site para quem NÃO tem site** e clique em **Capturar**.",
+      "A extensão rola a lista sozinha. No final ela mostra quantas empresas foram para o painel. Volte em **Prospecção**: os contatos estão lá (origem **maps**) prontos para o disparo, com a prévia do site em **{link_site}**.",
+    ],
+    paste: { label: "Abrir a captura (Prospecção Google)", href: "/prospeccao?captar=google" },
+    tip: "Capture com calma, em lotes de até 100 empresas. Muitas buscas seguidas podem fazer o Google pedir uma verificação; é só esperar alguns minutos.",
+  },
+  {
     id: "asaas", emoji: "💳", title: "Receber pagamentos pelo Asaas", what: "Pix Automático, cartão, cobranças, links de pagamento e nota fiscal automática para os seus clientes.",
     cost: "Sem mensalidade: taxa só quando você recebe.",
     signup: { label: "Criar conta no Asaas", url: "https://www.asaas.com/r/DSE5XQB7" },
@@ -110,6 +126,10 @@ const TUTS: Tut[] = [
 export default function Tutoriais() {
   const st = useApi<Status>("/api/tutorials/status");
   const [open, setOpen] = useState<string>("");
+  useEffect(() => {
+    const h = window.location.hash;
+    if (h.startsWith("#t-")) { setOpen(h.slice(3)); setTimeout(() => document.getElementById(h.slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" }), 300); }
+  }, []);
   const s = st.data;
   const done = s ? TUTS.filter((t) => s[t.id]).length : 0;
   return (

@@ -14,5 +14,6 @@ export const GET = api(async () => {
     brevo: has("BREVO_API_KEY") && has("BREVO_SENDER_EMAIL"),
     google: has("GOOGLE_REFRESH_TOKEN"),
     asaas: has("ASAAS_API_KEY"),
+    maps: has("MAPS_EXT_TOKEN"),
   };
 });

@@ -243,6 +243,7 @@ SETTINGS.push(
 
   // Google Places (New)
   { key: "GOOGLE_PLACES_API_KEY", label: "Google Places API Key", group: "places", type: "password", placeholder: "AIzaSy..." },
+  { key: "MAPS_EXT_TOKEN", label: "Token da extensão Captura do Maps", group: "places", type: "password", hidden: true },
 
   // SMS Brasil (Comtele)
   { key: "COMTELE_AUTH_KEY", label: "Comtele Auth-Key", group: "comtele", type: "password" },

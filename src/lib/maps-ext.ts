@@ -1,0 +1,136 @@
+// Extensão do Chrome "Scala AI – Captura do Google Maps": roda no computador do cliente, rola a lista do Maps
+// e manda as empresas (nome, telefone, nota, endereço e se tem site) para a Prospecção do painel.
+// Cada conta baixa a extensão já configurada com o endereço do painel e um token próprio.
+import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { getConfig, saveSettings, appUrl } from "./settings";
+import { currentOrgId } from "./context";
+import { makeZip } from "./zip";
+
+export async function mapsToken(regenerate = false) {
+  const cfg = await getConfig();
+  if (cfg.MAPS_EXT_TOKEN && !regenerate) return cfg.MAPS_EXT_TOKEN;
+  const token = `${currentOrgId()}.${randomBytes(18).toString("base64url")}`;
+  await saveSettings({ MAPS_EXT_TOKEN: token });
+  return token;
+}
+
+const MATCHES = ["https://www.google.com/maps/*", "https://www.google.com.br/maps/*", "https://maps.google.com/*", "https://maps.google.com.br/*"];
+
+const BG = `importScripts("config.js");
+chrome.runtime.onMessage.addListener((m, _s, reply) => {
+  if (m && m.type === "send") {
+    fetch(SCALA.url + "/api/public/maps-capture", { method: "POST", headers: { "Content-Type": "application/json", "x-scala-token": SCALA.token }, body: JSON.stringify(m.payload) })
+      .then((r) => r.json().catch(() => ({ error: "Resposta inválida do painel (" + r.status + ")" })))
+      .then(reply).catch((e) => reply({ error: String(e) }));
+    return true;
+  }
+});
+`;
+
+const CONTENT = `(() => {
+  if (window.__scalaMaps) return; window.__scalaMaps = 1;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let running = false;
+  const box = document.createElement("div");
+  box.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b style="font-size:14px">Scala AI · Captura do Maps</b><button id="sc-min" style="border:0;background:none;color:#fff;font-size:18px;cursor:pointer">–</button></div>'
+    + '<div id="sc-body"><p style="margin:6px 0 8px;font-size:12px;opacity:.85">1) Pesquise no Maps (ex.: farmácia em Aracaju). 2) Clique em Capturar.</p>'
+    + '<label style="font-size:12px">Quantas empresas: <input id="sc-lim" type="number" value="100" min="5" max="500" style="width:70px;border-radius:6px;border:0;padding:3px 6px;color:#0b1a2e"></label>'
+    + '<label style="display:flex;gap:6px;align-items:flex-start;margin:8px 0;font-size:12px"><input id="sc-site" type="checkbox" checked> Criar prévia de site para quem NÃO tem site</label>'
+    + '<button id="sc-go" style="width:100%;border:0;border-radius:10px;padding:9px;font-weight:800;cursor:pointer;background:#1FBF73;color:#0b1a2e">Capturar</button>'
+    + '<div id="sc-st" style="margin-top:8px;font-size:12px;line-height:1.4"></div></div>';
+  Object.assign(box.style, { position: "fixed", right: "16px", bottom: "16px", zIndex: 2147483647, width: "260px", background: "#0B1A2E", color: "#fff", borderRadius: "16px", padding: "12px 14px", boxShadow: "0 12px 40px rgba(0,0,0,.35)", fontFamily: "Arial, sans-serif", border: "2px solid #1FBF73" });
+  document.body.appendChild(box);
+  const $ = (id) => box.querySelector("#" + id);
+  const status = (t) => { $("sc-st").innerHTML = t; };
+  $("sc-min").onclick = () => { const b = $("sc-body"); b.style.display = b.style.display === "none" ? "" : "none"; };
+
+  function parseCard(a) {
+    const card = a.parentElement || a;
+    const name = (a.getAttribute("aria-label") || "").trim();
+    const href = a.href || "";
+    const placeId = (href.match(/!19s(ChIJ[\\w-]+)/) || [])[1] || "";
+    const txt = card.innerText || "";
+    const phone = (txt.match(/\\(?\\d{2}\\)?\\s?9?\\d{4}[-\\s]?\\d{4}/) || [])[0] || "";
+    let rating = null, ratingCount = null;
+    const r = card.querySelector('span[role="img"][aria-label]');
+    if (r) {
+      const l = r.getAttribute("aria-label") || "";
+      const m = l.match(/([\\d]+[,.]?\\d*)\\s*estrela/i); if (m) rating = parseFloat(m[1].replace(",", "."));
+      const c = l.match(/([\\d.]+)\\s*(coment|avalia|review)/i); if (c) ratingCount = parseInt(c[1].replace(/\\./g, ""), 10);
+    }
+    const website = [...card.querySelectorAll('a[href^="http"]')].map((x) => x.href).find((h) => !/google\\.|gstatic|goo\\.gl/.test(h)) || "";
+    let category = "", address = "";
+    for (const line of txt.split("\\n").map((s) => s.trim()).filter(Boolean)) {
+      if (!line.includes("·") || category) continue;
+      const parts = line.split("·").map((s) => s.trim()).filter(Boolean);
+      if (!parts.length || /\\d,\\d|\\(\\d|^(Aberto|Fechado|Fecha|Abre|Open|Closed)/i.test(parts[0]) || /^\\$/.test(parts[0])) continue;
+      category = parts[0];
+      address = parts.slice(1).find((p) => !/^(Aberto|Fechado|Fecha|Abre|Open|Closed)/i.test(p) && !/\\(\\d{2}\\)/.test(p)) || "";
+    }
+    return { name, phone, rating, ratingCount, category, address, website, placeId, url: href.split("?")[0] };
+  }
+
+  function send(payload) { return new Promise((res) => chrome.runtime.sendMessage({ type: "send", payload }, (r) => res(r || { error: "Sem resposta" }))); }
+
+  $("sc-go").onclick = async () => {
+    if (running) { running = false; $("sc-go").textContent = "Capturar"; return; }
+    const feed = document.querySelector('div[role="feed"]');
+    if (!feed) { status("⚠️ Pesquise primeiro no Google Maps (ex.: <b>farmácia em Aracaju</b>) e espere a lista aparecer à esquerda."); return; }
+    running = true; $("sc-go").textContent = "Parar";
+    const limit = Math.max(5, Math.min(500, Number($("sc-lim").value) || 100));
+    const seen = new Map(); let still = 0;
+    while (running && seen.size < limit) {
+      for (const a of feed.querySelectorAll('a.hfpxzc, a[href*="/maps/place/"]')) {
+        if (seen.size >= limit) break;
+        const k = (a.href || "").split("?")[0];
+        if (!k || seen.has(k)) continue;
+        const d = parseCard(a); if (d.name) seen.set(k, d);
+      }
+      status("🔎 Empresas encontradas: <b>" + seen.size + "</b> de " + limit + "…");
+      const before = feed.scrollHeight;
+      feed.scrollTo(0, feed.scrollHeight);
+      await sleep(1600 + Math.random() * 1600);
+      if (feed.scrollHeight === before) { still++; if (still >= 3 || /final da lista|end of the list/i.test(feed.innerText)) break; } else still = 0;
+    }
+    const items = [...seen.values()];
+    const query = (document.querySelector("#searchboxinput") || {}).value || "";
+    const createSites = $("sc-site").checked;
+    let leads = 0, sites = 0, errors = "";
+    for (let i = 0; i < items.length; i += 20) {
+      status("📤 Enviando para o painel: " + Math.min(i + 20, items.length) + " de " + items.length + "…");
+      const r = await send({ query, createSites, items: items.slice(i, i + 20) });
+      if (r.error) { errors = r.error; break; }
+      leads += r.leads || 0; sites += r.sites || 0;
+    }
+    running = false; $("sc-go").textContent = "Capturar";
+    status(errors ? "❌ " + errors : "✅ Pronto! <b>" + items.length + "</b> empresas lidas, <b>" + leads + "</b> com telefone foram para a Prospecção" + (createSites ? " e <b>" + sites + "</b> prévias de site criadas" : "") + ".");
+  };
+})();
+`;
+
+export async function buildMapsExtension() {
+  const url = appUrl().replace(/\/$/, "");
+  const token = await mapsToken();
+  const origin = new URL(url).origin;
+  const icon = await readFile(path.join(process.cwd(), "src/app/icon.png")).catch(() => null);
+  const manifest = {
+    manifest_version: 3,
+    name: "Scala AI – Captura do Google Maps",
+    version: "1.0.0",
+    description: "Captura empresas do Google Maps (nome, telefone, nota, endereço e se tem site) direto para a Prospecção do painel Scala AI.",
+    background: { service_worker: "bg.js" },
+    host_permissions: [`${origin}/*`],
+    content_scripts: [{ matches: MATCHES, js: ["content.js"], run_at: "document_idle" }],
+    ...(icon ? { icons: { "128": "icon.png" } } : {}),
+  };
+  const files = [
+    { name: "manifest.json", data: JSON.stringify(manifest, null, 2) },
+    { name: "config.js", data: `const SCALA = ${JSON.stringify({ url, token })};\n` },
+    { name: "bg.js", data: BG },
+    { name: "content.js", data: CONTENT },
+    ...(icon ? [{ name: "icon.png", data: icon }] : []),
+  ];
+  return makeZip(files.map((f) => ({ ...f, name: `scala-captura-maps/${f.name}` })));
+}

@@ -7,6 +7,7 @@ import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, 
 import { cn, dateTimeBR } from "@/lib/format";
 import { readSheetFile, guessColumn, exportSheet } from "@/lib/sheet";
 import { GooglePlacesSearch } from "@/components/GooglePlacesSearch";
+import { MapsExtensionCard } from "@/components/MapsExtensionCard";
 import { LockedFeature } from "@/components/LockedFeature";
 import { useHasModule } from "@/components/SessionProvider";
 import { SchedulePicker, localInputToIso, fmtWhen, toLocalInput } from "@/components/SchedulePicker";
@@ -44,7 +45,7 @@ function CaptureModal({ onClose, onImported, toast, initial = "file" }: { onClos
         <button onClick={() => setTab("google")} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", tab === "google" ? "border-accent/40 bg-accent/10 text-accent" : "border-line text-muted")}><MapPin className="h-4 w-4" /> Google Meu Negócio</button>
       </div>
       {tab === "file" ? <FileTab onImported={onImported} toast={toast} /> : tab === "cnae" ? <CnaeTab onImported={onImported} toast={toast} /> : !hasMod("radar") ? <LockedFeature module="radar" /> : (
-        <div><p className="mb-3 text-xs text-muted">Busca oficial no Google (Places API). Empresas <b className="text-red-600">SEM SITE NO GOOGLE</b> ganham um site pronto (prévia no ar) em Clientes de Sites e viram leads com as variáveis {"{cidade}"}, {"{nota}"} e {"{link_site}"}.</p><GooglePlacesSearch toast={toast} onImported={onImported} /></div>
+        <div><p className="mb-3 text-xs text-muted">Busca oficial no Google (Places API). Empresas <b className="text-red-600">SEM SITE NO GOOGLE</b> ganham um site pronto (prévia no ar) em Clientes de Sites e viram leads com as variáveis {"{cidade}"}, {"{nota}"} e {"{link_site}"}.</p><MapsExtensionCard toast={toast} /><GooglePlacesSearch toast={toast} onImported={onImported} /></div>
       )}
     </Modal>
   );
