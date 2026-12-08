@@ -14,7 +14,7 @@ import { brl, cn } from "@/lib/format";
 const STATUS: Record<string, { label: string; cls: string }> = {
   preview: { label: "Site no Ar - Prévia", cls: "bg-sky-500/15 text-sky-600" },
   pending: { label: "Aguardando Pagamento", cls: "bg-amber-500/15 text-amber-600" },
-  active: { label: "Ativo - R$ 39,90/mês", cls: "bg-green-500/15 text-green-600" },
+  active: { label: "Ativo", cls: "bg-green-500/15 text-green-600" },
   overdue: { label: "Inadimplente", cls: "bg-red-500/15 text-red-600" },
 };
 const FORMAT_ICON: Record<string, React.ElementType> = { site: LayoutTemplate, bio: Smartphone, vendas: ShoppingCart };
@@ -57,6 +57,7 @@ function FormatPicker({ value, onChange }: { value: string; onChange: (v: string
           <button key={f.id} type="button" onClick={() => onChange(f.id)} className={cn("rounded-2xl border p-3 text-left transition", value === f.id ? "border-accent bg-accent/10 ring-2 ring-accent/30" : "border-line hover:border-accent/40")}>
             <div className="flex items-center gap-2 font-bold"><I className="h-4 w-4 text-accent" />{f.label}</div>
             <p className="mt-1 text-[11px] leading-snug text-muted">{f.desc}</p>
+            <span className={cn("mt-2 inline-block rounded-full px-2 py-0.5 text-[11px] font-black", f.id === "site" ? "bg-accent/15 text-accent" : "bg-ok/15 text-ok")}>{f.priceLabel}</span>
           </button>
         );
       })}
@@ -173,7 +174,7 @@ export default function Page() {
     <>
       {node}
       <SectionTabs area="vitrine" />
-      <PageHeader title="Clientes de Sites" subtitle="Gerador de sites com IA (Site Completo, Link na Bio ou Página de Vendas). Crie manualmente ou importe do Google, envie em 2 passos e cobre R$ 39,90/mês pelo Asaas."
+      <PageHeader title="Clientes de Sites" subtitle="Gerador de sites com IA (Site Completo, Link na Bio ou Página de Vendas). Crie manualmente ou importe do Google, envie em 2 passos e cobre pelo Asaas: Site (criação + mensalidade), Página de Vendas R$ 29,90/mês ou Link na Bio R$ 15,00/mês."
         actions={<><Button variant="ghost" onClick={reload}><RefreshCw className="h-4 w-4" /></Button><Button variant="ghost" onClick={() => setGoogle(true)}><Search className="h-4 w-4" /> Buscar no Google</Button><Button onClick={() => setCreate({ ...EMPTY_NEW })}><Plus className="h-4 w-4" /> Criar Novo Site Manualmente</Button></>} />
 
       <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">

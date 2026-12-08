@@ -179,10 +179,15 @@ export function guessNiche(category: string): Niche {
 }
 
 export const SITE_FORMATS = [
-  { id: "site", label: "Site Completo", desc: "Página institucional com hero, serviços, avaliações, endereço e WhatsApp flutuante." },
-  { id: "bio", label: "Link na Bio (Instagram)", desc: "Página mobile-first com logo, botões rápidos, serviços e pagamento." },
-  { id: "vendas", label: "Página de Vendas", desc: "Oferta única, benefícios, garantia e botão direto para o checkout." },
+  { id: "site", label: "Site Completo", desc: "Página institucional com hero, serviços, avaliações, endereço e WhatsApp flutuante.", priceLabel: "Criação + mensalidade" },
+  { id: "bio", label: "Link na Bio (Instagram)", desc: "Página mobile-first com logo, botões rápidos, serviços e pagamento.", priceLabel: "R$ 15,00/mês · sem criação" },
+  { id: "vendas", label: "Página de Vendas", desc: "Oferta única, benefícios, garantia e botão direto para o checkout.", priceLabel: "R$ 29,90/mês · sem criação" },
 ] as const;
+
+// Formatos mais simples (opção para quem achou o site caro): só mensalidade para manter no ar e atualizar, sem criação
+export const FORMAT_MONTHLY: Record<string, number> = { vendas: 29.9, bio: 15 };
+export const isLightFormat = (format?: string | null) => format === "vendas" || format === "bio";
+export const formatMonthly = (format: string | null | undefined, sitePrice: number) => FORMAT_MONTHLY[String(format)] ?? sitePrice;
 
 // ===== Preço sugerido da criação do site (pagamento único) por nicho + mensalidade de hospedagem =====
 const SETUP: Record<string, [number, number]> = {

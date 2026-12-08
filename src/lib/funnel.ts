@@ -124,11 +124,12 @@ async function deliverUnlocks(o: { id: string; email: string; phone: string; nam
         `Olá${first(o.name) ? `, ${first(o.name)}` : ""}! Aqui estão os seus 2 prompts. Copie, troque os trechos entre colchetes pelos dados da sua empresa e cole no seu agente de IA.\n\n===== PROMPT DA IA RECEPTIVA =====\n\n${PROMPT_RECEPTIVO}\n\n===== PROMPT DA IA SDR =====\n\n${PROMPT_SDR}`);
       notes.push("📧 Enviamos os 2 prompts completos (Receptiva e SDR) para o seu e-mail.");
     }
-    if (key === "site_order") {
+    if (key === "site_order" || key.startsWith("site_order_")) {
+      const fmt = key === "site_order_bio" ? "bio" : key === "site_order_vendas" ? "vendas" : "site";
       const { createSiteManual } = await import("./sites");
       const { onPreviewSitePaid } = await import("./site-order");
       const phone = brPhone(o.phone);
-      const site = await createSiteManual({ name: o.name ? `Empresa de ${first(o.name)}` : "Novo site", niche: "", category: "", phone, email: o.email, contactName: o.name, useAi: false });
+      const site = await createSiteManual({ name: o.name ? `Empresa de ${first(o.name)}` : "Novo site", niche: "", category: "", phone, email: o.email, contactName: o.name, useAi: false, format: fmt });
       const c = (await prisma.siteClient.findUniqueOrThrow({ where: { id: site.id } })).content as Record<string, unknown>;
       await prisma.siteClient.update({ where: { id: site.id }, data: { ...(subscriptionId ? { asaasSubscriptionId: subscriptionId } : {}), content: { ...c, orderPhone: phone } } });
       await onPreviewSitePaid(site.id); // pede no WhatsApp: nome, horários, endereço, serviços, Instagram e logo

@@ -4,7 +4,7 @@ import { prisma, logActivity } from "./db";
 import { currentOrgId, withSystem } from "./context";
 import { getConfig, appUrl } from "./settings";
 import { findOrCreateCustomer, createSubscription, subscriptionPayments, createPaymentLink, cancelSubscription, createCharge, cancelCharge } from "./asaas";
-import { guessNiche, NICHE_BY_ID, siteVariant, suggestSetup } from "./site-niches";
+import { guessNiche, NICHE_BY_ID, siteVariant, suggestSetup, isLightFormat, formatMonthly } from "./site-niches";
 import { downloadPlacePhoto } from "./places";
 import { ensureStages, stageFor, ensureTags, mergeTags } from "./crm";
 import { sendText } from "./whatsapp";
@@ -102,7 +102,8 @@ export async function attachPlacePhotos(site: { id: string; organizationId: stri
 }
 
 // Preço da criação (pagamento único) do site: o definido no painel ou o sugerido para o nicho. 0 = só mensalidade.
-export function siteSetup(site: { niche: string; rating: number | null; ratingCount: number | null; score: number; status: string; content: unknown }) {
+export function siteSetup(site: { niche: string; rating: number | null; ratingCount: number | null; score: number; status: string; content: unknown; format?: string }) {
+  if (isLightFormat(site.format)) return 0; // Página de Vendas e Link na Bio: só a mensalidade
   const c = (site.content ?? {}) as { setupPrice?: number; paidAt?: string };
   if (c.paidAt || site.status === "active" || site.status === "overdue") return 0;
   if (typeof c.setupPrice === "number") return Math.max(0, c.setupPrice);
@@ -138,7 +139,7 @@ export async function createSiteManual(d: ManualSiteInput) {
       description: content.about, services: content.services.map((x) => x.name), content, color: content.palette.primary,
       hours: d.hours?.length ? d.hours : niche.hours, instagram: (d.instagram ?? "").replace(/^@/, "").trim(), paymentLink: d.paymentLink?.trim() || undefined,
       phone: d.phone ?? "", whatsapp: wa && !wa.startsWith("55") ? `55${wa}` : wa, email: d.email ?? "", address: d.address ?? "", city: d.city ?? "",
-      price: Number(cfg.SITE_MONTHLY_PRICE || 39.9) || 39.9,
+      price: formatMonthly(format, Number(cfg.SITE_MONTHLY_PRICE || 39.9) || 39.9),
     },
   });
   return { ...site, ai: gen.ai };
@@ -195,7 +196,10 @@ export async function createSiteSubscription(siteId: string, d: { document?: str
     });
     return { invoiceUrl, site: updated };
   }
-  const sub: any = await createSubscription({ customerId: customer.id, billingType: d.method ?? "PIX", value: site.price || 39.9, cycle: "MONTHLY", nextDueDate: today, description: "Assinatura Mensal - Site Profissional + Hospedagem" });
+  const oldCharge = ((site.content ?? {}) as { setupChargeId?: string }).setupChargeId;
+  if (oldCharge && isLightFormat(site.format) && !((site.content ?? {}) as { paidAt?: string }).paidAt) await cancelCharge(oldCharge).catch(() => {}); // trocou para um formato sem criação: cancela a criação pendente
+  const fmtName = site.format === "bio" ? "Link na Bio" : site.format === "vendas" ? "Página de Vendas" : "Site Profissional";
+  const sub: any = await createSubscription({ customerId: customer.id, billingType: d.method ?? "PIX", value: site.price || 39.9, cycle: "MONTHLY", nextDueDate: today, description: `Assinatura Mensal - ${fmtName} + Hospedagem` });
   for (let i = 0; i < 3 && !invoiceUrl; i++) {
     const pays = await subscriptionPayments(sub.id).catch(() => []);
     invoiceUrl = pays[0]?.invoiceUrl ?? null;
