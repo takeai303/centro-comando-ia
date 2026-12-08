@@ -41,14 +41,14 @@ export function RevenueGrowth({ data, title = "Faturamento" }: { data: Point[]; 
   const best = Math.max(...pts.map((p) => p.value), 0);
   const unit = period === "tudo" ? "ano" : "mês";
 
-  const H = 150, L = 38, R = 10, T = 12, B = 20;
+  const H = 120, L = 34, R = 10, T = 10, B = 18;
   const raw = Math.max(best, 1) / 3;
   const mag = 10 ** Math.floor(Math.log10(raw));
   const step = ([1, 2, 2.5, 5, 10].find((m) => m * mag >= raw) ?? 10) * mag;
   const top = step * Math.max(3, Math.ceil((best * 1.1) / step));
   const n = Math.round(top / step);
   const cw = (W - L - R) / Math.max(pts.length, 1);
-  const bw = Math.min(26, cw * 0.55);
+  const bw = Math.min(10, cw * 0.3); // barras finas (slim)
   const x = (i: number) => L + cw * i + cw / 2;
   const y = (v: number) => T + (H - T - B) * (1 - v / top);
   const line = pts.map((p, i) => [x(i), y(p.value)] as const);
@@ -63,12 +63,12 @@ export function RevenueGrowth({ data, title = "Faturamento" }: { data: Point[]; 
   );
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#1b3a5c] bg-[radial-gradient(120%_100%_at_0%_0%,#0f2a4a_0%,#0a1a30_55%,#07121f_100%)] p-4 text-white">
+    <div className="overflow-hidden rounded-2xl border border-[#1b3a5c] bg-[radial-gradient(120%_100%_at_0%_0%,#0f2a4a_0%,#0a1a30_55%,#07121f_100%)] px-4 py-3 text-white">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <div>
             <div className="text-[11px] font-bold uppercase tracking-widest text-[#7fd6e6]">{title}</div>
-            <div className="text-xl font-black leading-tight">{hidden ? "R$ •••••" : brl(total)}</div>
+            <div className="text-lg font-black leading-tight">{hidden ? "R$ •••••" : brl(total)}</div>
           </div>
           {growth !== null && (
             <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${growth >= 0 ? "bg-[#22e58f]/15 text-[#2bff88]" : "bg-red-500/15 text-red-300"}`}>
@@ -84,6 +84,17 @@ export function RevenueGrowth({ data, title = "Faturamento" }: { data: Point[]; 
       </div>
       <div ref={box} className={`mt-2 transition-opacity ${loading ? "opacity-40" : ""}`}>
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block max-w-full" role="img" aria-label={`${title}: gráfico do período`}>
+          <style>{`
+            .rg-bar{animation:rgGrow .7s cubic-bezier(.2,.8,.2,1) both}
+            @keyframes rgGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+            .rg-line{stroke-dasharray:1;stroke-dashoffset:1;animation:rgDraw 1.4s .2s ease-out forwards}
+            @keyframes rgDraw{to{stroke-dashoffset:0}}
+            .rg-fade{opacity:0;animation:rgFade .5s 1.3s forwards}
+            @keyframes rgFade{to{opacity:1}}
+            .rg-pulse{transform-box:fill-box;transform-origin:center;animation:rgPulse 1.8s 1.6s ease-out infinite}
+            @keyframes rgPulse{0%{transform:scale(1);opacity:.9}100%{transform:scale(4);opacity:0}}
+            @media (prefers-reduced-motion: reduce){.rg-bar,.rg-line,.rg-fade,.rg-pulse{animation:none;opacity:1;stroke-dashoffset:0}}
+          `}</style>
           <defs>
             <linearGradient id={`bar${id}`} x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#0b4f6c" /><stop offset=".55" stopColor="#0e8fa8" /><stop offset="1" stopColor="#22e58f" /></linearGradient>
             <linearGradient id={`ln${id}`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#0e8fa8" /><stop offset="1" stopColor="#2bff88" /></linearGradient>
@@ -100,7 +111,7 @@ export function RevenueGrowth({ data, title = "Faturamento" }: { data: Point[]; 
             return (
               <g key={p.key}>
                 {p.value > 0 && (
-                  <rect x={x(i) - bw / 2} y={H - B - h} width={bw} height={h} rx="4" fill={`url(#bar${id})`} opacity={i === pts.length - 1 ? 1 : 0.85}>
+                  <rect key={`${period}-${p.key}`} className="rg-bar" style={{ animationDelay: `${i * 60}ms`, transformOrigin: `0 ${H - B}px` }} x={x(i) - bw / 2} y={H - B - h} width={bw} height={h} rx={bw / 2} fill={`url(#bar${id})`} opacity={i === pts.length - 1 ? 1 : 0.8}>
                     <title>{`${p.label}: ${hidden ? "oculto" : brl(p.value)}`}</title>
                   </rect>
                 )}
@@ -110,9 +121,12 @@ export function RevenueGrowth({ data, title = "Faturamento" }: { data: Point[]; 
           })}
           {pts.length > 1 && total > 0 && (
             <g filter={`url(#gl${id})`}>
-              <path d={path} fill="none" stroke={`url(#ln${id})`} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-              <polygon points={`${tip(6, 0)} ${tip(7, 2.5)} ${tip(7, -2.5)}`} fill="#2bff88" />
-              {line.map(([a, b], i) => <circle key={i} cx={a} cy={b} r={i === line.length - 1 ? 3 : 1.8} fill={i === line.length - 1 ? "#2bff88" : "#7fe9c0"} />)}
+              <path key={`l-${period}`} className="rg-line" pathLength={1} d={path} fill="none" stroke={`url(#ln${id})`} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+              <g key={`h-${period}`} className="rg-fade">
+                <polygon points={`${tip(5, 0)} ${tip(6, 2.5)} ${tip(6, -2.5)}`} fill="#2bff88" />
+                {line.map(([a, b], i) => <circle key={i} cx={a} cy={b} r={i === line.length - 1 ? 2.6 : 1.4} fill={i === line.length - 1 ? "#2bff88" : "#7fe9c0"} />)}
+                <circle className="rg-pulse" cx={ax} cy={ay} r="2.6" fill="none" stroke="#2bff88" strokeWidth="1.2" />
+              </g>
             </g>
           )}
         </svg>
