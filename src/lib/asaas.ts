@@ -391,3 +391,32 @@ export async function autoInvoice(p: { id: string; value: number; description?: 
 export async function getCustomer(id: string) {
   return (await asaas(`/customers/${id}`)) as { id: string; name: string; email?: string; mobilePhone?: string; phone?: string };
 }
+
+// Faturamento por período: "12m" (últimos 12 meses), "ano:2026" (meses de um ano) ou "tudo" (por ano)
+export async function revenueSeries(period: string) {
+  const now = new Date();
+  const M = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const key = (d: string) => d.slice(0, 7);
+  let from: Date, to: Date | null = null;
+  const yr = /^ano:(\d{4})$/.exec(period)?.[1];
+  if (period === "tudo") from = new Date(2015, 0, 1);
+  else if (yr) { from = new Date(Number(yr), 0, 1); to = new Date(Number(yr), 11, 31); }
+  else from = new Date(now.getFullYear(), now.getMonth() - 11, 1);
+  const q = { "paymentDate[ge]": iso(from), ...(to ? { "paymentDate[le]": iso(to) } : {}) };
+  const [rec, conf] = await Promise.all([listAll({ status: "RECEIVED", ...q }, 5000), listAll({ status: "CONFIRMED", ...q }, 500)]);
+  const pays = [...rec, ...conf].map((p) => ({ d: p.paymentDate || p.clientPaymentDate || p.dueDate || "", v: Number(p.value) || 0 })).filter((p) => p.d);
+  let pts: { key: string; label: string; value: number }[] = [];
+  if (period === "tudo") {
+    const years = pays.map((p) => Number(p.d.slice(0, 4)));
+    const first = years.length ? Math.min(...years) : now.getFullYear();
+    for (let y = first; y <= now.getFullYear(); y++) pts.push({ key: String(y), label: String(y), value: 0 });
+    for (const p of pays) { const m = pts.find((x) => x.key === p.d.slice(0, 4)); if (m) m.value += p.v; }
+  } else {
+    const start = yr ? new Date(Number(yr), 0, 1) : from;
+    for (let i = 0; i < 12; i++) { const d = new Date(start.getFullYear(), start.getMonth() + i, 1); pts.push({ key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, label: M[d.getMonth()] + (yr || d.getMonth() ? "" : `/${String(d.getFullYear()).slice(2)}`), value: 0 }); }
+    for (const p of pays) { const m = pts.find((x) => x.key === key(p.d)); if (m) m.value += p.v; }
+  }
+  pts = pts.map((p) => ({ ...p, value: Math.round(p.value * 100) / 100 }));
+  const firstYear = pays.length ? Math.min(...pays.map((p) => Number(p.d.slice(0, 4)))) : now.getFullYear();
+  return { period, points: pts, years: Array.from({ length: now.getFullYear() - firstYear + 1 }, (_, i) => now.getFullYear() - i) };
+}
