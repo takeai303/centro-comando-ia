@@ -1,4 +1,5 @@
 "use client";
+import { RevenueGrowth } from "@/components/RevenueGrowth";
 import { useState } from "react";
 import {
   Wallet, Plus, Sparkles, Copy, ExternalLink, Send, Trash2, Receipt, Repeat, Link2, FileText, ScrollText, ArrowLeftRight, Users, Undo2, Banknote, RefreshCw,
@@ -60,6 +61,7 @@ function Overview({ summary }: { summary: ReturnType<typeof useApi<any>> }) {
         <Stat label="Pendentes" value={<Money value={d.pendingTotal} />} sub={`${d.pendingCount} cobranças`} tone="warn" />
         <Stat label="Vencidas" value={<Money value={d.overdueTotal} />} sub={`${d.overdueCount} cobranças`} tone="bad" />
       </div>
+      {d.growth && <RevenueGrowth data={d.growth} />}
       <Card title="Fluxo de caixa (6 meses)" icon={<Wallet className="h-4 w-4" />}>
         <BarChart data={d.cashflow} height={150} format={brl} series={[{ key: "received", name: "Recebido", color: "#22e58f" }, { key: "expected", name: "A receber (pendente/vencido)", color: "#8b5cf6" }]} />
       </Card>

@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { brl, dateTimeBR } from "@/lib/format";
 import { useHasModule, useSession } from "@/components/SessionProvider";
 import { EyeToggle, Money } from "@/components/Money";
+import { RevenueGrowth } from "@/components/RevenueGrowth";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -175,6 +176,7 @@ export default function Dashboard() {
         actions={<Button variant="ghost" onClick={() => window.location.reload()}><RefreshCw className="h-4 w-4" /> Atualizar</Button>}
       />
       {!!tiles.length && <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{tiles}</div>}
+      {has("financeiro") && fin.data?.growth && <div className="mb-4"><RevenueGrowth data={fin.data.growth} compact /></div>}
       <div className="grid gap-4 xl:grid-cols-[1fr_1.15fr_1fr]">
         <div className="space-y-4">
           {has("crm") && <CrmWidget q={crm} />}

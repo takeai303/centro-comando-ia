@@ -91,19 +91,19 @@ async function receivedTotal(query: Record<string, string>) {
 export async function financeSummary() {
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 11, 1); // 12 meses (gráfico de faturamento)
 
   const [balance, pending, overdue, receivedHist, confirmedMonth] = await Promise.all([
     getBalance(),
     listAll({ status: "PENDING" }, 300),
     listAll({ status: "OVERDUE" }, 300),
-    listAll({ status: "RECEIVED", "paymentDate[ge]": iso(sixMonthsAgo) }, 1000),
+    listAll({ status: "RECEIVED", "paymentDate[ge]": iso(sixMonthsAgo) }, 2000),
     listAll({ status: "CONFIRMED", "paymentDate[ge]": iso(monthStart) }, 300),
   ]);
 
   const receivedMonth = receivedHist.filter((p) => (p.paymentDate ?? "") >= iso(monthStart));
   const months: { label: string; key: string; received: number; expected: number }[] = [];
-  for (let i = 5; i >= 0; i--) {
+  for (let i = 11; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     months.push({ key: iso(d).slice(0, 7), label: d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""), received: 0, expected: 0 });
   }
@@ -111,6 +111,7 @@ export async function financeSummary() {
     const m = months.find((x) => x.key === (p.paymentDate ?? "").slice(0, 7));
     if (m) m.received += p.value;
   }
+  for (const p of confirmedMonth) { const m = months[months.length - 1]; m.received += p.value; }
   for (const p of [...pending, ...overdue]) {
     const m = months.find((x) => x.key === p.dueDate.slice(0, 7));
     if (m) m.expected += p.value;
@@ -134,7 +135,8 @@ export async function financeSummary() {
     pendingCount: pending.length,
     overdueTotal: sum(overdue),
     overdueCount: overdue.length,
-    cashflow: months,
+    cashflow: months.slice(-6),
+    growth: months.map(({ key, label, received }) => ({ key, label, value: received })),
   };
 }
 
