@@ -1,3 +1,4 @@
+import { STOCK, unsplash } from "./site-photos";
 // Biblioteca de nichos do Gerador de Sites: paleta, serviços com preço sugerido, textos e prompt de foto.
 // Usada como padrão (funciona sem OpenAI e sem Google Places) e como base para a IA.
 export type NicheService = { name: string; description: string; price: string };
@@ -114,7 +115,7 @@ export const NICHES: Niche[] = [
 const PHOTOS: Record<string, number[]> = {"barbearia": [7518728, 13138476], "odontologia": [5355715, 6529119], "pizzaria": [1878346, 13946695], "estetica": [3985329, 4586741], "advocacia": [6077961, 8112185], "oficina": [8985455, 4116225], "academia": [9545914, 29224211], "imobiliaria": [7587880, 5177211], "petshop": [6131147], "salao": [3993290, 3065171], "restaurante": [34686219, 32738698], "hamburgueria": [28525209, 2454610], "solar": [6233727, 12943046], "clinica": [7579831, 4266939], "psicologia": [7579312, 7176028], "fisioterapia": [7339492, 5473182], "nutricao": [15795821, 1640770], "contabilidade": [8296970, 33175651], "construcao": [5493656, 5493654], "autoescola": [9518021, 9518015], "escola": [18931270], "fotografia": [15935628, 19222076], "eventos": [17206153, 17315458], "moda": [5424922, 4940756], "confeitaria": [32125167, 19310821], "veterinaria": [6234618, 7470754], "limpeza": [], "outro": [36729529, 36729522], "lanchonete": [34686219, 32738698]};
 export const pexels = (id: number, w = 1600) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=${w}`;
 export function nichePhotos(id: string, w = 1600, shift = 0): string[] {
-  const l = (PHOTOS[id] ?? []).map((p) => pexels(p, w));
+  const l = STOCK[id]?.length ? STOCK[id].map((p) => unsplash(p, w)) : (PHOTOS[id] ?? []).map((p) => pexels(p, w));
   const k = l.length ? ((Math.round(shift) % l.length) + l.length) % l.length : 0;
   return [...l.slice(k), ...l.slice(0, k)];
 }

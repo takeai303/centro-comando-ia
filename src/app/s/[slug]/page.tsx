@@ -112,7 +112,7 @@ type Ctx = ReturnType<typeof ctx>;
 // Foto como fundo sobre o degradê da marca: se a imagem falhar, o site continua bonito
 function Photo({ src, k, className = "", emoji = false }: { src?: string; k: Ctx; className?: string; emoji?: boolean }) {
   return (
-    <div className={`relative overflow-hidden ${className}`} style={{ background: `linear-gradient(135deg, ${k.P}, ${k.S})` }}>
+    <div className={`${/\b(absolute|fixed)\b/.test(className) ? "" : "relative "}overflow-hidden ${className}`} style={{ background: `linear-gradient(135deg, ${k.P}, ${k.S})` }}>
       {emoji && <span className="absolute inset-0 flex items-center justify-center text-8xl opacity-80">{k.niche.emoji}</span>}
       {src && <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />}
     </div>
@@ -373,249 +373,278 @@ const STEPS: Record<"food" | "service", [string, string][]> = {
 };
 const STEP_ICONS = ["M12 6v6l4 2M12 3a9 9 0 100 18 9 9 0 000-18z", "M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z", "M4 12l5 5L20 6", "M4 5h16v11H8l-4 4z"];
 
+const LIGHT = new Set(["odontologia", "clinica", "fisioterapia", "nutricao", "psicologia", "estetica"]);
+const TRUST: Record<"food" | "service", [string, string, string][]> = {
+  food: [["Ingredientes frescos", "Escolhidos todos os dias", "M12 3c4 3 6 6 6 9a6 6 0 01-12 0c0-3 2-6 6-9z"], ["Feito na hora", "Do preparo direto para você", "M12 6v6l4 2M12 3a9 9 0 100 18 9 9 0 000-18z"], ["Entrega ou retirada", "Você escolhe como receber", "M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zm10 0a2 2 0 100-4 2 2 0 000 4z"], ["Pagamento seguro", "Pix e cartão", "M3 6h18v12H3zM3 10h18"]],
+  service: [["Hora marcada", "Sem espera, no seu horário", "M8 3v3M16 3v3M4 8h16M5 5h14v15H5z"], ["Profissionais experientes", "Cuidado em cada detalhe", "M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"], ["Ambiente confortável", "Pensado para você", "M3 11l9-7 9 7v9H3z"], ["Pagamento facilitado", "Pix e cartão", "M3 6h18v12H3zM3 10h18"]],
+};
+
 function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
-  const { c, P, S, A, images, uploaded } = k;
+  const { c, P, A, images, uploaded } = k;
   const kind: "food" | "service" = FOOD.has(k.niche.id) ? "food" : "service";
-  const fam = DISPLAY[k.niche.id] ?? "sora";
+  const light = LIGHT.has(k.niche.id);
+  const fam = DISPLAY[k.niche.id] ?? (light ? "playfair" : "sora");
   const display = FAMILY[fam];
   const upper = fam === "anton";
+  const bg = light ? "#f6f2ec" : k.S;
+  const fg = light ? "#1b1916" : "#ffffff";
+  const HL = light ? P : A; // cor do destaque nos títulos
   const words = c.headline.split(" ");
   const cut = words.length > 4 ? words.length - 2 : Math.max(1, words.length - 1);
   const [h1a, h1b] = [words.slice(0, cut).join(" "), words.slice(cut).join(" ")];
-  const hero = images[0];
-  const side = images.slice(1, 3);
-  const gallery = uploaded.length >= 3 ? uploaded.slice(0, 6) : [];
+  const slides = images.slice(0, 3);
+  const pool = images.length ? images : [""];
+  const img = (i: number) => pool[i % pool.length];
   const svc = c.services.slice(0, 6);
   const tape = [...svc.map((x) => x.name), ...c.highlights].filter(Boolean);
   const wa = k.wa(kind === "food" ? `Olá, ${s.name}! Quero fazer um pedido.` : `Olá, ${s.name}! Vi o site e quero agendar um horário.`);
   const ctaLabel = kind === "food" ? "Pedir no WhatsApp" : c.cta || "Agendar no WhatsApp";
   const rating = s.rating ? s.rating.toFixed(1).replace(".", ",") : "";
-  const bg = S;
   const map = s.address ? `https://maps.google.com/maps?q=${encodeURIComponent(`${s.name} ${s.address}`)}&z=15&output=embed` : "";
-  const kicker = (t: string) => <p className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.25em]" style={{ color: A }}><span className="h-px w-8" style={{ background: A }} />{t}</p>;
-  const H2 = ({ a, b }: { a: string; b: string }) => (
-    <h2 className={`text-4xl leading-[1.02] md:text-6xl ${upper ? "uppercase tracking-tight" : "font-black"}`} style={{ fontFamily: display }}>
-      {a} <span className={upper ? "" : "italic"} style={{ color: A }}>{b}</span>
+  const word = (k.niche.id === "outro" ? s.name.split(" ")[0] : k.niche.label.split(" ")[0]).toUpperCase();
+  const kicker = (t: string) => <p className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.25em]" style={{ color: HL }}><span className="h-px w-8" style={{ background: HL }} />{t}</p>;
+  const H2 = ({ a, b, center }: { a: string; b: string; center?: boolean }) => (
+    <h2 className={`text-4xl leading-[1.04] md:text-[3.4rem] ${upper ? "uppercase tracking-tight" : "font-black tracking-tight"} ${center ? "text-center" : ""}`} style={{ fontFamily: display }}>
+      {a} <span className={upper ? "" : "italic"} style={{ color: HL }}>{b}</span>
     </h2>
+  );
+  const btn = "pm-shine inline-flex items-center gap-2 rounded-full px-7 py-4 text-sm font-bold uppercase tracking-wider text-white transition hover:-translate-y-0.5";
+  const ghost = "inline-flex items-center gap-2 rounded-full border px-7 py-4 text-sm font-bold uppercase tracking-wider transition hover:bg-[var(--fg)] hover:text-[var(--bg)]";
+  const card = "rounded-3xl border border-[var(--line)] bg-[var(--card)]";
+  const Title = (
+    <h1 className={`text-[42px] leading-[.98] sm:text-6xl md:text-[5.2rem] ${upper ? "uppercase tracking-tight" : "font-black tracking-tight"}`} style={{ fontFamily: display }}>
+      {h1a.split(" ").map((w, i) => <span key={i}><span className="pm-w" style={{ animationDelay: `${0.15 + i * 0.08}s` }}>{w}</span>{" "}</span>)}
+      {h1b.split(" ").map((w, i) => <span key={`b${i}`}>{i ? " " : ""}<span className={`pm-w ${upper ? "" : "italic"}`} style={{ color: HL, animationDelay: `${0.15 + (h1a.split(" ").length + i) * 0.08}s` }}>{w}</span></span>)}
+    </h1>
+  );
+  const Slides = ({ className = "" }: { className?: string }) => (
+    <div className={`absolute inset-0 overflow-hidden ${className}`}>
+      {(slides.length ? slides : [""]).map((src, i) => (
+        <div key={i} className={slides.length > 1 ? "pm-slide absolute inset-0" : "pm-still absolute inset-0"} style={{ animationDelay: `${i * 6}s` }}>
+          <Photo src={src} k={k} className="h-full w-full" />
+        </div>
+      ))}
+    </div>
   );
 
   return (
-    <div className="pm min-h-screen overflow-x-hidden text-white antialiased" style={{ background: bg, fontFamily: "Inter, ui-sans-serif, system-ui" }}>
+    <div className="pm min-h-screen overflow-x-hidden antialiased" style={{ background: bg, color: fg, fontFamily: "Inter, ui-sans-serif, system-ui", ["--bg" as string]: bg, ["--fg" as string]: fg, ["--mut" as string]: light ? "#5d574f" : "rgba(255,255,255,.66)", ["--card" as string]: light ? "#ffffff" : "rgba(255,255,255,.04)", ["--line" as string]: light ? "rgba(27,25,22,.1)" : "rgba(255,255,255,.1)" }}>
       <link rel="stylesheet" href={PFONTS} precedence="default" />
       <style>{`
         .pm ::selection{background:${P};color:#fff}
+        .pm .mut{color:var(--mut)}
         @keyframes pmMarq{to{transform:translateX(-50%)}}
-        @keyframes pmUp{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
-        @keyframes pmSpin{to{transform:rotate(360deg)}}
+        @keyframes pmMarqR{from{transform:translateX(-50%)}to{transform:translateX(0)}}
+        @keyframes pmUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+        @keyframes pmWord{from{opacity:0;transform:translateY(.45em)}to{opacity:1;transform:none}}
+        @keyframes pmSlide{0%{opacity:0;transform:scale(1.12)}6%{opacity:1}33%{opacity:1}40%{opacity:0;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
+        @keyframes pmKb{from{transform:scale(1.02)}to{transform:scale(1.14) translate(-2%,-1%)}}
+        @keyframes pmDrift{from{transform:translateX(0)}to{transform:translateX(-30%)}}
         @keyframes pmFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
-        @keyframes pmGlow{0%,100%{opacity:.55}50%{opacity:.9}}
-        .pm-in{animation:pmUp .9s cubic-bezier(.2,.8,.2,1) both}
-        .pm-marq{animation:pmMarq 28s linear infinite}
-        .pm-spin{animation:pmSpin 30s linear infinite}
+        @keyframes pmShine{0%{transform:translateX(-120%) skewX(-20deg)}60%,100%{transform:translateX(240%) skewX(-20deg)}}
+        @keyframes pmNudge{0%,86%,100%{transform:translateY(0)}90%{transform:translateY(-8px)}94%{transform:translateY(0)}97%{transform:translateY(-4px)}}
+        @keyframes pmBubble{0%,8%{opacity:0;transform:translateY(8px) scale(.9)}12%,88%{opacity:1;transform:none}96%,100%{opacity:0;transform:translateY(8px) scale(.9)}}
+        @keyframes pmBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+        .pm-in{animation:pmUp 1s cubic-bezier(.2,.8,.2,1) both}
+        .pm-w{display:inline-block;animation:pmWord .8s cubic-bezier(.2,.8,.2,1) both}
+        .pm-slide{opacity:0;animation:pmSlide 18s linear infinite}
+        .pm-still>div>div:last-child,.pm-kb>div:last-child{animation:pmKb 16s ease-in-out infinite alternate}
+        .pm-marq{animation:pmMarq 30s linear infinite}.pm-marq-r{animation:pmMarqR 36s linear infinite}
+        .pm-drift{animation:pmDrift 40s linear infinite alternate}
         .pm-float{animation:pmFloat 6s ease-in-out infinite}
-        .pm-glow{animation:pmGlow 5s ease-in-out infinite}
-        @supports (animation-timeline: view()){.pm-rv{animation:pmUp linear both;animation-timeline:view();animation-range:entry 0% cover 28%}}
+        .pm-shine{position:relative;overflow:hidden}
+        .pm-shine:after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.4),transparent);animation:pmShine 3.4s ease-in-out infinite}
+        .pm-nudge{animation:pmNudge 4s ease-in-out infinite}.pm-bubble{animation:pmBubble 12s 2.5s ease-in-out infinite both}
+        .pm-dot{animation:pmBar 6s linear infinite;transform-origin:left}
+        .pm-card{transition:transform .5s cubic-bezier(.2,.8,.2,1),box-shadow .5s}
+        .pm-card:hover{transform:translateY(-8px);box-shadow:0 30px 60px -28px rgba(0,0,0,${light ? ".35" : ".9"})}
+        .pm-card:hover .pm-zoom>div:last-child{transform:scale(1.08)}
+        .pm-zoom>div:last-child{transition:transform 1.2s cubic-bezier(.2,.8,.2,1)}
+        @supports (animation-timeline: view()){.pm-rv{animation:pmUp linear both;animation-timeline:view();animation-range:entry 0% cover 26%}}
         .pm-js .pm-rv{opacity:0;transform:translateY(32px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
         .pm-js .pm-rv.pm-on{opacity:1;transform:none}
-        @keyframes pmWord{from{opacity:0;transform:translateY(.45em)}to{opacity:1;transform:none}}
-        .pm-w{display:inline-block;animation:pmWord .8s cubic-bezier(.2,.8,.2,1) both}
-        @keyframes pmKb{from{transform:scale(1)}to{transform:scale(1.14) translate(-2%,-2%)}}
-        .pm-kb>div:last-child{animation:pmKb 16s ease-in-out infinite alternate}
-        @keyframes pmShine{0%{transform:translateX(-120%) skewX(-20deg)}60%,100%{transform:translateX(220%) skewX(-20deg)}}
-        .pm-shine{position:relative;overflow:hidden}
-        .pm-shine:after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);animation:pmShine 3.2s ease-in-out infinite}
-        @keyframes pmBorder{to{transform:rotate(360deg)}}
-        .pm-ring{position:absolute;inset:-3px;border-radius:2.3rem;overflow:hidden;z-index:0}
-        .pm-ring:before{content:"";position:absolute;inset:-60%;background:conic-gradient(from 0deg,transparent 0 55%,${A} 70%,${P} 85%,transparent 100%);animation:pmBorder 5s linear infinite}
-        @keyframes pmMarqR{from{transform:translateX(-50%)}to{transform:translateX(0)}}
-        .pm-marq-r{animation:pmMarqR 32s linear infinite}
-        @keyframes pmDrift{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(40px,-30px) scale(1.1)}66%{transform:translate(-30px,20px) scale(.95)}}
-        .pm-drift{animation:pmDrift 14s ease-in-out infinite}
-        @keyframes pmTw{0%,100%{opacity:.15}50%{opacity:.9}}
-        .pm-tw{animation:pmTw 3s ease-in-out infinite}
-        .pm-tilt{transition:transform .5s cubic-bezier(.2,.8,.2,1),box-shadow .5s}
-        .pm-tilt:hover{transform:translateY(-6px);box-shadow:0 30px 60px -24px rgba(0,0,0,.85)}
-        @keyframes pmNudge{0%,86%,100%{transform:translateY(0)}90%{transform:translateY(-8px)}94%{transform:translateY(0)}97%{transform:translateY(-4px)}}
-        .pm-nudge{animation:pmNudge 4s ease-in-out infinite}
-        @keyframes pmBubble{0%,8%{opacity:0;transform:translateY(8px) scale(.9)}12%,88%{opacity:1;transform:none}96%,100%{opacity:0;transform:translateY(8px) scale(.9)}}
-        .pm-bubble{animation:pmBubble 12s 2.5s ease-in-out infinite both}
-        @media (prefers-reduced-motion: reduce){.pm *{animation:none!important}}
         .pm-grain{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E")}
+        @media (prefers-reduced-motion: reduce){.pm *{animation:none!important}.pm-slide:first-child{opacity:1}}
       `}</style>
 
       {/* topo */}
-      <header className="sticky top-0 z-40 border-b border-white/10 backdrop-blur-md" style={{ background: `${bg}d9` }}>
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-3.5">
-          {s.logoUrl ? <img src={s.logoUrl} alt={s.name} className="h-11 w-auto max-w-[160px] rounded-lg object-contain" /> : (
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl text-sm font-black" style={{ background: P }}>{k.initials}</span>
+      <header className="sticky top-0 z-40 border-b border-[var(--line)] backdrop-blur-md" style={{ background: `${bg}e0` }}>
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-5 py-3.5">
+          {s.logoUrl ? <img src={s.logoUrl} alt={s.name} className="h-11 w-auto max-w-[160px] object-contain" /> : (
+            <span className="flex h-10 w-10 items-center justify-center rounded-full border text-sm font-black" style={{ borderColor: HL, color: HL, fontFamily: display }}>{k.initials}</span>
           )}
           <b className={`text-lg leading-none ${upper ? "uppercase tracking-wide" : ""}`} style={{ fontFamily: display }}>{s.name}</b>
-          <nav className="ml-auto hidden items-center gap-7 text-[12px] font-semibold uppercase tracking-widest text-white/70 lg:flex">
-            <a href="#servicos" className="hover:text-white">{kind === "food" ? "Cardápio" : "Serviços"}</a>
-            <a href="#jeito" className="hover:text-white">Nosso jeito</a>
-            <a href="#pedido" className="hover:text-white">{kind === "food" ? "Pedido" : "Agendar"}</a>
-            <a href="#contato" className="hover:text-white">Contato</a>
+          <nav className="ml-auto hidden items-center gap-7 text-[12px] font-semibold uppercase tracking-widest lg:flex">
+            {[["#servicos", kind === "food" ? "Cardápio" : "Serviços"], ["#sobre", "Sobre"], ["#pedido", kind === "food" ? "Pedido" : "Agendar"], ["#contato", "Contato"]].map(([h, t]) => <a key={h} href={h} className="mut transition hover:opacity-100" style={{ color: "var(--mut)" }}>{t}</a>)}
           </nav>
-          {wa && <a href={wa} className="pm-shine ml-auto hidden rounded-full px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-black shadow-lg transition hover:brightness-110 sm:inline-block lg:ml-6" style={{ background: A }}>{ctaLabel} →</a>}
+          {wa && <a href={wa} className="pm-shine ml-auto hidden rounded-full px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg sm:inline-block lg:ml-6" style={{ background: P }}>{ctaLabel} →</a>}
         </div>
       </header>
 
       {/* hero */}
-      <section className="pm-grain relative">
-        <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(90% 70% at 15% 20%, ${P}2e 0%, transparent 60%), radial-gradient(70% 60% at 100% 100%, #00000099 0%, transparent 70%)` }} />
-        <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-14 md:grid-cols-[1.05fr_.95fr] md:pt-20">
-          <div className="pm-in relative">
-            <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[.2em] text-white/80">
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: A }} />{k.niche.id === "outro" ? (s.category || "Atendimento") : k.niche.label}{s.city ? ` · ${s.city}` : ""}
-            </p>
-            <h1 className={`text-[44px] leading-[.98] sm:text-6xl md:text-7xl ${upper ? "uppercase tracking-tight" : "font-black tracking-tight"}`} style={{ fontFamily: display }}>
-              {h1a.split(" ").map((w, i) => <span key={i}><span className="pm-w" style={{ animationDelay: `${0.1 + i * 0.08}s` }}>{w}</span>{" "}</span>)}
-              {h1b.split(" ").map((w, i) => <span key={`b${i}`}>{i ? " " : ""}<span className={`pm-w ${upper ? "" : "italic"}`} style={{ color: A, animationDelay: `${0.1 + (h1a.split(" ").length + i) * 0.08}s` }}>{w}</span></span>)}
-            </h1>
-            <p className="mt-6 max-w-lg text-lg leading-relaxed text-white/70">{c.subtitle}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              {wa && <a href={wa} className="pm-shine inline-flex items-center gap-2 rounded-full px-7 py-4 text-sm font-bold uppercase tracking-wider text-white shadow-[0_18px_40px_-12px] transition hover:-translate-y-0.5" style={{ background: P, boxShadow: "0 18px 40px -14px rgba(0,0,0,.8)" }}><WaIcon className="h-5 w-5" /> {ctaLabel}</a>}
-              <a href="#servicos" className="inline-flex items-center gap-2 rounded-full border border-white/25 px-7 py-4 text-sm font-bold uppercase tracking-wider text-white/90 transition hover:bg-white/10">{kind === "food" ? "Ver cardápio" : "Ver serviços"}</a>
+      {light ? (
+        <section className="relative overflow-hidden">
+          <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 pb-16 pt-12 md:grid-cols-[1fr_1.05fr] md:pt-16">
+            <div className="pm-in">
+              <p className="mb-5 text-[11px] font-bold uppercase tracking-[.25em] mut">{k.niche.label}{s.city ? ` · ${s.city}` : ""}</p>
+              {Title}
+              <p className="mt-6 max-w-lg text-lg leading-relaxed mut">{c.subtitle}</p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                {wa && <a href={wa} className={btn} style={{ background: P }}><WaIcon className="h-5 w-5" /> {ctaLabel}</a>}
+                <a href="#servicos" className={ghost} style={{ borderColor: "var(--line)" }}>Ver serviços</a>
+              </div>
+              {rating && <div className="mt-8 flex items-center gap-3 text-sm mut"><Stars value={s.rating ?? 5} /><b style={{ color: fg }}>{rating}</b> no Google{s.ratingCount ? ` · ${s.ratingCount} avaliações` : ""}</div>}
             </div>
-            {rating && (
-              <div className="mt-8 flex items-center gap-3 text-sm text-white/70">
-                <Stars value={s.rating ?? 5} /><b className="text-white">{rating}</b> no Google{s.ratingCount ? ` · ${s.ratingCount} avaliações` : ""}
+            <div className="pm-in relative" style={{ animationDelay: ".15s" }}>
+              <div className="relative aspect-[4/5] overflow-hidden rounded-[2.5rem] shadow-[0_40px_90px_-40px_rgba(0,0,0,.5)] md:aspect-[5/6]"><Slides /></div>
+              <div className="pm-float absolute -left-6 bottom-10 hidden rounded-2xl border border-white/60 bg-white/80 px-5 py-4 shadow-xl backdrop-blur-md sm:block">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-black/50">Atendimento</p>
+                <p className="font-bold text-black">Agende pelo WhatsApp</p>
               </div>
-            )}
+              {rating && <div className="pm-float absolute -right-3 top-8 rounded-2xl border border-white/60 bg-white/85 px-4 py-3 text-center shadow-xl backdrop-blur-md" style={{ animationDelay: "-3s" }}><p className="text-2xl font-black" style={{ color: P }}>{rating}</p><p className="text-[10px] font-semibold text-black/60">no Google</p></div>}
+            </div>
           </div>
-          <div className="pm-in relative mx-auto w-full max-w-[480px]" style={{ animationDelay: ".15s" }}>
-            {kind === "food" ? (
-              <div className="relative aspect-square">
-                <div className="absolute inset-0 rounded-full p-4 shadow-[0_40px_120px_-30px_rgba(0,0,0,.9)]" style={{ background: `conic-gradient(from 200deg, ${P}, #3b2414, ${P}aa, #2a1a0f, ${P})` }}>
-                  <Photo src={hero} k={k} className="pm-kb h-full w-full rounded-full" />
-                </div>
-                <svg viewBox="0 0 200 200" className="pm-spin absolute -right-4 -top-4 h-32 w-32 drop-shadow-xl">
-                  <circle cx="100" cy="100" r="78" fill={A} />
-                  <defs><path id="pmc" d="M100,100 m-60,0 a60,60 0 1,1 120,0 a60,60 0 1,1 -120,0" /></defs>
-                  <text fontSize="17" fontWeight="800" letterSpacing="3" fill="#111"><textPath href="#pmc">FEITO NA HORA • FEITO NA HORA • </textPath></text>
-                  <circle cx="100" cy="100" r="34" fill="none" stroke="#111" strokeWidth="2" />
-                  <text x="100" y="108" textAnchor="middle" fontSize="22" fontWeight="900" fill="#111" fontFamily="Georgia, serif">{k.initials}</text>
-                </svg>
+        </section>
+      ) : (
+        <section className="pm-grain relative flex min-h-[88vh] items-end overflow-hidden md:items-center">
+          <Slides />
+          <div className="absolute inset-0" style={{ background: `linear-gradient(90deg, ${bg} 0%, ${bg}e6 32%, ${bg}66 62%, ${bg}10 100%), linear-gradient(0deg, ${bg} 0%, transparent 40%)` }} />
+          <div className="pointer-events-none absolute -bottom-6 left-0 whitespace-nowrap text-[22vw] leading-none opacity-[.07]" style={{ fontFamily: display }}>
+            <span className={`pm-drift inline-block ${upper ? "uppercase" : "font-black italic"}`} style={{ WebkitTextStroke: `2px ${fg}`, color: "transparent" }}>{word} · {word} · {word}</span>
+          </div>
+          <div className="relative mx-auto w-full max-w-7xl px-5 pb-16 pt-28 md:py-24">
+            <div className="pm-in max-w-2xl">
+              <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/30 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[.2em] text-white/85 backdrop-blur"><span className="h-1.5 w-1.5 rounded-full" style={{ background: HL }} />{k.niche.id === "outro" ? (s.category || "Atendimento") : k.niche.label}{s.city ? ` · ${s.city}` : ""}</p>
+              {Title}
+              <p className="mt-6 max-w-lg text-lg leading-relaxed text-white/75">{c.subtitle}</p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                {wa && <a href={wa} className={btn} style={{ background: P, boxShadow: "0 18px 40px -14px rgba(0,0,0,.8)" }}><WaIcon className="h-5 w-5" /> {ctaLabel}</a>}
+                <a href="#servicos" className="inline-flex items-center gap-2 rounded-full border border-white/30 px-7 py-4 text-sm font-bold uppercase tracking-wider text-white transition hover:bg-white hover:text-black">{kind === "food" ? "Ver cardápio" : "Ver serviços"}</a>
               </div>
-            ) : (
-              <div className="relative">
-                <div className="absolute -inset-3 translate-x-5 translate-y-5 rounded-[2.2rem] border-2" style={{ borderColor: `${A}66` }} />
+              {rating && <div className="mt-8 flex items-center gap-3 text-sm text-white/75"><Stars value={s.rating ?? 5} /><b className="text-white">{rating}</b> no Google{s.ratingCount ? ` · ${s.ratingCount} avaliações` : ""}</div>}
+            </div>
+            {slides.length > 1 && <div className="mt-10 flex gap-2">{slides.map((_, i) => <span key={i} className="h-1 w-10 overflow-hidden rounded-full bg-white/20"><span className="pm-dot block h-full w-full" style={{ background: HL, animationDelay: `${i * 6}s`, animationDuration: "18s" }} /></span>)}</div>}
+          </div>
+        </section>
+      )}
+
+      {/* faixa de confiança */}
+      <section className="relative z-10 border-y border-[var(--line)]" style={{ background: light ? "#fff" : "rgba(255,255,255,.03)" }}>
+        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-6 px-5 py-8 md:grid-cols-4">
+          {TRUST[kind].map(([t, d, icon], i) => (
+            <div key={t} className="pm-rv flex items-center gap-3" style={{ animationDelay: `${i * 0.08}s` }}>
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border" style={{ borderColor: `${HL}66`, color: HL }}><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg></span>
+              <span><b className="block text-sm">{t}</b><span className="text-xs mut">{d}</span></span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* serviços / cardápio em cartões com foto */}
+      <section id="servicos" className="py-24">
+        <div className="mx-auto max-w-7xl px-5">
+          <div className="pm-rv flex flex-wrap items-end justify-between gap-4">
+            <div>{kicker(kind === "food" ? "Cardápio" : "Serviços")}<H2 a={kind === "food" ? "Os mais" : "O que a gente"} b={kind === "food" ? "pedidos" : "faz por você"} /></div>
+            {wa && <a href={wa} className="text-sm font-bold uppercase tracking-wider" style={{ color: HL }}>{kind === "food" ? "Pedir agora" : "Agendar agora"} →</a>}
+          </div>
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {svc.map((x, i) => (
+              <article key={x.name} className={`pm-rv pm-card group overflow-hidden ${card}`} style={{ animationDelay: `${(i % 3) * 0.08}s` }}>
                 <div className="relative">
-                  <Photo src={hero} k={k} className="pm-kb relative z-[1] aspect-[4/5] w-full rounded-[2rem] shadow-[0_40px_120px_-30px_rgba(0,0,0,.9)]" />
+                  <Photo src={img(i + 1)} k={k} className="pm-zoom aspect-[4/3] w-full" />
+                  {i === 0 && <span className="absolute left-4 top-4 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white" style={{ background: P }}>{kind === "food" ? "Mais pedido" : "Mais procurado"}</span>}
                 </div>
-                <div className="pm-float absolute -bottom-6 -left-6 z-10 rounded-2xl border border-white/10 bg-black/70 px-5 py-4 backdrop-blur-md">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-white/60">Atendimento</p>
-                  <p className="flex items-center gap-2 font-bold"><span className="h-2 w-2 rounded-full bg-[#25D366]" /> Resposta rápida no WhatsApp</p>
+                <div className="p-6">
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className={`text-xl ${upper ? "uppercase" : "font-black"}`} style={{ fontFamily: display }}>{x.name}</h3>
+                    <span className="shrink-0 pt-1 text-sm font-bold" style={{ color: HL }}>{x.price}</span>
+                  </div>
+                  {x.description && <p className="mt-2 text-sm mut">{x.description}</p>}
+                  {s.whatsapp && <a href={k.wa(kind === "food" ? `Olá, ${s.name}! Quero pedir: ${x.name}.` : `Olá, ${s.name}! Quero agendar: ${x.name}.`) ?? "#"} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:brightness-110" style={{ background: P }}><WaIcon className="h-4 w-4" /> {kind === "food" ? "Pedir este" : "Agendar"}</a>}
                 </div>
-              </div>
-            )}
+              </article>
+            ))}
           </div>
         </div>
       </section>
 
       {/* faixa animada */}
       {tape.length > 0 && (
-        <div className="relative z-10 -my-2 -rotate-2 overflow-hidden py-3.5 shadow-2xl" style={{ background: P }}>
-          <div className="pm-marq flex w-max gap-8 whitespace-nowrap">
-            {[...tape, ...tape, ...tape, ...tape].map((t, i) => (
-              <span key={i} className={`flex items-center gap-8 text-xl md:text-2xl ${upper ? "uppercase" : "font-black italic"}`} style={{ fontFamily: display }}>{t}<span style={{ color: A }}>✦</span></span>
-            ))}
+        <div className="overflow-hidden py-4" style={{ background: P }}>
+          <div className="pm-marq flex w-max gap-10 whitespace-nowrap text-white">
+            {[...tape, ...tape, ...tape, ...tape].map((t, i) => <span key={i} className={`flex items-center gap-10 text-xl md:text-2xl ${upper ? "uppercase" : "font-black italic"}`} style={{ fontFamily: display }}>{t}<span className="opacity-60">✦</span></span>)}
           </div>
         </div>
       )}
 
-      {/* serviços / cardápio */}
-      <section id="servicos" className="relative py-24">
-        <div className="mx-auto grid max-w-6xl gap-14 px-5 md:grid-cols-[1.1fr_.9fr]">
+      {/* banner de oferta */}
+      <section className="py-24">
+        <div className="mx-auto max-w-7xl px-5">
+          <div className="pm-rv relative grid overflow-hidden rounded-[2rem] md:grid-cols-2" style={{ background: light ? "#1b1916" : "#000" }}>
+            <div className="relative z-10 p-8 text-white md:p-14">
+              <p className="text-[11px] font-bold uppercase tracking-[.25em]" style={{ color: light ? A : HL }}>{kind === "food" ? "Peça pelo WhatsApp" : "Primeira vez aqui?"}</p>
+              <h2 className={`mt-3 text-4xl md:text-5xl ${upper ? "uppercase" : "font-black"}`} style={{ fontFamily: display }}>{kind === "food" ? "Bateu a vontade? A gente prepara agora." : "Fale com a gente e garanta o seu horário."}</h2>
+              <p className="mt-4 max-w-md text-white/70">{kind === "food" ? "Escolha, mande a mensagem e pronto: retire no balcão ou receba em casa." : "Atendimento rápido pelo WhatsApp, sem aplicativo e sem complicação."}</p>
+              {wa && <a href={wa} className={`${btn} mt-8`} style={{ background: P }}><WaIcon className="h-5 w-5" /> {ctaLabel}</a>}
+            </div>
+            <div className="relative min-h-[260px]"><Photo src={img(4)} k={k} className="pm-kb absolute inset-0" /><div className="absolute inset-0 bg-gradient-to-r from-black via-black/30 to-transparent md:from-black" /></div>
+          </div>
+        </div>
+      </section>
+
+      {/* sobre */}
+      <section id="sobre" className="pb-24">
+        <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 md:grid-cols-2">
+          <div className="pm-rv relative pb-10 pr-10">
+            <Photo src={img(5)} k={k} className="pm-kb aspect-[4/5] w-full rounded-[2rem] shadow-2xl" />
+            <Photo src={img(6)} k={k} className="pm-float absolute bottom-0 right-0 aspect-square w-[46%] rounded-[1.5rem] border-8 border-[var(--bg)] shadow-2xl" />
+          </div>
           <div className="pm-rv">
-            {kicker(kind === "food" ? "Cardápio" : "Serviços")}
-            <H2 a={kind === "food" ? "O que sai da nossa" : "O que a gente faz"} b={kind === "food" ? "cozinha" : "por você"} />
-            <ul className="mt-10 divide-y divide-white/10 border-y border-white/10">
-              {svc.map((x, i) => (
-                <li key={x.name} className="group flex items-start gap-5 py-5 transition hover:pl-2">
-                  <span className="pt-1 text-xs font-bold tracking-widest text-white/40">Nº {String(i + 1).padStart(2, "0")}</span>
-                  <div className="min-w-0 flex-1">
-                    <p className={`text-xl md:text-2xl ${upper ? "uppercase" : "font-black"}`} style={{ fontFamily: display }}>{x.name}</p>
-                    {x.description && <p className="mt-1 text-sm text-white/60">{x.description}</p>}
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-2 pt-1">
-                    <span className="text-sm font-bold" style={{ color: A }}>{x.price}</span>
-                    {s.whatsapp && <a href={k.wa(kind === "food" ? `Olá, ${s.name}! Quero pedir: ${x.name}.` : `Olá, ${s.name}! Quero agendar: ${x.name}.`) ?? "#"} className="rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white opacity-90 transition hover:scale-105 hover:opacity-100 group-hover:opacity-100" style={{ background: P }}>{kind === "food" ? "Pedir" : "Agendar"}</a>}
-                  </div>
+            {kicker("Sobre nós")}
+            <H2 a="Feito com cuidado," b="do jeito certo" />
+            <p className="mt-6 text-lg leading-relaxed mut">{c.about}</p>
+            <ul className="mt-8 grid gap-3 sm:grid-cols-2">
+              {STEPS[kind].map(([t, d], i) => (
+                <li key={t} className={`flex gap-3 p-4 ${card}`}>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ background: `${P}22`, color: HL }}><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={STEP_ICONS[i]} /></svg></span>
+                  <span><b className="block text-sm">{t}</b><span className="text-xs mut">{d}</span></span>
                 </li>
               ))}
             </ul>
-            {wa && <a href={wa} className="mt-8 inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider" style={{ color: A }}>{kind === "food" ? "Fazer meu pedido" : "Quero agendar"} →</a>}
-          </div>
-          <div className="pm-rv relative hidden md:block">
-            <div className="sticky top-28 grid gap-4">
-              {(side.length ? side : [hero]).map((src, i) => <Photo key={i} src={src} k={k} className={`pm-tilt pm-kb w-full rounded-3xl shadow-2xl ${i ? "aspect-[16/10] -ml-10" : "aspect-[4/3]"}`} />)}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* nosso jeito */}
-      <section id="jeito" className="relative overflow-hidden py-24" style={{ background: "rgba(255,255,255,.03)" }}>
-        <div className="mx-auto max-w-6xl px-5">
-          <div className="pm-rv max-w-2xl">
-            {kicker("Do nosso jeito")}
-            <H2 a={kind === "food" ? "Do que a gente não abre" : "O que a gente não abre"} b="mão" />
-            <p className="mt-5 text-white/65">{c.about}</p>
-          </div>
-          <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {STEPS[kind].map(([t, d], i) => (
-              <div key={t} className="pm-rv pm-tilt group rounded-3xl border border-white/10 bg-white/[.04] p-6 hover:border-white/25" style={{ animationDelay: `${i * 0.1}s` }}>
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl" style={{ background: `${P}26`, color: A }}>
-                  <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={STEP_ICONS[i]} /></svg>
-                </span>
-                <p className={`mt-5 text-lg ${upper ? "uppercase" : "font-black"}`} style={{ fontFamily: display }}>{t}</p>
-                <p className="mt-2 text-sm leading-relaxed text-white/60">{d}</p>
-              </div>
-            ))}
-          </div>
-          {c.highlights.length > 0 && (
-            <div className="mt-10 flex flex-wrap gap-2">
-              {c.highlights.map((h) => <span key={h} className="rounded-full border border-white/15 px-4 py-2 text-xs font-semibold text-white/80">✓ {h}</span>)}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* galeria (fotos reais) */}
-      {gallery.length > 0 && (
-        <section className="py-24">
-          <div className="mx-auto max-w-6xl px-5">
-            <div className="pm-rv">{kicker("Por dentro")}<H2 a="Um pouco do nosso" b="dia a dia" /></div>
-            {gallery.length >= 5 ? (
-              <div className="mt-10 grid auto-rows-[160px] grid-cols-2 gap-3 md:auto-rows-[210px] md:grid-cols-4">
-                {gallery.map((src, i) => <Photo key={i} src={src} k={k} className={`pm-rv rounded-2xl ${i === 0 ? "col-span-2 row-span-2" : ""}`} />)}
-              </div>
-            ) : (
-              <div className={`mt-10 grid gap-3 ${gallery.length === 4 ? "grid-cols-2 md:grid-cols-4" : "grid-cols-2 sm:grid-cols-3"}`}>
-                {gallery.map((src, i) => <Photo key={i} src={src} k={k} className={`pm-rv aspect-[4/5] rounded-2xl ${gallery.length === 3 && i === 0 ? "col-span-2 aspect-[16/10] sm:col-span-1 sm:aspect-[4/5]" : ""}`} />)}
+            {(rating || svc.length) && (
+              <div className="mt-8 grid grid-cols-3 gap-3 border-t border-[var(--line)] pt-6">
+                {rating && <div><p className="text-3xl font-black" style={{ color: HL, fontFamily: display }}>{rating}</p><p className="text-xs mut">nota no Google</p></div>}
+                {s.ratingCount ? <div><p className="text-3xl font-black" style={{ color: HL, fontFamily: display }}>{s.ratingCount}</p><p className="text-xs mut">avaliações</p></div> : null}
+                <div><p className="text-3xl font-black" style={{ color: HL, fontFamily: display }}>{svc.length}</p><p className="text-xs mut">{kind === "food" ? "opções no cardápio" : "serviços"}</p></div>
               </div>
             )}
           </div>
-        </section>
-      )}
+        </div>
+      </section>
 
-      <VideoBlock s={s} dark />
+      {/* galeria */}
+      <section className="pb-24">
+        <div className="mx-auto max-w-7xl px-5">
+          <div className="pm-rv">{kicker(uploaded.length >= 3 ? "Por dentro" : "Inspiração")}<H2 a="Um pouco do nosso" b="dia a dia" /></div>
+          <div className="mt-10 grid auto-rows-[150px] grid-cols-2 gap-3 md:auto-rows-[210px] md:grid-cols-4">
+            {[0, 1, 2, 3, 4].map((i) => <Photo key={i} src={img(i + 2)} k={k} className={`pm-rv pm-kb rounded-2xl ${i === 0 ? "col-span-2 row-span-2" : ""}`} />)}
+          </div>
+        </div>
+      </section>
+
+      <VideoBlock s={s} dark={!light} />
 
       {/* pedido / agendamento */}
       {s.whatsapp && (
-        <section id="pedido" className="relative overflow-hidden py-24">
-          <div className="absolute inset-0 opacity-25"><Photo src={images[1] ?? hero} k={k} className="h-full w-full blur-sm" /></div>
-          <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, ${bg} 0%, ${bg}cc 40%, ${bg} 100%)` }} />
-          <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 md:grid-cols-2">
+        <section id="pedido" className="relative overflow-hidden py-24" style={{ background: light ? "#1b1916" : "rgba(255,255,255,.03)", color: "#fff" }}>
+          <div className="absolute inset-0 opacity-20"><Photo src={img(3)} k={k} className="h-full w-full blur-sm" /></div>
+          <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 md:grid-cols-2">
             <div className="pm-rv">
-              {kicker(kind === "food" ? "Peça agora" : "Agende agora")}
-              <H2 a={kind === "food" ? "Bateu a fome? Monte" : "Seu horário em"} b={kind === "food" ? "o seu pedido" : "30 segundos"} />
-              <p className="mt-5 max-w-md text-white/65">{kind === "food" ? "Escolha os itens, diga como quer receber e mande direto para o nosso WhatsApp. A gente confirma rapidinho." : "Escolha o serviço, o dia e o período. A mensagem chega pronta no nosso WhatsApp e a gente confirma o horário."}</p>
+              <p className="mb-3 text-[11px] font-bold uppercase tracking-[.25em]" style={{ color: light ? A : HL }}>{kind === "food" ? "Peça agora" : "Agende agora"}</p>
+              <h2 className={`text-4xl md:text-[3.4rem] ${upper ? "uppercase" : "font-black"}`} style={{ fontFamily: display }}>{kind === "food" ? "Monte o seu pedido" : "Seu horário em 30 segundos"}</h2>
+              <p className="mt-5 max-w-md text-white/70">{kind === "food" ? "Escolha os itens, diga como quer receber e mande direto para o nosso WhatsApp. A gente confirma rapidinho." : "Escolha o serviço, o dia e o período. A mensagem chega pronta no nosso WhatsApp e a gente confirma o horário."}</p>
             </div>
-            <div className="pm-rv">
-              <OrderCard kind={kind} name={s.name} whatsapp={s.whatsapp} services={svc.map((x) => ({ name: x.name, price: x.price }))} primary={P} display={display} />
-            </div>
+            <div className="pm-rv"><OrderCard kind={kind} name={s.name} whatsapp={s.whatsapp} services={svc.map((x) => ({ name: x.name, price: x.price }))} primary={P} display={display} /></div>
           </div>
         </section>
       )}
@@ -623,21 +652,19 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
       {/* avaliações reais */}
       {(rating || (c.showTestimonials && c.testimonials.length > 0)) && (
         <section className="py-24">
-          <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 md:grid-cols-[.8fr_1.2fr]">
+          <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 md:grid-cols-[.8fr_1.2fr]">
             {rating && (
-              <div className="pm-rv rounded-3xl border border-white/10 bg-white/[.04] p-8 text-center">
-                <p className="text-7xl font-black" style={{ fontFamily: display, color: A }}>{rating}</p>
+              <div className={`pm-rv p-8 text-center ${card}`}>
+                <p className="text-7xl font-black" style={{ fontFamily: display, color: HL }}>{rating}</p>
                 <div className="mt-3 flex justify-center"><Stars value={s.rating ?? 5} size="h-6 w-6" /></div>
-                <p className="mt-3 text-sm text-white/60">no Google{s.ratingCount ? ` · ${s.ratingCount} avaliações` : ""}</p>
-                {k.maps && <a href={k.maps} target="_blank" rel="noreferrer" className="mt-5 inline-block text-xs font-bold uppercase tracking-wider" style={{ color: A }}>Ver avaliações no Google →</a>}
+                <p className="mt-3 text-sm mut">no Google{s.ratingCount ? ` · ${s.ratingCount} avaliações` : ""}</p>
+                {k.maps && <a href={k.maps} target="_blank" rel="noreferrer" className="mt-5 inline-block text-xs font-bold uppercase tracking-wider" style={{ color: HL }}>Ver avaliações no Google →</a>}
               </div>
             )}
             <div className="pm-rv">
               {kicker("Quem já veio, volta")}
               <H2 a="A opinião de quem" b="conhece" />
-              {c.showTestimonials && c.testimonials.slice(0, 2).map((t) => (
-                <blockquote key={t.name} className="mt-6 border-l-2 pl-5 text-white/75" style={{ borderColor: A }}>“{t.text}”<footer className="mt-2 text-sm font-bold text-white">{t.name}</footer></blockquote>
-              ))}
+              {c.showTestimonials && c.testimonials.slice(0, 2).map((t) => <blockquote key={t.name} className="mt-6 border-l-2 pl-5 mut" style={{ borderColor: HL }}>“{t.text}”<footer className="mt-2 text-sm font-bold" style={{ color: fg }}>{t.name}</footer></blockquote>)}
             </div>
           </div>
         </section>
@@ -645,14 +672,14 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
 
       {/* FAQ */}
       {c.faq.length > 0 && (
-        <section className="py-20" style={{ background: "rgba(255,255,255,.03)" }}>
+        <section className="py-20">
           <div className="mx-auto max-w-3xl px-5">
-            <div className="pm-rv text-center">{kicker("Dúvidas")}<H2 a="Perguntas" b="frequentes" /></div>
+            <div className="pm-rv text-center">{kicker("Dúvidas")}<H2 a="Perguntas" b="frequentes" center /></div>
             <div className="mt-10 space-y-3">
               {c.faq.map((f) => (
-                <details key={f.q} className="pm-rv group rounded-2xl border border-white/10 bg-white/[.04] p-5">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">{f.q}<span className="text-2xl leading-none transition group-open:rotate-45" style={{ color: A }}>+</span></summary>
-                  <p className="mt-3 text-white/65">{f.a}</p>
+                <details key={f.q} className={`pm-rv group p-5 ${card}`}>
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">{f.q}<span className="text-2xl leading-none transition group-open:rotate-45" style={{ color: HL }}>+</span></summary>
+                  <p className="mt-3 mut">{f.a}</p>
                 </details>
               ))}
             </div>
@@ -662,53 +689,54 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
 
       {/* contato */}
       <section id="contato" className="py-24">
-        <div className="mx-auto grid max-w-6xl gap-10 px-5 md:grid-cols-2">
+        <div className="mx-auto grid max-w-7xl gap-10 px-5 md:grid-cols-2">
           <div className="pm-rv">
             {kicker("Onde estamos")}
             <H2 a="Venha nos" b="visitar" />
-            {s.address && <p className="mt-6 text-white/75">📍 {s.address}</p>}
-            {s.phone && <p className="mt-2 text-white/75">📞 {s.phone}</p>}
-            <div className="mt-6 rounded-2xl border border-white/10 bg-white/[.04] p-5 text-white"><Hours hours={k.hours} /></div>
-            {wa && <a href={wa} className="mt-6 inline-flex items-center gap-2 rounded-full px-7 py-4 text-sm font-bold uppercase tracking-wider text-white" style={{ background: P }}><WaIcon className="h-5 w-5" /> Falar no WhatsApp</a>}
+            {s.address && <p className="mt-6 mut">📍 {s.address}</p>}
+            {s.phone && <p className="mt-2 mut">📞 {s.phone}</p>}
+            <div className={`mt-6 p-5 ${card}`}><Hours hours={k.hours} /></div>
+            {wa && <a href={wa} className={`${btn} mt-6`} style={{ background: P }}><WaIcon className="h-5 w-5" /> Falar no WhatsApp</a>}
           </div>
-          <div className="pm-rv min-h-[320px] overflow-hidden rounded-3xl border border-white/10">
-            {map ? <iframe src={map} title={`Mapa ${s.name}`} loading="lazy" className="h-full min-h-[320px] w-full grayscale-[.4] invert-[.9] hue-rotate-180" /> : <Photo src={images[2] ?? hero} k={k} className="h-full min-h-[320px] w-full" />}
+          <div className="pm-rv min-h-[320px] overflow-hidden rounded-3xl border border-[var(--line)]">
+            {map ? <iframe src={map} title={`Mapa ${s.name}`} loading="lazy" className={`h-full min-h-[320px] w-full ${light ? "" : "grayscale-[.4] invert-[.9] hue-rotate-180"}`} /> : <Photo src={img(2)} k={k} className="h-full min-h-[320px] w-full" />}
           </div>
         </div>
       </section>
 
       {tape.length > 0 && (
-        <div className="overflow-hidden border-y border-white/10 py-4">
-          <div className="pm-marq-r flex w-max gap-10 whitespace-nowrap text-white/25">
-            {[...tape, ...tape, ...tape, ...tape].map((t, i) => <span key={i} className={`text-4xl md:text-6xl ${upper ? "uppercase" : "font-black italic"}`} style={{ fontFamily: display, WebkitTextStroke: `1px ${A}`, color: "transparent" }}>{t} ✦</span>)}
+        <div className="overflow-hidden border-y border-[var(--line)] py-4">
+          <div className="pm-marq-r flex w-max gap-10 whitespace-nowrap">
+            {[...tape, ...tape, ...tape, ...tape].map((t, i) => <span key={i} className={`text-4xl md:text-6xl ${upper ? "uppercase" : "font-black italic"}`} style={{ fontFamily: display, WebkitTextStroke: `1px ${HL}`, color: "transparent", opacity: 0.5 }}>{t} ✦</span>)}
           </div>
         </div>
       )}
 
-      {/* chamada final */}
-      <section className="relative overflow-hidden py-20 text-center" style={{ background: P }}>
-        <div className="pm-grain absolute inset-0" />
-        <div className="relative mx-auto max-w-3xl px-5">
-          <h2 className={`text-4xl md:text-6xl ${upper ? "uppercase" : "font-black"}`} style={{ fontFamily: display }}>{kind === "food" ? "Bateu a vontade?" : "Bora marcar?"}</h2>
-          <p className="mx-auto mt-4 max-w-lg text-white/85">{kind === "food" ? "Seu pedido está a uma mensagem de distância." : "Fale com a gente agora e garanta o seu horário."}</p>
-          {wa && <a href={wa} className="pm-shine mt-8 inline-flex items-center gap-2 rounded-full bg-black px-8 py-4 text-sm font-bold uppercase tracking-wider text-white shadow-2xl transition hover:scale-105"><WaIcon className="h-5 w-5" /> {ctaLabel}</a>}
+      {/* rodapé */}
+      <footer className="pb-28 pt-16 md:pb-10" style={{ background: light ? "#1b1916" : "#00000040", color: "#fff" }}>
+        <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <b className={`text-xl ${upper ? "uppercase" : ""}`} style={{ fontFamily: display }}>{s.name}</b>
+            <p className="mt-3 text-sm text-white/60">{c.subtitle}</p>
+          </div>
+          <div><p className="mb-3 text-xs font-bold uppercase tracking-widest text-white/50">{kind === "food" ? "Cardápio" : "Serviços"}</p><ul className="space-y-1.5 text-sm text-white/75">{svc.slice(0, 5).map((x) => <li key={x.name}>{x.name}</li>)}</ul></div>
+          <div><p className="mb-3 text-xs font-bold uppercase tracking-widest text-white/50">Contato</p><ul className="space-y-1.5 text-sm text-white/75">{s.phone && <li>{s.phone}</li>}{s.address && <li>{s.address}</li>}{s.instagram && <li>@{s.instagram}</li>}</ul></div>
+          <div><p className="mb-3 text-xs font-bold uppercase tracking-widest text-white/50">Horários</p><div className="text-white/75"><Hours hours={k.hours} /></div></div>
         </div>
-      </section>
-      <footer className="pb-28 pt-8 text-center text-xs text-white/40 md:pb-8">© {new Date().getFullYear()} {s.name}{s.city ? ` · ${s.city}` : ""}</footer>
+        <p className="mx-auto mt-12 max-w-7xl border-t border-white/10 px-5 pt-6 text-xs text-white/40">© {new Date().getFullYear()} {s.name}{s.city ? ` · ${s.city}` : ""}</p>
+      </footer>
+
       {wa && (
         <>
-          {/* WhatsApp flutuante com balão de conversa */}
           <div className="fixed bottom-24 right-5 z-50 flex flex-col items-end gap-2 md:bottom-6">
-            <div className="pm-bubble hidden max-w-[220px] rounded-2xl sm:block rounded-br-sm bg-white px-4 py-2.5 text-sm font-medium text-slate-800 shadow-2xl">Olá! 👋 {kind === "food" ? "Bateu a fome? Peça por aqui." : "Quer agendar? Chama a gente!"}</div>
-            <a href={wa} aria-label="Falar no WhatsApp" className="pm-nudge group relative flex items-center gap-2 rounded-full bg-[#25D366] py-3 pl-3 pr-3 text-white shadow-[0_12px_40px_rgba(37,211,102,.6)] transition hover:pr-5 md:pr-5">
+            <div className="pm-bubble hidden max-w-[220px] rounded-2xl rounded-br-sm bg-white px-4 py-2.5 text-sm font-medium text-slate-800 shadow-2xl sm:block">Olá! 👋 {kind === "food" ? "Bateu a fome? Peça por aqui." : "Quer agendar? Chama a gente!"}</div>
+            <a href={wa} aria-label="Falar no WhatsApp" className="pm-nudge relative flex items-center gap-2 rounded-full bg-[#25D366] p-3 text-white shadow-[0_12px_40px_rgba(37,211,102,.6)] md:pr-5">
               <span className="absolute inset-0 animate-ping rounded-full bg-[#25D366] opacity-25" />
-              <WaIcon className="relative h-8 w-8" />
-              <span className="relative hidden text-sm font-bold md:inline">Fale conosco</span>
+              <WaIcon className="relative h-8 w-8" /><span className="relative hidden text-sm font-bold md:inline">Fale conosco</span>
             </a>
           </div>
-          {/* barra fixa no celular */}
-          <div className="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-white/10 p-3 backdrop-blur-md md:hidden" style={{ background: `${bg}e6` }}>
-            <a href="#pedido" className="flex-1 rounded-full border border-white/25 py-3 text-center text-xs font-bold uppercase tracking-wider">{kind === "food" ? "Montar pedido" : "Agendar"}</a>
+          <div className="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-[var(--line)] p-3 backdrop-blur-md md:hidden" style={{ background: `${bg}ee` }}>
+            <a href="#pedido" className="flex-1 rounded-full border border-[var(--line)] py-3 text-center text-xs font-bold uppercase tracking-wider">{kind === "food" ? "Montar pedido" : "Agendar"}</a>
             <a href={wa} className="pm-shine flex flex-[1.3] items-center justify-center gap-2 rounded-full py-3 text-xs font-bold uppercase tracking-wider text-white" style={{ background: P }}><WaIcon className="h-4 w-4" /> {kind === "food" ? "Pedir agora" : "Chamar no WhatsApp"}</a>
           </div>
         </>
