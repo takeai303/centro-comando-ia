@@ -26,7 +26,11 @@ export const CNAE_SHORTCUTS = [
 export type CnaeCompany = {
   cnpj: string; razaoSocial: string; nomeFantasia: string; telefone: string; telefone2: string; email: string; cidade: string; uf: string; situacao: string; ativa: boolean;
   bairro: string; cep: string; abertura: string; mei: boolean; matriz: boolean; celular: boolean;
+  socios: string[]; dono: string; atividade: string; logradouro: string; siteProvavel: string;
 };
+
+const FREEMAIL = /@(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|bol|uol|terra|ig|globo|globomail|zipmail|r7|oi|yandex|proton|protonmail|aol)\./i;
+const titleName = (n: string) => n.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase()).replace(/\s(D[aeo]s?|E)\s/g, (m) => m.toLowerCase());
 
 export type CnaeFilters = {
   bairro?: string; cep?: string; ddd?: string; aberturaDe?: string; aberturaAte?: string; secundaria?: boolean;
@@ -57,7 +61,23 @@ function mapCompany(d: any): CnaeCompany {
     mei: Boolean(d.opcao_pelo_mei),
     matriz: Number(d.identificador_matriz_filial ?? 1) === 1,
     celular: isMobile(t1) || isMobile(t2),
+    ...owners(d),
+    atividade: String(d.cnae_fiscal_descricao ?? ""),
+    logradouro: [d.descricao_tipo_de_logradouro, d.logradouro, d.numero].filter(Boolean).join(" ").trim(),
+    siteProvavel: (() => { const e = String(d.email ?? d.correio_eletronico ?? "").toLowerCase(); const dom = e.split("@")[1] ?? ""; return dom && !FREEMAIL.test(e) && dom.includes(".") ? `https://www.${dom}` : ""; })(),
   };
+}
+
+// Donos da empresa: sócios do quadro societário (QSA) ou, em MEI/empresário individual, o nome que está na razão social
+function owners(d: any) {
+  const qsa: any[] = Array.isArray(d.qsa) ? d.qsa : [];
+  let socios = qsa.map((q) => titleName(String(q.nome_socio ?? q.nome ?? "").trim())).filter((n) => n && !/^\*+$/.test(n));
+  if (!socios.length && (d.opcao_pelo_mei || /empres[aá]rio|individual/i.test(String(d.natureza_juridica ?? d.descricao_natureza_juridica ?? "")))) {
+    const nome = String(d.razao_social ?? "").replace(/[\d.\-/]+/g, " ").replace(/\s+/g, " ").trim();
+    if (nome && nome.split(" ").length >= 2) socios = [titleName(nome)];
+  }
+  socios = [...new Set(socios)].slice(0, 6);
+  return { socios, dono: socios.length === 1 ? socios[0] : "" };
 }
 
 // Busca empresas por CNAE na Minha Receita (dados abertos da Receita Federal, gratuita, sem chave)

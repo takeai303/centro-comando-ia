@@ -10,12 +10,19 @@ import { sendComteleSms } from "./comtele";
 export const ANTI_BAN_PROMPT =
   "Reescreva esta mensagem de WhatsApp de forma natural, cordial e persuasiva mantendo exatamente a mesma oferta e links, mas variando a saudação e a estrutura das palavras para que nenhuma mensagem seja idêntica à anterior. Retorne apenas o texto final.";
 
+// "Bom dia" / "Boa tarde" / "Boa noite" no horário de Brasília (na hora do envio)
+export function saudacao() {
+  const h = Number(new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" }).format(new Date()));
+  return h >= 5 && h < 12 ? "Bom dia" : h >= 12 && h < 18 ? "Boa tarde" : "Boa noite";
+}
 const firstName = (n: string) => (n || "").trim().split(/\s+/)[0] ?? "";
 // Variáveis: {nome} = primeiro nome do contato, {empresa} = nome da empresa (ou "sua empresa")
 // Variáveis extras por contato (ex.: {cidade}, {nota}, {link_site} dos leads do Google sem site)
 export const fillName = (t: string, name: string, company = "", vars: Record<string, unknown> = {}) =>
   t.replace(/\{nome\}/gi, firstName(name)).replace(/\{empresa\}/gi, company.trim() || "sua empresa")
     .replace(/\{(cidade|nota|link_site|telefone)\}/gi, (_m, k: string) => String(vars[k.toLowerCase()] ?? (k.toLowerCase() === "cidade" ? "sua cidade" : "")))
+    .replace(/\{saudacao\}/gi, saudacao())
+    .replace(/\{([a-z_]+)\}/gi, (m, k: string) => (k.toLowerCase() in vars ? String(vars[k.toLowerCase()] ?? "") : m))
     .replace(/\(parabéns pela nota de\s+estrelas!\)\s*/g, "")
     .replace(/\s+([,!.?])/g, "$1").replace(/Olá\s*,/g, "Olá,");
 

@@ -1,10 +1,10 @@
 // Clientes de Sites: site profissional criado automaticamente (rota pública /s/:slug) + assinatura Asaas
 import { sitePayUrl, type PayMethod } from "./checkout";
-import { prisma } from "./db";
+import { prisma, logActivity } from "./db";
 import { currentOrgId, withSystem } from "./context";
 import { getConfig, appUrl } from "./settings";
 import { findOrCreateCustomer, createSubscription, subscriptionPayments, createPaymentLink, cancelSubscription } from "./asaas";
-import { guessNiche, NICHE_BY_ID } from "./site-niches";
+import { guessNiche, NICHE_BY_ID, siteVariant } from "./site-niches";
 import { downloadPlacePhoto } from "./places";
 import { ensureStages, stageFor, ensureTags, mergeTags } from "./crm";
 import { sendText } from "./whatsapp";
@@ -20,7 +20,6 @@ export const SITE_STATUS: Record<string, string> = {
   overdue: "Inadimplente",
 };
 
-const COLORS = ["#16a34a", "#0ea5e9", "#7c3aed", "#e11d48", "#f97316", "#0d9488", "#2563eb", "#ca8a04"];
 
 export function slugify(t: string) {
   return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "empresa";
@@ -57,7 +56,7 @@ export function defaultCopy(name: string, category: string, city: string) {
   return { description, services };
 }
 
-export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { niche?: string; batch?: string } = {}) {
+export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { niche?: string; batch?: string; contactName?: string; owners?: string[] } = {}) {
   const organizationId = currentOrgId();
   if (p.placeId) {
     const ex = await prisma.siteClient.findFirst({ where: { organizationId, placeId: p.placeId } });
@@ -65,7 +64,8 @@ export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { nic
   }
   const cfg = await getConfig();
   const niche = (opts.niche && NICHE_BY_ID[opts.niche]) || guessNiche(p.category);
-  const content = defaultContent(niche, p.name, city);
+  const vr = siteVariant(niche, city);
+  const content = { ...defaultContent(niche, p.name, city), palette: vr.palette, headline: vr.headline, photoShift: vr.photoShift, variant: vr.variant, ...(p.website ? { siteAtual: p.website } : {}), ...(opts.contactName ? { contactName: opts.contactName } : {}), ...(opts.owners?.length ? { owners: opts.owners } : {}) };
   // Capa com a foto real da empresa no Google (quando houver)
   // Fotos reais da empresa no Google (até 4): capa, sobre e galeria
   const names = (p.photo ? (p.photos?.length ? p.photos : [p.photo]) : []).slice(0, 4);
@@ -81,7 +81,7 @@ export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { nic
       organizationId, slug: await uniqueSlug(p.name), name: p.name, category: p.category, description: content.about, services: content.services.map((x) => x.name),
       niche: niche.id, format: "site", content, images, batch: opts.batch ?? "", score: Math.round(p.score ?? 0),
       phone: p.phone, whatsapp: p.whatsapp, address: p.address, city, rating: p.rating, ratingCount: p.ratingCount, hours: p.hours,
-      placeId: p.placeId || null, color: niche.id === "outro" ? COLORS[Math.floor(Math.random() * COLORS.length)] : niche.palette.primary, price: Number(cfg.SITE_MONTHLY_PRICE || 39.9) || 39.9,
+      placeId: p.placeId || null, color: vr.palette.primary, price: Number(cfg.SITE_MONTHLY_PRICE || 39.9) || 39.9,
     },
   });
   return { site, created: true };
@@ -198,4 +198,49 @@ export async function sendPreview(siteId: string, text?: string) {
   const c = (site.content ?? {}) as Record<string, unknown>;
   if (c.previewSeenAt && !c.paidAt) await prisma.siteClient.update({ where: { id: siteId }, data: { content: { ...c, previewSeenAt: null } as never } });
   return markContacted(siteId);
+}
+
+// ===== Abordagem estratégica em massa (remessa) =====
+// 1ª mensagem NÃO fala de site: só confirma se está falando com o dono/responsável.
+// Quando a pessoa responde, a IA do WhatsApp confirma o responsável e só então apresenta a prévia (ver prompt CLIENTE DE SITE).
+const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+export const ownerFirst = (n: string) => cap(String(n ?? "").replace(/[\d.\-/]/g, " ").trim().split(/\s+/)[0] ?? "");
+
+// "João" · "João ou a Maria"… → para a pergunta "Falo com {quem}?"
+export function whoToAsk(site: { content: unknown }) {
+  const c = (site.content ?? {}) as { contactName?: string; owners?: string[] };
+  const owners = (c.owners ?? []).map(ownerFirst).filter(Boolean);
+  const uniq = [...new Set(owners)];
+  if (uniq.length === 2) return `${uniq[0]} ou com ${uniq[1]}`;
+  if (uniq.length > 2) return "o responsável";
+  const one = ownerFirst(c.contactName ?? "") || uniq[0];
+  return one || "o responsável";
+}
+
+export const OPENER_VARIANTS = [
+  "{saudacao}! Tudo bem? Falo com {quem}, da {empresa}?",
+  "{saudacao}, tudo certo? Por gentileza, estou falando com {quem} da {empresa}?",
+  "{saudacao}! Esse é o WhatsApp da {empresa}? Consigo falar com {quem}?",
+];
+
+export async function dispatchSites(o: { batch?: string; siteIds?: string[]; minDelay?: number; maxDelay?: number; resend?: boolean }) {
+  const organizationId = currentOrgId();
+  const where = o.siteIds?.length ? { organizationId, id: { in: o.siteIds } } : { organizationId, batch: o.batch ?? "" };
+  const all = await prisma.siteClient.findMany({ where, orderBy: { score: "desc" } });
+  const list = all.filter((s) => s.whatsapp && (o.resend || !s.contactedAt) && s.status !== "active");
+  if (!list.length) throw new Error("Nenhuma empresa para disparar: todas já foram contatadas ou não têm WhatsApp.");
+  const { createCampaign } = await import("./broadcast");
+  const camp = await createCampaign({
+    name: `Sites · ${o.batch || "seleção"} · ${new Date().toLocaleDateString("pt-BR")}`,
+    message: OPENER_VARIANTS[0], variants: OPENER_VARIANTS, useAi: true, minDelay: o.minDelay ?? 45, maxDelay: o.maxDelay ?? 120,
+    recipients: list.map((s) => ({ phone: s.whatsapp, name: whoToAsk(s), company: s.name, vars: { quem: whoToAsk(s), link_site: siteUrl(s.slug), cidade: s.city } })),
+  });
+  await prisma.broadcastCampaign.update({ where: { id: camp.id }, data: { status: "running", nextSendAt: new Date() } });
+  for (const s of list) {
+    const c = (s.content ?? {}) as Record<string, unknown>;
+    await prisma.siteClient.update({ where: { id: s.id }, data: { content: { ...c, outreach: "opener", outreachAt: new Date().toISOString() } as never } });
+    await markContacted(s.id).catch(() => null);
+  }
+  await logActivity("sites", `🚀 Disparo estratégico da remessa "${o.batch || "seleção"}": ${list.length} empresas (pergunta pelo dono antes de oferecer o site)`);
+  return { campaignId: camp.id, total: list.length };
 }

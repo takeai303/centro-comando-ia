@@ -110,8 +110,28 @@ export const NICHES: Niche[] = [
 // Fotos profissionais por nicho (Pexels – licença gratuita para uso comercial). Usadas quando o cliente ainda não enviou fotos.
 const PHOTOS: Record<string, number[]> = {"barbearia": [7518728, 13138476], "odontologia": [5355715, 6529119], "pizzaria": [1878346, 13946695], "estetica": [3985329, 4586741], "advocacia": [6077961, 8112185], "oficina": [8985455, 4116225], "academia": [9545914, 29224211], "imobiliaria": [7587880, 5177211], "petshop": [6131147], "salao": [3993290, 3065171], "restaurante": [34686219, 32738698], "hamburgueria": [28525209, 2454610], "solar": [6233727, 12943046], "clinica": [7579831, 4266939], "psicologia": [7579312, 7176028], "fisioterapia": [7339492, 5473182], "nutricao": [15795821, 1640770], "contabilidade": [8296970, 33175651], "construcao": [5493656, 5493654], "autoescola": [9518021, 9518015], "escola": [18931270], "fotografia": [15935628, 19222076], "eventos": [17206153, 17315458], "moda": [5424922, 4940756], "confeitaria": [32125167, 19310821], "veterinaria": [6234618, 7470754], "limpeza": [], "outro": [36729529, 36729522]};
 export const pexels = (id: number, w = 1600) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=${w}`;
-export function nichePhotos(id: string, w = 1600): string[] {
-  return (PHOTOS[id] ?? []).map((p) => pexels(p, w));
+export function nichePhotos(id: string, w = 1600, shift = 0): string[] {
+  const l = (PHOTOS[id] ?? []).map((p) => pexels(p, w));
+  const k = l.length ? ((Math.round(shift) % l.length) + l.length) % l.length : 0;
+  return [...l.slice(k), ...l.slice(0, k)];
+}
+
+// Paletas alternativas: cada site gerado em lote sai com uma cor diferente (primária, fundo escuro, destaque)
+export const VARIANT_PALETTES = [
+  { primary: "#2563eb", secondary: "#0b1220", accent: "#93c5fd" }, { primary: "#16a34a", secondary: "#0b1f14", accent: "#86efac" },
+  { primary: "#dc2626", secondary: "#1a0b0b", accent: "#fca5a5" }, { primary: "#7c3aed", secondary: "#140b24", accent: "#c4b5fd" },
+  { primary: "#ea580c", secondary: "#1c1008", accent: "#fdba74" }, { primary: "#0d9488", secondary: "#071a19", accent: "#5eead4" },
+  { primary: "#db2777", secondary: "#1f0a15", accent: "#f9a8d4" }, { primary: "#ca8a04", secondary: "#1c1505", accent: "#fde68a" },
+  { primary: "#0284c7", secondary: "#06141f", accent: "#7dd3fc" }, { primary: "#4f46e5", secondary: "#0f0e24", accent: "#a5b4fc" },
+];
+
+// Variação visual de um site novo: paleta, foto de capa e título diferentes (o 1º sorteio mantém o padrão do nicho)
+export function siteVariant(niche: Niche, city = "") {
+  const v = Math.floor(Math.random() * 1000);
+  const palette = v % 4 === 0 ? niche.palette : VARIANT_PALETTES[v % VARIANT_PALETTES.length];
+  const l = niche.label.toLowerCase();
+  const heads = [niche.headline, city ? `${niche.label} de confiança em ${city}` : `${niche.label} de confiança perto de você`, `O melhor de ${l} perto de você`, `Qualidade que você sente na primeira visita`, `Atendimento de primeira, do jeito que você merece`];
+  return { variant: v, palette, photoShift: v % 7, headline: heads[v % heads.length] };
 }
 
 export const NICHE_BY_ID: Record<string, Niche> = Object.fromEntries(NICHES.map((x) => [x.id, x]));

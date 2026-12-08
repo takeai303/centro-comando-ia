@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Upload, Search, Building2, Download, Play, Pause, Trash2, Megaphone, Sparkles, Users, ClipboardPaste, RotateCcw, MapPin, ShieldCheck, AudioLines, MessageCircle, MessageSquareText, CheckCircle2, XCircle, Clock, Loader2, Plus, CalendarClock } from "lucide-react";
+import { Upload, Search, Building2, Download, Play, Pause, Trash2, Megaphone, Sparkles, Users, ClipboardPaste, RotateCcw, MapPin, ShieldCheck, AudioLines, MessageCircle, MessageSquareText, CheckCircle2, XCircle, Clock, Loader2, Plus, CalendarClock, Globe } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { cn, dateTimeBR } from "@/lib/format";
@@ -99,6 +99,15 @@ function FileTab({ onImported, toast }: { onImported: () => void; toast: Toast }
   );
 }
 
+// "Falo com {quem}?" → "Valdinei" · "João ou com Maria" · "o responsável"
+function quemOf(c: any) {
+  const f = (n: string) => (n || "").trim().split(/\s+/)[0] ?? "";
+  const s = [...new Set<string>((c.socios ?? []).map(f).filter(Boolean))];
+  if (s.length === 1) return s[0];
+  if (s.length === 2) return `${s[0]} ou com ${s[1]}`;
+  return "o responsável";
+}
+
 function CnaeTab({ onImported, toast }: { onImported: () => void; toast: Toast }) {
   const [cnae, setCnae] = useState("");
   const [uf, setUf] = useState("SP");
@@ -134,8 +143,17 @@ function CnaeTab({ onImported, toast }: { onImported: () => void; toast: Toast }
     const chosen = res.filter((c) => sel.has(c.cnpj) && c.telefone);
     setBusy("import");
     try {
-      const r = await apiFetch<any>("/api/prospect/leads", { method: "POST", json: { source: "cnae", leads: chosen.map((c) => ({ name: c.nomeFantasia || c.razaoSocial, company: c.nomeFantasia || c.razaoSocial, cnpj: c.cnpj, phone: c.telefone, email: c.email, city: c.cidade, uf: c.uf, extra: { cidade: c.cidade, empresa: c.nomeFantasia || c.razaoSocial } })) } });
+      const r = await apiFetch<any>("/api/prospect/leads", { method: "POST", json: { source: "cnae", leads: chosen.map((c) => ({ name: c.dono || "", company: c.nomeFantasia || c.razaoSocial, cnpj: c.cnpj, phone: c.telefone, email: c.email, city: c.cidade, uf: c.uf, extra: { cidade: c.cidade, empresa: c.nomeFantasia || c.razaoSocial, dono: c.dono || "", socios: (c.socios ?? []).join(", "), quem: quemOf(c), site_atual: c.siteProvavel || "" } })) } });
       toast(`${r.created} empresa(s) importada(s) · ${r.duplicated} já existiam`);
+      onImported();
+    } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(null); }
+  }
+  async function sitesAndDispatch(dispatch: boolean) {
+    const chosen = res.filter((c) => sel.has(c.cnpj) && c.telefone);
+    setBusy(dispatch ? "sites-go" : "sites");
+    try {
+      const r = await apiFetch<any>("/api/prospect/cnae-sites", { method: "POST", json: { companies: chosen, label: SHORTCUTS.find((x) => x.cnae === cnae)?.label, dispatch } });
+      toast(`✅ ${r.sites} prévias de site criadas (Clientes de Sites → Remessas: "${r.batch}") · ${r.leads} leads novos${dispatch ? r.dispatchError ? ` · disparo: ${r.dispatchError}` : ` · 🚀 disparo iniciado para ${r.dispatched}` : ""}`);
       onImported();
     } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(null); }
   }
@@ -171,7 +189,7 @@ function CnaeTab({ onImported, toast }: { onImported: () => void; toast: Toast }
       </div>
       <div className="flex items-center gap-3">
         <Button onClick={() => search(false)} loading={busy === "search"} disabled={!cnae.trim()}><Search className="h-4 w-4" /> Buscar empresas</Button>
-        <p className="text-[11px] text-muted">Dados públicos da Receita Federal, sem custo. E-mail aparece quando a empresa informou à Receita.</p>
+        <p className="text-[11px] text-muted">Dados públicos da Receita Federal, sem custo. O <b>dono</b> vem do quadro de sócios (ou do nome do MEI). <b>Site?</b>: "SEM SITE" quando a empresa não tem e-mail com domínio próprio (estimativa). E-mail aparece quando a empresa informou à Receita.</p>
       </div>
       {error && <ErrorBox error={error} />}
       {res.length > 0 && (
@@ -183,11 +201,13 @@ function CnaeTab({ onImported, toast }: { onImported: () => void; toast: Toast }
           </div>
           <div className="max-h-96 overflow-auto rounded-xl border border-line">
             <table className="w-full min-w-[980px] text-xs">
-              <thead className="sticky top-0 bg-panel-2 text-left text-[11px] uppercase text-muted"><tr><th className="p-2" /><th>Empresa</th><th>CNPJ</th><th>Telefone 1</th><th>Telefone 2</th><th>E-mail</th><th>Bairro</th><th>Cidade</th><th>Abertura</th><th>Tipo</th></tr></thead>
+              <thead className="sticky top-0 bg-panel-2 text-left text-[11px] uppercase text-muted"><tr><th className="p-2" /><th>Empresa</th><th>Dono / sócios</th><th>Site?</th><th>CNPJ</th><th>Telefone 1</th><th>Telefone 2</th><th>E-mail</th><th>Bairro</th><th>Cidade</th><th>Abertura</th><th>Tipo</th></tr></thead>
               <tbody>{res.map((c) => (
                 <tr key={c.cnpj} className={cn("border-t border-line", !c.telefone && "opacity-50")}>
                   <td className="p-2"><input type="checkbox" disabled={!c.telefone} checked={sel.has(c.cnpj)} onChange={(e) => { const s = new Set(sel); if (e.target.checked) s.add(c.cnpj); else s.delete(c.cnpj); setSel(s); }} /></td>
                   <td className="max-w-[200px] py-1.5"><div className="truncate font-semibold">{c.nomeFantasia || c.razaoSocial}</div>{c.nomeFantasia && <div className="truncate text-[10px] text-muted">{c.razaoSocial}</div>}</td>
+                  <td className="max-w-[170px] py-1.5">{c.socios?.length ? <div className="truncate" title={c.socios.join(", ")}><b>{c.socios[0]}</b>{c.socios.length > 1 && <span className="text-muted"> +{c.socios.length - 1}</span>}</div> : <span className="text-muted">—</span>}</td>
+                  <td className="whitespace-nowrap">{c.siteProvavel ? <a href={c.siteProvavel} target="_blank" rel="noreferrer" className="text-accent" title="Pelo domínio do e-mail">provável</a> : <span className="rounded bg-red-500/12 px-1.5 py-0.5 text-[10px] font-bold text-red-600">SEM SITE</span>}</td>
                   <td className="whitespace-nowrap font-mono">{c.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5")}</td>
                   <td className="whitespace-nowrap font-mono">{c.telefone ? <>{fmtPhone(c.telefone)}{c.celular && <span className="ml-1 rounded bg-green-500/15 px-1 text-[9px] font-bold text-green-600">CEL</span>}</> : "—"}</td>
                   <td className="whitespace-nowrap font-mono">{c.telefone2 ? fmtPhone(c.telefone2) : "—"}</td>
@@ -202,6 +222,8 @@ function CnaeTab({ onImported, toast }: { onImported: () => void; toast: Toast }
           </div>
           <div className="flex flex-wrap gap-2">
             <Button onClick={importSel} loading={busy === "import"} disabled={!sel.size}><Plus className="h-4 w-4" /> Importar {sel.size} selecionada(s)</Button>
+            <Button onClick={() => sitesAndDispatch(true)} loading={busy === "sites-go"} disabled={!sel.size || !!busy} title="Cria a prévia de site de quem está SEM SITE e já dispara a abordagem pedindo pelo dono"><Globe className="h-4 w-4" /> Criar prévias de site + disparar</Button>
+            <Button variant="ghost" onClick={() => sitesAndDispatch(false)} loading={busy === "sites"} disabled={!sel.size || !!busy}><Globe className="h-4 w-4" /> Só criar prévias de site</Button>
             {cursor && <Button variant="ghost" onClick={() => search(true)} loading={busy === "more"}>Carregar mais</Button>}
             <Button variant="ghost" onClick={() => exportSheet(exportRows(), `empresas-cnae-${cnae.split(",")[0]}`, "xlsx")}><Download className="h-4 w-4" /> Excel</Button>
             <Button variant="ghost" onClick={() => exportSheet(exportRows(), `empresas-cnae-${cnae.split(",")[0]}`, "csv")}><Download className="h-4 w-4" /> CSV</Button>
@@ -215,7 +237,7 @@ function CnaeTab({ onImported, toast }: { onImported: () => void; toast: Toast }
 }
 
 // ================= Nova campanha de disparo =================
-const VARS = [["{nome}", "Nome"], ["{empresa}", "Empresa"], ["{cidade}", "Cidade"], ["{nota}", "Nota Google"], ["{link_site}", "Link do site"], ["{telefone}", "Telefone"]];
+const VARS = [["{saudacao}", "Bom dia/Boa tarde"], ["{quem}", "Dono (ou 'o responsável')"], ["{nome}", "Nome"], ["{empresa}", "Empresa"], ["{cidade}", "Cidade"], ["{nota}", "Nota Google"], ["{link_site}", "Link do site"], ["{telefone}", "Telefone"]];
 const GOOGLE_TEMPLATE = "Olá {nome}! Tudo bem? Encontrei o perfil da sua empresa no Google Meu Negócio aqui em {cidade} (parabéns pela nota de {nota} estrelas!), mas vi que no botão 'Site' do Google vocês ainda não têm nenhum link — e muita gente acaba fechando com o concorrente por não encontrar um site antes de chamar. Para mostrar na prática como fica, já criamos e colocamos no ar uma página profissional para vocês: {link_site}. Dá uma olhada! Se quiser atualizar qualquer dado que não estava no Google, me avisa. Para manter ele ativo no ar com hospedagem e botão de pagamento direto para seus clientes, custa só R$ 39,90/mês. Quer que eu já te mande o link de ativação?";
 
 // Números avulsos: "Nome, número" ou só o número (um por linha), sem precisar importar

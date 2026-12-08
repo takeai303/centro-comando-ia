@@ -68,7 +68,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const s = await load((await params).slug);
   if (!s) return { title: "Site não encontrado" };
   const c = contentOf(s);
-  const raw = (s.images as string[])?.[0] || nichePhotos(nicheOf(s.niche, s.category).id, 1200)[0];
+  const raw = (s.images as string[])?.[0] || nichePhotos(nicheOf(s.niche, s.category).id, 1200, Number((s.content as { photoShift?: number } | null)?.photoShift ?? 0))[0];
   const img = raw ? (raw.startsWith("http") ? raw : `${appUrl()}${raw}`) : undefined;
   return {
     metadataBase: new URL(appUrl()),
@@ -97,7 +97,7 @@ function ctx(s: Site) {
   const niche = nicheOf(s.niche, s.category);
   const uploaded = ((Array.isArray(s.images) ? s.images : []) as string[]).filter(Boolean);
   // Sem fotos enviadas: fotos profissionais do nicho (o fundo em degradê aparece se alguma não carregar)
-  const images = [...uploaded, ...nichePhotos(niche.id)];
+  const images = [...uploaded, ...nichePhotos(niche.id, 1600, Number((s.content as { photoShift?: number } | null)?.photoShift ?? 0))];
   const wa = (msg?: string) => (s.whatsapp ? `https://wa.me/${s.whatsapp}?text=${encodeURIComponent(msg ?? `Olá ${s.name}! Vi o site de vocês e gostaria de mais informações.`)}` : null);
   const maps = s.placeId ? `https://www.google.com/maps/place/?q=place_id:${s.placeId}` : s.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.name} ${s.address}`)}` : null;
   const hours = (Array.isArray(s.hours) ? s.hours : []) as string[];

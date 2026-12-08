@@ -192,10 +192,19 @@ export function SiteBatches({ sites, toast, reload, onEdit, initialBatch }: { si
   const [cur, setCur] = useState(initialBatch || "");
   const [msg, setMsg] = useState<any>(null);
   const [busy, setBusy] = useState("");
+  const [disp, setDisp] = useState(false);
   const active = batches.find(([b]) => b === cur) ?? batches[0];
   if (!active) return <Card><Empty>Nenhuma remessa ainda. Use o Radar para criar vários sites de uma vez.</Empty></Card>;
   const [name, list] = active;
   const sent = list.filter((s) => s.contactedAt).length;
+  const toSend = list.filter((s) => s.whatsapp && !s.contactedAt && s.status !== "active").length;
+  async function dispatchAll() {
+    setBusy("dispatch");
+    try {
+      const r = await apiFetch<any>("/api/sites/dispatch", { method: "POST", json: { batch: name === "Criados manualmente" ? "" : name } });
+      toast(`🚀 Disparo iniciado para ${r.total} empresas. Acompanhe em Disparo WhatsApp → Campanhas.`); setDisp(false); reload();
+    } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); }
+  }
 
   async function openWa(s: any) {
     window.open(`https://wa.me/${s.whatsapp}?text=${encodeURIComponent(msg?.text ?? s.preview)}`, "_blank");
@@ -219,6 +228,7 @@ export function SiteBatches({ sites, toast, reload, onEdit, initialBatch }: { si
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <span className="rounded-lg bg-accent/12 px-2 py-1 text-xs font-bold text-accent">Remessa</span><b>{name}</b>
           <span className="ml-auto text-xs text-muted"><b className="text-ink">{list.length}</b> sites prontos · <b className="text-ink">{sent}</b> contatados</span>
+          <Button size="sm" onClick={() => setDisp(true)} disabled={!toSend}><Rocket className="h-3.5 w-3.5" /> Disparar para a remessa ({toSend})</Button>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {list.map((s) => (
@@ -238,6 +248,22 @@ export function SiteBatches({ sites, toast, reload, onEdit, initialBatch }: { si
           ))}
         </div>
       </Card>
+
+      <Modal open={disp} onClose={() => setDisp(false)} title={<span className="flex items-center gap-2"><Rocket className="h-4 w-4" /> Disparo estratégico · {name}</span>}>
+        <div className="space-y-3 text-sm">
+          <p>Vamos chamar <b>{toSend} empresas</b> desta remessa pelo seu WhatsApp conectado, uma de cada vez, com intervalo de 45 a 120 segundos (proteção contra bloqueio) e cada mensagem escrita de um jeito diferente pela IA.</p>
+          <div className="rounded-xl border border-line bg-bg/50 p-3 text-xs">
+            <p className="font-semibold">Como a abordagem funciona:</p>
+            <ol className="mt-1 list-decimal space-y-1 pl-5">
+              <li><b>1ª mensagem não fala de site.</b> Só confirma se é o dono: <i>"Bom dia! Tudo bem? Falo com o João, da Barbearia X?"</i> (com o nome do dono quando a gente sabe; se forem dois sócios, pergunta pelos dois).</li>
+              <li>Quando a pessoa responde, a <b>IA do seu WhatsApp</b> confirma se é o responsável. Se não for, pede o contato de quem decide.</li>
+              <li>Com o responsável, a IA diz que analisou a empresa no Google e viu que não tem site, mostra o que isso custa e manda a <b>prévia pronta</b>.</li>
+            </ol>
+          </div>
+          <p className="text-xs text-muted">Precisa ter um agente de IA ligado ao WhatsApp (Configurações → WhatsApp). Todos entram no CRM com a etiqueta "Prévia de site".</p>
+          <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setDisp(false)}>Cancelar</Button><Button onClick={dispatchAll} loading={busy === "dispatch"}><Rocket className="h-4 w-4" /> Disparar agora</Button></div>
+        </div>
+      </Modal>
 
       <Modal open={!!msg} onClose={() => setMsg(null)} title={<span className="flex items-center gap-2"><WhatsAppLogo className="h-4 w-4" /> Mensagem para {msg?.site?.name}</span>}>
         {msg && (

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export const GET = api(async () => {
   const list = await prisma.siteClient.findMany({ where: { organizationId: currentOrgId() }, orderBy: { createdAt: "desc" }, take: 2000 });
-  return list.map((s) => ({ ...s, content: contentOf(s), url: siteUrl(s.slug), step1: stepOneMessage(s), preview: previewMessage(s), cover: (s.images as string[])?.[0] || nichePhotos(contentNiche(s))[0] || "" }));
+  return list.map((s) => ({ ...s, content: contentOf(s), url: siteUrl(s.slug), step1: stepOneMessage(s), preview: previewMessage(s), cover: (s.images as string[])?.[0] || nichePhotos(contentNiche(s), 1600, Number((s.content as { photoShift?: number } | null)?.photoShift ?? 0))[0] || "" }));
 }, { module: "sites" });
 
 export const maxDuration = 26;
