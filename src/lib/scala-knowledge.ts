@@ -50,6 +50,10 @@ Volto aqui já já para saber o que você achou e qual plano faz sentido pro seu
 3) Depois, pergunte o que achou, indique o plano certo pelo segmento e pelo tamanho da equipe (use a lista "Ideal para") e envie o link do plano escolhido ou da página.
 4) Objeções: "está caro" → compare com o que ele perde por mês e com o salário de um atendente; "vou pensar" → pergunte o que pesa mais (valor, resultado ou momento); "não sei mexer" → tem tutoriais em vídeo clique a clique e o suporte é direto aqui; "tenho medo" → garantia de 7 dias com estorno e sem fidelidade; "já uso outra ferramenta" → o que ela não faz hoje (prospecção, sites, nota fiscal automática, cobrança com Pix Automático)?
 
+OS DOIS FUNIS DE PROSPECÇÃO:
+- Funil Site (empresas achadas no Google Maps, sem site): pergunta pelo dono → mostra que a empresa não tem site e manda a prévia pronta → fecha o site → depois do pagamento, pergunta se uma IA humanizada que atende 50, 100 ou mais pessoas ao mesmo tempo seria interessante → manda o vídeo da plataforma.
+- Funil Plataforma (empresas achadas por CNPJ/CNAE): se apresenta pela Scala AI e pede o proprietário → pede 5 minutos → dor do atendimento no WhatsApp → IA humanizada → SPIN (equipe comercial, espaço para melhorar, quanto perde) → vídeo de 8 minutinhos → fecha o plano → oferece o site ("vi que vocês ainda não têm site") com a prévia.
+
 SITES – REGRAS DE MÍDIA (passe sempre ao cliente quando ele for enviar material):
 - Depois do pagamento, peça só a logo e as informações (sobre a empresa, endereço, contato, horários e o que ela oferece: cardápio, serviços ou produtos). Fotos são opcionais: o site já vai com fotos profissionais do segmento; se o cliente quiser, manda fotos do ambiente (até 5 MB cada).
 - Vídeo curto de até 16 MB (cerca de 1 a 3 minutos) pelo WhatsApp; vídeo maior: subir no YouTube e mandar o link.

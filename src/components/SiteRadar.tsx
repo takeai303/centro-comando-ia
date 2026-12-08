@@ -202,6 +202,7 @@ export function SiteBatches({ sites, toast, reload, onEdit, initialBatch }: { si
   const sent = list.filter((s) => s.contactedAt).length;
   const toSend = list.filter((s) => s.whatsapp && !s.contactedAt && s.status !== "active").length;
   const open = list.filter((s) => s.status !== "active");
+  const plat = list.some((s) => s.funnel === "plataforma");
   const inPlay = open.reduce((t, s) => t + (s.setup || 0), 0);
   const monthly = open.reduce((t, s) => t + (s.price || 0), 0);
   const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: v % 1 ? 2 : 0 });
@@ -295,12 +296,22 @@ export function SiteBatches({ sites, toast, reload, onEdit, initialBatch }: { si
         <div className="space-y-3 text-sm">
           <p>Vamos chamar <b>{toSend} empresas</b> desta remessa pelo seu WhatsApp conectado, uma de cada vez, com intervalo de 45 a 120 segundos (proteção contra bloqueio) e cada mensagem escrita de um jeito diferente pela IA.</p>
           <div className="rounded-xl border border-line bg-bg/50 p-3 text-xs">
-            <p className="font-semibold">Como a abordagem funciona:</p>
+            <p className="font-semibold">Como a abordagem funciona ({plat ? "Funil Plataforma – CNPJ/CNAE" : "Funil Site – Google"}):</p>
+            {plat ? (
+              <ol className="mt-1 list-decimal space-y-1 pl-5">
+                <li><b>1ª mensagem:</b> a IA se apresenta pela Scala AI e pergunta pelo proprietário: <i>"Bom dia! Tudo bem? Eu sou a Ana e falo da Scala AI, empresa de tecnologia. Falo com o João, proprietário da Empresa X?"</i></li>
+                <li>Confirmado o dono: pede 5 minutos, explica a dor do atendimento no WhatsApp e apresenta a IA humanizada.</li>
+                <li>Qualifica com SPIN (tamanho da equipe comercial, espaço para melhorar, quanto perde) e manda o <b>vídeo de 8 minutinhos</b> da página de vendas.</li>
+                <li>Depois que fechar a plataforma, oferece o <b>site</b>: "vi que vocês ainda não têm site" e manda a prévia.</li>
+              </ol>
+            ) : (
             <ol className="mt-1 list-decimal space-y-1 pl-5">
               <li><b>1ª mensagem não fala de site.</b> Só confirma se é o dono: <i>"Bom dia! Tudo bem? Falo com o João, da Barbearia X?"</i> (com o nome do dono quando a gente sabe; se forem dois sócios, pergunta pelos dois).</li>
               <li>Quando a pessoa responde, a <b>IA do seu WhatsApp</b> confirma se é o responsável. Se não for, pede o contato de quem decide.</li>
               <li>Com o responsável, a IA diz que analisou a empresa no Google e viu que não tem site, mostra o que isso custa e manda a <b>prévia pronta</b>.</li>
+              <li>Depois que ele paga o site, a IA pergunta se uma <b>inteligência artificial humanizada</b> que atende 50, 100 ou mais pessoas ao mesmo tempo seria interessante e manda o <b>vídeo da plataforma</b> (só na Matriz).</li>
             </ol>
+            )}
           </div>
           <p className="text-xs text-muted">Precisa ter um agente de IA ligado ao WhatsApp (Configurações → WhatsApp). Todos entram no CRM com a etiqueta "Prévia de site".</p>
           <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setDisp(false)}>Cancelar</Button><Button onClick={dispatchAll} loading={busy === "dispatch"}><Rocket className="h-4 w-4" /> Disparar agora</Button></div>

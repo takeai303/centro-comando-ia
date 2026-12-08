@@ -10,6 +10,8 @@ export const maxDuration = 60;
 export const POST = api(async (req, _ctx, app) => {
   if (!app.modules.includes("sites") && !app.isMasterOrg) throw new Error("A criação de sites faz parte do módulo Clientes de Sites.");
   const b = await body<{ companies: CnaeCompany[]; label?: string; dispatch?: boolean }>(req);
+  // Matriz: CNPJ/CNAE entra no Funil Plataforma (vende a Scala AI primeiro, o site depois)
+  const plat = app.isMasterOrg;
   const list = (Array.isArray(b.companies) ? b.companies : []).filter((c) => c && c.telefone).slice(0, 300);
   if (!list.length) throw new Error("Selecione empresas com telefone.");
   const batch = `CNAE · ${(b.label || list[0].atividade || "empresas").slice(0, 40)} · ${new Date().toLocaleDateString("pt-BR")}`;
@@ -25,14 +27,14 @@ export const POST = api(async (req, _ctx, app) => {
     };
     p.score = opportunity(p).score;
     let link = "";
-    if (!c.siteProvavel) {
-      const r = await createSiteFromPlace(p, c.cidade ? c.cidade.charAt(0) + c.cidade.slice(1).toLowerCase() : "", { batch, contactName: c.dono, owners: c.socios }).catch(() => null);
+    if (!c.siteProvavel || plat) {
+      const r = await createSiteFromPlace(p, c.cidade ? c.cidade.charAt(0) + c.cidade.slice(1).toLowerCase() : "", { batch, contactName: c.dono, owners: c.socios, funnel: plat ? "plataforma" : undefined }).catch(() => null);
       if (r) { sites += r.created ? 1 : 0; link = siteUrl(r.site.slug); }
     }
     leads.push({ name: c.dono || (c.socios?.length === 1 ? c.socios[0] : ""), phone: mobile, email: c.email, company: name, cnpj: c.cnpj, city: c.cidade, uf: c.uf,
       extra: { cidade: c.cidade, empresa: name, dono: c.dono || "", socios: (c.socios ?? []).join(", "), quem: whoToAsk({ content: { contactName: c.dono, owners: c.socios } }), site_atual: c.siteProvavel || "", ...(link ? { link_site: link } : {}) } });
   }
   const imp = await importLeads(leads, "cnae");
-  const disp = b.dispatch && sites ? await dispatchSites({ batch }).catch((e) => ({ error: (e as Error).message, total: 0 })) : null;
-  return { batch, sites, leads: imp.created, dispatched: disp && "total" in disp ? disp.total : 0, dispatchError: disp && "error" in disp ? disp.error : "" };
+  const disp = b.dispatch ? await dispatchSites({ batch, funnel: plat ? "plataforma" : "site" }).catch((e) => ({ error: (e as Error).message, total: 0 })) : null;
+  return { funnel: plat ? "plataforma" : "site", batch, sites, leads: imp.created, dispatched: disp && "total" in disp ? disp.total : 0, dispatchError: disp && "error" in disp ? disp.error : "" };
 }, { module: "prospeccao" });

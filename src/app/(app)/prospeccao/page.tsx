@@ -153,7 +153,7 @@ function CnaeTab({ onImported, toast }: { onImported: () => void; toast: Toast }
     setBusy(dispatch ? "sites-go" : "sites");
     try {
       const r = await apiFetch<any>("/api/prospect/cnae-sites", { method: "POST", json: { companies: chosen, label: SHORTCUTS.find((x) => x.cnae === cnae)?.label, dispatch } });
-      toast(`✅ ${r.sites} prévias de site criadas (Clientes de Sites → Remessas: "${r.batch}") · ${r.leads} leads novos${dispatch ? r.dispatchError ? ` · disparo: ${r.dispatchError}` : ` · 🚀 disparo iniciado para ${r.dispatched}` : ""}`);
+      toast(`${r.funnel === "plataforma" ? "🚀 Funil Plataforma (Scala AI primeiro, site depois) · " : ""}✅ ${r.sites} prévias de site criadas (Clientes de Sites → Remessas: "${r.batch}") · ${r.leads} leads novos${dispatch ? r.dispatchError ? ` · disparo: ${r.dispatchError}` : ` · 🚀 disparo iniciado para ${r.dispatched}` : ""}`);
       onImported();
     } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(null); }
   }

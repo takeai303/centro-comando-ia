@@ -56,7 +56,7 @@ export function defaultCopy(name: string, category: string, city: string) {
   return { description, services };
 }
 
-export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { niche?: string; batch?: string; contactName?: string; owners?: string[] } = {}) {
+export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { niche?: string; batch?: string; contactName?: string; owners?: string[]; funnel?: string } = {}) {
   const organizationId = currentOrgId();
   if (p.placeId) {
     const ex = await prisma.siteClient.findFirst({ where: { organizationId, placeId: p.placeId } });
@@ -65,7 +65,7 @@ export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { nic
   const cfg = await getConfig();
   const niche = (opts.niche && NICHE_BY_ID[opts.niche]) || guessNiche(`${p.category} ${p.name}`);
   const vr = siteVariant(niche, city);
-  const content = { ...defaultContent(niche, p.name, city), palette: vr.palette, headline: vr.headline, photoShift: vr.photoShift, variant: vr.variant, setupPrice: suggestSetup(niche.id, { score: p.score, rating: p.rating, ratingCount: p.ratingCount }), ...(p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : {}), ...(p.website ? { siteAtual: p.website } : {}), ...(opts.contactName ? { contactName: opts.contactName } : {}), ...(opts.owners?.length ? { owners: opts.owners } : {}) };
+  const content = { ...defaultContent(niche, p.name, city), palette: vr.palette, headline: vr.headline, photoShift: vr.photoShift, variant: vr.variant, setupPrice: suggestSetup(niche.id, { score: p.score, rating: p.rating, ratingCount: p.ratingCount }), ...(p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : {}), ...(p.website ? { siteAtual: p.website } : {}), ...(opts.contactName ? { contactName: opts.contactName } : {}), ...(opts.owners?.length ? { owners: opts.owners } : {}), ...(opts.funnel ? { funnel: opts.funnel } : {}) };
   // Capa com a foto real da empresa no Google (quando houver)
   // Fotos reais da empresa no Google (até 4): capa, sobre e galeria
   const images = await storePlacePhotos(organizationId, (p.photo ? (p.photos?.length ? p.photos : [p.photo]) : []), p.placeId);
@@ -264,28 +264,57 @@ export function whoToAsk(site: { content: unknown }) {
   return one || "o responsável";
 }
 
+// Funil Plataforma (Matriz, prospecção por CNPJ/CNAE): a IA se apresenta pela Scala AI e pede o proprietário
+export const PLATFORM_OPENERS = [
+  "Tudo bem? {eu}falo da Scala AI, empresa de tecnologia. Falo com {quem}, proprietário(a) da {empresa}?",
+  "Tudo bem? {eu}sou da Scala AI, uma empresa de tecnologia. Por gentileza, consigo falar com {quem}, responsável pela {empresa}?",
+  "Como vai? {eu}falo da Scala AI, empresa de tecnologia. Estou falando com {quem}, da {empresa}?",
+];
 export const OPENER_VARIANTS = [
   "{saudacao}! Tudo bem? Falo com {quem}, da {empresa}?",
   "{saudacao}, tudo certo? Por gentileza, estou falando com {quem} da {empresa}?",
   "{saudacao}! Esse é o WhatsApp da {empresa}? Consigo falar com {quem}?",
 ];
 
-export async function dispatchSites(o: { batch?: string; siteIds?: string[]; minDelay?: number; maxDelay?: number; resend?: boolean }) {
+// Funil da empresa: Plataforma (vende a Scala AI primeiro, só na Matriz) ou Site (vende o site primeiro)
+export function funnelOf(s: { content: unknown }, forced?: string) {
+  if (forced === "plataforma" || forced === "site") return currentOrgId() === "org_matriz" || forced === "site" ? forced : "site";
+  const f = ((s.content ?? {}) as { funnel?: string }).funnel;
+  return f === "plataforma" && currentOrgId() === "org_matriz" ? "plataforma" : "site";
+}
+
+// Nome da IA que atende o WhatsApp (agente ligado à instância ou o nome configurado)
+async function activeAgentName() {
+  const cfg = await getConfig();
+  const id = cfg.WA_MAIN_AGENT_ID || (await prisma.waConnection.findFirst({ where: { organizationId: currentOrgId(), agentId: { not: null } }, select: { agentId: true } }).catch(() => null))?.agentId;
+  const ag = id ? await prisma.aiAgent.findFirst({ where: { id, organizationId: currentOrgId() } }).catch(() => null) : null;
+  return ((ag?.name ?? cfg.AGENT_NAME ?? "") as string).split(/[–-]/)[0].trim();
+}
+
+export async function dispatchSites(o: { batch?: string; siteIds?: string[]; minDelay?: number; maxDelay?: number; resend?: boolean; funnel?: "site" | "plataforma" }) {
   const organizationId = currentOrgId();
   const where = o.siteIds?.length ? { organizationId, id: { in: o.siteIds } } : { organizationId, batch: o.batch ?? "" };
   const all = await prisma.siteClient.findMany({ where, orderBy: { score: "desc" } });
   const list = all.filter((s) => s.whatsapp && (o.resend || !s.contactedAt) && s.status !== "active");
   if (!list.length) throw new Error("Nenhuma empresa para disparar: todas já foram contatadas ou não têm WhatsApp.");
   const { createCampaign } = await import("./broadcast");
+  const agentName = await activeAgentName().catch(() => "");
   const camp = await createCampaign({
     name: `Sites · ${o.batch || "seleção"} · ${new Date().toLocaleDateString("pt-BR")}`,
-    message: OPENER_VARIANTS[0], variants: OPENER_VARIANTS, useAi: true, minDelay: o.minDelay ?? 45, maxDelay: o.maxDelay ?? 120,
-    recipients: list.map((s) => ({ phone: s.whatsapp, name: whoToAsk(s), company: s.name, vars: { quem: whoToAsk(s), link_site: siteUrl(s.slug), cidade: s.city } })),
+    // Cada empresa recebe a abertura do seu funil: Site (pergunta pelo dono) ou Plataforma (IA se apresenta pela Scala AI)
+    message: "{saudacao}! {abertura}", useAi: true, minDelay: o.minDelay ?? 45, maxDelay: o.maxDelay ?? 120,
+    recipients: list.map((s, i) => {
+      const plat = funnelOf(s, o.funnel) === "plataforma";
+      const pool = plat ? PLATFORM_OPENERS : OPENER_VARIANTS.map((v) => v.replace(/^\{saudacao\}[!,]?\s*/, ""));
+      const abertura = pool[i % pool.length].replace("{eu}", agentName ? `Eu sou ${agentName} e ` : "Aqui é da equipe e ");
+      const ab = abertura.replace(/\{quem\}/g, whoToAsk(s)).replace(/\{empresa\}/g, s.name);
+      return { phone: s.whatsapp, name: whoToAsk(s), company: s.name, vars: { abertura: ab.charAt(0).toUpperCase() + ab.slice(1), quem: whoToAsk(s), link_site: siteUrl(s.slug), cidade: s.city } };
+    }),
   });
   await prisma.broadcastCampaign.update({ where: { id: camp.id }, data: { status: "running", nextSendAt: new Date() } });
   for (const s of list) {
     const c = (s.content ?? {}) as Record<string, unknown>;
-    await prisma.siteClient.update({ where: { id: s.id }, data: { content: { ...c, outreach: "opener", outreachAt: new Date().toISOString() } as never } });
+    await prisma.siteClient.update({ where: { id: s.id }, data: { content: { ...c, outreach: "opener", funnel: funnelOf(s, o.funnel), outreachAt: new Date().toISOString() } as never } });
     await markContacted(s.id).catch(() => null);
   }
   await logActivity("sites", `🚀 Disparo estratégico da remessa "${o.batch || "seleção"}": ${list.length} empresas (pergunta pelo dono antes de oferecer o site)`);
