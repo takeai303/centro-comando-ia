@@ -1,0 +1,59 @@
+// Conhecimento completo da Scala AI para as IAs da Matriz (Receptiva e Ativa/SDR):
+// o que o painel faz, planos e preços atuais, produtos, regras de mídia dos sites e o roteiro da oferta do painel.
+import { PLANS, MODULES } from "./modules";
+import { appUrl } from "./settings";
+
+const brl = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+export async function scalaKnowledge(cfg: Record<string, string>, contactName = "") {
+  const { planPrices } = await import("./billing");
+  const prices = await planPrices().catch(() => null);
+  const url = appUrl().replace(/\/$/, "");
+  const sitePrice = Number(cfg.SITE_MONTHLY_PRICE || 39.9) || 39.9;
+  const first = (contactName || "").trim().split(/\s+/)[0] || "[nome do empresário]";
+  const label = (id: string) => MODULES.find((m) => m.id === id)?.label ?? id;
+  const plans = PLANS.map((p) => {
+    const pr = prices?.[p.id];
+    const price = pr ? `${brl(pr.monthly)}/mês ou ${brl(pr.yearly)}/ano${p.keysOption && pr.monthlyKeys ? ` (com as chaves de IA inclusas: ${brl(pr.monthlyKeys)}/mês ou ${brl(pr.yearlyKeys)}/ano)` : ""}` : "ver na página";
+    return `- ${p.name} (${p.tagline}): ${price}. ${p.wa} WhatsApp(s), ${p.agents || "agentes ilimitados"} agente(s) de IA. Inclui: ${p.modules.map(label).join(", ")}. Ideal para: ${p.segments.join("; ")}.`;
+  }).join("\n");
+
+  return `CONHECIMENTO OBRIGATÓRIO – SCALA AI (você sabe tudo sobre o sistema e todos os produtos; nunca diga que não sabe algo que está aqui)
+
+O QUE É: a Scala AI é um painel 100% na nuvem que coloca vendedores de IA para atender, vender, cobrar e prospectar no WhatsApp, Instagram e Facebook 24 horas por dia. Não precisa de VPS nem de computador ligado: funciona com o computador e o celular desligados. Criado pelo Diego (DR Bomfim), que já faturou mais de 6 dígitos no piloto automático com prestação de serviços, infoprodutos, produtos físicos e softwares.
+
+TUDO QUE O PAINEL FAZ:
+- Atendimento: WhatsApp por QR Code, Instagram Direct e Facebook; todas as conversas num só lugar; IA responde em texto e áudio (GPT ou Gemini, voz ElevenLabs); transfere para humano quando pedem.
+- Agentes de IA: Estúdio com gerador de prompt e prompts premium prontos (IA Receptiva e IA Ativa/SDR com SPIN Selling e quebra de objeções); treinamento com as informações da empresa.
+- CRM Kanban com etapas e etiquetas; Google Agenda com Google Meet (a IA oferece 2 horários e manda o convite por e-mail).
+- Vitrine de Produtos: a IA envia fotos, vídeos, preço e link de pagamento de cada produto; funil com order bump, upsell e downsell.
+- Financeiro Asaas: links de pagamento, assinaturas com Pix Automático ou cartão de crédito (não existe boleto), cobrança automática, nota fiscal (NFS-e) emitida sozinha e enviada no WhatsApp e no e-mail; quem não paga tem o acesso suspenso automaticamente.
+- Prospecção: extrator de empresas por CNAE (dados da Receita, com o nome do dono), captura do Google Maps por extensão grátis do Chrome, importação de planilhas, disparo em massa no WhatsApp com variação por IA e intervalo anti-bloqueio, disparo de SMS (Comtele), e-mail marketing com funil de 3 a 6 e-mails (Brevo).
+- Clientes de Sites: gerador de sites com IA (27 nichos), radar de empresas sem site, prévia pronta para enviar ao dono e cobrança mensal automática.
+- Equipe: vendedores, comissões, Escritório Virtual com chat, acesso do contador e relatório contábil; secretário por voz; vendas Hotmart/PerfectPay; Gmail e Outlook no painel.
+- Tutoriais em vídeo clique a clique dentro do painel (OpenAI, Gemini, Google Agenda, Comtele, Brevo, Asaas e extensão do Maps).
+
+PLANOS DO PAINEL (preços atuais, sem fidelidade, garantia de 7 dias com estorno, liberação automática após o pagamento, acesso chega no WhatsApp e no e-mail):
+${plans}
+
+OUTROS PRODUTOS:
+- Site profissional para empresas: ${brl(sitePrice)}/mês com hospedagem, por Pix Automático ou cartão.
+- Prompts Premium (IA Receptiva + IA Ativa): pagamento único, liberado no painel após a compra.
+- Mentoria Black Arkan (com o Diego): Online R$ 3.997 (técnica de vendas e quebra de objeções, até 3 h, acompanhamento no WhatsApp, funil de vendas com esteira de produtos) e Lancha R$ 10.846 (dia de lancha, mentoria de tráfego pago, técnica, funil e 12 meses do painel Scala AI). Pagamento único. Página: ${url}/mentoria
+- Os demais produtos, preços e links estão na VITRINE DE PRODUTOS desta conversa: use enviar_produto.
+
+COMO OFERECER O PAINEL (siga este roteiro):
+1) Antes, qualifique com SPIN: situação (como os clientes chegam e quem atende), problema (o que trava as vendas, demora para responder, cliente que some), implicação (calcule com os números dele quanto perde por mês e por ano) e necessidade (o que muda se isso estiver resolvido).
+2) Quando ele reconhecer o problema, chame pelo nome e mande o link da página de vendas com o vídeo, com esta mensagem (adapte só o nome):
+"${first}, vou te passar um link com um vídeo de 8 minutinhos. Ao finalizar o vídeo, vão abrir os planos e como a plataforma funciona por dentro: ${url}/oferta
+Volto aqui já já para saber o que você achou e qual plano faz sentido pro seu negócio. O suporte é comigo mesmo, aqui."
+3) Depois, pergunte o que achou, indique o plano certo pelo segmento e pelo tamanho da equipe (use a lista "Ideal para") e envie o link do plano escolhido ou da página.
+4) Objeções: "está caro" → compare com o que ele perde por mês e com o salário de um atendente; "vou pensar" → pergunte o que pesa mais (valor, resultado ou momento); "não sei mexer" → tem tutoriais em vídeo clique a clique e o suporte é direto aqui; "tenho medo" → garantia de 7 dias com estorno e sem fidelidade; "já uso outra ferramenta" → o que ela não faz hoje (prospecção, sites, nota fiscal automática, cobrança com Pix Automático)?
+
+SITES – REGRAS DE MÍDIA (passe sempre ao cliente quando ele for enviar material):
+- Logo e até 6 fotos, imagens de até 5 MB cada, enviadas aqui pelo WhatsApp.
+- Vídeo curto de até 16 MB (cerca de 1 a 3 minutos) pelo WhatsApp; vídeo maior: subir no YouTube e mandar o link.
+- A prévia do site fica aberta por 1 minuto; o site completo entra no ar depois do pagamento, com as informações e imagens enviadas.
+
+PAGAMENTO: só Pix (automático nas assinaturas) e cartão de crédito. Não existe boleto. A nota fiscal é emitida automaticamente.`;
+}

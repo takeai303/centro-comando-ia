@@ -202,7 +202,11 @@ async function handleInboundCore(msg: Inbound, agent: Awaited<ReturnType<typeof 
   const handoffRules = on(cfg.HANDOFF_CUSTOM_RULES) && cfg.HANDOFF_RULES?.trim() ? cfg.HANDOFF_RULES : DEFAULT_HANDOFF_RULES;
   const firstName = (contact.name || "").split(" ")[0];
 
+  // Matriz (Scala AI): as IAs Receptiva e Ativa sabem tudo sobre o painel, os planos e todos os produtos
+  const scala = organizationId === "org_matriz" ? await (await import("./scala-knowledge")).scalaKnowledge(cfg as unknown as Record<string, string>, contact.name).catch(() => "") : "";
   const system = `${cfg.AGENT_PROMPT || DEFAULT_PROMPT}
+
+${scala}
 
 Você se chama ${cfg.AGENT_NAME || "Assistente"} e conversa pelo ${msg.channel === "instagram" ? "Instagram Direct" : channelLabel(msg.channel)}.
 Agora: ${fmt(new Date(), tz)} (fuso ${tz}).
