@@ -60,6 +60,13 @@ function Composer({ toast, onCreated }: { toast: (m: string, t?: any) => void; o
   const [steps, setSteps] = useState<{ subject: string; body: string; delayDays: number }[]>([]);
   const [testTo, setTestTo] = useState("");
   const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [trace, setTrace] = useState<any>(null);
+  async function loadTrace() {
+    if (!testTo) return;
+    setBusy("trace");
+    try { setTrace(await apiFetch<any>(`/api/email-campaigns/trace?email=${encodeURIComponent(testTo.trim())}`)); }
+    catch (e) { setTrace({ error: (e as Error).message }); } finally { setBusy(null); }
+  }
 
   const list: Recipient[] = useMemo(() => {
     const m = new Map<string, Recipient>();
@@ -160,6 +167,17 @@ function Composer({ toast, onCreated }: { toast: (m: string, t?: any) => void; o
             <Label hint="— manda só este e-mail, na hora, para conferir se chega">Enviar teste para</Label>
             <div className="flex gap-2"><Input value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="seuemail@gmail.com" /><Button variant="ghost" onClick={sendTest} loading={busy === "test"} disabled={!!busy || !testTo}>Enviar teste</Button></div>
             {testMsg && <p className={cn("mt-2 rounded-lg p-2.5 text-xs", testMsg.ok ? "bg-ok/10 text-ok" : "bg-bad/10 text-bad")}>{testMsg.ok ? "✅ " : "❌ "}{testMsg.text}</p>}
+            <Button variant="ghost" className="mt-2" onClick={loadTrace} loading={busy === "trace"} disabled={!!busy || !testTo}>🔎 Ver o que aconteceu com o e-mail</Button>
+            {trace && (
+              <div className="mt-2 space-y-1.5 rounded-lg border border-line p-2.5 text-xs">
+                {trace.error ? <p className="text-bad">❌ {trace.error}</p> : <>
+                  {trace.events.map((e: any, i: number) => (
+                    <p key={i} className={e.bad ? "text-bad" : ""}><b>{e.what}</b> · {dateTimeBR(e.date)}{e.subject ? ` · ${e.subject}` : ""}{e.reason ? <><br /><span className="opacity-80">Motivo: {e.reason}</span></> : null}</p>
+                  ))}
+                  {trace.advice && <p className="rounded bg-warn/10 p-2 font-medium">💡 {trace.advice}</p>}
+                </>}
+              </div>
+            )}
           </div>
           <SchedulePicker enabled={schedOn} onEnabled={setSchedOn} value={schedAt} onChange={setSchedAt} label="Agendar o envio (dia, data e hora)" />
           <div className="flex flex-wrap gap-2">

@@ -44,3 +44,28 @@ export async function testBrevo() {
   });
   return `E-mail de teste enviado para ${cfg.BREVO_SENDER_EMAIL}. Confira a caixa de entrada (e o spam).`;
 }
+
+// Rastreio: pergunta à Brevo o que aconteceu com os últimos e-mails para um endereço (entregue, bloqueado, spam…)
+const EV: Record<string, string> = {
+  requests: "📤 Saiu da Brevo", delivered: "✅ Entregue na caixa do destinatário", opened: "👀 Aberto", clicks: "🖱️ Clicado",
+  deferred: "⏳ Adiado (o provedor pediu para tentar de novo)", softBounces: "↩️ Devolvido temporariamente", hardBounces: "⛔ Devolvido (endereço recusou)",
+  blocked: "⛔ Bloqueado pela Brevo", spam: "🚫 Marcado como spam", invalid: "⛔ E-mail inválido", error: "❌ Erro no envio", unsubscribed: "Descadastrado",
+};
+export async function brevoTrace(email: string) {
+  const cfg = await getConfig();
+  requireKeys(cfg, ["BREVO_API_KEY"], "Brevo");
+  const u = `https://api.brevo.com/v3/smtp/statistics/events?email=${encodeURIComponent(email)}&limit=15&sort=desc&days=3`;
+  const res = await fetch(u, { headers: { "api-key": cfg.BREVO_API_KEY, accept: "application/json" } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const raw = String(data.message ?? res.statusText); throw new Error(`Brevo (HTTP ${res.status}): ${raw}${brevoHint(raw, res.status)}`); }
+  const events = ((data.events ?? []) as { event: string; date: string; subject?: string; reason?: string; from?: string }[])
+    .map((e) => ({ date: e.date, subject: e.subject ?? "", from: e.from ?? "", what: EV[e.event] ?? e.event, reason: e.reason ?? "", bad: /bounce|blocked|spam|invalid|error|deferred/i.test(e.event) }));
+  const bad = events.find((e) => e.bad);
+  const freemail = /@(gmail|outlook|hotmail|live|yahoo|icloud|bol|uol|terra)\./i.test(cfg.BREVO_SENDER_EMAIL || "");
+  let advice = "";
+  if (!events.length) advice = "A Brevo ainda não registrou nada para esse e-mail. Espere 1 minuto e clique de novo.";
+  else if (bad && /blocked/i.test(bad.what + bad.reason) ) advice = "A própria Brevo bloqueou. Normalmente é porque o endereço já devolveu/descadastrou antes, ou porque a conta Brevo ainda está em análise. Na Brevo: Contatos → procure o e-mail e tire da lista de bloqueados; e confira se a conta está ativada.";
+  else if (bad || freemail) advice = freemail ? `O remetente é ${cfg.BREVO_SENDER_EMAIL} (Gmail/Outlook/Hotmail). Gmail, Outlook e Yahoo recusam ou mandam para o spam e-mails com esse tipo de remetente vindos da Brevo. Solução: usar um remetente com domínio próprio (ex.: contato@suaempresa.com.br) autenticado na Brevo.` : "Veja o motivo acima — ele vem direto do provedor do destinatário.";
+  else if (events.some((e) => /Entregue/.test(e.what))) advice = "Foi entregue. Se não está na caixa de entrada, procure em Spam, Promoções ou Lixo eletrônico.";
+  return { events, advice, sender: cfg.BREVO_SENDER_EMAIL };
+}
