@@ -5,9 +5,9 @@ import { currentOrgId } from "./context";
 import type { Config } from "./settings";
 import { scheduleMeeting } from "./meeting";
 import { createPaymentLink } from "./asaas";
-import { createSiteSubscription, siteUrl } from "./sites";
+import { siteUrl } from "./sites";
 import { createSiteOrder, createSitePreviewForContact, refundSiteGuarantee, finalizeSite, editSiteLimited } from "./site-order";
-import { productPayUrl, createCustomLink, normMethod, absUrl } from "./checkout";
+import { productPayUrl, createCustomLink, absUrl, sitePayUrl } from "./checkout";
 import { ensureTags, mergeTags } from "./crm";
 import { brl, dataCompleta } from "./format";
 
@@ -84,11 +84,11 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
   const site = c.modules.includes("sites") && c.channel === "whatsapp" ? await prisma.siteClient.findFirst({ where: { organizationId: currentOrgId(), OR: [{ whatsapp: c.contact.phone }, { content: { path: ["orderPhone"], equals: c.contact.phone } }] }, orderBy: { updatedAt: "desc" } }) : null;
   if (site && cfg.ASAAS_API_KEY) {
     tools.push({
-      def: { type: "function", function: { name: "ativar_site", description: `Ativa o site ${siteUrl(site.slug)} do cliente: cria a assinatura mensal de R$ ${site.price.toFixed(2)} no Asaas e devolve o link de pagamento.`, parameters: S({ cpf_cnpj: str("CPF ou CNPJ do cliente"), email: str("E-mail do cliente"), forma_pagamento: { type: "string", enum: ["pix", "cartao"], description: "pix (Pix Automático, padrão) ou cartao (cartão de crédito)" } }, ["cpf_cnpj", "email"]) } },
-      run: async (a) => {
-        const r = await createSiteSubscription(site.id, { document: a.cpf_cnpj, email: a.email, method: normMethod(a.forma_pagamento) });
-        if (r.invoiceUrl) out.paymentLink = r.invoiceUrl;
-        return { sucesso: true, link_pagamento: r.invoiceUrl, valor: brl(site.price), site: siteUrl(site.slug) };
+      def: { type: "function", function: { name: "ativar_site", description: `Devolve o link de ativação do site ${siteUrl(site.slug)} (R$ ${site.price.toFixed(2)}/mês). No link o cliente escolhe Pix Automático ou cartão de crédito e informa CPF/CNPJ e e-mail.`, parameters: S({}, []) } },
+      run: async () => {
+        const link = sitePayUrl(site.id);
+        out.paymentLink = link;
+        return { sucesso: true, link_pagamento: link, valor: `${brl(site.price)}/mês`, formas: "Pix Automático ou cartão de crédito", site: siteUrl(site.slug), observacao: "Envie o link de ativação. Nele o cliente escolhe Pix Automático ou cartão e o site completo entra no ar assim que o pagamento for confirmado." };
       },
     });
   }
@@ -103,7 +103,7 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
       }, ["nome_empresa", "segmento", "o_que_vende"]) } },
       run: async (a) => {
         const r = await createSitePreviewForContact({ company: a.nome_empresa, segment: a.segmento, offer: a.o_que_vende, format: a.formato }, { id: c.contact.id, phone: c.contact.phone, name: c.contact.name });
-        return { sucesso: true, link_previa: r.previa, mensalidade: `${brl(sitePrice)}/mês`, observacao: "Envie o link da prévia e avise que ela fica disponível por apenas 1 minuto depois de aberta. Explique que o site completo, com logo, fotos, vídeo e todas as informações da empresa, entra no ar depois do pagamento (Pix Automático ou cartão de crédito). Se o cliente quiser ativar, peça CPF ou CNPJ, e-mail e a forma de pagamento e chame ativar_site." };
+        return { sucesso: true, link_previa: r.previa, mensalidade: `${brl(sitePrice)}/mês`, observacao: "Envie o link da prévia e avise que ela fica disponível por apenas 1 minuto depois de aberta. Explique que o site completo, com logo, fotos, vídeo e todas as informações da empresa, entra no ar depois do pagamento (Pix Automático ou cartão de crédito). Se o cliente quiser ativar, chame ativar_site e envie o link de ativação (lá ele escolhe Pix Automático ou cartão de crédito)." };
       },
     });
     tools.push({
@@ -120,9 +120,10 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
           company: a.nome_empresa, segment: a.ramo, city: a.cidade, address: a.endereco, whatsapp: a.whatsapp_empresa, email: a.email, document: a.cpf_cnpj,
           instagram: a.instagram, details: a.servicos_e_detalhes, contactName: a.nome_responsavel, format: a.formato, useLastImage: a.usar_imagem_enviada_como_logo !== false, method: a.forma_pagamento,
         }, { id: c.contact.id, phone: c.contact.phone, name: c.contact.name });
-        if (r.invoiceUrl) out.paymentLink = r.invoiceUrl;
+        const pay = r.site?.id ? sitePayUrl(r.site.id) : r.invoiceUrl;
+        if (pay) out.paymentLink = pay;
         const previa = r.site?.slug ? siteUrl(r.site.slug) : "";
-        return { sucesso: true, link_pagamento: r.invoiceUrl, valor: `${brl(sitePrice)}/mês`, ...(previa ? { previa_do_site: previa } : {}), entrega: "o site completo entra no ar e o link é enviado aqui automaticamente assim que o pagamento for confirmado (Pix Automático ou cartão)", observacao: previa ? "Envie ao cliente o link da prévia do site (previa_do_site) e avise que a prévia fica disponível por apenas 1 minuto a partir da primeira abertura; para ver o site completo e colocar no ar é só pagar pelo link de pagamento." : "" };
+        return { sucesso: true, link_pagamento: pay, formas: "Pix Automático ou cartão de crédito", valor: `${brl(sitePrice)}/mês`, ...(previa ? { previa_do_site: previa } : {}), entrega: "o site completo entra no ar e o link é enviado aqui automaticamente assim que o pagamento for confirmado (Pix Automático ou cartão)", observacao: previa ? "Envie ao cliente o link da prévia do site (previa_do_site) e avise que a prévia fica disponível por apenas 1 minuto a partir da primeira abertura; para ver o site completo e colocar no ar é só pagar pelo link de pagamento." : "" };
       },
     });
   }
@@ -189,7 +190,7 @@ ${c.canSchedule ? MEET_TOOL_RULE : "Agendamento automático indisponível no mom
 ${tools.some((t) => t.def.function.name === "gerar_link_pagamento") ? PAYMENT_TOOL_RULE : ""}
 ${products.length ? `VITRINE DE PRODUTOS – você conhece estes produtos. Sempre que o cliente perguntar, demonstrar interesse, pedir foto/vídeo, preço, catálogo ou citar algo parecido com um produto (mesmo com outras palavras), chame enviar_produto com o id certo: as fotos e vídeos do produto, o preço e o link de pagamento são enviados automaticamente. Se pedir o catálogo, envie até 3 produtos mais relevantes.\n${products.map((p) => `- [${p.id}] ${p.name} – ${p.meetingOnly || !(p.price > 0) ? "SOB CONSULTA (agendar reunião)" : `${brl(p.price)}${p.billing === "monthly" ? "/mês" : ""}`}${p.featured ? " – PRODUTO PRINCIPAL" : ""}${p.description ? ` – ${p.description.slice(0, 160)}` : ""}${p.keywords ? ` (palavras-chave: ${p.keywords.slice(0, 160)})` : ""}`).join("\n")}
 Identifique pelo que o cliente escreve (mesmo com outras palavras, erros de digitação ou só a necessidade, ex.: "quero aparecer no Google" = site) qual produto resolve o problema dele e ofereça ESSE produto. ${products.some((p) => p.meetingOnly) ? `REUNIÃO SÓ PARA PRODUTOS SOB CONSULTA: para produtos marcados "SOB CONSULTA" não envie link de pagamento; entenda a necessidade e agende uma reunião. Para TODOS os outros produtos NÃO agende reunião: envie o produto (enviar_produto) e conduza para o pagamento pelo link (Pix ou cartão).` : ""}` : ""}
-${site ? `CLIENTE DE SITE: este contato é a empresa "${site.name}". Já criamos o site dela: ${siteUrl(site.slug)} (status: ${site.status}).${!siteC.paidAt ? " Ainda não está pago: o link é uma prévia que fica aberta por 1 minuto depois de aberta; o site completo, com logo, fotos, vídeo e as informações da empresa, entra no ar depois do pagamento." : ""} Quando o cliente quiser ativar o site de R$ ${site.price.toFixed(2).replace(".", ",")}/mês, peça apenas o CPF ou CNPJ, o e-mail e se prefere Pix ou cartão${site.document ? " (CPF/CNPJ já cadastrado: " + site.document + ")" : ""}${site.email ? " (e-mail já cadastrado: " + site.email + ")" : ""}, chame IMEDIATAMENTE ativar_site e envie o link de pagamento do Asaas na conversa.` : ""}
+${site ? `CLIENTE DE SITE: este contato é a empresa "${site.name}". Já criamos o site dela: ${siteUrl(site.slug)} (status: ${site.status}).${!siteC.paidAt ? " Ainda não está pago: o link é uma prévia que fica aberta por 1 minuto depois de aberta; o site completo, com logo, fotos, vídeo e as informações da empresa, entra no ar depois do pagamento." : ""} Quando o cliente quiser ativar o site de R$ ${site.price.toFixed(2).replace(".", ",")}/mês, chame IMEDIATAMENTE ativar_site e envie o link de ativação: nele o cliente escolhe Pix Automático ou cartão de crédito.` : ""}
 ${sellSite ? `VENDA DE SITE (sites e páginas de vendas rápidas, prontas para divulgar e vender o produto ou serviço do cliente): se o cliente quiser site, página de vendas ou link na bio, faça SÓ 3 perguntas, uma de cada vez: 1) nome da empresa, 2) segmento em que atua, 3) principal produto ou serviço que quer divulgar. Com as 3 respostas chame IMEDIATAMENTE gerar_previa_site e envie o link da prévia, avisando que ela fica aberta por apenas 1 minuto. Depois explique: o site completo, com logo, fotos, vídeo e todas as informações da empresa, entra no ar logo após o pagamento de ${brl(sitePrice)}/mês por Pix Automático ou cartão de crédito (não existe boleto), com hospedagem inclusa e 7 dias de garantia. Depois do pagamento o cliente envia aqui a logo, até 6 fotos (imagens de até 5 MB cada) e um vídeo curto de até 16 MB pelo próprio WhatsApp (cerca de 1 a 3 minutos); vídeo maior que 16 MB: subir no YouTube e mandar o link. Não peça CPF, e-mail ou outros dados antes de mostrar a prévia.` : ""}
 ${site && siteC.awaitingInfo ? `SITE PAGO – COLETAR DADOS: o cliente já pagou o site "${site.name}". Peça de forma simpática, em uma ou duas mensagens: nome exato da empresa, horários de funcionamento, endereço completo, principais serviços/produtos (e preços, se quiser), Instagram e a logo (imagem aqui no WhatsApp). Com as informações em mãos chame IMEDIATAMENTE finalizar_site e envie o link do site no ar, avisando que ele pode pedir até 2 alterações por mês por aqui.` : ""}
 ${tools.some((t) => t.def.function.name === "alterar_site") ? `ALTERAÇÕES NO SITE: o site está no ar (${siteUrl(site!.slug)}). Se o cliente pedir uma mudança, junte tudo o que ele pediu e chame alterar_site uma única vez; depois envie o link e diga quantas alterações ainda restam no mês. Se a função disser que o limite acabou, explique com gentileza que o plano inclui 2 alterações por mês.` : ""}

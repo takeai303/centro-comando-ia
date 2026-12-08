@@ -3,7 +3,7 @@ import { sitePayUrl, type PayMethod } from "./checkout";
 import { prisma } from "./db";
 import { currentOrgId, withSystem } from "./context";
 import { getConfig, appUrl } from "./settings";
-import { findOrCreateCustomer, createSubscription, subscriptionPayments, createPaymentLink } from "./asaas";
+import { findOrCreateCustomer, createSubscription, subscriptionPayments, createPaymentLink, cancelSubscription } from "./asaas";
 import { guessNiche, NICHE_BY_ID } from "./site-niches";
 import { downloadPlacePhoto } from "./places";
 import { ensureStages, stageFor, ensureTags, mergeTags } from "./crm";
@@ -143,6 +143,8 @@ export async function createSiteSubscription(siteId: string, d: { document?: str
   if (document.length !== 11 && document.length !== 14) throw new Error("Informe o CPF (11 dígitos) ou CNPJ (14 dígitos) do cliente.");
   if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Informe um e-mail válido do cliente.");
   if (site.asaasSubscriptionId && site.invoiceUrl && site.status !== "overdue" && !d.method) return { invoiceUrl: site.invoiceUrl, site };
+  // Nova escolha de pagamento: cancela a assinatura anterior que ainda não foi paga (evita cobrança em dobro e fatura velha)
+  if (site.asaasSubscriptionId && site.status !== "active") await cancelSubscription(site.asaasSubscriptionId).catch(() => {});
   const customer = await findOrCreateCustomer({ name: site.name, cpfCnpj: document, email, mobilePhone: site.whatsapp.replace(/^55/, "") });
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const sub: any = await createSubscription({ customerId: customer.id, billingType: d.method ?? "PIX", value: site.price || 39.9, cycle: "MONTHLY", nextDueDate: today, description: "Assinatura Mensal - Site Profissional + Hospedagem" });

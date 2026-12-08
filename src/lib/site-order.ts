@@ -2,7 +2,7 @@
 // e, quando o pagamento é confirmado, o site é criado sozinho e o link vai para o cliente já no ar.
 import { prisma, logActivity } from "./db";
 import { currentOrgId } from "./context";
-import { createSiteManual, createSiteSubscription, siteUrl } from "./sites";
+import { createSiteManual, siteUrl } from "./sites";
 import { generateSiteContent, nicheOf } from "./site-ai";
 import { NICHES } from "./site-niches";
 import { sendText } from "./whatsapp";
@@ -10,7 +10,6 @@ import { addMessage } from "./crm";
 import { refundPayment, cancelSubscription, listPayments } from "./asaas";
 import { getConfig } from "./settings";
 import { GUARANTEE_DAYS, refundInfo } from "./billing";
-import { normMethod } from "./checkout";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -73,7 +72,7 @@ export async function createSiteOrder(d: SiteOrderInput, contact: { id: string; 
   if (!/^\S+@\S+\.\S+$/.test(d.email)) throw new Error("E-mail inválido.");
   // Já existe um pedido aberto deste contato: reaproveita (não duplica cobrança)
   const open = await prisma.siteClient.findFirst({ where: { organizationId: currentOrgId(), status: "order", content: { path: ["orderPhone"], equals: contact.phone } } });
-  if (open) return createSiteSubscription(open.id, { document: doc, email: d.email, method: normMethod(d.method) });
+  if (open) return { invoiceUrl: null as string | null, site: await prisma.siteClient.update({ where: { id: open.id }, data: { document: doc, email: d.email } }) };
   const wa = (d.whatsapp || contact.phone).replace(/\D/g, "");
   const site = await createSiteManual({
     name: d.company, niche: pickNiche(d.segment), category: d.segment, format: d.format, phone: wa, email: d.email, address: d.address, city: d.city,
@@ -93,7 +92,8 @@ export async function createSiteOrder(d: SiteOrderInput, contact: { id: string; 
     },
   });
   await logActivity("sites", `🛒 Pedido de site pelo WhatsApp: ${d.company} (${d.segment}) – aguardando pagamento`);
-  return createSiteSubscription(site.id, { document: doc, email: d.email, method: normMethod(d.method) });
+  // O cliente paga no checkout próprio (Pix Automático ou cartão); a assinatura nasce lá
+  return { invoiceUrl: null as string | null, site: await prisma.siteClient.update({ where: { id: site.id }, data: { document: doc, email: d.email } }) };
 }
 
 

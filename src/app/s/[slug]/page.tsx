@@ -480,7 +480,8 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
   const s = await load((await params).slug);
   if (!s) notFound();
   const gate = await previewGate(s);
-  const activate = s.asaasLinkUrl || s.invoiceUrl || null;
+  // Sempre o checkout próprio: o cliente escolhe Pix Automático ou cartão e a cobrança é gerada na hora (nunca fatura antiga/cancelada)
+  const activate = `/pagar/s/${s.id}`;
   if (gate.mode === "expired") return <PreviewExpired name={s.name} pay={activate} />;
   const k = ctx(s);
   const page = s.format === "bio" ? <BioPage s={s} k={k} /> : s.format === "vendas" ? <SalesPage s={s} k={k} /> : <FullSite s={s} k={k} />;
