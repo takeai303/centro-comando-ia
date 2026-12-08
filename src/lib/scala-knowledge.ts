@@ -51,7 +51,7 @@ Volto aqui já já para saber o que você achou e qual plano faz sentido pro seu
 4) Objeções: "está caro" → compare com o que ele perde por mês e com o salário de um atendente; "vou pensar" → pergunte o que pesa mais (valor, resultado ou momento); "não sei mexer" → tem tutoriais em vídeo clique a clique e o suporte é direto aqui; "tenho medo" → garantia de 7 dias com estorno e sem fidelidade; "já uso outra ferramenta" → o que ela não faz hoje (prospecção, sites, nota fiscal automática, cobrança com Pix Automático)?
 
 SITES – REGRAS DE MÍDIA (passe sempre ao cliente quando ele for enviar material):
-- Logo e até 6 fotos, imagens de até 5 MB cada, enviadas aqui pelo WhatsApp.
+- Depois do pagamento, peça só a logo e as informações (sobre a empresa, endereço, contato, horários e o que ela oferece: cardápio, serviços ou produtos). Fotos são opcionais: o site já vai com fotos profissionais do segmento; se o cliente quiser, manda fotos do ambiente (até 5 MB cada).
 - Vídeo curto de até 16 MB (cerca de 1 a 3 minutos) pelo WhatsApp; vídeo maior: subir no YouTube e mandar o link.
 - A prévia do site fica aberta por 1 minuto; o site completo entra no ar depois do pagamento, com as informações e imagens enviadas.
 
