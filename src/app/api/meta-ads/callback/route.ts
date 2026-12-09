@@ -1,3 +1,4 @@
+import { appUrl } from "@/lib/settings";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getContext } from "@/lib/auth";
@@ -11,13 +12,13 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const back = (q: string) => {
-    const r = NextResponse.redirect(new URL(`/trafego?${q}`, req.url));
+    const r = NextResponse.redirect(new URL(`${appUrl(req)}/trafego?${q}`));
     r.cookies.set("meta_ads_state", "", { path: "/", maxAge: 0 });
     return r;
   };
   const fail = (m: string) => back(`erro=${encodeURIComponent(m)}`);
   const app = await getContext();
-  if (!app) return NextResponse.redirect(new URL("/login", req.url));
+  if (!app) return NextResponse.redirect(new URL(`${appUrl(req)}/login`));
   if (url.searchParams.get("error")) {
     const reason = url.searchParams.get("error_reason") === "user_denied" ? "Você cancelou a conexão no Facebook." : url.searchParams.get("error_description") || url.searchParams.get("error") || "";
     return fail(reason);
