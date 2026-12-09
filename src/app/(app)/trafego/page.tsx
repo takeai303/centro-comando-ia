@@ -6,10 +6,11 @@ import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Loading, Select, Stat, useApi, useToast } from "@/components/ui";
 import { brl, cn } from "@/lib/format";
 import { AdsAnalyst } from "@/components/AdsAnalyst";
+import { AdsAgency } from "@/components/AdsAgency";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Account = { id: string; name: string; currency: string; status: number; spent: number; business: string };
-type Status = { configured: boolean; configError?: string; connected: boolean; user?: string; accountId?: string; accountName?: string; currency?: string; daysLeft?: number | null; accounts?: Account[]; error?: string; redirectUri?: string };
+type Status = { connections?: any[]; configured: boolean; configError?: string; connected: boolean; user?: string; accountId?: string; accountName?: string; currency?: string; daysLeft?: number | null; accounts?: Account[]; error?: string; redirectUri?: string };
 
 const ACC_STATUS: Record<number, { label: string; tone: "ok" | "warn" | "bad" }> = {
   1: { label: "Ativa", tone: "ok" }, 2: { label: "Desativada", tone: "bad" }, 3: { label: "Pagamento pendente", tone: "warn" },
@@ -34,6 +35,7 @@ function Trafego() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
+  const [tab, setTab] = useState<"conta" | "contas">("conta");
   const s = st.data;
 
   useEffect(() => {
@@ -106,7 +108,15 @@ function Trafego() {
             {s.error && <p className="mt-3 text-xs text-bad">{s.error}</p>}
           </Card>
 
-          {s.accountId && (
+          <div className="inline-flex rounded-xl border border-line bg-panel p-1">
+            {([["conta", `Conta aberta${s.accountName ? `: ${s.accountName}` : ""}`], ["contas", `Todas as contas e clientes (${s.accounts?.length ?? 0})`]] as const).map(([k, l]) => (
+              <button key={k} onClick={() => setTab(k)} className={cn("rounded-lg px-3 py-1.5 text-sm font-semibold", tab === k ? "bg-accent text-on-accent shadow" : "text-muted")}>{l}</button>
+            ))}
+          </div>
+
+          {tab === "contas" && <AdsAgency connections={s.connections ?? []} currentId={s.accountId} onOpen={async (id) => { await pick(id); setTab("conta"); }} onChanged={() => st.reload()} />}
+
+          {tab === "conta" && s.accountId && (
             <>
               <div className="flex flex-wrap items-center gap-2">
                 {PERIODS.map(([k, l]) => (

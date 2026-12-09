@@ -84,10 +84,47 @@ export async function metaExchange(code: string, req: Request) {
   return me.name;
 }
 
+// ---------- Conexões: a sua (principal) + as de clientes que autorizaram pelo link de convite ----------
+export type MetaConn = { id: string; name: string; token: string; exp: string; at: string };
+async function extraConns(): Promise<MetaConn[]> {
+  const raw = (await getConfig()).META_ADS_EXTRA;
+  if (!raw) return [];
+  try { const v = JSON.parse(raw); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+async function allConns(): Promise<(MetaConn & { main: boolean })[]> {
+  const cfg = await getConfig();
+  const main = cfg.META_ADS_TOKEN ? [{ id: "main", name: cfg.META_ADS_USER || "Sua conta", token: cfg.META_ADS_TOKEN, exp: cfg.META_ADS_TOKEN_EXP || "", at: "", main: true }] : [];
+  return [...main, ...(await extraConns()).map((c) => ({ ...c, main: false }))];
+}
+export async function metaAddClientConn(c: Omit<MetaConn, "id" | "at">) {
+  const list = (await extraConns()).filter((x) => x.name !== c.name);
+  list.push({ ...c, id: crypto.randomBytes(6).toString("hex"), at: new Date().toISOString() });
+  await saveSettings({ META_ADS_EXTRA: JSON.stringify(list.slice(-200)) });
+}
+export async function metaRemoveConn(id: string) {
+  const list = (await extraConns()).filter((x) => x.id !== id);
+  await saveSettings({ META_ADS_EXTRA: list.length ? JSON.stringify(list) : "" });
+}
+
 async function token() {
   const cfg = await getConfig();
-  if (!cfg.META_ADS_TOKEN) throw new Error("Conta de anúncios não conectada.");
-  return cfg.META_ADS_TOKEN;
+  return tokenFor(cfg.META_ADS_ACCOUNT_ID);
+}
+// Token que enxerga a conta de anúncios (da sua conexão ou da conexão do cliente)
+const accCache = new Map<string, { at: number; accs: AdAccount[] }>();
+async function connAccounts(c: MetaConn) {
+  const hit = accCache.get(c.token);
+  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.accs;
+  const accs = await metaAccounts(c.token);
+  accCache.set(c.token, { at: Date.now(), accs });
+  return accs;
+}
+async function tokenFor(accountId: string) {
+  const conns = await allConns();
+  if (!conns.length) throw new Error("Conta de anúncios não conectada.");
+  if (!accountId || conns.length === 1) return conns[0].token;
+  for (const c of conns) { const accs = await connAccounts(c).catch(() => []); if (accs.some((a) => a.id === accountId)) return c.token; }
+  return conns[0].token;
 }
 
 export const ACCOUNT_STATUS: Record<number, { label: string; tone: "ok" | "warn" | "bad" }> = {
@@ -101,38 +138,83 @@ export const ACCOUNT_STATUS: Record<number, { label: string; tone: "ok" | "warn"
   101: { label: "Fechada", tone: "bad" },
 };
 
-export type AdAccount = { id: string; name: string; currency: string; status: number; spent: number; business: string };
+export type AdAccount = { id: string; name: string; currency: string; status: number; spent: number; business: string; conn?: string; connName?: string };
 
 export async function metaAccounts(tok?: string): Promise<AdAccount[]> {
   const t = tok ?? (await token());
   const j = await graph<{ data: { id: string; name: string; currency: string; account_status: number; amount_spent: string; business?: { name: string } }[] }>(
-    "me/adaccounts", { fields: "name,currency,account_status,amount_spent,business{name}", limit: "100" }, t);
+    "me/adaccounts", { fields: "name,currency,account_status,amount_spent,business{name}", limit: "200" }, t);
   return (j.data ?? []).map((a) => ({ id: a.id, name: a.name, currency: a.currency, status: a.account_status, spent: Number(a.amount_spent || 0) / 100, business: a.business?.name ?? "" }));
+}
+
+// Todas as contas de anúncio de todas as conexões (sem repetir)
+export async function metaAllAccounts() {
+  const out: AdAccount[] = []; const errors: string[] = [];
+  for (const c of await allConns()) {
+    try { for (const a of await connAccounts(c)) if (!out.some((x) => x.id === a.id)) out.push({ ...a, conn: c.id, connName: c.main ? "Você" : c.name }); }
+    catch (e) { errors.push(`${c.main ? "Sua conexão" : c.name}: ${(e as Error).message}`); }
+  }
+  return { accounts: out, errors };
 }
 
 export async function metaStatus() {
   const cfg = await getConfig();
   let configured = true, configError = "";
   try { metaCreds(); } catch (e) { configured = false; configError = (e as Error).message; }
-  if (!cfg.META_ADS_TOKEN) return { configured, configError, connected: false as const };
-  const exp = cfg.META_ADS_TOKEN_EXP ? new Date(cfg.META_ADS_TOKEN_EXP) : null;
-  const daysLeft = exp ? Math.ceil((exp.getTime() - Date.now()) / 86400000) : null;
-  let accounts: AdAccount[] = [];
-  let error = "";
-  try { accounts = await metaAccounts(cfg.META_ADS_TOKEN); } catch (e) { error = (e as Error).message; }
-  return { configured, connected: true as const, user: cfg.META_ADS_USER, accountId: cfg.META_ADS_ACCOUNT_ID, accountName: cfg.META_ADS_ACCOUNT_NAME, currency: cfg.META_ADS_CURRENCY || "BRL", daysLeft, accounts, error };
+  const conns = await allConns();
+  if (!conns.length) return { configured, configError, connected: false as const };
+  const daysLeftOf = (e: string) => (e ? Math.ceil((new Date(e).getTime() - Date.now()) / 86400000) : null);
+  const { accounts, errors } = await metaAllAccounts();
+  return {
+    configured, connected: true as const, user: cfg.META_ADS_USER || conns[0].name, accountId: cfg.META_ADS_ACCOUNT_ID, accountName: cfg.META_ADS_ACCOUNT_NAME, currency: cfg.META_ADS_CURRENCY || "BRL",
+    daysLeft: daysLeftOf(cfg.META_ADS_TOKEN_EXP || ""), accounts, error: errors.join(" · "),
+    connections: conns.map((c) => ({ id: c.id, name: c.main ? `${c.name} (você)` : c.name, main: c.main, daysLeft: daysLeftOf(c.exp), accounts: accounts.filter((a) => a.conn === c.id).length })),
+  };
 }
 
 export async function metaSelectAccount(id: string) {
-  const accs = await metaAccounts();
-  const a = accs.find((x) => x.id === id);
-  if (!a) throw new Error("Conta de anúncios não encontrada nesta conexão.");
+  const a = (await metaAllAccounts()).accounts.find((x) => x.id === id);
+  if (!a) throw new Error("Conta de anúncios não encontrada nas suas conexões.");
   await saveSettings({ META_ADS_ACCOUNT_ID: a.id, META_ADS_ACCOUNT_NAME: a.name, META_ADS_CURRENCY: a.currency });
   return a;
 }
 
 export async function metaDisconnect() {
   await saveSettings({ META_ADS_TOKEN: "", META_ADS_TOKEN_EXP: "", META_ADS_USER: "", META_ADS_ACCOUNT_ID: "", META_ADS_ACCOUNT_NAME: "", META_ADS_CURRENCY: "" });
+}
+
+// Visão de agência: números de todas as contas no período (como um Business Manager)
+export async function metaOverview(periodKey: string) {
+  const preset = PERIODS[periodKey] ?? "last_30d";
+  const { accounts, errors } = await metaAllAccounts();
+  const conns = await allConns();
+  const tokOf = (a: AdAccount) => conns.find((c) => c.id === a.conn)?.token ?? conns[0]?.token;
+  const rows = await Promise.all(accounts.slice(0, 80).map(async (a) => {
+    try {
+      const j = await graph<{ data: InsightRow[] }>(`${a.id}/insights`, { date_preset: preset, fields: "spend,impressions,clicks,inline_link_clicks,ctr,actions,action_values" }, tokOf(a));
+      const r = j.data?.[0];
+      const spend = Number(r?.spend ?? 0);
+      const leads = sumOf(r?.actions, LEAD), messages = sumOf(r?.actions, MSG), purchases = sumOf(r?.actions, BUY), revenue = sumOf(r?.action_values, BUY);
+      const results = purchases || leads || messages;
+      return { ...a, spend, leads, messages, purchases, revenue, ctr: Number(r?.ctr ?? 0), cpa: results ? spend / results : null, roas: spend && revenue ? revenue / spend : null, resultLabel: purchases ? "vendas" : leads ? "leads" : messages ? "conversas" : "" , results };
+    } catch { return { ...a, spend: 0, leads: 0, messages: 0, purchases: 0, revenue: 0, ctr: 0, cpa: null, roas: null, resultLabel: "", results: 0, error: true }; }
+  }));
+  rows.sort((x, y) => y.spend - x.spend);
+  return { period: periodKey, accounts: rows, errors, totalSpend: rows.reduce((t, r) => t + r.spend, 0) };
+}
+
+// Convite para o cliente autorizar a conta de anúncios dele (link público assinado, vale 7 dias)
+export function metaInviteToken(orgId: string) {
+  const ts = Date.now().toString(36);
+  const sig = crypto.createHmac("sha256", process.env.AUTH_SECRET ?? "").update(`mi:${orgId}:${ts}`).digest("hex").slice(0, 20);
+  return `${orgId}~${ts}~${sig}`;
+}
+export function checkMetaInvite(tok: string) {
+  const [org, ts, sig] = String(tok || "").split("~");
+  if (!org || !ts || !sig) return null;
+  const exp = crypto.createHmac("sha256", process.env.AUTH_SECRET ?? "").update(`mi:${org}:${ts}`).digest("hex").slice(0, 20);
+  if (exp !== sig || Date.now() - parseInt(ts, 36) > 7 * 86400_000) return null;
+  return org;
 }
 
 // ---------- Leitura das campanhas ----------
@@ -159,8 +241,8 @@ export type CampaignRow = {
 
 export async function metaCampaigns(periodKey: string) {
   const cfg = await getConfig();
-  const t = await token();
   const act = cfg.META_ADS_ACCOUNT_ID;
+  const t = await tokenFor(act);
   if (!act) throw new Error("Escolha a conta de anúncios.");
   const preset = PERIODS[periodKey] ?? "maximum";
   const [camps, ins] = await Promise.all([
@@ -224,8 +306,8 @@ function metricsOf(r: LevelRow) {
 
 export async function metaDeepData(periodKey: string) {
   const cfg = await getConfig();
-  const t = await token();
   const act = cfg.META_ADS_ACCOUNT_ID;
+  const t = await tokenFor(act);
   if (!act) throw new Error("Escolha a conta de anúncios.");
   const preset = PERIODS[periodKey] ?? "maximum";
   const camp = await metaCampaigns(periodKey);

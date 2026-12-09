@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { getContext } from "@/lib/auth";
 import { withOrg } from "@/lib/context";
 import { logActivity } from "@/lib/db";
-import { metaExchange, metaRedirect } from "@/lib/meta-ads";
+import { metaExchange, metaRedirect, metaUserToken, metaGraph, metaAccounts, metaAddClientConn } from "@/lib/meta-ads";
 import { metaPagesConnect } from "@/lib/meta-pages";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +20,31 @@ export async function GET(req: Request) {
     return r;
   };
   const fail = (m: string) => back(`erro=${encodeURIComponent(m)}`);
+
+  // Convite: o cliente (sem login no painel) autorizou a conta de anúncios dele para a agência
+  if (tag === "invite") {
+    const store0 = await cookies();
+    const k = store0.get("meta_invite_k")?.value || "x";
+    const go = (q: string) => { const r = NextResponse.redirect(new URL(`${appUrl(req)}/conectar/${encodeURIComponent(k)}?${q}`)); r.cookies.set("meta_ads_state", "", { path: "/", maxAge: 0 }); r.cookies.set("meta_invite_k", "", { path: "/", maxAge: 0 }); return r; };
+    const st = url.searchParams.get("state") || "";
+    if (url.searchParams.get("error")) return go(`erro=${encodeURIComponent(url.searchParams.get("error_reason") === "user_denied" ? "Você cancelou a autorização." : url.searchParams.get("error_description") || "Autorização recusada.")}`);
+    if (!st || st !== store0.get("meta_ads_state")?.value) return go(`erro=${encodeURIComponent("Sessão expirada. Abra o link de novo.")}`);
+    const org = st.split(".")[1];
+    const code = url.searchParams.get("code");
+    if (!org || !code) return go(`erro=${encodeURIComponent("O Facebook não devolveu a autorização.")}`);
+    try {
+      const n = await withOrg(org, async () => {
+        const tok = await metaUserToken(code, req);
+        const me = await metaGraph<{ name: string }>("me", { fields: "name" }, tok.access_token);
+        const accs = await metaAccounts(tok.access_token).catch(() => []);
+        await metaAddClientConn({ name: me.name, token: tok.access_token, exp: tok.expires_in ? new Date(Date.now() + tok.expires_in * 1000).toISOString() : "" });
+        await logActivity("trafego", `Cliente conectou as contas de anúncio: ${me.name} (${accs.length} conta(s))`);
+        return accs.length;
+      });
+      return go(`ok=${n}`);
+    } catch (e) { return go(`erro=${encodeURIComponent((e as Error).message)}`); }
+  }
+
   const app = await getContext();
   if (!app) return NextResponse.redirect(new URL(`${appUrl(req)}/login`));
   if (url.searchParams.get("error")) {
