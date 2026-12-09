@@ -109,6 +109,7 @@ export const SETTINGS: SettingDef[] = [
   { key: "META_ADS_ACCOUNT_ID", label: "Meta Ads – conta", group: "meta_ads", hidden: true },
   { key: "META_ADS_ACCOUNT_NAME", label: "Meta Ads – nome da conta", group: "meta_ads", hidden: true },
   { key: "META_ADS_CURRENCY", label: "Meta Ads – moeda", group: "meta_ads", hidden: true },
+  { key: "META_ADS_LAST_REPORT", label: "Meta Ads – último relatório da IA", group: "meta_ads", hidden: true },
   { key: "GOOGLE_ACCOUNT_EMAIL", label: "Google – conta conectada", group: "calendar", hidden: true },
   { key: "GOOGLE_ACCESS_TOKEN", label: "Google – access token", group: "internal", type: "password", hidden: true },
   { key: "GOOGLE_TOKEN_EXPIRES_AT", label: "Google – validade do token", group: "internal", hidden: true },

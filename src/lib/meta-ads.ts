@@ -194,3 +194,49 @@ export async function metaCampaigns(periodKey: string) {
   const tot = rows.reduce((a, r) => ({ spend: a.spend + r.spend, impressions: a.impressions + r.impressions, clicks: a.clicks + r.clicks, leads: a.leads + r.leads, messages: a.messages + r.messages, purchases: a.purchases + r.purchases, revenue: a.revenue + r.revenue, reach: a.reach + r.reach }), { spend: 0, impressions: 0, clicks: 0, leads: 0, messages: 0, purchases: 0, revenue: 0, reach: 0 });
   return { period: periodKey, currency: cfg.META_ADS_CURRENCY || "BRL", accountName: cfg.META_ADS_ACCOUNT_NAME, totals: { ...tot, ctr: tot.impressions ? (tot.clicks / tot.impressions) * 100 : 0, cpl: tot.leads ? tot.spend / tot.leads : null, costPerMessage: tot.messages ? tot.spend / tot.messages : null, cpa: tot.purchases ? tot.spend / tot.purchases : null, roas: tot.spend && tot.revenue ? tot.revenue / tot.spend : null }, campaigns: rows };
 }
+
+// ---------- Dados completos para a análise da IA (conjuntos, anúncios e evolução mês a mês) ----------
+type LevelRow = InsightRow & { adset_id?: string; adset_name?: string; ad_id?: string; ad_name?: string; date_start?: string };
+const LEVEL_FIELDS = "campaign_id,campaign_name,spend,impressions,reach,clicks,inline_link_clicks,ctr,cpc,cpm,frequency,actions,action_values";
+
+function metricsOf(r: LevelRow) {
+  const spend = Number(r.spend ?? 0), impressions = Number(r.impressions ?? 0), clicks = Number(r.inline_link_clicks ?? r.clicks ?? 0);
+  const leads = sumOf(r.actions, LEAD), messages = sumOf(r.actions, MSG), purchases = sumOf(r.actions, BUY), revenue = sumOf(r.action_values, BUY);
+  const conv = purchases || leads || messages;
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  return {
+    gasto: r2(spend), impressoes: impressions, alcance: Number(r.reach ?? 0), cliques_link: clicks,
+    ctr: r2(Number(r.ctr ?? 0)), cpc: r2(clicks ? spend / clicks : 0), cpm: r2(Number(r.cpm ?? 0)), frequencia: r2(Number(r.frequency ?? 0)),
+    compras: purchases, leads, conversas: messages, faturamento: r2(revenue),
+    cpa: conv ? r2(spend / conv) : null, roas: spend && revenue ? r2(revenue / spend) : null,
+    taxa_conversao_clique: clicks && conv ? r2((conv / clicks) * 100) : null,
+  };
+}
+
+export async function metaDeepData(periodKey: string) {
+  const cfg = await getConfig();
+  const t = await token();
+  const act = cfg.META_ADS_ACCOUNT_ID;
+  if (!act) throw new Error("Escolha a conta de anúncios.");
+  const preset = PERIODS[periodKey] ?? "maximum";
+  const camp = await metaCampaigns(periodKey);
+  const [adsets, ads, monthly, adMeta] = await Promise.all([
+    graph<{ data: LevelRow[] }>(`${act}/insights`, { level: "adset", date_preset: preset, limit: "300", fields: `${LEVEL_FIELDS},adset_id,adset_name` }, t).catch(() => ({ data: [] as LevelRow[] })),
+    graph<{ data: LevelRow[] }>(`${act}/insights`, { level: "ad", date_preset: preset, limit: "300", fields: `${LEVEL_FIELDS},adset_name,ad_id,ad_name` }, t).catch(() => ({ data: [] as LevelRow[] })),
+    graph<{ data: LevelRow[] }>(`${act}/insights`, { level: "account", date_preset: preset, time_increment: "monthly", limit: "60", fields: LEVEL_FIELDS }, t).catch(() => ({ data: [] as LevelRow[] })),
+    graph<{ data: { id: string; status: string; effective_status: string; creative?: { thumbnail_url?: string; title?: string; body?: string } }[] }>(
+      `${act}/ads`, { fields: "effective_status,status,creative{thumbnail_url,title,body}", limit: "300" }, t).catch(() => ({ data: [] as never[] })),
+  ]);
+  const adInfo = new Map(adMeta.data.map((a) => [a.id, a]));
+  return {
+    conta: cfg.META_ADS_ACCOUNT_NAME, moeda: cfg.META_ADS_CURRENCY || "BRL", periodo: periodKey,
+    totais: camp.totals,
+    campanhas: camp.campaigns.map((c) => ({ id: c.id, nome: c.name, status: c.status, objetivo: c.objective, verba: c.budget, tipo_verba: c.budgetType, resultado: c.resultLabel, ...metricsOf({ campaign_id: c.id, campaign_name: c.name, spend: String(c.spend), impressions: String(c.impressions), reach: String(c.reach), inline_link_clicks: String(c.clicks), ctr: String(c.ctr), cpm: String(c.cpm), frequency: String(c.frequency), actions: [{ action_type: "purchase", value: String(c.purchases) }, { action_type: "lead", value: String(c.leads) }, { action_type: "onsite_conversion.messaging_conversation_started_7d", value: String(c.messages) }], action_values: [{ action_type: "purchase", value: String(c.revenue) }] }) })),
+    conjuntos: adsets.data.map((r) => ({ id: r.adset_id, nome: r.adset_name, campanha: r.campaign_name, ...metricsOf(r) })),
+    anuncios: ads.data.map((r) => {
+      const m = adInfo.get(r.ad_id ?? "");
+      return { id: r.ad_id, nome: r.ad_name, conjunto: r.adset_name, campanha: r.campaign_name, status: m?.effective_status ?? "", miniatura: m?.creative?.thumbnail_url ?? "", titulo: m?.creative?.title ?? "", texto: (m?.creative?.body ?? "").slice(0, 300), ...metricsOf(r) };
+    }),
+    mes_a_mes: monthly.data.map((r) => ({ mes: (r.date_start ?? "").slice(0, 7), ...metricsOf(r) })),
+  };
+}

@@ -5,6 +5,7 @@ import { Megaphone, Link2, LogOut, RefreshCw, AlertTriangle, CheckCircle2, Trend
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Loading, Select, Stat, useApi, useToast } from "@/components/ui";
 import { brl, cn } from "@/lib/format";
+import { AdsAnalyst } from "@/components/AdsAnalyst";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Account = { id: string; name: string; currency: string; status: number; spent: number; business: string };
@@ -125,6 +126,8 @@ function Trafego() {
                   <Stat label="Impressões" value={n(t.impressions)} sub={`Alcance ${n(t.reach)}`} />
                 </div>
               )}
+
+              {t && <AdsAnalyst period={period} periodLabel={PERIODS.find(([k]) => k === period)?.[1] ?? period} />}
 
               {data && (
                 <Card title={`Campanhas (${data.campaigns.length})`} icon={<TrendingUp className="h-4 w-4" />}>
