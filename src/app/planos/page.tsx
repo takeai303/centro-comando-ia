@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Minus, Sparkles } from "lucide-react";
 import { ScalaLogo } from "@/components/Brand";
 import { PLANS, SECTORS, type PlanPrices } from "@/lib/modules";
+import { PLAN_SAVINGS, savingTotal, money0 } from "@/lib/plan-savings";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 0, maximumFractionDigits: 2 });
 // Linhas do comparativo: recurso → permissão (ou limite)
@@ -43,7 +44,7 @@ function Plans() {
             {toggle([["0", "Chaves de IA próprias"], ["1", "Chaves de IA inclusas"]], keys ? "1" : "0", (x) => setKeys(x === "1"))}
           </div>
         </div>
-        <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
           {PLANS.map((p) => {
             const pr = prices?.[p.id];
             const k = keys && p.keysOption;
@@ -56,6 +57,11 @@ function Plans() {
                 <div className="text-xs text-muted">{p.tagline}</div>
                 <div className="mt-3 text-3xl font-black">{v === null ? "…" : brl(v)}<span className="text-sm font-medium text-muted">/{ciclo === "anual" ? "ano" : "mês"}</span></div>
                 {keys && !p.keysOption && <div className="text-[11px] text-muted">só com chaves próprias</div>}
+                <div className="mt-3 rounded-2xl border border-ok/30 bg-ok/5 p-3">
+                  <div className="text-[11px] font-black uppercase tracking-wider text-ok">O que você deixa de pagar por mês</div>
+                  <ul className="mt-1.5 space-y-1 text-xs text-muted">{(PLAN_SAVINGS[p.id]?.items ?? []).map(([t, val]) => <li key={t} className="flex justify-between gap-2"><span>{t}</span><b className="shrink-0 line-through decoration-red-400/70">{money0(val)}</b></li>)}</ul>
+                  <div className="mt-2 flex items-end justify-between border-t border-ok/30 pt-2"><span className="text-xs font-bold">Total que você economiza</span><b className="text-lg font-black text-ok">{money0(savingTotal(p.id))}<span className="text-xs">/mês</span></b></div>
+                </div>
                 <ul className="mt-4 space-y-1.5 text-sm">{p.highlights.map((h) => <li key={h} className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-ok" /> {h}</li>)}</ul>
                 <div className="mt-4 flex-1 rounded-2xl bg-accent/5 p-3">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-accent">Ideal para</div>

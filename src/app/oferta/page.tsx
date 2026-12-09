@@ -8,6 +8,7 @@ import {
   Clock, TrendingDown, Sparkles, ChevronDown, Zap, QrCode, CreditCard, Rocket, Play, Quote, X, MessagesSquare, Target, Globe, Search,
 } from "lucide-react";
 import { PLANS, type PlanPrices } from "@/lib/modules";
+import { PLAN_SAVINGS, savingTotal, money0 } from "@/lib/plan-savings";
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @next/next/no-img-element */
 const GRAD = "bg-gradient-to-r from-[#1565c0] via-[#0e8fa8] to-[#1fbf73]";
@@ -145,12 +146,9 @@ const SEGMENTS = [
 ];
 
 // O que cada plano substitui (valores médios de mercado)
-const SAVINGS = [
-  { plan: "Autônomo", price: "R$ 397/mês", total: "R$ 3.250", items: [["Secretária ou recepcionista", "R$ 2.500"], ["Agenda online e CRM", "R$ 150"], ["Lembretes e confirmações", "R$ 100"], ["Horários perdidos por falta de resposta", "R$ 500+"]] },
-  { plan: "Pequena e Média Empresa", price: "R$ 497/mês", top: true, total: "R$ 7.700", items: [["Atendente e vendedor", "R$ 5.000"], ["Auxiliar financeiro e cobrança", "R$ 2.000"], ["Ferramentas de disparo, e-mail e SMS", "R$ 300"], ["Site, domínio, hospedagem e manutenção", "R$ 250"], ["Sistema de nota fiscal e financeiro", "R$ 150"]] },
-  { plan: "Grande Empresa & Agência", price: "R$ 997/mês", total: "R$ 24.800", items: [["Agência de marketing e branding", "R$ 4.000"], ["Gestor de tráfego e ferramenta de espionagem de anúncios", "R$ 3.300"], ["Copywriter, social media e designer", "R$ 4.500"], ["SDR para prospecção", "R$ 3.500"], ["Consultoria jurídica e contábil", "R$ 2.500"], ["Equipe comercial e financeira", "R$ 7.000"]] },
-];
-const SAVE_TAG: Record<string, string> = { essencial: "Substitui cerca de R$ 3.250/mês", negocio: "Substitui cerca de R$ 7.700/mês", agencia: "Substitui cerca de R$ 24.800/mês" };
+const SAVINGS = ([["essencial", "Autônomo", "R$ 397/mês"], ["negocio", "Pequena e Média Empresa", "R$ 497/mês"], ["agencia", "Grande Empresa & Agência", "R$ 997/mês"]] as const).map(([id, plan, price]) => ({
+  plan, price, top: id === "negocio", total: money0(savingTotal(id)), items: PLAN_SAVINGS[id].items.map(([t, v]) => [t, money0(v)] as [string, string]),
+}));
 
 const FAQ = [
   ["Isso é só mais uma IA de WhatsApp?", "Não. A IA de WhatsApp é uma parte. A Scala AI é uma plataforma de marketing e vendas que reúne atendimento em todos os canais, prospecção ativa, agendamentos, disparos por WhatsApp, e-mail e SMS, tráfego pago com IA, sites, gestão financeira e gestão de time num painel só."],
@@ -552,7 +550,12 @@ function Offer() {
                       <div className="text-xs text-slate-500">{p.tagline}</div>
                       <div className="mt-3 text-3xl font-black">{v === null ? "…" : brl(v)}<span className="text-sm font-semibold text-slate-400">/{ciclo === "anual" ? "ano" : "mês"}</span></div>
                       {!p.keysOption && <div className="text-[11px] text-slate-400">usa a sua própria chave de IA</div>}
-                      {SAVE_TAG[p.id] && <div className="mt-2 inline-flex w-fit rounded-full bg-[#1fbf73]/10 px-3 py-1 text-xs font-black text-[#12965a]">{SAVE_TAG[p.id]}</div>}
+                      <div className="mt-3 rounded-2xl border border-[#1fbf73]/30 bg-[#1fbf73]/5 p-3">
+                        <div className="text-[11px] font-black uppercase tracking-wider text-[#12965a]">O que você deixa de pagar por mês</div>
+                        <ul className="mt-1.5 space-y-1 text-xs text-slate-600">{(PLAN_SAVINGS[p.id]?.items ?? []).map(([t, val]) => <li key={t} className="flex justify-between gap-2"><span>{t}</span><b className="shrink-0 text-slate-500 line-through decoration-red-400/70">{money0(val)}</b></li>)}</ul>
+                        <div className="mt-2 flex items-end justify-between border-t border-[#1fbf73]/30 pt-2"><span className="text-xs font-bold text-slate-700">Total que você economiza</span><b className="text-lg font-black text-[#12965a]">{money0(savingTotal(p.id))}<span className="text-xs">/mês</span></b></div>
+                        {v !== null && ciclo === "mensal" && <div className="mt-1 text-[11px] text-slate-500">Você paga {brl(v)} e fica com <b className="text-[#12965a]">{money0(savingTotal(p.id) - v)}</b> a mais no caixa todo mês.</div>}
+                      </div>
                       <ul className="mt-4 space-y-1.5 text-sm">{p.highlights.map((h) => <li key={h} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#1fbf73]" />{h}</li>)}</ul>
                       <div className="mt-4 flex-1 rounded-2xl bg-slate-50 p-3">
                         <div className="text-[11px] font-black uppercase tracking-wider text-[#0e8fa8]">Ideal para</div>
@@ -632,7 +635,11 @@ function Offer() {
             <h3 className="mt-3 text-2xl font-black">Ainda não é a hora do plano completo?</h3>
             <p className="mt-2 text-slate-600">Comece pequeno e não perca mais nenhum cliente: um vendedor de IA atendendo no seu WhatsApp 24h por dia.</p>
             <ul className="mx-auto mt-4 max-w-xs space-y-1.5 text-left text-sm">{["1 WhatsApp + 1 vendedor de IA 24h", "CRM com todas as conversas", "Usa a sua própria chave de IA", "Faça o upgrade quando quiser"].map((x) => <li key={x} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#1fbf73]" />{x}</li>)}</ul>
-            <div className="mt-5 text-4xl font-black">{brl(startPrice)}<span className="text-sm font-semibold text-slate-400">/mês</span></div>
+            <div className="mx-auto mt-4 max-w-xs rounded-2xl bg-[#1fbf73]/10 p-3 text-left text-xs text-slate-600">
+              {PLAN_SAVINGS.start.items.map(([t, val]) => <div key={t} className="flex justify-between gap-2"><span>{t}</span><b className="line-through decoration-red-400/70">{money0(val)}</b></div>)}
+              <div className="mt-1 flex justify-between border-t border-[#1fbf73]/30 pt-1 font-bold text-[#12965a]"><span>Você deixa de pagar</span><span>{money0(savingTotal("start"))}/mês</span></div>
+            </div>
+            <div className="mt-4 text-4xl font-black">{brl(startPrice)}<span className="text-sm font-semibold text-slate-400">/mês</span></div>
             <Link href={`/assinar/start?ciclo=mensal${setor ? `&setor=${setor}` : ""}${ref ? `&ref=${ref}` : ""}`} className={`mt-5 flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black text-white shadow-lg ${GRAD}`}><Rocket className="h-4 w-4" /> Quero começar com o Start</Link>
             <button onClick={() => { setDown(false); goPlans(); }} className="mt-3 text-xs font-semibold text-slate-500 underline">Prefiro ver os planos completos</button>
           </div>

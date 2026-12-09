@@ -1,6 +1,7 @@
 // Conhecimento completo da Scala AI para as IAs da Matriz (Receptiva e Ativa/SDR):
 // o que o painel faz, planos e preços atuais, produtos, regras de mídia dos sites e o roteiro da oferta do painel.
 import { PLANS, MODULES } from "./modules";
+import { PLAN_SAVINGS, savingTotal, money0 } from "./plan-savings";
 import { appUrl } from "./settings";
 
 const brl = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -12,6 +13,7 @@ export async function scalaKnowledge(cfg: Record<string, string>, contactName = 
   const sitePrice = Number(cfg.SITE_MONTHLY_PRICE || 39.9) || 39.9;
   const first = (contactName || "").trim().split(/\s+/)[0] || "[nome do empresário]";
   const label = (id: string) => MODULES.find((m) => m.id === id)?.label ?? id;
+  const ANCORA = PLANS.map((p) => `${p.name}: deixa de pagar cerca de ${money0(savingTotal(p.id))}/mês (${(PLAN_SAVINGS[p.id]?.items ?? []).map(([t, v]) => `${t} ${money0(v)}`).join("; ")})`).join(". ") + `. Start (só downsell): deixa de pagar ${money0(savingTotal("start"))}/mês. O Pequena e Média Empresa ainda inclui 1 site profissional grátis com 2 atualizações por mês. No Grande Empresa & Agência sobra dinheiro para investir em quem faz a operação crescer.`;
   const plans = PLANS.map((p) => {
     const pr = prices?.[p.id];
     const price = pr ? `${brl(pr.monthly)}/mês ou ${brl(pr.yearly)}/ano${p.keysOption && pr.monthlyKeys ? ` (com as chaves de IA inclusas: ${brl(pr.monthlyKeys)}/mês ou ${brl(pr.yearlyKeys)}/ano)` : ""}` : "ver na página";
@@ -37,7 +39,7 @@ TUDO QUE O PAINEL FAZ:
 - Time de Especialistas IA (no plano Grande Empresa & Agência): copywriter, gestor de tráfego, web designer, social media (gera as imagens dos criativos), consultor jurídico e consultor contábil, conversando direto com o dono. Os vendedores que atendem no WhatsApp são os Agentes de IA (4 no plano completo, 1 por número) e a IA de voz é a Assistente por voz.
 - Espião de Anúncios (no plano Grande Empresa & Agência): pesquisa anúncios de concorrentes e grandes anunciantes no Facebook, Instagram, Google e TikTok pelas bibliotecas oficiais, marca como vencedor o anúncio com mais de 30 dias no ar e muitas variações, salva e a IA explica gancho, oferta e ângulo e cria uma versão original.
 - PLANO START (R$ 143,40/mês, 1 WhatsApp, 1 vendedor de IA e CRM, só com a chave de IA do próprio cliente): é um DOWNSELL. Nunca ofereça de cara. Só ofereça se o cliente recusar os planos por preço, depois de tentar mostrar a economia; o link é ${url}/assinar/start.
-- ECONOMIA POR PLANO (use para mostrar o valor): Autônomo substitui cerca de R$ 3.250/mês (secretária, agenda/CRM, lembretes, horários perdidos). Pequena e Média Empresa substitui cerca de R$ 7.700/mês (atendente/vendedor, auxiliar financeiro, ferramentas de disparo, site com domínio e hospedagem, sistema de nota fiscal) e inclui 1 site profissional grátis com 2 atualizações por mês. Grande Empresa & Agência substitui cerca de R$ 24.800/mês (agência de marketing e branding, gestor de tráfego e ferramenta de espionagem de anúncios, copywriter, social media, designer, SDR, consultoria jurídica e contábil e parte da equipe comercial e financeira): sobra dinheiro para investir em quem faz a operação crescer.
+- ECONOMIA POR PLANO (ancoragem: use para mostrar o valor antes do preço): ${ANCORA}
 - Tutoriais em vídeo clique a clique dentro do painel (OpenAI, Gemini, Google Agenda, Comtele, Brevo, Asaas e extensão do Maps).
 
 PLANOS DO PAINEL (preços atuais, sem fidelidade, garantia de 7 dias com estorno, liberação automática após o pagamento, acesso chega no WhatsApp e no e-mail):
