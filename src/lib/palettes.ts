@@ -14,7 +14,7 @@ export const PALETTES = [
   },
   {
     "id": "drb",
-    "label": "DRB – Branco & Lilás",
+    "label": "Branco & Lilás",
     "colors": [
       "#6d3fd6",
       "#22e58f",

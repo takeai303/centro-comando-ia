@@ -40,7 +40,7 @@ export async function testBrevo() {
   await sendBrevo({
     to: [{ email: cfg.BREVO_SENDER_EMAIL, name: cfg.BREVO_SENDER_NAME }],
     subject: "✅ Teste de E-mail Marketing – Brevo conectada",
-    htmlContent: textToEmailHtml("Olá!\n\nEste é um e-mail de teste enviado pelo seu painel DRB Global Tech.\nSe você recebeu, a integração com a Brevo está funcionando. 🚀"),
+    htmlContent: textToEmailHtml("Olá!\n\nEste é um e-mail de teste enviado pelo seu painel Scala AI.\nSe você recebeu, a integração com a Brevo está funcionando. 🚀"),
   });
   return `E-mail de teste enviado para ${cfg.BREVO_SENDER_EMAIL}. Confira a caixa de entrada (e o spam).`;
 }
