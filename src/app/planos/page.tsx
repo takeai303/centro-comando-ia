@@ -14,7 +14,7 @@ const ROWS: [string, string | ((p: (typeof PLANS)[number]) => string)][] = [
   ["Voz ElevenLabs", "voz"], ["Assistente por voz", "secretario"], ["Vitrine de Produtos", "vitrine"], ["Equipe & Comissões", "equipe"], ["Contador", "contador"], ["Escritório Virtual", "escritorio"], ["Disparo em massa", "prospeccao"],
   ["Hotmart / PerfectPay", "hotmart"], ["E-mail marketing (Brevo)", "marketing"], ["Gmail e Outlook", "emails"],
   ["Disparo de SMS", "sms"], ["1 site profissional grátis (2 atualizações/mês)", (p) => (p.id === "essencial" ? "—" : "✓")],
-  ["Tráfego pago com IA (várias contas de anúncio)", "trafego"], ["Time de especialistas IA (copy, tráfego, design, social media, jurídico e contábil)", "especialistas"], ["Sites para vender aos seus clientes", "sites"], ["Radar Google (empresas sem site)", "radar"],
+  ["Tráfego pago com IA (várias contas de anúncio)", "trafego"], ["Time de especialistas IA (copy, tráfego, design, social media, jurídico e contábil)", "especialistas"], ["Espião de anúncios (Facebook, Instagram, Google e TikTok)", "trafego"], ["Sites para vender aos seus clientes", "sites"], ["Radar Google (empresas sem site)", "radar"],
 ];
 
 function Plans() {

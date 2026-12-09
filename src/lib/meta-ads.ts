@@ -106,6 +106,13 @@ export async function metaRemoveConn(id: string) {
   await saveSettings({ META_ADS_EXTRA: list.length ? JSON.stringify(list) : "" });
 }
 
+// Qualquer token conectado (para a Biblioteca de Anúncios / Espião)
+export async function metaAnyToken() {
+  const c = (await allConns())[0];
+  if (!c) throw new Error("Conecte uma conta do Facebook em Tráfego Pago para pesquisar dentro do painel.");
+  return c.token;
+}
+
 async function token() {
   const cfg = await getConfig();
   return tokenFor(cfg.META_ADS_ACCOUNT_ID);

@@ -15,5 +15,6 @@ export const GET = api(async () => {
     google: has("GOOGLE_REFRESH_TOKEN"),
     asaas: has("ASAAS_API_KEY"),
     maps: has("MAPS_EXT_TOKEN"),
+    espiao: has("META_ADS_TOKEN") || has("SPY_SAVED"),
   };
 });

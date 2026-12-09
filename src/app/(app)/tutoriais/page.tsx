@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Badge, Card, useApi } from "@/components/ui";
 import { cn } from "@/lib/format";
 
-type Status = { openai: boolean; gemini: boolean; comtele: boolean; brevo: boolean; google: boolean; asaas: boolean; maps: boolean };
+type Status = { openai: boolean; gemini: boolean; comtele: boolean; brevo: boolean; google: boolean; asaas: boolean; maps: boolean; espiao: boolean };
 type Step = string;
 type Tut = {
   id: keyof Status; emoji: string; title: string; what: string; signup?: { label: string; url: string }; open?: { label: string; url: string };
@@ -109,6 +109,22 @@ const TUTS: Tut[] = [
     paste: { label: "Abrir a captura (Prospecção Google)", href: "/prospeccao?captar=google" },
     extraVideo: { src: "/videos/tutoriais/maps-real.mp4", poster: "/videos/tutoriais/maps-real.jpg", title: "Na prática: captura real no Google Maps (vídeo acelerado, clique por clique)" },
     tip: "Capture com calma, em lotes de até 100 empresas. Muitas buscas seguidas podem fazer o Google pedir uma verificação; é só esperar alguns minutos.",
+  },
+  {
+    id: "espiao", emoji: "🕵️", title: "Espião de Anúncios (Spy Ads)", what: "Descubra os anúncios que concorrentes e grandes anunciantes estão escalando no Facebook, Instagram, Google e TikTok, e peça para a IA explicar a estratégia e criar uma versão original para você.",
+    cost: "Grátis: usa as bibliotecas oficiais da Meta, do Google e do TikTok. Disponível no plano Grande Empresa & Agência.",
+    open: { label: "Abrir a Biblioteca de Anúncios da Meta", url: "https://www.facebook.com/ads/library/" },
+    steps: [
+      "No painel, vá em **Marketing & Prospecção → Espião de Anúncios**.",
+      "Digite uma **palavra-chave** do seu nicho (ex.: **harmonização facial**) ou o **nome do concorrente** e escolha o país.",
+      "Para o **Brasil**, clique em **Buscar**: abre a **Biblioteca de Anúncios da Meta** já filtrada, com os anúncios ativos. Use também **Central de Transparência do Google** e **Top anúncios do TikTok**.",
+      "Para achar um **anúncio vencedor**, olhe 2 sinais: **no ar há mais de 30 dias** (aparece como **Veiculação iniciada em**) e **muitas variações** (ex.: **12 anúncios usam este criativo e este texto**).",
+      "Achou um bom? Volte no painel, clique em **Salvar anúncio**, cole o **link do anúncio**, o **texto**, a **data de início**, o **nº de anúncios** e a **página de destino**, e clique em **Salvar**.",
+      "Clique em **Analisar com IA**: ela mostra o **gancho**, a **oferta**, o **ângulo**, **por que funciona** e cria um **anúncio original para o seu negócio**.",
+      "Para **Portugal e Europa**, escolha o país e clique em **Buscar aqui no painel**: a busca roda dentro do painel e o selo **🔥 Vencedor** aparece sozinho (precisa da conta do Facebook conectada em **Tráfego Pago**).",
+    ],
+    paste: { label: "Abrir o Espião de Anúncios", href: "/espiao" },
+    tip: "Nunca copie o anúncio do concorrente: use a estratégia (gancho, oferta e ângulo) e crie o seu. A IA já entrega a versão original pronta.",
   },
   {
     id: "asaas", emoji: "💳", title: "Receber pagamentos pelo Asaas", what: "Pix Automático, cartão, cobranças, links de pagamento e nota fiscal automática para os seus clientes.",

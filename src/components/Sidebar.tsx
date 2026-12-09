@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
-import { GraduationCap, Menu, X, Lock } from "lucide-react";
+import { GraduationCap, Menu, X, Lock, Search } from "lucide-react";
 import { BadgeCheck, LayoutDashboard, Wallet, CalendarDays, Settings, LogOut, AudioLines, Users, KanbanSquare, BrainCircuit, BarChart3, Send, Megaphone, UserCog, FileSpreadsheet, Globe, Store, MessagesSquare, LayoutGrid, Trophy, Bot, Building, MapPin, Building2, Upload, MessageSquareText, ChevronDown } from "lucide-react";
 import { IconTile, CalendarTile } from "./IconTile";
 import { WhatsAppLogo, InstagramLogo, FacebookLogo } from "./BrandLogos";
@@ -35,6 +35,7 @@ const NAV: Item[] = [
   { group: "Marketing & Prospecção", href: "/prospeccao?canal=sms", label: "Disparo SMS", icon: MessageSquareText, color: "orange", module: "sms" },
   { group: "Marketing & Prospecção", href: "/email-marketing", label: "E-mail Marketing", icon: Send, color: "sky", module: "marketing" },
   { group: "Marketing & Prospecção", href: "/trafego", label: "Tráfego Pago (Meta Ads)", icon: Megaphone, color: "sky", module: "trafego" },
+  { group: "Marketing & Prospecção", href: "/espiao", label: "Espião de Anúncios", icon: Search, color: "sky", module: "trafego" },
 
   { group: "Vendas & Produtos", href: "/vitrine", label: "Vitrine de Produtos", icon: Store, color: "orange", module: "vitrine" },
   { group: "Vendas & Produtos", href: "/sites", label: "Clientes de Sites", icon: Globe, color: "sky", module: "sites", sub: true },

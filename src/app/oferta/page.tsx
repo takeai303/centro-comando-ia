@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   Lock, Check, Bot, CalendarDays, Wallet, Users, Building, Megaphone, Radar, HeartHandshake, MapPin, Coffee,
-  Clock, TrendingDown, Sparkles, ChevronDown, Zap, QrCode, CreditCard, Rocket, Play, Quote, X, MessagesSquare, Target, Globe,
+  Clock, TrendingDown, Sparkles, ChevronDown, Zap, QrCode, CreditCard, Rocket, Play, Quote, X, MessagesSquare, Target, Globe, Search,
 } from "lucide-react";
 import { PLANS, type PlanPrices } from "@/lib/modules";
 
@@ -120,6 +120,7 @@ const AREAS = [
   { icon: MessagesSquare, t: "Todos os canais em um lugar", d: "WhatsApp, Instagram Direct e Messenger com a mesma IA atendendo.", items: ["Facebook e Instagram conectados em 1 clique, sem copiar token", "Todas as conversas em cards, com etiquetas e etapa do funil", "Você vê na hora quem está atendendo: a IA ou alguém da equipe"] },
   { icon: Radar, t: "Prospecção ativa de clientes", d: "A plataforma vai atrás do cliente, em vez de esperar ele chamar.", items: ["Extensão grátis do Google Maps: captura telefone, fotos e endereço das empresas", "Busca por CNAE com o nome do dono e dos sócios para abordar certo", "Importação da sua lista e SDR de IA que aborda, qualifica e faz follow-up"] },
   { icon: Target, t: "Tráfego pago com IA", d: "Conecte a conta de anúncios da Meta e tenha um gestor de tráfego analisando tudo.", items: ["Todas as campanhas desde o início: CPA, CPC, CTR, ROAS e frequência", "A IA diz o que escalar, otimizar ou pausar em cada campanha", "Relatório completo em PDF, pronto para enviar"] },
+  { icon: Search, t: "Espião de anúncios", d: "Veja o que os concorrentes e grandes anunciantes estão escalando.", items: ["Anúncios do Facebook, Instagram, Google e TikTok", "Selo de anúncio vencedor: 30+ dias no ar e muitas variações", "A IA explica a estratégia e cria uma versão original para você"] },
   { icon: Users, t: "Time de especialistas IA", d: "Os profissionais que você teria que contratar, trabalhando para você.", items: ["Copywriter, gestor de tráfego, web designer e social media", "Consultor jurídico e consultor contábil", "Criativos com imagem gerados na hora, prontos para postar"] },
   { icon: Globe, t: "Sites prontos para vender", d: "Crie sites premium para os seus clientes e cobre todo mês.", items: ["Site completo, Página de Vendas ou Link na Bio do Instagram", "Prévia automática com as fotos do Google de cada empresa", "Link de pagamento e mensalidade cobrados sozinhos"] },
   { icon: CalendarDays, t: "Agendamentos automáticos", d: "Reuniões e horários marcados sem troca de mensagens.", items: ["Oferece horários livres da sua agenda", "Envia o link da reunião por e-mail e WhatsApp", "Lembretes automáticos"] },
@@ -140,16 +141,16 @@ const SEGMENTS = [
     wins: ["A IA mostra o produto, quebra objeções e manda o link de pagamento", "Follow-up automático de quem sumiu", "Disparos no WhatsApp, SMS e e-mail com hora marcada", "1 site profissional grátis, sem pagar domínio nem hospedagem"] },
   { icon: Rocket, t: "Empresas que querem escalar e agências", who: "Redes, franquias, B2B, agências de marketing, gestores de tráfego", plan: "Grande Empresa & Agência",
     pains: ["A folha de pagamento cresce mais que o faturamento", "Agência e gestor de tráfego custam caro e entregam pouco", "O time comercial não dá conta de prospectar", "Cada área usa uma ferramenta diferente"],
-    wins: ["Prospecção ativa no Google e por CNAE, com o nome do dono", "Tráfego pago com IA: várias contas, análises e relatórios", "Sites para vender aos seus clientes, com mensalidade recorrente", "Time de especialistas IA: copywriter, tráfego, web designer, social media, jurídico e contábil"] },
+    wins: ["Prospecção ativa no Google e por CNAE, com o nome do dono", "Tráfego pago com IA e espião de anúncios dos concorrentes", "Sites para vender aos seus clientes, com mensalidade recorrente", "Time de especialistas IA: copywriter, tráfego, web designer, social media, jurídico e contábil"] },
 ];
 
 // O que cada plano substitui (valores médios de mercado)
 const SAVINGS = [
   { plan: "Autônomo", price: "R$ 397/mês", total: "R$ 3.250", items: [["Secretária ou recepcionista", "R$ 2.500"], ["Agenda online e CRM", "R$ 150"], ["Lembretes e confirmações", "R$ 100"], ["Horários perdidos por falta de resposta", "R$ 500+"]] },
   { plan: "Pequena e Média Empresa", price: "R$ 497/mês", top: true, total: "R$ 7.700", items: [["Atendente e vendedor", "R$ 5.000"], ["Auxiliar financeiro e cobrança", "R$ 2.000"], ["Ferramentas de disparo, e-mail e SMS", "R$ 300"], ["Site, domínio, hospedagem e manutenção", "R$ 250"], ["Sistema de nota fiscal e financeiro", "R$ 150"]] },
-  { plan: "Grande Empresa & Agência", price: "R$ 997/mês", total: "R$ 24.500", items: [["Agência de marketing e branding", "R$ 4.000"], ["Gestor de tráfego", "R$ 3.000"], ["Copywriter, social media e designer", "R$ 4.500"], ["SDR para prospecção", "R$ 3.500"], ["Consultoria jurídica e contábil", "R$ 2.500"], ["Equipe comercial e financeira", "R$ 7.000"]] },
+  { plan: "Grande Empresa & Agência", price: "R$ 997/mês", total: "R$ 24.800", items: [["Agência de marketing e branding", "R$ 4.000"], ["Gestor de tráfego e ferramenta de espionagem de anúncios", "R$ 3.300"], ["Copywriter, social media e designer", "R$ 4.500"], ["SDR para prospecção", "R$ 3.500"], ["Consultoria jurídica e contábil", "R$ 2.500"], ["Equipe comercial e financeira", "R$ 7.000"]] },
 ];
-const SAVE_TAG: Record<string, string> = { essencial: "Substitui cerca de R$ 3.250/mês", negocio: "Substitui cerca de R$ 7.700/mês", agencia: "Substitui cerca de R$ 24.500/mês" };
+const SAVE_TAG: Record<string, string> = { essencial: "Substitui cerca de R$ 3.250/mês", negocio: "Substitui cerca de R$ 7.700/mês", agencia: "Substitui cerca de R$ 24.800/mês" };
 
 const FAQ = [
   ["Isso é só mais uma IA de WhatsApp?", "Não. A IA de WhatsApp é uma parte. A Scala AI é uma plataforma de marketing e vendas que reúne atendimento em todos os canais, prospecção ativa, agendamentos, disparos por WhatsApp, e-mail e SMS, tráfego pago com IA, sites, gestão financeira e gestão de time num painel só."],
