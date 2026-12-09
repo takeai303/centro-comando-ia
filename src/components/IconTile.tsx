@@ -6,14 +6,11 @@ export const TILE: Record<string, [string, string]> = {
   indigo: ["#818cf8", "#4338ca"], slate: ["#94a3b8", "#334155"], cyan: ["#22d3ee", "#0e7490"],
 };
 
-export function IconTile({ icon: Icon, color = "green", size = 34 }: { icon: React.ElementType; color?: keyof typeof TILE | string; size?: number }) {
-  const [a, b] = TILE[color] ?? TILE.green;
+export function IconTile({ icon: Icon, size = 34 }: { icon: React.ElementType; color?: keyof typeof TILE | string; size?: number }) {
+  // Monocromático (sem cor por função): só as marcas reais (calendário, WhatsApp, redes) têm cor
   return (
-    <span
-      className="icon-tile relative inline-flex shrink-0 items-center justify-center rounded-[9px]"
-      style={{ width: size, height: size, ["--c1" as string]: a, ["--c2" as string]: b, background: `linear-gradient(160deg, ${a}29, ${b}1a)`, border: `1px solid ${a}40`, boxShadow: "inset 0 1px 0 rgba(255,255,255,.07)" }}
-    >
-      <Icon style={{ width: size * 0.54, height: size * 0.54 }} strokeWidth={1.7} />
+    <span className="icon-tile relative inline-flex shrink-0 items-center justify-center rounded-[9px]" style={{ width: size, height: size }}>
+      <Icon style={{ width: size * 0.54, height: size * 0.54 }} strokeWidth={1.6} />
     </span>
   );
 }

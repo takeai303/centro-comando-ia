@@ -60,7 +60,7 @@ const CHANNELS = [
 // Ícone do item: marca real quando existe (calendário, Asaas, WhatsApp), senão o ícone premium
 function NavIcon({ brand, icon, color, size }: { brand?: Item["brand"]; icon: React.ElementType; color?: string; size: number }) {
   if (brand === "calendar") return <CalendarTile size={size} />;
-  if (brand === "asaas") return <IconTile icon={icon} color="blue" size={size} />; // troca pelo logo oficial quando o arquivo for enviado
+  if (brand === "asaas") return <IconTile icon={icon} size={size} />; // troca pelo logo oficial quando o arquivo for enviado
   if (brand === "whatsapp") return <span className="inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}><WhatsAppLogo className="h-full w-full" /></span>;
   return <IconTile icon={icon} color={color} size={size} />;
 }
