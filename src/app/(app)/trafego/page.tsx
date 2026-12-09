@@ -18,7 +18,7 @@ const CAMP_STATUS: Record<string, { label: string; tone: "ok" | "warn" | "bad" |
   ACTIVE: { label: "Ativa", tone: "ok" }, PAUSED: { label: "Pausada", tone: "neutral" }, CAMPAIGN_PAUSED: { label: "Pausada", tone: "neutral" }, ARCHIVED: { label: "Arquivada", tone: "neutral" },
   DELETED: { label: "Excluída", tone: "neutral" }, IN_PROCESS: { label: "Processando", tone: "warn" }, WITH_ISSUES: { label: "Com problemas", tone: "bad" }, PENDING_BILLING_INFO: { label: "Falta pagamento", tone: "warn" },
 };
-const PERIODS = [["hoje", "Hoje"], ["ontem", "Ontem"], ["7d", "7 dias"], ["14d", "14 dias"], ["30d", "30 dias"], ["mes", "Este mês"], ["90d", "90 dias"]];
+const PERIODS = [["max", "Máximo (desde o início)"], ["ano", "Este ano"], ["hoje", "Hoje"], ["ontem", "Ontem"], ["7d", "7 dias"], ["14d", "14 dias"], ["30d", "30 dias"], ["mes", "Este mês"], ["90d", "90 dias"]];
 const n = (v: number) => v.toLocaleString("pt-BR");
 
 export default function TrafegoPage() {
@@ -29,7 +29,7 @@ function Trafego() {
   const sp = useSearchParams();
   const { toast, node } = useToast();
   const st = useApi<Status>("/api/meta-ads/status");
-  const [period, setPeriod] = useState("7d");
+  const [period, setPeriod] = useState("max");
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
@@ -120,9 +120,9 @@ function Trafego() {
                   <Stat label="Investido" value={brl(t.spend)} />
                   <Stat label="Leads" value={n(t.leads)} sub={t.cpl ? `${brl(t.cpl)} por lead` : "—"} tone="accent" />
                   <Stat label="Conversas no WhatsApp/Direct" value={n(t.messages)} sub={t.costPerMessage ? `${brl(t.costPerMessage)} por conversa` : "—"} tone="ok" />
-                  <Stat label="Vendas (pixel)" value={n(t.purchases)} />
+                  <Stat label="Vendas no site" value={n(t.purchases)} sub={t.cpa ? `${brl(t.cpa)} por venda${t.roas ? ` · ROAS ${t.roas.toFixed(2)}` : ""}` : "—"} tone="ok" />
                   <Stat label="Cliques no link" value={n(t.clicks)} sub={`CTR ${t.ctr.toFixed(2)}%`} />
-                  <Stat label="Impressões" value={n(t.impressions)} />
+                  <Stat label="Impressões" value={n(t.impressions)} sub={`Alcance ${n(t.reach)}`} />
                 </div>
               )}
 
@@ -144,6 +144,8 @@ function Trafego() {
                             <Metric icon={<MousePointerClick className="h-3 w-3" />} label="CTR" value={`${c.ctr.toFixed(2)}%`} />
                             <Metric icon={<MessageCircle className="h-3 w-3" />} label="CPM" value={c.cpm ? brl(c.cpm) : "—"} />
                             <Metric icon={<Users className="h-3 w-3" />} label="Frequência" value={c.frequency ? c.frequency.toFixed(2) : "—"} />
+                            {c.roas != null && <Metric icon={<TrendingUp className="h-3 w-3" />} label="ROAS (retorno)" value={`${c.roas.toFixed(2)}x · ${brl(c.revenue)}`} strong />}
+                            <Metric icon={<Users className="h-3 w-3" />} label="Impressões / alcance" value={`${n(c.impressions)} / ${n(c.reach)}`} />
                           </div>
                           {!!c.alerts.length && (
                             <div className="mt-2 flex flex-wrap gap-1.5">

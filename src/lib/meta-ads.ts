@@ -128,7 +128,7 @@ export async function metaDisconnect() {
 
 // ---------- Leitura das campanhas ----------
 type Action = { action_type: string; value: string };
-type InsightRow = { campaign_id: string; campaign_name: string; spend?: string; impressions?: string; reach?: string; clicks?: string; inline_link_clicks?: string; ctr?: string; cpc?: string; cpm?: string; frequency?: string; actions?: Action[] };
+type InsightRow = { campaign_id: string; campaign_name: string; spend?: string; impressions?: string; reach?: string; clicks?: string; inline_link_clicks?: string; ctr?: string; cpc?: string; cpm?: string; frequency?: string; actions?: Action[]; action_values?: Action[] };
 
 const LEAD = ["lead", "onsite_conversion.lead_grouped", "offsite_conversion.fb_pixel_lead", "leadgen_grouped"];
 const MSG = ["onsite_conversion.messaging_conversation_started_7d"];
@@ -139,12 +139,12 @@ const sumOf = (acts: Action[] | undefined, types: string[]) => {
   return 0;
 };
 
-export const PERIODS: Record<string, string> = { hoje: "today", ontem: "yesterday", "7d": "last_7d", "14d": "last_14d", "30d": "last_30d", mes: "this_month", "90d": "last_90d" };
+export const PERIODS: Record<string, string> = { hoje: "today", ontem: "yesterday", "7d": "last_7d", "14d": "last_14d", "30d": "last_30d", mes: "this_month", "90d": "last_90d", ano: "this_year", max: "maximum" };
 
 export type CampaignRow = {
   id: string; name: string; status: string; objective: string; budget: number | null; budgetType: "diário" | "total" | "";
   spend: number; impressions: number; reach: number; clicks: number; ctr: number; cpc: number; cpm: number; frequency: number;
-  leads: number; messages: number; purchases: number; result: number; resultLabel: string; costPerResult: number | null;
+  leads: number; messages: number; purchases: number; revenue: number; roas: number | null; result: number; resultLabel: string; costPerResult: number | null;
   alerts: { tone: "bad" | "warn" | "ok"; text: string }[];
 };
 
@@ -153,17 +153,17 @@ export async function metaCampaigns(periodKey: string) {
   const t = await token();
   const act = cfg.META_ADS_ACCOUNT_ID;
   if (!act) throw new Error("Escolha a conta de anúncios.");
-  const preset = PERIODS[periodKey] ?? "last_7d";
+  const preset = PERIODS[periodKey] ?? "maximum";
   const [camps, ins] = await Promise.all([
     graph<{ data: { id: string; name: string; status: string; effective_status: string; objective: string; daily_budget?: string; lifetime_budget?: string }[] }>(
       `${act}/campaigns`, { fields: "name,status,effective_status,objective,daily_budget,lifetime_budget", limit: "200" }, t),
-    graph<{ data: InsightRow[] }>(`${act}/insights`, { level: "campaign", date_preset: preset, limit: "200", fields: "campaign_id,campaign_name,spend,impressions,reach,clicks,inline_link_clicks,ctr,cpc,cpm,frequency,actions" }, t),
+    graph<{ data: InsightRow[] }>(`${act}/insights`, { level: "campaign", date_preset: preset, limit: "200", fields: "campaign_id,campaign_name,spend,impressions,reach,clicks,inline_link_clicks,ctr,cpc,cpm,frequency,actions,action_values" }, t),
   ]);
   const byId = new Map((ins.data ?? []).map((r) => [r.campaign_id, r]));
   const rows: CampaignRow[] = (camps.data ?? []).map((c) => {
     const r = byId.get(c.id);
     const spend = Number(r?.spend ?? 0), impressions = Number(r?.impressions ?? 0), clicks = Number(r?.inline_link_clicks ?? r?.clicks ?? 0);
-    const leads = sumOf(r?.actions, LEAD), messages = sumOf(r?.actions, MSG), purchases = sumOf(r?.actions, BUY);
+    const leads = sumOf(r?.actions, LEAD), messages = sumOf(r?.actions, MSG), purchases = sumOf(r?.actions, BUY), revenue = sumOf(r?.action_values, BUY);
     const obj = c.objective || "";
     let result = 0, resultLabel = "cliques";
     if (/LEAD/.test(obj) && leads) { result = leads; resultLabel = "leads"; }
@@ -176,7 +176,7 @@ export async function metaCampaigns(periodKey: string) {
     return {
       id: c.id, name: c.name, status: c.effective_status || c.status, objective: obj, budget, budgetType: c.daily_budget ? "diário" : c.lifetime_budget ? "total" : "",
       spend, impressions, reach: Number(r?.reach ?? 0), clicks, ctr: Number(r?.ctr ?? 0), cpc: Number(r?.cpc ?? 0), cpm: Number(r?.cpm ?? 0), frequency: Number(r?.frequency ?? 0),
-      leads, messages, purchases, result, resultLabel, costPerResult: result ? spend / result : null, alerts: [],
+      leads, messages, purchases, revenue, roas: spend && revenue ? revenue / spend : null, result, resultLabel, costPerResult: result ? spend / result : null, alerts: [],
     };
   });
   // Diagnóstico simples (a análise com IA vem no próximo passo)
@@ -191,6 +191,6 @@ export async function metaCampaigns(periodKey: string) {
     if (r.frequency > 3.5) r.alerts.push({ tone: "warn", text: "Mesmo público vendo muitas vezes (frequência alta): troque o criativo ou o público" });
   }
   rows.sort((a, b) => b.spend - a.spend || (a.status === "ACTIVE" ? -1 : 1));
-  const tot = rows.reduce((a, r) => ({ spend: a.spend + r.spend, impressions: a.impressions + r.impressions, clicks: a.clicks + r.clicks, leads: a.leads + r.leads, messages: a.messages + r.messages, purchases: a.purchases + r.purchases }), { spend: 0, impressions: 0, clicks: 0, leads: 0, messages: 0, purchases: 0 });
-  return { period: periodKey, currency: cfg.META_ADS_CURRENCY || "BRL", accountName: cfg.META_ADS_ACCOUNT_NAME, totals: { ...tot, ctr: tot.impressions ? (tot.clicks / tot.impressions) * 100 : 0, cpl: tot.leads ? tot.spend / tot.leads : null, costPerMessage: tot.messages ? tot.spend / tot.messages : null }, campaigns: rows };
+  const tot = rows.reduce((a, r) => ({ spend: a.spend + r.spend, impressions: a.impressions + r.impressions, clicks: a.clicks + r.clicks, leads: a.leads + r.leads, messages: a.messages + r.messages, purchases: a.purchases + r.purchases, revenue: a.revenue + r.revenue, reach: a.reach + r.reach }), { spend: 0, impressions: 0, clicks: 0, leads: 0, messages: 0, purchases: 0, revenue: 0, reach: 0 });
+  return { period: periodKey, currency: cfg.META_ADS_CURRENCY || "BRL", accountName: cfg.META_ADS_ACCOUNT_NAME, totals: { ...tot, ctr: tot.impressions ? (tot.clicks / tot.impressions) * 100 : 0, cpl: tot.leads ? tot.spend / tot.leads : null, costPerMessage: tot.messages ? tot.spend / tot.messages : null, cpa: tot.purchases ? tot.spend / tot.purchases : null, roas: tot.spend && tot.revenue ? tot.revenue / tot.spend : null }, campaigns: rows };
 }
