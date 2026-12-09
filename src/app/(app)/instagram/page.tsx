@@ -57,7 +57,6 @@ function Inbox() {
             <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-tr from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] text-white shadow-xl"><Instagram className="h-10 w-10" /></div>
             <div><h2 className="text-lg font-semibold">Conecte seu Instagram profissional</h2><p className="max-w-md text-sm text-muted">Você entra com o Facebook, escolhe a Página ligada ao seu Instagram, autoriza as mensagens e pronto: todas as conversas do Direct aparecem aqui e a IA passa a responder.</p></div>
             {sp.get("escolher") ? <MetaPagePicker onDone={() => setV((x) => x + 1)} /> : <MetaConnectButton />}
-            <a href="/api/oauth/instagram/start" className="text-xs text-muted underline">ou conectar pelo login direto do Instagram (modelo antigo)</a>
             <MetaWebhookInfo />
             <p className="text-xs text-muted">Precisa ser conta Comercial ou de Criador. Prefere ManyChat? Configure em <Link href="/configuracoes#manychat" className="text-accent">Configurações → Instagram / ManyChat</Link>.</p>
           </div>

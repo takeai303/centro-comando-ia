@@ -84,11 +84,11 @@ export const SETTINGS: SettingDef[] = [
   { key: "NF_SERVICE_NAME", label: "NF: nome do serviço", group: "asaas", hidden: true },
   { key: "NF_ISS", label: "NF: alíquota de ISS (%)", group: "asaas", hidden: true },
 
-  { key: "META_ACCESS_TOKEN", label: "Token de acesso do Instagram", group: "instagram", type: "password", help: "Token da Página/Instagram com instagram_basic, instagram_manage_messages e pages_messaging (Meta for Developers)." },
-  { key: "INSTAGRAM_BUSINESS_ID", label: "Instagram Business ID", group: "instagram" },
-  { key: "META_APP_SECRET", label: "App Secret (valida o webhook)", group: "instagram", type: "password" },
-  { key: "META_WEBHOOK_VERIFY_TOKEN", label: "Verify Token do webhook", group: "instagram", type: "password", help: "Invente um texto e cole o mesmo valor no painel do app da Meta." },
-  { key: "META_API_VERSION", label: "Versão da Graph API", group: "instagram", default: "v23.0" },
+  { key: "META_ACCESS_TOKEN", label: "Token de acesso do Instagram", group: "instagram", type: "password", help: "Token da Página/Instagram com instagram_basic, instagram_manage_messages e pages_messaging (Meta for Developers).", hidden: true },
+  { key: "INSTAGRAM_BUSINESS_ID", label: "Instagram Business ID", group: "instagram", hidden: true },
+  { key: "META_APP_SECRET", label: "App Secret (valida o webhook)", group: "instagram", type: "password", hidden: true },
+  { key: "META_WEBHOOK_VERIFY_TOKEN", label: "Verify Token do webhook", group: "instagram", type: "password", help: "Invente um texto e cole o mesmo valor no painel do app da Meta.", hidden: true },
+  { key: "META_API_VERSION", label: "Versão da Graph API", group: "instagram", default: "v23.0", hidden: true },
 
   { key: "EMAIL_DEFAULT_ACCOUNT", label: "Conta padrão para envios automáticos", group: "email", type: "select", default: "gmail", options: [ { value: "gmail", label: "Gmail" }, { value: "outlook", label: "Outlook" } ] },
   { key: "GMAIL_USER", label: "Gmail – endereço", group: "email", placeholder: "voce@gmail.com" },
@@ -234,15 +234,15 @@ SETTINGS.push(
   { key: "GROUP_KEYWORD", label: "Palavra-chave nos grupos", group: "groupsChat", placeholder: "@assistente", help: "A IA responde no grupo quando for mencionada (@número) ou quando a mensagem tiver esta palavra." },
 
   // App do Instagram (Super Admin)
-  { key: "INSTAGRAM_APP_ID", label: "Instagram App ID", group: "instagram_app", help: "Meta for Developers → seu app → Instagram → Configuração da API com login do Instagram." },
-  { key: "INSTAGRAM_APP_SECRET", label: "Instagram App Secret", group: "instagram_app", type: "password" },
+  { key: "INSTAGRAM_APP_ID", label: "Instagram App ID", group: "instagram_app", help: "Meta for Developers → seu app → Instagram → Configuração da API com login do Instagram.", hidden: true },
+  { key: "INSTAGRAM_APP_SECRET", label: "Instagram App Secret", group: "instagram_app", type: "password", hidden: true },
   { key: "IG_LOGIN_MODE", label: "Modo de conexão do Instagram", group: "internal", hidden: true },
   { key: "IG_USERNAME", label: "Instagram conectado", group: "internal", hidden: true },
   { key: "IG_TOKEN_EXPIRES_AT", label: "Validade do token do Instagram", group: "internal", hidden: true },
 
   // Facebook Messenger
-  { key: "FB_PAGE_ID", label: "ID da Página do Facebook", group: "facebook" },
-  { key: "FB_PAGE_TOKEN", label: "Token de acesso da Página", group: "facebook", type: "password" },
+  { key: "FB_PAGE_ID", label: "ID da Página do Facebook", group: "facebook", hidden: true },
+  { key: "FB_PAGE_TOKEN", label: "Token de acesso da Página", group: "facebook", type: "password", hidden: true },
   { key: "FB_AI_ENABLED", label: "IA responde no Messenger", group: "facebook", type: "switch", default: "on" },
 
   // ManyChat

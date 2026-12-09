@@ -109,7 +109,7 @@ const TABS: { id: string; label: string; icon: React.ElementType; groups: string
   { id: "principais", label: "Principais (WhatsApp & IA)", icon: MessageCircle, groups: ["evolution", "ai", "voice", "business"] },
   { id: "pagamentos", label: "Pagamentos", icon: CreditCard, groups: ["asaas"] },
   { id: "agenda", label: "Agenda", icon: CalendarDays, groups: ["calendar"] },
-  { id: "extras", label: "Canais Extras", icon: Send, groups: ["places", "facebook", "comtele", "brevo", "manychat", "instagram", "instagram_app", "email"] },
+  { id: "extras", label: "Canais Extras", icon: Send, groups: ["places", "facebook", "comtele", "brevo", "manychat", "email"] },
 ];
 const tabOf = (groupId: string) => TABS.find((t) => t.groups.includes(groupId))?.id ?? "extras";
 const GROUP_ICON: Record<string, React.ElementType> = {
@@ -236,7 +236,12 @@ function GenericGroup({ group, defs, values, urls, toast, onSaved, globalAllowed
       <div className="grid gap-3 md:grid-cols-2">{visible.map((d: any) => <Field key={d.key} d={d} form={form} setForm={setForm} values={values} />)}</div>
       {group.id === "asaas" && <div className="mt-4 space-y-2"><CopyField label="URL do webhook (Asaas > Integrações > Webhooks) – cobranças e assinaturas de sites R$ 39,90/mês" value={urls.asaasFunction ?? urls.asaasWebhook} toast={toast} /><p className="text-xs text-muted">Marque os eventos PAYMENT_CONFIRMED, PAYMENT_RECEIVED e PAYMENT_OVERDUE. Quando o cliente pagar, o site fica “Ativo – R$ 39,90/mês”, a receita entra no Financeiro e toca o som de caixa.</p></div>}
       {group.id === "places" && <p className="mt-3 text-xs text-muted">Google Cloud Console → APIs e serviços → ative <b>Places API (New)</b> → Credenciais → Criar chave de API. Usada na Prospecção (aba Google Meu Negócio) e em Clientes de Sites.</p>}
-      {group.id === "facebook" && <p className="mt-3 text-xs text-muted">Use o ID da Página e um token de acesso da Página (permissões pages_messaging, pages_manage_metadata). No App Meta, assine o webhook “page → messages” usando a mesma Callback URL do Instagram: <span className="break-all font-mono">{urls.instagramWebhook}</span></p>}
+      {group.id === "facebook" && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-accent/30 bg-accent/5 p-3 text-sm">
+          <span className="flex-1">Facebook e Instagram são conectados direto, em 1 clique, com o login do Facebook: você escolhe a Página e o Instagram ligado a ela já entra junto.</span>
+          <a href="/instagram"><Button size="sm">Conectar Facebook e Instagram</Button></a>
+        </div>
+      )}
       {group.id === "manychat" && <ManyChatInfo toast={toast} />}
       {group.id === "instagram" && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-accent/30 bg-accent/5 p-3 text-sm">

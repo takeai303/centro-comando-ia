@@ -52,7 +52,6 @@ function Inbox() {
             <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-white shadow-xl"><FacebookLogo className="h-14 w-14" /></div>
             <div><h2 className="text-lg font-semibold">Conecte sua Página do Facebook</h2><p className="max-w-md text-sm text-muted">Entre com o Facebook e escolha a sua Página. As mensagens do Messenger aparecem aqui, a IA responde sozinha e cada pessoa vira um lead no CRM.</p></div>
             {sp.get("escolher") ? <MetaPagePicker onDone={() => setV((x) => x + 1)} /> : <MetaConnectButton from="facebook" />}
-            <Link href="/configuracoes#facebook" className="text-xs text-muted underline">ou configurar manualmente (ID e token da Página)</Link>
             <MetaWebhookInfo />
           </div>
         </Card>
