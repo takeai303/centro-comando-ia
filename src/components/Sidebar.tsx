@@ -33,6 +33,7 @@ const NAV: Item[] = [
   { group: "Marketing & Prospecção", href: "/prospeccao?canal=whatsapp", label: "Disparo WhatsApp", icon: Megaphone, color: "green", module: "prospeccao" },
   { group: "Marketing & Prospecção", href: "/prospeccao?canal=sms", label: "Disparo SMS", icon: MessageSquareText, color: "orange", module: "sms" },
   { group: "Marketing & Prospecção", href: "/email-marketing", label: "E-mail Marketing", icon: Send, color: "sky", module: "marketing" },
+  { group: "Marketing & Prospecção", href: "/trafego", label: "Tráfego Pago (Meta Ads)", icon: Megaphone, color: "sky", module: "marketing" },
 
   { group: "Vendas & Produtos", href: "/vitrine", label: "Vitrine de Produtos", icon: Store, color: "orange", module: "vitrine" },
   { group: "Vendas & Produtos", href: "/sites", label: "Clientes de Sites", icon: Globe, color: "sky", module: "sites", sub: true },

@@ -1,0 +1,193 @@
+// Tráfego Pago (Meta Ads): conexão da conta de anúncios por OAuth do Facebook e leitura das campanhas.
+// O app da Meta (META_APP_ID / META_APP_SECRET) vem só das variáveis de ambiente do servidor.
+// O token de cada cliente fica criptografado nas configurações da organização dele.
+import crypto from "node:crypto";
+import { getConfig, saveSettings, appUrl } from "./settings";
+
+const VERSION = process.env.META_GRAPH_VERSION || "v27.0";
+const GRAPH = `https://graph.facebook.com/${VERSION}`;
+
+export const META_ADS_SCOPES = [
+  "ads_management", "ads_read", "business_management", "pages_show_list",
+  "pages_read_engagement", "pages_manage_ads", "pages_manage_metadata", "leads_retrieval", "instagram_basic",
+];
+
+export function metaCreds() {
+  const appId = process.env.META_APP_ID || "";
+  const appSecret = process.env.META_APP_SECRET || "";
+  if (!appId || !appSecret) throw new Error("Meta Ads não configurado no servidor: defina META_APP_ID e META_APP_SECRET nas variáveis do Railway.");
+  return { appId, appSecret };
+}
+
+export const metaRedirect = (req?: Request) => `${appUrl(req)}/api/meta-ads/callback`;
+
+export function metaAuthUrl(req: Request, state: string) {
+  const { appId } = metaCreds();
+  const p = new URLSearchParams({ client_id: appId, redirect_uri: metaRedirect(req), state, response_type: "code" });
+  // Login do Facebook para Empresas usa uma "configuração" (config_id); sem ela, pede as permissões direto
+  if (process.env.META_LOGIN_CONFIG_ID) p.set("config_id", process.env.META_LOGIN_CONFIG_ID);
+  else p.set("scope", META_ADS_SCOPES.join(","));
+  return `https://www.facebook.com/${VERSION}/dialog/oauth?${p}`;
+}
+
+type GraphErr = { error?: { message?: string; code?: number; error_subcode?: number; type?: string } };
+
+function explain(e: GraphErr["error"]) {
+  const msg = e?.message || "erro desconhecido";
+  if (e?.code === 190) return "A conexão com o Facebook expirou ou foi removida. Clique em Conectar conta de anúncios de novo.";
+  if (e?.code === 200 || e?.code === 10) return `Permissão negada pela Meta (${msg}). Reconecte e aceite todas as permissões.`;
+  if (e?.code === 17 || e?.code === 4 || e?.code === 80004) return "A Meta limitou as consultas por alguns minutos. Tente de novo daqui a pouco.";
+  return `Meta: ${msg}`;
+}
+
+async function graph<T>(path: string, params: Record<string, string> = {}, token?: string): Promise<T> {
+  const u = new URL(path.startsWith("http") ? path : `${GRAPH}/${path.replace(/^\//, "")}`);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  if (token) {
+    u.searchParams.set("access_token", token);
+    const { appSecret } = metaCreds();
+    u.searchParams.set("appsecret_proof", crypto.createHmac("sha256", appSecret).update(token).digest("hex"));
+  }
+  const r = await fetch(u, { cache: "no-store", signal: AbortSignal.timeout(25000) });
+  const j = (await r.json().catch(() => ({}))) as T & GraphErr;
+  if (!r.ok || j.error) throw new Error(explain(j.error));
+  return j;
+}
+
+// Troca o código pelo token e já transforma em token de longa duração (~60 dias)
+export async function metaExchange(code: string, req: Request) {
+  const { appId, appSecret } = metaCreds();
+  const short = await graph<{ access_token: string }>("oauth/access_token", { client_id: appId, client_secret: appSecret, redirect_uri: metaRedirect(req), code });
+  const long = await graph<{ access_token: string; expires_in?: number }>("oauth/access_token", { grant_type: "fb_exchange_token", client_id: appId, client_secret: appSecret, fb_exchange_token: short.access_token }).catch(() => ({ access_token: short.access_token, expires_in: 3600 }));
+  const me = await graph<{ id: string; name: string }>("me", { fields: "id,name" }, long.access_token);
+  const exp = long.expires_in ? new Date(Date.now() + long.expires_in * 1000).toISOString() : "";
+  await saveSettings({ META_ADS_TOKEN: long.access_token, META_ADS_TOKEN_EXP: exp, META_ADS_USER: me.name });
+  // Se só existir uma conta de anúncios, já deixa escolhida
+  const accs = await metaAccounts(long.access_token).catch(() => []);
+  const cfg = await getConfig();
+  if (!cfg.META_ADS_ACCOUNT_ID && accs.length) {
+    const a = accs.find((x) => x.status === 1) ?? accs[0];
+    await saveSettings({ META_ADS_ACCOUNT_ID: a.id, META_ADS_ACCOUNT_NAME: a.name, META_ADS_CURRENCY: a.currency });
+  }
+  return me.name;
+}
+
+async function token() {
+  const cfg = await getConfig();
+  if (!cfg.META_ADS_TOKEN) throw new Error("Conta de anúncios não conectada.");
+  return cfg.META_ADS_TOKEN;
+}
+
+export const ACCOUNT_STATUS: Record<number, { label: string; tone: "ok" | "warn" | "bad" }> = {
+  1: { label: "Ativa", tone: "ok" },
+  2: { label: "Desativada", tone: "bad" },
+  3: { label: "Pagamento pendente", tone: "warn" },
+  7: { label: "Em análise de risco", tone: "warn" },
+  8: { label: "Acerto pendente", tone: "warn" },
+  9: { label: "Em período de carência", tone: "warn" },
+  100: { label: "Fechamento pendente", tone: "bad" },
+  101: { label: "Fechada", tone: "bad" },
+};
+
+export type AdAccount = { id: string; name: string; currency: string; status: number; spent: number; business: string };
+
+export async function metaAccounts(tok?: string): Promise<AdAccount[]> {
+  const t = tok ?? (await token());
+  const j = await graph<{ data: { id: string; name: string; currency: string; account_status: number; amount_spent: string; business?: { name: string } }[] }>(
+    "me/adaccounts", { fields: "name,currency,account_status,amount_spent,business{name}", limit: "100" }, t);
+  return (j.data ?? []).map((a) => ({ id: a.id, name: a.name, currency: a.currency, status: a.account_status, spent: Number(a.amount_spent || 0) / 100, business: a.business?.name ?? "" }));
+}
+
+export async function metaStatus() {
+  const cfg = await getConfig();
+  let configured = true;
+  try { metaCreds(); } catch { configured = false; }
+  if (!cfg.META_ADS_TOKEN) return { configured, connected: false as const };
+  const exp = cfg.META_ADS_TOKEN_EXP ? new Date(cfg.META_ADS_TOKEN_EXP) : null;
+  const daysLeft = exp ? Math.ceil((exp.getTime() - Date.now()) / 86400000) : null;
+  let accounts: AdAccount[] = [];
+  let error = "";
+  try { accounts = await metaAccounts(cfg.META_ADS_TOKEN); } catch (e) { error = (e as Error).message; }
+  return { configured, connected: true as const, user: cfg.META_ADS_USER, accountId: cfg.META_ADS_ACCOUNT_ID, accountName: cfg.META_ADS_ACCOUNT_NAME, currency: cfg.META_ADS_CURRENCY || "BRL", daysLeft, accounts, error };
+}
+
+export async function metaSelectAccount(id: string) {
+  const accs = await metaAccounts();
+  const a = accs.find((x) => x.id === id);
+  if (!a) throw new Error("Conta de anúncios não encontrada nesta conexão.");
+  await saveSettings({ META_ADS_ACCOUNT_ID: a.id, META_ADS_ACCOUNT_NAME: a.name, META_ADS_CURRENCY: a.currency });
+  return a;
+}
+
+export async function metaDisconnect() {
+  await saveSettings({ META_ADS_TOKEN: "", META_ADS_TOKEN_EXP: "", META_ADS_USER: "", META_ADS_ACCOUNT_ID: "", META_ADS_ACCOUNT_NAME: "", META_ADS_CURRENCY: "" });
+}
+
+// ---------- Leitura das campanhas ----------
+type Action = { action_type: string; value: string };
+type InsightRow = { campaign_id: string; campaign_name: string; spend?: string; impressions?: string; reach?: string; clicks?: string; inline_link_clicks?: string; ctr?: string; cpc?: string; cpm?: string; frequency?: string; actions?: Action[] };
+
+const LEAD = ["lead", "onsite_conversion.lead_grouped", "offsite_conversion.fb_pixel_lead", "leadgen_grouped"];
+const MSG = ["onsite_conversion.messaging_conversation_started_7d"];
+const BUY = ["purchase", "offsite_conversion.fb_pixel_purchase", "omni_purchase"];
+const sumOf = (acts: Action[] | undefined, types: string[]) => {
+  // pega o primeiro tipo encontrado (a Meta repete o mesmo resultado em tipos diferentes)
+  for (const t of types) { const a = acts?.find((x) => x.action_type === t); if (a) return Number(a.value) || 0; }
+  return 0;
+};
+
+export const PERIODS: Record<string, string> = { hoje: "today", ontem: "yesterday", "7d": "last_7d", "14d": "last_14d", "30d": "last_30d", mes: "this_month", "90d": "last_90d" };
+
+export type CampaignRow = {
+  id: string; name: string; status: string; objective: string; budget: number | null; budgetType: "diário" | "total" | "";
+  spend: number; impressions: number; reach: number; clicks: number; ctr: number; cpc: number; cpm: number; frequency: number;
+  leads: number; messages: number; purchases: number; result: number; resultLabel: string; costPerResult: number | null;
+  alerts: { tone: "bad" | "warn" | "ok"; text: string }[];
+};
+
+export async function metaCampaigns(periodKey: string) {
+  const cfg = await getConfig();
+  const t = await token();
+  const act = cfg.META_ADS_ACCOUNT_ID;
+  if (!act) throw new Error("Escolha a conta de anúncios.");
+  const preset = PERIODS[periodKey] ?? "last_7d";
+  const [camps, ins] = await Promise.all([
+    graph<{ data: { id: string; name: string; status: string; effective_status: string; objective: string; daily_budget?: string; lifetime_budget?: string }[] }>(
+      `${act}/campaigns`, { fields: "name,status,effective_status,objective,daily_budget,lifetime_budget", limit: "200" }, t),
+    graph<{ data: InsightRow[] }>(`${act}/insights`, { level: "campaign", date_preset: preset, limit: "200", fields: "campaign_id,campaign_name,spend,impressions,reach,clicks,inline_link_clicks,ctr,cpc,cpm,frequency,actions" }, t),
+  ]);
+  const byId = new Map((ins.data ?? []).map((r) => [r.campaign_id, r]));
+  const rows: CampaignRow[] = (camps.data ?? []).map((c) => {
+    const r = byId.get(c.id);
+    const spend = Number(r?.spend ?? 0), impressions = Number(r?.impressions ?? 0), clicks = Number(r?.inline_link_clicks ?? r?.clicks ?? 0);
+    const leads = sumOf(r?.actions, LEAD), messages = sumOf(r?.actions, MSG), purchases = sumOf(r?.actions, BUY);
+    const obj = c.objective || "";
+    let result = 0, resultLabel = "cliques";
+    if (/LEAD/.test(obj) && leads) { result = leads; resultLabel = "leads"; }
+    else if (/SALES|CONVERSIONS/.test(obj) && purchases) { result = purchases; resultLabel = "vendas"; }
+    else if (messages) { result = messages; resultLabel = "conversas"; }
+    else if (leads) { result = leads; resultLabel = "leads"; }
+    else if (purchases) { result = purchases; resultLabel = "vendas"; }
+    else { result = clicks; resultLabel = "cliques"; }
+    const budget = c.daily_budget ? Number(c.daily_budget) / 100 : c.lifetime_budget ? Number(c.lifetime_budget) / 100 : null;
+    return {
+      id: c.id, name: c.name, status: c.effective_status || c.status, objective: obj, budget, budgetType: c.daily_budget ? "diário" : c.lifetime_budget ? "total" : "",
+      spend, impressions, reach: Number(r?.reach ?? 0), clicks, ctr: Number(r?.ctr ?? 0), cpc: Number(r?.cpc ?? 0), cpm: Number(r?.cpm ?? 0), frequency: Number(r?.frequency ?? 0),
+      leads, messages, purchases, result, resultLabel, costPerResult: result ? spend / result : null, alerts: [],
+    };
+  });
+  // Diagnóstico simples (a análise com IA vem no próximo passo)
+  const withRes = rows.filter((r) => r.costPerResult && r.resultLabel !== "cliques");
+  const avgCost = withRes.length ? withRes.reduce((a, r) => a + r.spend, 0) / withRes.reduce((a, r) => a + r.result, 0) : 0;
+  for (const r of rows) {
+    if (!r.spend) continue;
+    if (r.resultLabel === "cliques" && r.spend > 0 && !r.leads && !r.messages && !r.purchases) r.alerts.push({ tone: "warn", text: "Gastando sem gerar leads, conversas ou vendas" });
+    if (avgCost && r.costPerResult && r.resultLabel !== "cliques" && r.costPerResult > avgCost * 1.6) r.alerts.push({ tone: "bad", text: `Custo por ${r.resultLabel.slice(0, -1)} bem acima da média da conta` });
+    if (avgCost && r.costPerResult && r.resultLabel !== "cliques" && r.costPerResult < avgCost * 0.7 && r.result >= 3) r.alerts.push({ tone: "ok", text: "Melhor custo da conta: vale aumentar a verba aos poucos" });
+    if (r.impressions > 1000 && r.ctr < 0.8) r.alerts.push({ tone: "warn", text: "Poucas pessoas clicam (CTR baixo): o criativo precisa melhorar" });
+    if (r.frequency > 3.5) r.alerts.push({ tone: "warn", text: "Mesmo público vendo muitas vezes (frequência alta): troque o criativo ou o público" });
+  }
+  rows.sort((a, b) => b.spend - a.spend || (a.status === "ACTIVE" ? -1 : 1));
+  const tot = rows.reduce((a, r) => ({ spend: a.spend + r.spend, impressions: a.impressions + r.impressions, clicks: a.clicks + r.clicks, leads: a.leads + r.leads, messages: a.messages + r.messages, purchases: a.purchases + r.purchases }), { spend: 0, impressions: 0, clicks: 0, leads: 0, messages: 0, purchases: 0 });
+  return { period: periodKey, currency: cfg.META_ADS_CURRENCY || "BRL", accountName: cfg.META_ADS_ACCOUNT_NAME, totals: { ...tot, ctr: tot.impressions ? (tot.clicks / tot.impressions) * 100 : 0, cpl: tot.leads ? tot.spend / tot.leads : null, costPerMessage: tot.messages ? tot.spend / tot.messages : null }, campaigns: rows };
+}

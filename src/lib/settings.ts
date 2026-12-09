@@ -102,6 +102,13 @@ export const SETTINGS: SettingDef[] = [
 
   // Google: Client ID/Secret ficam nas variáveis de ambiente do servidor (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)
   { key: "GOOGLE_REFRESH_TOKEN", label: "Google – conexão", group: "calendar", type: "password", hidden: true },
+  // Tráfego Pago (Meta Ads): token da conexão e conta de anúncios escolhida (por organização)
+  { key: "META_ADS_TOKEN", label: "Meta Ads – conexão", group: "meta_ads", type: "password", hidden: true },
+  { key: "META_ADS_TOKEN_EXP", label: "Meta Ads – validade", group: "meta_ads", hidden: true },
+  { key: "META_ADS_USER", label: "Meta Ads – usuário", group: "meta_ads", hidden: true },
+  { key: "META_ADS_ACCOUNT_ID", label: "Meta Ads – conta", group: "meta_ads", hidden: true },
+  { key: "META_ADS_ACCOUNT_NAME", label: "Meta Ads – nome da conta", group: "meta_ads", hidden: true },
+  { key: "META_ADS_CURRENCY", label: "Meta Ads – moeda", group: "meta_ads", hidden: true },
   { key: "GOOGLE_ACCOUNT_EMAIL", label: "Google – conta conectada", group: "calendar", hidden: true },
   { key: "GOOGLE_ACCESS_TOKEN", label: "Google – access token", group: "internal", type: "password", hidden: true },
   { key: "GOOGLE_TOKEN_EXPIRES_AT", label: "Google – validade do token", group: "internal", hidden: true },
