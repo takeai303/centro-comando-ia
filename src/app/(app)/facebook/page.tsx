@@ -56,7 +56,7 @@ function Inbox() {
           </div>
         </Card>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
+        <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
           <Card title="Messenger" icon={<FacebookLogo className="h-4 w-4" />} actions={<Link href="/configuracoes#facebook" className="text-xs text-accent"><Settings className="inline h-3.5 w-3.5" /></Link>}>
             {!data.conversations.length ? <Empty>Nenhuma conversa no Messenger ainda.</Empty> : (
               <div className="max-h-[65vh] space-y-1 overflow-y-auto">
@@ -77,7 +77,7 @@ function Inbox() {
                     <div key={m.id} className={cn("flex", m.fromMe ? "justify-end" : "justify-start")}>
                       <div className={cn("max-w-[78%] rounded-2xl px-3.5 py-2 text-sm", m.fromMe ? "rounded-br-sm bg-accent/20" : "rounded-bl-sm bg-panel-2")}>
                         {m.attachment && <a href={m.attachment} target="_blank" rel="noreferrer" className="block text-xs text-accent underline">📎 anexo</a>}
-                        <div className="whitespace-pre-wrap">{m.text}</div>
+                        <div className="whitespace-pre-wrap [overflow-wrap:anywhere]">{m.text}</div>
                         <div className="mt-0.5 text-right text-[10px] text-muted">{dateTimeBR(m.at)}</div>
                       </div>
                     </div>
