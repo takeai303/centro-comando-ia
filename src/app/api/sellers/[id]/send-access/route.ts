@@ -17,7 +17,7 @@ export const POST = api(async (_req, ctx) => {
   const cred = await ensureSellerLogin(organizationId, seller);
   const org = await withSystem(() => prisma.organization.findUnique({ where: { id: organizationId }, select: { isMaster: true } }));
   const links = [
-    ...(org?.isMaster ? planLinks(seller.code, await planPrices()).filter((l) => l.name === "Página com os 4 planos" || l.name.endsWith("– Mensal")) : []),
+    ...(org?.isMaster ? planLinks(seller.code, await planPrices()).filter((l) => l.name === "Página com os 3 planos" || l.name.endsWith("– Mensal")) : []),
     ...(await sellerLinks(seller.code)),
   ];
   const to = seller.whatsapp.length <= 11 ? `55${seller.whatsapp}` : seller.whatsapp;

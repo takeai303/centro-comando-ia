@@ -13,7 +13,8 @@ const ROWS: [string, string | ((p: (typeof PLANS)[number]) => string)][] = [
   ["IA no WhatsApp (texto e áudio)", "whatsapp"], ["CRM Kanban e conversas", "crm"], ["Google Agenda", "agenda"], ["Instagram e Facebook", "instagram"], ["Financeiro Asaas", "financeiro"],
   ["Voz ElevenLabs", "voz"], ["Secretário por Voz", "secretario"], ["Vitrine de Produtos", "vitrine"], ["Equipe & Comissões", "equipe"], ["Contador", "contador"], ["Escritório Virtual", "escritorio"], ["Disparo em massa", "prospeccao"],
   ["Hotmart / PerfectPay", "hotmart"], ["E-mail marketing (Brevo)", "marketing"], ["Gmail e Outlook", "emails"],
-  ["Gerador de Sites com IA", "sites"], ["Radar Google (empresas sem site)", "radar"], ["Disparo de SMS", "sms"],
+  ["Disparo de SMS", "sms"], ["1 site profissional grátis (2 atualizações/mês)", (p) => (p.id === "essencial" ? "—" : "✓")],
+  ["Tráfego pago com IA (várias contas de anúncio)", "trafego"], ["Sites para vender aos seus clientes", "sites"], ["Radar Google (empresas sem site)", "radar"],
 ];
 
 function Plans() {

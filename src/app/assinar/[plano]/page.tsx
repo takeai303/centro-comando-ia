@@ -69,7 +69,7 @@ function Checkout({ tier }: { tier: PlanTier }) {
             <div className="text-[11px] font-bold uppercase tracking-wider text-[#7dffb8]">Ideal para</div>
             <ul className="mt-1 space-y-1 text-xs text-white/85">{plan.segments.map((g) => <li key={g}>• {g}</li>)}</ul>
           </div>
-          <Link href={`/planos?${new URLSearchParams({ ...(setor ? { setor } : {}), ...(sp.get("ref") ? { ref: sp.get("ref")! } : {}) })}`} className="mt-auto pt-6 text-xs text-white/70 underline">Comparar os 4 planos</Link>
+          <Link href={`/planos?${new URLSearchParams({ ...(setor ? { setor } : {}), ...(sp.get("ref") ? { ref: sp.get("ref")! } : {}) })}`} className="mt-auto pt-6 text-xs text-white/70 underline">Comparar os 3 planos</Link>
         </div>
         {payUrl ? (
           <div className="flex flex-col items-center justify-center gap-4 p-8 text-center">

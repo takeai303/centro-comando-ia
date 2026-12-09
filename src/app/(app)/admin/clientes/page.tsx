@@ -147,7 +147,7 @@ function SignupCard({ toast }: { toast: (t: string, tone?: "ok" | "bad") => void
   return (
     <Card className="mb-4" title="Link universal de cadastro" icon={<Link2 className="h-4 w-4" />}>
       <div className="grid gap-3 lg:grid-cols-2">
-        {([["/oferta", "Página de vendas com VSL (a oferta aparece no fim do vídeo)"], ["/planos", "Página com os 4 planos (comparativo + assinatura)"], ["/assinar/negocio?setor=clinica", "Exemplo de link por plano e setor (clinica, imobiliaria, comercio, servicos, infoprodutor)"]] as const).map(([u, label]) => (
+        {([["/oferta", "Página de vendas com VSL (a oferta aparece no fim do vídeo)"], ["/planos", "Página com os 3 planos (comparativo + assinatura)"], ["/assinar/negocio?setor=clinica", "Exemplo de link por plano e setor (clinica, imobiliaria, comercio, servicos, infoprodutor)"]] as const).map(([u, label]) => (
           <div key={u} className="rounded-xl border border-line p-3">
             <div className="mb-1 text-xs font-semibold text-muted">{label}</div>
             <div className="flex items-center gap-2">

@@ -20,6 +20,7 @@ export const MODULES = [
   { id: "hotmart", label: "Vendas Hotmart / PerfectPay" },
   { id: "radar", label: "Radar Google Meu Negócio (empresas sem site)" },
   { id: "sms", label: "Disparo de SMS (Comtele)" },
+  { id: "trafego", label: "Tráfego Pago (Meta Ads) e gestão de contas de anúncio" },
 ] as const;
 export type ModuleId = (typeof MODULES)[number]["id"];
 export const ALL_MODULES: ModuleId[] = MODULES.map((m) => m.id);
@@ -32,27 +33,32 @@ export type PlanDef = {
   segments: string[]; // para quais segmentos o plano é ideal
 };
 const BASE: ModuleId[] = ["whatsapp", "crm", "agentes"];
-const ESSENCIAL: ModuleId[] = [...BASE, "agenda", "instagram", "financeiro"];
-const NEGOCIO: ModuleId[] = [...ESSENCIAL, "voz", "vitrine", "equipe", "escritorio", "contador", "prospeccao", "secretario"];
-const EMPRESA: ModuleId[] = [...NEGOCIO, "hotmart", "marketing", "emails"];
-const AGENCIA: ModuleId[] = [...EMPRESA, "sites", "radar", "sms"];
-export const PLANS: PlanDef[] = [
-  { id: "essencial", name: "Essencial", tagline: "Para quem atende sozinho", wa: 1, agents: 1, modules: ESSENCIAL, keysOption: false,
-    highlights: ["1 WhatsApp + 1 Agente de IA (receptivo)", "IA com texto e áudio (GPT ou Gemini)", "CRM Kanban e todas as conversas", "Google Agenda + Instagram/Facebook", "Financeiro Asaas"],
-    segments: ["Barbearias e salões de beleza", "Consultórios com 1 profissional (dentista, psicólogo, nutricionista)", "Lojas, delivery e lanchonetes pequenas", "Autônomos: oficina, personal, estética, manicure"] },
-  { id: "negocio", name: "Negócio", tagline: "Para equipes pequenas e médias", wa: 2, agents: 2, modules: NEGOCIO, keysOption: true,
-    highlights: ["2 WhatsApps + 2 Agentes (receptivo + SDR)", "Voz ElevenLabs e Secretário por Voz", "Vitrine de Produtos", "Equipe, comissões e contador", "Escritório Virtual", "Disparo em massa"],
-    segments: ["Clínicas de estética e odontologia", "Imobiliárias e corretores", "Academias, escolas e cursos presenciais", "Lojas com equipe de vendas", "Infoprodutores começando"] },
-  { id: "empresa", name: "Empresa", tagline: "Para redes e operações grandes", wa: 3, agents: 3, modules: EMPRESA, keysOption: true,
-    highlights: ["3 WhatsApps + 3 Agentes (1 por número)", "Tudo do Negócio", "Vendas Hotmart / PerfectPay", "E-mail marketing (Brevo)", "Gmail e Outlook no painel"],
-    segments: ["Redes de clínicas e franquias", "Imobiliárias com vários corretores", "Infoprodutores e lançamentos (Hotmart/PerfectPay)", "Empresas B2B: contabilidade, advocacia, energia solar, software", "E-commerce com vendas, suporte e pós-venda"] },
-  { id: "agencia", name: "Agência", tagline: "Agências e autônomos: 100% da plataforma", wa: 4, agents: 10, modules: AGENCIA, keysOption: true,
-    highlights: ["4 WhatsApps + 10 Agentes de IA", "Tudo do Empresa", "Gerador de Sites com IA (27 nichos)", "Radar Google: empresas sem site", "Disparo de SMS (Comtele)"],
-    segments: ["Agências de marketing digital", "Gestores de tráfego e social media", "Freelancers que vendem sites", "Consultores e revendedores de IA"] },
+// Autônomo: atendimento e vendas no automático (sem gestão financeira)
+const ESSENCIAL: ModuleId[] = [...BASE, "agenda", "instagram", "voz", "vitrine"];
+// Pequena e Média Empresa: + gestão financeira, prospecção, disparos, marketing e equipe
+const NEGOCIO: ModuleId[] = [...ESSENCIAL, "financeiro", "contador", "prospeccao", "sms", "marketing", "emails", "equipe", "escritorio", "secretario", "hotmart"];
+const EMPRESA: ModuleId[] = [...NEGOCIO]; // plano antigo (clientes que já assinaram continuam com ele)
+// Grande Empresa & Agência: painel completo (tráfego pago, sites para clientes, radar)
+const AGENCIA: ModuleId[] = [...NEGOCIO, "sites", "radar", "trafego"];
+// Planos à venda: só estes 3. O "empresa" continua existindo para quem já assinou, mas não é mais oferecido.
+export const PLANS_ALL: (PlanDef & { legacy?: boolean })[] = [
+  { id: "essencial", name: "Autônomo", tagline: "Para quem atende e vende sozinho", wa: 1, agents: 1, modules: ESSENCIAL, keysOption: true,
+    highlights: ["1 WhatsApp + 1 vendedor de IA 24h", "IA com texto e áudio, que agenda e vende", "Instagram Direct e Messenger em 1 clique", "CRM com todas as conversas", "Google Agenda com lembretes", "Vitrine: a IA envia foto, preço e link de pagamento"],
+    segments: ["Manicures, cabeleireiras e esteticistas", "Psicólogos, nutricionistas e terapeutas", "Personal trainers e professores particulares", "Barbeiros e autônomos de serviços"] },
+  { id: "negocio", name: "Pequena e Média Empresa", tagline: "O mais escolhido por clínicas, salões e lojas", wa: 2, agents: 3, modules: NEGOCIO, keysOption: true,
+    highlights: ["2 WhatsApps + 3 vendedores de IA (receptivo e SDR)", "Gestão financeira completa: Pix, cartão, nota fiscal e contador", "1 site profissional grátis, com 2 atualizações por mês (sem pagar domínio nem hospedagem)", "Prospecção no Google e por CNAE + disparos no WhatsApp, SMS e e-mail", "Equipe, comissões e escritório virtual", "Tudo do Autônomo"],
+    segments: ["Clínicas de estética, odontologia e saúde", "Salões de beleza e barbearias com equipe", "Lojas, delivery e comércio local", "Academias, escolas e cursos", "Imobiliárias e corretores"] },
+  { id: "empresa", name: "Empresa", tagline: "Plano anterior", wa: 3, agents: 3, modules: EMPRESA, keysOption: true, legacy: true,
+    highlights: ["3 WhatsApps + 3 Agentes"], segments: [] },
+  { id: "agencia", name: "Grande Empresa & Agência", tagline: "O painel completo para escalar sem contratar", wa: 4, agents: 10, modules: AGENCIA, keysOption: false,
+    highlights: ["4 WhatsApps + 10 vendedores de IA", "Tráfego pago com IA: várias contas de anúncio, análise e relatórios", "Sites para vender aos seus clientes, com cobrança recorrente", "Radar do Google Maps: empresas sem site", "Tudo da Pequena e Média Empresa", "Substitui agência, gestor de tráfego e parte do time comercial"],
+    segments: ["Redes de clínicas, franquias e grandes operações", "Agências de marketing e gestores de tráfego", "Infoprodutores e lançamentos", "Empresas B2B: contabilidade, advocacia, energia solar"] },
 ];
-export const PLAN_BY_ID = Object.fromEntries(PLANS.map((p) => [p.id, p])) as Record<PlanTier, PlanDef>;
+export const PLANS: PlanDef[] = PLANS_ALL.filter((p) => !p.legacy);
+export const PLAN_BY_ID = Object.fromEntries(PLANS_ALL.map((p) => [p.id, p])) as Record<PlanTier, PlanDef>;
 export const isPlanTier = (v: unknown): v is PlanTier => typeof v === "string" && v in PLAN_BY_ID;
-export const planRank = (t: string) => PLANS.findIndex((p) => p.id === t);
+const RANK: PlanTier[] = ["essencial", "negocio", "empresa", "agencia"];
+export const planRank = (t: string) => RANK.indexOf(t as PlanTier);
 // Menor plano que libera um recurso (para o botão de upgrade)
 export const planFor = (m: string) => PLANS.find((p) => p.modules.includes(m as ModuleId)) ?? null;
 
@@ -73,8 +79,8 @@ export function planModules(tier: PlanTier, keys: boolean, sector = ""): ModuleI
 // Preços padrão (editáveis no Super Admin). "keys" = com as chaves de IA da Matriz inclusas
 export type PlanPrices = Record<PlanTier, { monthly: number; yearly: number; monthlyKeys: number; yearlyKeys: number }>;
 export const DEFAULT_PLAN_PRICES: PlanPrices = {
-  essencial: { monthly: 97, yearly: 970, monthlyKeys: 0, yearlyKeys: 0 },
-  negocio: { monthly: 297, yearly: 2970, monthlyKeys: 447, yearlyKeys: 4470 },
+  essencial: { monthly: 397, yearly: 3970, monthlyKeys: 597, yearlyKeys: 5970 },
+  negocio: { monthly: 497, yearly: 4970, monthlyKeys: 697, yearlyKeys: 6970 },
   empresa: { monthly: 497, yearly: 4970, monthlyKeys: 697, yearlyKeys: 6970 },
-  agencia: { monthly: 597, yearly: 5970, monthlyKeys: 797, yearlyKeys: 7970 },
+  agencia: { monthly: 997, yearly: 9970, monthlyKeys: 0, yearlyKeys: 0 },
 };

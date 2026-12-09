@@ -17,6 +17,6 @@ export const GET = api(async () => {
 
 export const POST = api(async (req, _ctx, app) => {
   const b = await body<CampaignInput>(req);
-  if (b.channel === "sms" && !app.modules.includes("sms")) throw new Error("O disparo de SMS faz parte do plano Agência. Faça o upgrade em Meu Plano.");
+  if (b.channel === "sms" && !app.modules.includes("sms")) throw new Error("O disparo de SMS faz parte do plano Pequena e Média Empresa. Faça o upgrade em Meu Plano.");
   return createCampaign(b);
 }, { module: "prospeccao" });

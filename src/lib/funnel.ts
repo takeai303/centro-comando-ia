@@ -238,7 +238,7 @@ async function sendProductUpsell(orderId: string) {
 const UPGRADE_STEPS = [8, 25, 60];
 
 function upgradeText(orgName: string, contact: string, current: PlanTier, step: number) {
-  const next = PLANS[planRank(current) + 1];
+  const next = PLANS.find((p) => planRank(p.id) > planRank(current));
   if (!next) return null;
   const cur = PLAN_BY_ID[current];
   const extra = next.modules.filter((m) => !cur.modules.includes(m)).map((m) => MODULES.find((x) => x.id === m)?.label).filter(Boolean).slice(0, 5);

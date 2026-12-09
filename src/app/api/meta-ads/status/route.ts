@@ -3,16 +3,16 @@ import { metaStatus, metaSelectAccount, metaDisconnect, metaRedirect } from "@/l
 
 export const dynamic = "force-dynamic";
 
-export const GET = api(async (req) => ({ ...(await metaStatus()), redirectUri: metaRedirect(req) }), { module: "marketing" });
+export const GET = api(async (req) => ({ ...(await metaStatus()), redirectUri: metaRedirect(req) }), { module: "trafego" });
 
 // Escolhe a conta de anúncios
 export const POST = api(async (req) => {
   const b = await body<{ accountId?: string }>(req);
   return { account: await metaSelectAccount(String(b.accountId || "")) };
-}, { module: "marketing" });
+}, { module: "trafego" });
 
 // Desconecta (apaga só o token desta organização)
 export const DELETE = api(async () => {
   await metaDisconnect();
   return { ok: true };
-}, { module: "marketing" });
+}, { module: "trafego" });
