@@ -82,14 +82,15 @@ export async function POST(req: Request) {
   const orgParam = new URL(req.url).searchParams.get("org");
   if (data.object === "page") {
     for (const entry of data.entry ?? []) {
-      const orgId = orgParam || (await orgByFacebookPageId(String(entry.id)));
+      // Um único webhook para todos: a página/conta decide de qual cliente é; ?org= só como reserva
+      const orgId = (await orgByFacebookPageId(String(entry.id))) || orgParam;
       if (!orgId) continue;
       await withOrg(orgId, () => processPageEntry(entry, raw, signature)).catch((e) => console.error("[messenger]", e));
     }
     return NextResponse.json({ ok: true });
   }
   for (const entry of data.entry ?? []) {
-    const orgId = orgParam || (await orgByInstagramId(String(entry.id)));
+    const orgId = (await orgByInstagramId(String(entry.id))) || orgParam;
     if (!orgId) continue;
     await withOrg(orgId, () => processEntry(entry, raw, signature)).catch((e) => console.error("[instagram]", e));
   }
