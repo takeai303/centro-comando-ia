@@ -14,7 +14,7 @@ type Stage = { id: string; name: string; color: string; position: number; system
 type Tag = { id: string; name: string; color: string };
 type Contact = {
   id: string; name: string; phone: string; email?: string; channel: "whatsapp" | "instagram" | "facebook" | "manual"; dealValue?: number; waConnection?: string; stageId: string | null; procedure: string;
-  appointmentAt: string | null; tags: string[]; aiPaused: boolean; origin: string; notes: string; unread: number; lastMessageAt: string | null; lastMessagePreview: string; createdAt: string;
+  appointmentAt: string | null; tags: string[]; aiPaused: boolean; origin: string; notes: string; unread: number; lastMessageAt: string | null; lastMessagePreview: string; createdAt: string; attendant?: string;
 };
 type Board = { stages: Stage[]; contacts: Contact[]; tags: Tag[] };
 type Toast = (t: string, tone?: "ok" | "bad") => void;
@@ -439,28 +439,37 @@ function Conversations({ board, onOpen }: { board: Board; onOpen: (id: string) =
         {multi && <select value={conn} onChange={(e) => setConn(e.target.value)} className="rounded-full border border-line bg-panel px-3 py-1.5 text-xs font-semibold"><option value="*">Todos os números</option>{Object.entries(names).map(([k, v]) => <option key={k} value={k}>📱 {v}</option>)}</select>}
         <span className="ml-auto text-xs text-muted">{list.length} conversas</span>
       </div>
-      <div className="divide-y divide-line">
-        {!list.length && <Empty>Nenhuma conversa.</Empty>}
+      {!list.length && <Empty>Nenhuma conversa.</Empty>}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {list.map((c) => {
           const name = c.name || c.phone || "Sem nome";
+          const stage = board.stages.find((st) => st.id === c.stageId);
           return (
-            <button key={c.id} onClick={() => onOpen(c.id)} className="flex w-full items-center gap-3 px-1 py-3 text-left transition hover:bg-panel-2/60">
-              <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: avatarColor(name) }}>
-                {name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("")}
-                <span className="absolute -bottom-0.5 -right-0.5 rounded-full bg-panel p-0.5"><ChannelIcon c={c.channel} size="h-4 w-4" /></span>
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-2"><b className="truncate">{name}</b><span className="ml-auto shrink-0 text-[11px] text-muted">{dateTimeBR(c.lastMessageAt ?? c.createdAt)}</span></span>
-                <span className="block truncate text-sm text-muted">{c.lastMessagePreview || "—"}</span>
-                <span className="mt-1 flex flex-wrap gap-1">
-                  <OriginChip origin={c.origin || "Orgânico / Direto"} />
-                  {multi && c.channel === "whatsapp" && <span className="rounded-full bg-[#25D366]/15 px-2 py-0.5 text-[10px] font-bold text-[#128c7e]">📱 {names[c.waConnection ?? ""] ?? "Conexão"}</span>}
-                  {c.tags.slice(0, 3).map((t) => <TagChip key={t} name={t} tags={board.tags} />)}
-                  {c.aiPaused && <Badge tone="warn">humano</Badge>}
+            <div key={c.id} onClick={() => onOpen(c.id)} className="kanban-card group cursor-pointer rounded-xl border border-line bg-panel-2/80 p-3 shadow-sm transition hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-lg">
+              <div className="flex items-center gap-2">
+                <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[12px] font-bold text-white" style={{ background: avatarColor(name) }}>
+                  {name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?"}
+                  <span className="absolute -bottom-0.5 -right-0.5 rounded-full bg-panel p-px"><ChannelIcon c={c.channel} size="h-3.5 w-3.5" /></span>
                 </span>
-              </span>
-              {c.unread > 0 && <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-on-accent">{c.unread}</span>}
-            </button>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13px] font-semibold leading-tight">{name}</div>
+                  <div className="flex items-center gap-1 truncate text-[10.5px] text-muted"><ChannelIcon c={c.channel} />{channelName(c.channel)}{c.phone ? ` · ${c.phone}` : ""}</div>
+                </div>
+                {c.unread > 0 && <span className="rounded-full bg-accent px-1.5 text-[10px] font-bold text-on-accent">{c.unread}</span>}
+              </div>
+              <div className="mt-2 line-clamp-2 text-[12px] leading-snug text-muted">{c.lastMessagePreview || "—"}</div>
+              {c.appointmentAt && <div className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-[#38bdf8]"><CalendarClock className="h-3 w-3" /> {dateTimeBR(c.appointmentAt)}</div>}
+              <div className="mt-2 flex items-center gap-2">
+                <span className={cn("truncate rounded-full px-2 py-0.5 text-[10.5px] font-semibold", c.aiPaused ? "bg-warn/15 text-warn" : "bg-sky-500/10 text-sky-600")}>{c.aiPaused ? "👤" : "🤖"} {c.attendant ?? (c.aiPaused ? "Atendente humano" : "IA")}</span>
+                <span className="ml-auto shrink-0 text-[10px] text-muted">{ago(c.lastMessageAt ?? c.createdAt)}</span>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-line pt-2">
+                {stage && <span className="rounded-full border border-line px-2 py-0.5 text-[10px] font-semibold">{stage.name}</span>}
+                <OriginChip origin={c.origin || "Orgânico / Direto"} />
+                {multi && c.channel === "whatsapp" && <span className="rounded-full bg-[#25D366]/15 px-2 py-0.5 text-[10px] font-bold text-[#128c7e]">📱 {names[c.waConnection ?? ""] ?? "Conexão"}</span>}
+                {c.tags.map((t) => <TagChip key={t} name={t} tags={board.tags} />)}
+              </div>
+            </div>
           );
         })}
       </div>

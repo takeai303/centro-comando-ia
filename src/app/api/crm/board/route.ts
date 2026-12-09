@@ -2,6 +2,7 @@ import { api } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { currentOrgId } from "@/lib/context";
 import { ensureStages } from "@/lib/crm";
+import { getConfig } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -27,5 +28,17 @@ export const GET = api(async (req) => {
   const q = sp.get("q")?.toLowerCase();
   if (q) contacts = contacts.filter((c) => `${c.name} ${c.phone} ${c.procedure}`.toLowerCase().includes(q));
   const tags = await prisma.crmTag.findMany({ where: { organizationId }, orderBy: { name: "asc" } });
-  return { stages, contacts, tags };
+  // Quem está atendendo cada conversa: a IA (nome do agente da conexão) ou um atendente humano
+  const cfg = await getConfig();
+  const [agents, conns] = await Promise.all([
+    prisma.aiAgent.findMany({ where: { organizationId }, select: { id: true, name: true } }).catch(() => []),
+    prisma.waConnection.findMany({ where: { organizationId }, select: { id: true, agentId: true } }).catch(() => []),
+  ]);
+  const agentName = (id?: string | null) => (agents.find((a) => a.id === id)?.name ?? "").split(/[–-]/)[0].trim();
+  const mainName = agentName(cfg.WA_MAIN_AGENT_ID) || agentName(conns.find((c) => c.agentId)?.agentId) || String(cfg.AGENT_NAME || "").split(/[–-]/)[0].trim();
+  const withWho = contacts.map((c) => {
+    const ia = (c.channel === "whatsapp" && c.waConnection ? agentName(conns.find((x) => x.id === c.waConnection)?.agentId) : "") || mainName;
+    return { ...c, attendant: c.aiPaused ? "Atendente humano" : `IA${ia ? ` · ${ia}` : ""}` };
+  });
+  return { stages, contacts: withWho, tags };
 }, { module: "crm" });
