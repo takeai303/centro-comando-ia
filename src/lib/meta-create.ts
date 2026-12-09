@@ -16,7 +16,7 @@ export type AdPlan = {
   site?: string;
   orcamento_diario: number;
   publico: { cidades: string[]; estados: string[]; pais: string; raio_km: number; idade_min: number; idade_max: number; generos: "todos" | "mulheres" | "homens"; interesses: string[] };
-  anuncios: { nome: string; texto_principal: string; titulo: string; descricao: string; prompt_imagem: string }[];
+  anuncios: { nome: string; texto_principal: string; titulo: string; descricao: string; prompt_imagem: string; imagem?: string }[];
   observacoes?: string;
 };
 
@@ -59,9 +59,22 @@ function sanitize(p: Partial<AdPlan>): AdPlan {
     anuncios: (Array.isArray(p.anuncios) ? p.anuncios : []).slice(0, 3).map((a, i) => ({
       nome: String(a?.nome || `Anúncio ${i + 1}`).slice(0, 80), texto_principal: String(a?.texto_principal || "").slice(0, 1500),
       titulo: String(a?.titulo || "").slice(0, 60), descricao: String(a?.descricao || "").slice(0, 60), prompt_imagem: String(a?.prompt_imagem || "").slice(0, 800),
+      // imagem pronta (enviada pelo usuário ou gerada antes): data URL base64
+      imagem: typeof a?.imagem === "string" && /^data:image\/(png|jpe?g|webp);base64,/.test(a.imagem) && a.imagem.length < 12_000_000 ? a.imagem : undefined,
     })).filter((a) => a.texto_principal),
     observacoes: p.observacoes ? String(p.observacoes).slice(0, 1500) : undefined,
   };
+}
+
+// Gera a imagem do criativo e devolve como data URL (para mostrar antes de criar)
+export async function adImage(prompt: string): Promise<string> {
+  if (!prompt.trim()) throw new Error("Descreva a imagem que a IA vai criar.");
+  try {
+    const img = await generateImage(`Foto realista e profissional para anúncio, sem texto escrito, sem logotipos. ${prompt}`);
+    return `data:${img.mimeType || "image/png"};base64,${img.base64}`;
+  } catch (e) {
+    throw new Error(`A IA não conseguiu criar a imagem: ${e instanceof Error ? e.message : e}. Envie uma imagem sua no anúncio ou confira a chave de imagens em Configurações → IA.`);
+  }
 }
 
 // ---------- Criação na Meta (tudo PAUSADO) ----------
@@ -122,10 +135,26 @@ export async function createCampaign(plan0: AdPlan, req?: Request) {
   if (wa && wa.length <= 11) wa = `55${wa}`;
   const site = plan.site || "";
 
+  // 0) Imagens primeiro: se alguma falhar, nada é criado na Meta
+  const hashes: { hash: string; url?: string }[] = [];
+  for (const [i, a] of plan.anuncios.entries()) {
+    const data = a.imagem || (await adImage(a.prompt_imagem).catch((e) => { throw new Error(`Anúncio ${i + 1}: ${e instanceof Error ? e.message : e}`); }));
+    const b64 = data.split(",")[1] ?? "";
+    try {
+      const up = await metaPost<{ images: Record<string, { hash: string; url?: string }> }>(`${act}/adimages`, { bytes: b64 }, token);
+      const first = Object.values(up.images ?? {})[0];
+      if (!first?.hash) throw new Error("a Meta não devolveu a imagem");
+      hashes.push(first);
+    } catch (e) {
+      throw new Error(`Anúncio ${i + 1}: a Meta recusou a imagem (${e instanceof Error ? e.message : e}).`);
+    }
+  }
+
   // 1) Campanha (pausada)
   const OBJ = { mensagens: "OUTCOME_ENGAGEMENT", trafego: "OUTCOME_TRAFFIC", leads: "OUTCOME_LEADS" } as const;
   const camp = await metaPost<{ id: string }>(`${act}/campaigns`, { name: plan.nome_campanha, objective: OBJ[plan.objetivo], status: "PAUSED", special_ad_categories: [], buying_type: "AUCTION", is_adset_budget_sharing_enabled: false }, token);
 
+  try {
   // 2) Conjunto: público, verba e otimização
   const geo_locations = await geo(token, plan.publico);
   const ints = await interests(token, plan.publico.interesses);
@@ -161,19 +190,9 @@ export async function createCampaign(plan0: AdPlan, req?: Request) {
   const adIds: string[] = [];
   const link = plan.objetivo === "trafego" ? (plan.link || site || (wa ? `https://wa.me/${wa}` : "")) : (wa ? `https://wa.me/${wa}` : `https://www.facebook.com/${page.id}`);
   if (plan.objetivo === "trafego" && !link) throw new Error("Informe o link de destino (site ou WhatsApp) no plano.");
-  let firstPreview = "";
-  for (const a of plan.anuncios) {
-    let image_hash = "";
-    if (a.prompt_imagem) {
-      try {
-        const img = await generateImage(`Foto realista e profissional para anúncio, sem texto escrito, sem logotipos. ${a.prompt_imagem}`);
-        const up = await metaPost<{ images: Record<string, { hash: string; url?: string }> }>(`${act}/adimages`, { bytes: img.base64 }, token);
-        const first = Object.values(up.images ?? {})[0];
-        image_hash = first?.hash ?? "";
-        if (!firstPreview && first?.url) firstPreview = first.url;
-      } catch { /* sem imagem: a Meta exige mídia, então avisamos abaixo */ }
-    }
-    if (!image_hash) throw new Error("Não consegui gerar a imagem do anúncio. Confira se a sua chave de IA tem acesso a imagens (Configurações → IA) e tente de novo.");
+  const firstPreview = hashes[0]?.url ?? "";
+  for (const [i, a] of plan.anuncios.entries()) {
+    const image_hash = hashes[i].hash;
     const cta = plan.objetivo === "mensagens"
       ? (plan.destino_mensagens === "whatsapp" || !plan.destino_mensagens ? { type: "WHATSAPP_MESSAGE", value: { app_destination: "WHATSAPP" } } : { type: "MESSAGE_PAGE", value: { app_destination: plan.destino_mensagens === "instagram" ? "INSTAGRAM_DIRECT" : "MESSENGER" } })
       : plan.objetivo === "leads" ? { type: "SIGN_UP", value: { lead_gen_form_id: leadFormId } } : { type: "LEARN_MORE", value: { link } };
@@ -191,6 +210,11 @@ export async function createCampaign(plan0: AdPlan, req?: Request) {
   const d: Draft = { id: camp.id, at: new Date().toISOString(), account: act, name: plan.nome_campanha, objective: plan.objetivo, budget: plan.orcamento_diario, campaignId: camp.id, adsetId: adset.id, adIds, status: "PAUSED", preview: firstPreview };
   await saveDrafts([d, ...(await drafts())]);
   return d;
+  } catch (e) {
+    // Não deixa campanha pela metade na conta do cliente
+    await metaPost(camp.id, { status: "DELETED" }, token).catch(() => {});
+    throw e;
+  }
 }
 
 // "Pode publicar": ativa campanha, conjunto e anúncios

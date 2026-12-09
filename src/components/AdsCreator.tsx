@@ -1,7 +1,7 @@
 "use client";
 // Gestor de Tráfego IA: comando → plano da campanha (editável) → cria na Meta PAUSADA → "Pode publicar".
 import { useEffect, useState } from "react";
-import { Rocket, Sparkles, Send, PauseCircle, PlayCircle, ExternalLink, Trash2 } from "lucide-react";
+import { Rocket, Sparkles, Send, PauseCircle, PlayCircle, ExternalLink, Trash2, ImagePlus, Wand2 } from "lucide-react";
 import { apiFetch, Badge, Button, Card, ErrorBox, Input, Label, Select, Textarea } from "@/components/ui";
 import { brl } from "@/lib/format";
 
@@ -35,6 +35,22 @@ export function AdsCreator({ accountName }: { accountName?: string }) {
     setBusy(id); setErr("");
     try { await apiFetch("/api/meta-ads/publish", { method: "POST", json: { campaignId: id, active } }); load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   }
+  // Imagem do anúncio: gerar com a IA (para ver antes) ou enviar uma imagem própria
+  async function genImage(i: number) {
+    setBusy(`img${i}`); setErr("");
+    try { const r = await apiFetch<{ image: string }>("/api/meta-ads/create", { method: "POST", json: { action: "image", prompt: plan.anuncios[i].prompt_imagem } }); set(`anuncios.${i}.imagem`, r.image); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+  }
+  function upload(i: number, f?: File) {
+    if (!f) return;
+    const img = new Image(); const url = URL.createObjectURL(f);
+    img.onload = () => {
+      const k = Math.min(1, 1080 / Math.max(img.width, img.height)); const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      set(`anuncios.${i}.imagem`, c.toDataURL("image/jpeg", 0.9)); URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  }
   const set = (path: string, v: any) => setPlan((p: any) => { const n = structuredClone(p); const ks = path.split("."); let o = n; ks.slice(0, -1).forEach((k) => (o = o[k])); o[ks[ks.length - 1]] = v; return n; });
 
   return (
@@ -45,7 +61,7 @@ export function AdsCreator({ accountName }: { accountName?: string }) {
         <Button onClick={() => makePlan()} loading={busy === "plan"}><Sparkles className="h-4 w-4" /> Montar a campanha</Button>
         {EXAMPLES.slice(1).map((x) => <button key={x} onClick={() => { setCmd(x); makePlan(x); }} disabled={!!busy} className="rounded-full border border-line px-3 py-1 text-[11px] hover:border-accent/50">{x.slice(0, 60)}…</button>)}
       </div>
-      {err && <div className="mt-3"><ErrorBox error={err} /></div>}
+      {err && !plan && <div className="mt-3"><ErrorBox error={err} /></div>}
 
       {plan && (
         <div className="mt-4 space-y-3 rounded-2xl border border-accent/40 bg-accent/5 p-4">
@@ -74,12 +90,26 @@ export function AdsCreator({ accountName }: { accountName?: string }) {
                   <div><Label>Descrição</Label><Input value={a.descricao} onChange={(e) => set(`anuncios.${i}.descricao`, e.target.value)} /></div>
                   <div className="flex items-end justify-end"><button onClick={() => setPlan((p: any) => ({ ...p, anuncios: p.anuncios.filter((_: any, j: number) => j !== i) }))} className="p-2 text-muted hover:text-bad" title="Remover anúncio"><Trash2 className="h-4 w-4" /></button></div>
                   <div className="md:col-span-3"><Label>Texto principal</Label><Textarea rows={3} value={a.texto_principal} onChange={(e) => set(`anuncios.${i}.texto_principal`, e.target.value)} /></div>
-                  <div className="md:col-span-3"><Label>Imagem que a IA vai criar</Label><Input value={a.prompt_imagem} onChange={(e) => set(`anuncios.${i}.prompt_imagem`, e.target.value)} /></div>
+                  <div className="md:col-span-3"><Label>Imagem do anúncio</Label>
+                    <div className="flex flex-wrap items-start gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {a.imagem ? <img src={a.imagem} alt="" className="h-24 w-24 rounded-xl border border-line object-cover" /> : <div className="flex h-24 w-24 items-center justify-center rounded-xl border border-dashed border-line text-center text-[10px] text-muted">a IA cria ao gerar</div>}
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <Input value={a.prompt_imagem} onChange={(e) => set(`anuncios.${i}.prompt_imagem`, e.target.value)} placeholder="Descreva a foto que a IA vai criar" />
+                        <div className="flex flex-wrap gap-2">
+                          <Button size="sm" variant="ghost" onClick={() => genImage(i)} loading={busy === `img${i}`}><Wand2 className="h-3.5 w-3.5" /> {a.imagem ? "Gerar outra" : "Gerar imagem agora"}</Button>
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold hover:border-accent/50"><ImagePlus className="h-3.5 w-3.5" /> Enviar minha imagem<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => upload(i, e.target.files?.[0])} /></label>
+                          {a.imagem && <button onClick={() => set(`anuncios.${i}.imagem`, undefined)} className="text-xs text-muted hover:text-bad">remover imagem</button>}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             ))}
           </div>
           {plan.observacoes && <p className="whitespace-pre-line rounded-xl bg-panel-2 p-3 text-xs"><b>Dicas do gestor: </b>{plan.observacoes}</p>}
+          {err && <ErrorBox error={err} />}
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={create} loading={busy === "create"}><Send className="h-4 w-4" /> {busy === "create" ? "Criando na Meta (gerando as imagens)..." : "Criar na Meta (pausada)"}</Button>
             <Button variant="ghost" onClick={() => setPlan(null)}>Descartar</Button>

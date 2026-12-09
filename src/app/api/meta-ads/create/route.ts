@@ -1,6 +1,6 @@
 import { api, body } from "@/lib/api";
 import { logActivity } from "@/lib/db";
-import { createCampaign, listDrafts, planCampaign, type AdPlan } from "@/lib/meta-create";
+import { adImage, createCampaign, listDrafts, planCampaign, type AdPlan } from "@/lib/meta-create";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -10,7 +10,8 @@ export const GET = api(async () => ({ drafts: await listDrafts() }), { module: "
 
 // action "plan": a IA monta o plano a partir do comando · action "create": cria tudo na Meta, PAUSADO
 export const POST = api(async (req) => {
-  const b = await body<{ action?: string; command?: string; plan?: AdPlan }>(req);
+  const b = await body<{ action?: string; command?: string; plan?: AdPlan; prompt?: string }>(req);
+  if (b.action === "image") return { image: await adImage(String(b.prompt ?? "").slice(0, 800)) };
   if (b.action === "create") {
     if (!b.plan) throw new Error("Gere o plano primeiro.");
     const d = await createCampaign(b.plan, req);
