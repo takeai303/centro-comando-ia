@@ -67,6 +67,23 @@ export async function metaUserToken(code: string, req: Request) {
 
 export { graph as metaGraph };
 
+// POST na API da Meta (criar campanha, conjunto, criativo, anúncio, imagem). Mostra a mensagem amigável da Meta.
+export async function metaPost<T>(path: string, params: Record<string, unknown>, token: string): Promise<T> {
+  const { appSecret } = metaCreds();
+  const form = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) form.set(k, typeof v === "string" ? v : JSON.stringify(v));
+  form.set("access_token", token);
+  form.set("appsecret_proof", crypto.createHmac("sha256", appSecret).update(token).digest("hex"));
+  const r = await fetch(`${GRAPH}/${path.replace(/^\//, "")}`, { method: "POST", body: form, cache: "no-store", signal: AbortSignal.timeout(60000) });
+  const j = (await r.json().catch(() => ({}))) as T & { error?: { message?: string; code?: number; error_user_title?: string; error_user_msg?: string } };
+  if (!r.ok || j.error) {
+    const e = j.error;
+    throw new Error(e?.error_user_msg ? `Meta: ${e.error_user_title ? `${e.error_user_title}: ` : ""}${e.error_user_msg}` : explain(e));
+  }
+  return j;
+}
+export async function metaTokenForAccount(accountId: string) { return tokenFor(accountId); }
+
 export async function metaExchange(code: string, req: Request) {
   const { appId, appSecret } = metaCreds();
   const short = await graph<{ access_token: string }>("oauth/access_token", { client_id: appId, client_secret: appSecret, redirect_uri: metaRedirect(req), code });

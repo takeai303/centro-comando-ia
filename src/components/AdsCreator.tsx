@@ -1,0 +1,112 @@
+"use client";
+// Gestor de Tráfego IA: comando → plano da campanha (editável) → cria na Meta PAUSADA → "Pode publicar".
+import { useEffect, useState } from "react";
+import { Rocket, Sparkles, Send, PauseCircle, PlayCircle, ExternalLink, Trash2 } from "lucide-react";
+import { apiFetch, Badge, Button, Card, ErrorBox, Input, Label, Select, Textarea } from "@/components/ui";
+import { brl } from "@/lib/format";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const EXAMPLES = [
+  "Campanha de mensagens no WhatsApp para a minha clínica de estética em Campinas, mulheres de 25 a 55 anos, R$ 30 por dia, divulgando avaliação gratuita de harmonização facial",
+  "Campanha de cadastros (formulário) para curso de inglês online, Brasil todo, 18 a 40 anos, R$ 50 por dia",
+  "Campanha de tráfego para o meu site de delivery de marmitas em Salvador, raio de 10 km, R$ 20 por dia",
+];
+const OBJ: Record<string, string> = { mensagens: "Mensagens (WhatsApp / Direct / Messenger)", trafego: "Tráfego para site ou link", leads: "Cadastros (formulário na Meta)" };
+
+export function AdsCreator({ accountName }: { accountName?: string }) {
+  const [cmd, setCmd] = useState("");
+  const [plan, setPlan] = useState<any>(null);
+  const [busy, setBusy] = useState<"" | "plan" | "create" | string>("");
+  const [err, setErr] = useState("");
+  const [drafts, setDrafts] = useState<any[]>([]);
+  const load = () => apiFetch<{ drafts: any[] }>("/api/meta-ads/create").then((r) => setDrafts(r.drafts)).catch(() => {});
+  useEffect(() => { load(); }, []);
+
+  async function makePlan(text = cmd) {
+    setBusy("plan"); setErr("");
+    try { setPlan((await apiFetch<{ plan: any }>("/api/meta-ads/create", { method: "POST", json: { action: "plan", command: text } })).plan); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+  }
+  async function create() {
+    setBusy("create"); setErr("");
+    try { await apiFetch("/api/meta-ads/create", { method: "POST", json: { action: "create", plan } }); setPlan(null); setCmd(""); load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+  }
+  async function publish(id: string, active: boolean) {
+    if (active && !confirm("Publicar esta campanha? Ela começa a rodar e a gastar a verba diária na Meta.")) return;
+    setBusy(id); setErr("");
+    try { await apiFetch("/api/meta-ads/publish", { method: "POST", json: { campaignId: id, active } }); load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+  }
+  const set = (path: string, v: any) => setPlan((p: any) => { const n = structuredClone(p); const ks = path.split("."); let o = n; ks.slice(0, -1).forEach((k) => (o = o[k])); o[ks[ks.length - 1]] = v; return n; });
+
+  return (
+    <Card title="Gestor de Tráfego IA · criar campanha por comando" icon={<Rocket className="h-4 w-4" />}>
+      <p className="mb-2 text-xs text-muted">Diga o que quer anunciar. A IA monta a campanha completa (objetivo, público, verba, textos e imagens) e cria na conta <b>{accountName || "selecionada"}</b> <b>pausada</b>. Ela só começa a rodar quando você clicar em <b>Pode publicar</b>.</p>
+      <Textarea rows={3} value={cmd} onChange={(e) => setCmd(e.target.value)} placeholder={EXAMPLES[0]} />
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button onClick={() => makePlan()} loading={busy === "plan"}><Sparkles className="h-4 w-4" /> Montar a campanha</Button>
+        {EXAMPLES.slice(1).map((x) => <button key={x} onClick={() => { setCmd(x); makePlan(x); }} disabled={!!busy} className="rounded-full border border-line px-3 py-1 text-[11px] hover:border-accent/50">{x.slice(0, 60)}…</button>)}
+      </div>
+      {err && <div className="mt-3"><ErrorBox error={err} /></div>}
+
+      {plan && (
+        <div className="mt-4 space-y-3 rounded-2xl border border-accent/40 bg-accent/5 p-4">
+          <div className="flex flex-wrap items-center gap-2"><b className="flex-1">Plano da campanha</b><Badge tone="warn">Revise antes de criar</Badge></div>
+          <div className="grid gap-2 md:grid-cols-3">
+            <div><Label>Nome</Label><Input value={plan.nome_campanha} onChange={(e) => set("nome_campanha", e.target.value)} /></div>
+            <div><Label>Objetivo</Label><Select value={plan.objetivo} onChange={(e) => set("objetivo", e.target.value)}>{Object.entries(OBJ).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></div>
+            <div><Label>Verba por dia (R$)</Label><Input type="number" value={plan.orcamento_diario} onChange={(e) => set("orcamento_diario", Number(e.target.value))} /></div>
+            {plan.objetivo === "mensagens" && <div><Label>Onde a conversa acontece</Label><Select value={plan.destino_mensagens ?? "whatsapp"} onChange={(e) => set("destino_mensagens", e.target.value)}><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram Direct</option><option value="messenger">Messenger</option></Select></div>}
+            {plan.objetivo === "mensagens" && (plan.destino_mensagens ?? "whatsapp") === "whatsapp" && <div><Label>WhatsApp (com DDD)</Label><Input value={plan.whatsapp ?? ""} onChange={(e) => set("whatsapp", e.target.value)} placeholder="Usa o número conectado se ficar vazio" /></div>}
+            {plan.objetivo === "trafego" && <div className="md:col-span-2"><Label>Link de destino</Label><Input value={plan.link ?? ""} onChange={(e) => set("link", e.target.value)} placeholder="https://seusite.com.br" /></div>}
+          </div>
+          <div className="grid gap-2 md:grid-cols-4">
+            <div className="md:col-span-2"><Label>Cidades</Label><Input value={plan.publico.cidades.join(", ")} onChange={(e) => set("publico.cidades", e.target.value.split(",").map((x) => x.trim()).filter(Boolean))} placeholder="Vazio = Brasil todo" /></div>
+            <div><Label>Raio (km)</Label><Input type="number" value={plan.publico.raio_km} onChange={(e) => set("publico.raio_km", Number(e.target.value))} /></div>
+            <div><Label>Gênero</Label><Select value={plan.publico.generos} onChange={(e) => set("publico.generos", e.target.value)}><option value="todos">Todos</option><option value="mulheres">Mulheres</option><option value="homens">Homens</option></Select></div>
+            <div><Label>Idade mínima</Label><Input type="number" value={plan.publico.idade_min} onChange={(e) => set("publico.idade_min", Number(e.target.value))} /></div>
+            <div><Label>Idade máxima</Label><Input type="number" value={plan.publico.idade_max} onChange={(e) => set("publico.idade_max", Number(e.target.value))} /></div>
+            <div className="md:col-span-2"><Label>Interesses</Label><Input value={plan.publico.interesses.join(", ")} onChange={(e) => set("publico.interesses", e.target.value.split(",").map((x) => x.trim()).filter(Boolean))} /></div>
+          </div>
+          <div className="space-y-2">
+            {plan.anuncios.map((a: any, i: number) => (
+              <div key={i} className="rounded-xl border border-line bg-panel p-3">
+                <div className="grid gap-2 md:grid-cols-3">
+                  <div><Label>Anúncio {i + 1} · título</Label><Input value={a.titulo} onChange={(e) => set(`anuncios.${i}.titulo`, e.target.value)} /></div>
+                  <div><Label>Descrição</Label><Input value={a.descricao} onChange={(e) => set(`anuncios.${i}.descricao`, e.target.value)} /></div>
+                  <div className="flex items-end justify-end"><button onClick={() => setPlan((p: any) => ({ ...p, anuncios: p.anuncios.filter((_: any, j: number) => j !== i) }))} className="p-2 text-muted hover:text-bad" title="Remover anúncio"><Trash2 className="h-4 w-4" /></button></div>
+                  <div className="md:col-span-3"><Label>Texto principal</Label><Textarea rows={3} value={a.texto_principal} onChange={(e) => set(`anuncios.${i}.texto_principal`, e.target.value)} /></div>
+                  <div className="md:col-span-3"><Label>Imagem que a IA vai criar</Label><Input value={a.prompt_imagem} onChange={(e) => set(`anuncios.${i}.prompt_imagem`, e.target.value)} /></div>
+                </div>
+              </div>
+            ))}
+          </div>
+          {plan.observacoes && <p className="whitespace-pre-line rounded-xl bg-panel-2 p-3 text-xs"><b>Dicas do gestor: </b>{plan.observacoes}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={create} loading={busy === "create"}><Send className="h-4 w-4" /> {busy === "create" ? "Criando na Meta (gerando as imagens)..." : "Criar na Meta (pausada)"}</Button>
+            <Button variant="ghost" onClick={() => setPlan(null)}>Descartar</Button>
+            <span className="text-[11px] text-muted">Leva de 1 a 3 minutos. Nada roda e nada é cobrado até você publicar.</span>
+          </div>
+        </div>
+      )}
+
+      {drafts.length > 0 && (
+        <div className="mt-5">
+          <b className="text-sm">Campanhas criadas pela IA</b>
+          <div className="mt-2 divide-y divide-line rounded-xl border border-line">
+            {drafts.map((d) => (
+              <div key={d.campaignId} className="flex flex-wrap items-center gap-2 p-3 text-sm">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {d.preview ? <img src={d.preview} alt="" className="h-10 w-10 rounded-lg object-cover" /> : null}
+                <span className="min-w-0 flex-1"><b className="block truncate">{d.name}</b><span className="text-[11px] text-muted">{OBJ[d.objective]} · {brl(d.budget)}/dia · {d.adIds.length} anúncio(s) · {new Date(d.at).toLocaleString("pt-BR")}</span></span>
+                <Badge tone={d.status === "ACTIVE" ? "ok" : "warn"}>{d.status === "ACTIVE" ? "No ar" : "Pausada, aguardando você"}</Badge>
+                <a href={`https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${String(d.account).replace("act_", "")}&selected_campaign_ids=${d.campaignId}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-xs"><ExternalLink className="h-3 w-3" /> Ver na Meta</a>
+                {d.status === "ACTIVE"
+                  ? <Button size="sm" variant="ghost" onClick={() => publish(d.campaignId, false)} loading={busy === d.campaignId}><PauseCircle className="h-3.5 w-3.5" /> Pausar</Button>
+                  : <Button size="sm" onClick={() => publish(d.campaignId, true)} loading={busy === d.campaignId}><PlayCircle className="h-3.5 w-3.5" /> Pode publicar</Button>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}

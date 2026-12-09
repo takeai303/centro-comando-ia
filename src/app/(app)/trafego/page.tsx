@@ -7,6 +7,7 @@ import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Loading, Select, Stat, 
 import { brl, cn } from "@/lib/format";
 import { AdsAnalyst } from "@/components/AdsAnalyst";
 import { AdsAgency } from "@/components/AdsAgency";
+import { AdsCreator } from "@/components/AdsCreator";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Account = { id: string; name: string; currency: string; status: number; spent: number; business: string };
@@ -136,6 +137,8 @@ function Trafego() {
                   <Stat label="Impressões" value={n(t.impressions)} sub={`Alcance ${n(t.reach)}`} />
                 </div>
               )}
+
+              <AdsCreator accountName={s.accountName} />
 
               {t && <AdsAnalyst period={period} periodLabel={PERIODS.find(([k]) => k === period)?.[1] ?? period} />}
 

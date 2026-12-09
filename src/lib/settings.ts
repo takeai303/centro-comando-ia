@@ -111,6 +111,7 @@ export const SETTINGS: SettingDef[] = [
   { key: "META_ADS_CURRENCY", label: "Meta Ads – moeda", group: "meta_ads", hidden: true },
   { key: "META_ADS_LAST_REPORT", label: "Meta Ads – último relatório da IA", group: "meta_ads", hidden: true },
   { key: "META_ADS_EXTRA", label: "Meta Ads – contas de clientes conectadas", group: "meta_ads", type: "password", hidden: true },
+  { key: "META_ADS_DRAFTS", label: "Meta Ads – campanhas criadas pela IA", group: "meta_ads", hidden: true },
   { key: "SPY_SAVED", label: "Espião de Anúncios – anúncios salvos", group: "meta_ads", hidden: true },
   { key: "META_PAGES_USER_TOKEN", label: "Facebook/Instagram – conexão", group: "meta_ads", type: "password", hidden: true },
   { key: "GOOGLE_ACCOUNT_EMAIL", label: "Google – conta conectada", group: "calendar", hidden: true },
