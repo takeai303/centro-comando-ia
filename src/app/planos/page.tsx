@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Minus, Sparkles } from "lucide-react";
 import { ScalaLogo } from "@/components/Brand";
 import { PLANS, SECTORS, type PlanPrices } from "@/lib/modules";
+import { PlanChannels } from "@/components/BrandLogos";
 import { PLAN_SAVINGS, savingTotal, money0 } from "@/lib/plan-savings";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -57,6 +58,7 @@ function Plans() {
                 <div className="text-xs text-muted">{p.tagline}</div>
                 <div className="mt-3 text-3xl font-black">{v === null ? "…" : brl(v)}<span className="text-sm font-medium text-muted">/{ciclo === "anual" ? "ano" : "mês"}</span></div>
                 {keys && !p.keysOption && <div className="text-[11px] text-muted">só com chaves próprias</div>}
+                <PlanChannels wa={p.wa} dark />
                 <div className="mt-3 rounded-2xl border border-ok/30 bg-ok/5 p-3">
                   <div className="text-[11px] font-black uppercase tracking-wider text-ok">O que você deixa de pagar por mês</div>
                   <ul className="mt-1.5 space-y-1 text-xs text-muted">{(PLAN_SAVINGS[p.id]?.items ?? []).map(([t, val]) => <li key={t} className="flex justify-between gap-2"><span>{t}</span><b className="shrink-0 line-through decoration-red-400/70">{money0(val)}</b></li>)}</ul>

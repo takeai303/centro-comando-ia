@@ -32,3 +32,22 @@ export function FacebookLogo({ className = "h-6 w-6" }: { className?: string }) 
     </svg>
   );
 }
+
+// Faixa dos canais em que a IA atende (cards de planos)
+export function PlanChannels({ wa = 1, dark = false }: { wa?: number; dark?: boolean }) {
+  const items: [React.ReactNode, string][] = [
+    [<WhatsAppLogo key="w" className="h-4 w-4" />, wa > 1 ? `${wa} WhatsApps` : "WhatsApp"],
+    [<InstagramLogo key="i" className="h-4 w-4" />, "Instagram"],
+    [<FacebookLogo key="f" className="h-4 w-4" />, "Messenger"],
+  ];
+  return (
+    <div className="mt-3">
+      <div className={`text-[10px] font-bold uppercase tracking-wider ${dark ? "text-muted" : "text-slate-400"}`}>IA atendendo 24h no</div>
+      <div className="mt-1 flex flex-wrap gap-1">
+        {items.map(([icon, label]) => (
+          <span key={label} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${dark ? "border-line bg-panel-2" : "border-slate-200 bg-white text-slate-700"}`}>{icon}{label}</span>
+        ))}
+      </div>
+    </div>
+  );
+}

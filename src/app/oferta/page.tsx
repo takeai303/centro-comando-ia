@@ -8,6 +8,7 @@ import {
   Clock, TrendingDown, Sparkles, ChevronDown, Zap, QrCode, CreditCard, Rocket, Play, Quote, X, MessagesSquare, Target, Globe, Search,
 } from "lucide-react";
 import { PLANS, type PlanPrices } from "@/lib/modules";
+import { PlanChannels } from "@/components/BrandLogos";
 import { PLAN_SAVINGS, savingTotal, money0 } from "@/lib/plan-savings";
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @next/next/no-img-element */
@@ -550,6 +551,7 @@ function Offer() {
                       <div className="text-xs text-slate-500">{p.tagline}</div>
                       <div className="mt-3 text-3xl font-black">{v === null ? "…" : brl(v)}<span className="text-sm font-semibold text-slate-400">/{ciclo === "anual" ? "ano" : "mês"}</span></div>
                       {!p.keysOption && <div className="text-[11px] text-slate-400">usa a sua própria chave de IA</div>}
+                      <PlanChannels wa={p.wa} />
                       <div className="mt-3 rounded-2xl border border-[#1fbf73]/30 bg-[#1fbf73]/5 p-3">
                         <div className="text-[11px] font-black uppercase tracking-wider text-[#12965a]">O que você deixa de pagar por mês</div>
                         <ul className="mt-1.5 space-y-1 text-xs text-slate-600">{(PLAN_SAVINGS[p.id]?.items ?? []).map(([t, val]) => <li key={t} className="flex justify-between gap-2"><span>{t}</span><b className="shrink-0 text-slate-500 line-through decoration-red-400/70">{money0(val)}</b></li>)}</ul>
