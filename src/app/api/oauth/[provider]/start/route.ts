@@ -1,3 +1,4 @@
+import { appUrl } from "@/lib/settings";
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { getContext } from "@/lib/auth";
@@ -6,8 +7,8 @@ import { authUrl, type OAuthProvider } from "@/lib/oauth";
 
 export async function GET(req: Request, ctx: { params: Promise<{ provider: string }> }) {
   const app = await getContext();
-  if (!app) return NextResponse.redirect(new URL("/login", req.url));
-  if (app.role === "contador") return NextResponse.redirect(new URL("/contabil", req.url)); // perfil somente leitura
+  if (!app) return NextResponse.redirect(new URL("/login", appUrl(req)));
+  if (app.role === "contador") return NextResponse.redirect(new URL("/contabil", appUrl(req))); // perfil somente leitura
   const { provider } = await ctx.params;
   const key = provider === "google" ? "gerr" : "merr";
   try {
@@ -18,6 +19,6 @@ export async function GET(req: Request, ctx: { params: Promise<{ provider: strin
     res.cookies.set("oauth_state", state, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 600, secure: process.env.NODE_ENV === "production" });
     return res;
   } catch (e) {
-    return NextResponse.redirect(new URL(`/configuracoes?${key}=${encodeURIComponent(e instanceof Error ? e.message : "erro")}`, req.url));
+    return NextResponse.redirect(new URL(`/configuracoes?${key}=${encodeURIComponent(e instanceof Error ? e.message : "erro")}`, appUrl(req)));
   }
 }

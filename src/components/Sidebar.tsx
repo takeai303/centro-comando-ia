@@ -4,14 +4,14 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
 import { GraduationCap, Menu, X, Lock } from "lucide-react";
 import { BadgeCheck, LayoutDashboard, Wallet, CalendarDays, Settings, LogOut, AudioLines, Users, KanbanSquare, BrainCircuit, BarChart3, Send, Megaphone, UserCog, FileSpreadsheet, Globe, Store, MessagesSquare, LayoutGrid, Trophy, Bot, Building, MapPin, Building2, Upload, MessageSquareText, ChevronDown } from "lucide-react";
-import { IconTile } from "./IconTile";
+import { IconTile, CalendarTile } from "./IconTile";
 import { WhatsAppLogo, InstagramLogo, FacebookLogo } from "./BrandLogos";
 import { cn } from "@/lib/format";
 import type { AppContext } from "@/lib/auth";
 import { SidebarBrand } from "./Brand";
 import { ThemeToggle, SidebarStyleToggle, BlackThemeToggle } from "./ThemeToggle";
 
-type Item = { href: string; label: string; icon: React.ElementType; color?: string; module?: string; anyModule?: string[]; superAdmin?: boolean; contador?: boolean; ownerOnly?: boolean; vendedor?: boolean; vendedorOnly?: boolean; clientOnly?: boolean; group: string; sub?: boolean };
+type Item = { brand?: "calendar" | "asaas" | "whatsapp"; href: string; label: string; icon: React.ElementType; color?: string; module?: string; anyModule?: string[]; superAdmin?: boolean; contador?: boolean; ownerOnly?: boolean; vendedor?: boolean; vendedorOnly?: boolean; clientOnly?: boolean; group: string; sub?: boolean };
 
 // Menu organizado por área. "sub" = item dentro do anterior (ex.: Clientes de Sites dentro da Vitrine)
 const NAV: Item[] = [
@@ -20,7 +20,7 @@ const NAV: Item[] = [
 
   { group: "Atendimento", href: "/crm", label: "CRM Kanban", icon: KanbanSquare, color: "purple", module: "crm" },
   { group: "Atendimento", href: "/crm?view=conversas", label: "Todas as conversas", icon: MessagesSquare, color: "teal", module: "crm" },
-  { group: "Atendimento", href: "/agenda", label: "Google Agenda", icon: CalendarDays, color: "blue", module: "agenda" },
+  { group: "Atendimento", href: "/agenda", label: "Google Agenda", icon: CalendarDays, brand: "calendar", color: "blue", module: "agenda" },
   { group: "Atendimento", href: "/metricas", label: "Métricas", icon: BarChart3, color: "red", anyModule: ["whatsapp", "instagram", "crm"] },
 
   { group: "Inteligência Artificial", href: "/agentes", label: "Agentes de IA", icon: Bot, color: "indigo", module: "agentes" },
@@ -30,7 +30,7 @@ const NAV: Item[] = [
   { group: "Marketing & Prospecção", href: "/prospeccao?captar=google", label: "Prospecção Google", icon: MapPin, color: "pink", module: "prospeccao" },
   { group: "Marketing & Prospecção", href: "/prospeccao?captar=cnae", label: "Prospecção por CNAE", icon: Building2, color: "pink", module: "prospeccao" },
   { group: "Marketing & Prospecção", href: "/prospeccao?captar=file", label: "Importar Leads", icon: Upload, color: "pink", module: "prospeccao" },
-  { group: "Marketing & Prospecção", href: "/prospeccao?canal=whatsapp", label: "Disparo WhatsApp", icon: Megaphone, color: "green", module: "prospeccao" },
+  { group: "Marketing & Prospecção", href: "/prospeccao?canal=whatsapp", label: "Disparo WhatsApp", icon: Megaphone, brand: "whatsapp", color: "green", module: "prospeccao" },
   { group: "Marketing & Prospecção", href: "/prospeccao?canal=sms", label: "Disparo SMS", icon: MessageSquareText, color: "orange", module: "sms" },
   { group: "Marketing & Prospecção", href: "/email-marketing", label: "E-mail Marketing", icon: Send, color: "sky", module: "marketing" },
   { group: "Marketing & Prospecção", href: "/trafego", label: "Tráfego Pago (Meta Ads)", icon: Megaphone, color: "sky", module: "marketing" },
@@ -38,7 +38,7 @@ const NAV: Item[] = [
   { group: "Vendas & Produtos", href: "/vitrine", label: "Vitrine de Produtos", icon: Store, color: "orange", module: "vitrine" },
   { group: "Vendas & Produtos", href: "/sites", label: "Clientes de Sites", icon: Globe, color: "sky", module: "sites", sub: true },
 
-  { group: "Finanças", href: "/financeiro", label: "Financeiro Asaas", icon: Wallet, color: "yellow", module: "financeiro", contador: true },
+  { group: "Finanças", href: "/financeiro", label: "Financeiro Asaas", icon: Wallet, brand: "asaas", color: "yellow", module: "financeiro", contador: true },
   { group: "Finanças", href: "/contabil", label: "Relatório Contábil", icon: FileSpreadsheet, color: "lime", module: "contador", contador: true },
   { group: "Finanças", href: "/assinatura", label: "Meu Plano & Upgrade", icon: BadgeCheck, color: "green", clientOnly: true },
 
@@ -56,6 +56,14 @@ const CHANNELS = [
   { href: "/instagram", label: "Instagram", Logo: InstagramLogo, module: "instagram" },
   { href: "/facebook", label: "Facebook", Logo: FacebookLogo, module: "instagram" },
 ];
+
+// Ícone do item: marca real quando existe (calendário, Asaas, WhatsApp), senão o ícone premium
+function NavIcon({ brand, icon, color, size }: { brand?: Item["brand"]; icon: React.ElementType; color?: string; size: number }) {
+  if (brand === "calendar") return <CalendarTile size={size} />;
+  if (brand === "asaas") return <IconTile icon={icon} color="blue" size={size} />; // troca pelo logo oficial quando o arquivo for enviado
+  if (brand === "whatsapp") return <span className="inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}><WhatsAppLogo className="h-full w-full" /></span>;
+  return <IconTile icon={icon} color={color} size={size} />;
+}
 
 function visible(app: AppContext) {
   const has = (m: string) => app.modules.includes(m as AppContext["modules"][number]);
@@ -81,9 +89,9 @@ function LockedLinks({ app }: { app: AppContext }) {
   return (
     <div className="mt-3 border-t border-line pt-2">
       <div className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted">Disponível no upgrade</div>
-      {items.map(({ href, label, icon: Icon, color, lockModule }) => (
+      {items.map(({ href, label, icon: Icon, color, lockModule, brand }) => (
         <Link key={href} href={`/assinatura?recurso=${lockModule}`} className="nav-item flex items-center gap-3 rounded-xl border border-transparent px-2.5 py-1.5 text-[13px] text-muted opacity-70 transition hover:bg-panel-2 hover:opacity-100">
-          <IconTile icon={Icon} color={color} size={26} /> <span className="flex-1">{label}</span> <Lock className="h-3.5 w-3.5" />
+          <NavIcon brand={brand} icon={Icon} color={color} size={26} /> <span className="flex-1">{label}</span> <Lock className="h-3.5 w-3.5" />
         </Link>
       ))}
     </div>
@@ -125,7 +133,7 @@ function NavList({ app, path, size = 30 }: { app: AppContext; path: string; size
                 <ChevronDown className={cn("h-3 w-3 transition", isClosed && "-rotate-90")} />
               </button>
             )}
-            {!isClosed && list.map(({ href, label, icon: Icon, color, superAdmin, sub }) => {
+            {!isClosed && list.map(({ href, label, icon: Icon, color, superAdmin, sub, brand }) => {
               const active = isActive(path, href, search);
               return (
                 <Link key={href} href={href} className={cn(
@@ -134,7 +142,7 @@ function NavList({ app, path, size = 30 }: { app: AppContext; path: string; size
                   active ? "nav-active border font-semibold" : "border border-transparent text-muted hover:bg-panel-2 hover:text-ink",
                   superAdmin && !active && "text-accent-2"
                 )}>
-                  <IconTile icon={Icon} color={color} size={sub ? size - 6 : size} /> {label}
+                  <NavIcon brand={brand} icon={Icon} color={color} size={sub ? size - 6 : size} /> {label}
                 </Link>
               );
             })}

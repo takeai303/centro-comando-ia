@@ -1,3 +1,4 @@
+import { appUrl } from "@/lib/settings";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getContext } from "@/lib/auth";
@@ -11,14 +12,14 @@ export async function GET(req: Request, ctx: { params: Promise<{ provider: strin
   const url = new URL(req.url);
   const errKey = p === "google" ? "gerr" : "merr";
   const back = (q: string) => {
-    const r = NextResponse.redirect(new URL(`/configuracoes?${q}`, req.url));
+    const r = NextResponse.redirect(new URL(`/configuracoes?${q}`, appUrl(req)));
     r.cookies.set("oauth_state", "", { path: "/", maxAge: 0 });
     return r;
   };
   const fail = (msg: string) => back(`${errKey}=${encodeURIComponent(msg)}`);
 
   const app = await getContext();
-  if (!app) return NextResponse.redirect(new URL("/login", req.url));
+  if (!app) return NextResponse.redirect(new URL("/login", appUrl(req)));
 
   if (url.searchParams.get("error")) {
     return fail(explainOAuthError(p, url.searchParams.get("error")!, url.searchParams.get("error_description") || "", req));

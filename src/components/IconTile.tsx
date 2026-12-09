@@ -1,19 +1,36 @@
-// Ícone "realista" das funções: azulejo com degradê vivo, brilho e sombra (estilo apps modernos)
+// Ícones do menu no estilo dos apps de banco: azulejo discreto (vidro levemente colorido),
+// borda fina e ícone de traço fino na cor da função. Nada de degradê "de brinquedo".
 export const TILE: Record<string, [string, string]> = {
-  green: ["#22e07a", "#0a9f4c"], lime: ["#c6f53d", "#7cc317"], blue: ["#4f8bff", "#1d4ed8"], sky: ["#38c8ff", "#0284c7"], purple: ["#a78bfa", "#6d28d9"],
-  pink: ["#ff6fb1", "#db2777"], orange: ["#ffb347", "#f97316"], red: ["#ff6b6b", "#dc2626"], teal: ["#2ee6c8", "#0d9488"], yellow: ["#ffd84d", "#eab308"],
-  indigo: ["#818cf8", "#4338ca"], slate: ["#94a3b8", "#475569"], cyan: ["#5eead4", "#0891b2"],
+  green: ["#34d399", "#047857"], lime: ["#a3e635", "#4d7c0f"], blue: ["#60a5fa", "#1d4ed8"], sky: ["#38bdf8", "#0369a1"], purple: ["#a78bfa", "#6d28d9"],
+  pink: ["#f472b6", "#be185d"], orange: ["#fb923c", "#c2410c"], red: ["#f87171", "#b91c1c"], teal: ["#2dd4bf", "#0f766e"], yellow: ["#fbbf24", "#a16207"],
+  indigo: ["#818cf8", "#4338ca"], slate: ["#94a3b8", "#334155"], cyan: ["#22d3ee", "#0e7490"],
 };
 
 export function IconTile({ icon: Icon, color = "green", size = 34 }: { icon: React.ElementType; color?: keyof typeof TILE | string; size?: number }) {
   const [a, b] = TILE[color] ?? TILE.green;
   return (
     <span
-      className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] text-white"
-      style={{ width: size, height: size, background: `linear-gradient(145deg, ${a}, ${b})`, boxShadow: `0 4px 12px ${b}55, inset 0 1px 0 rgba(255,255,255,.45), inset 0 -2px 0 rgba(0,0,0,.12)` }}
+      className="icon-tile relative inline-flex shrink-0 items-center justify-center rounded-[9px]"
+      style={{ width: size, height: size, ["--c1" as string]: a, ["--c2" as string]: b, background: `linear-gradient(160deg, ${a}29, ${b}1a)`, border: `1px solid ${a}40`, boxShadow: "inset 0 1px 0 rgba(255,255,255,.07)" }}
     >
-      <span className="pointer-events-none absolute inset-x-0 top-0 h-1/2 rounded-t-[10px] bg-gradient-to-b from-white/35 to-transparent" />
-      <Icon className="relative" style={{ width: size * 0.52, height: size * 0.52 }} strokeWidth={2.2} />
+      <Icon style={{ width: size * 0.54, height: size * 0.54 }} strokeWidth={1.7} />
     </span>
   );
 }
+
+// Calendário "de verdade": folhinha branca com a faixa do mês e o dia de hoje
+export function CalendarTile({ size = 34 }: { size?: number }) {
+  const now = new Date();
+  const day = now.getDate();
+  const mon = now.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "").toUpperCase();
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" className="shrink-0" aria-hidden>
+      <rect x="1" y="2" width="38" height="37" rx="8" fill="#fff" />
+      <path d="M1 10a8 8 0 0 1 8-8h22a8 8 0 0 1 8 8v4H1z" fill="#1a73e8" />
+      <text x="20" y="11.6" textAnchor="middle" fontSize="7" fontWeight="800" fill="#fff" fontFamily="Inter,Arial,sans-serif" letterSpacing=".5">{mon}</text>
+      <text x="20" y="32" textAnchor="middle" fontSize="16" fontWeight="800" fill="#1f2937" fontFamily="Inter,Arial,sans-serif">{day}</text>
+      <rect x="1" y="2" width="38" height="37" rx="8" fill="none" stroke="rgba(0,0,0,.08)" />
+    </svg>
+  );
+}
+
