@@ -22,6 +22,9 @@ async function graph(cfg: Config, path: string, method: "GET" | "POST" = "GET", 
   return data;
 }
 
+// Conectado pelo login do Facebook: o Direct é enviado pela Página ligada ao Instagram
+const sender = (cfg: Config) => (cfg.IG_LOGIN_MODE === "facebook" && cfg.FB_PAGE_ID ? cfg.FB_PAGE_ID : cfg.INSTAGRAM_BUSINESS_ID);
+
 async function igCfg() {
   const cfg = await getConfig();
   requireKeys(cfg, ["META_ACCESS_TOKEN", "INSTAGRAM_BUSINESS_ID"], "Instagram Direct");
@@ -36,7 +39,7 @@ export async function testInstagram() {
 
 export async function sendDirect(recipientId: string, text: string) {
   const cfg = await igCfg();
-  return graph(cfg, `${cfg.INSTAGRAM_BUSINESS_ID}/messages`, "POST", { recipient: { id: recipientId }, message: { text } });
+  return graph(cfg, `${sender(cfg)}/messages`, "POST", { recipient: { id: recipientId }, message: { text } });
 }
 
 export async function instagramProfileName(userId: string): Promise<string | null> {
@@ -52,5 +55,5 @@ export async function instagramProfileName(userId: string): Promise<string | nul
 // Envia imagem/vídeo/áudio/arquivo no Direct (URL pública)
 export async function sendDirectAttachment(recipientId: string, type: "image" | "video" | "audio" | "file", url: string) {
   const cfg = await igCfg();
-  return graph(cfg, `${cfg.INSTAGRAM_BUSINESS_ID}/messages`, "POST", { recipient: { id: recipientId }, message: { attachment: { type, payload: { url } } } });
+  return graph(cfg, `${sender(cfg)}/messages`, "POST", { recipient: { id: recipientId }, message: { attachment: { type, payload: { url } } } });
 }

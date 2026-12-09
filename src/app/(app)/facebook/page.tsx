@@ -7,6 +7,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Button, Card, Empty, ErrorBox, Loading, useApi, useToast } from "@/components/ui";
 import { cn, dateTimeBR } from "@/lib/format";
+import { MetaConnectButton, MetaPagePicker, MetaWebhookInfo } from "@/components/MetaConnect";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function Inbox() {
@@ -49,8 +50,10 @@ function Inbox() {
         <Card>
           <div className="flex flex-col items-center gap-4 py-10 text-center">
             <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-white shadow-xl"><FacebookLogo className="h-14 w-14" /></div>
-            <div><h2 className="text-lg font-semibold">Conecte sua Página do Facebook</h2><p className="max-w-md text-sm text-muted">Informe o ID da Página e o token de acesso da Página em Configurações. As mensagens do Messenger aparecem aqui, a IA responde sozinha e cada pessoa vira um lead no CRM.</p></div>
-            <Link href="/configuracoes#facebook"><Button className="!bg-[#1877f2] !text-white"><Settings className="h-4 w-4" /> Configurar Facebook</Button></Link>
+            <div><h2 className="text-lg font-semibold">Conecte sua Página do Facebook</h2><p className="max-w-md text-sm text-muted">Entre com o Facebook e escolha a sua Página. As mensagens do Messenger aparecem aqui, a IA responde sozinha e cada pessoa vira um lead no CRM.</p></div>
+            {sp.get("escolher") ? <MetaPagePicker onDone={() => setV((x) => x + 1)} /> : <MetaConnectButton from="facebook" />}
+            <Link href="/configuracoes#facebook" className="text-xs text-muted underline">ou configurar manualmente (ID e token da Página)</Link>
+            <MetaWebhookInfo />
           </div>
         </Card>
       ) : (

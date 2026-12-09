@@ -25,16 +25,23 @@ export async function GET(req: Request) {
   return ok ? new Response(sp.get("hub.challenge") ?? "", { status: 200 }) : new Response("Forbidden", { status: 403 });
 }
 
+// Assinatura da Meta: vale se bater com algum dos apps cadastrados (app antigo da organização ou o app Scala AI do servidor)
+function validSignature(raw: string, signature: string, secrets: (string | undefined)[]) {
+  const list = [...new Set(secrets.filter((x): x is string => Boolean(x)))];
+  if (!list.length) return true;
+  return list.some((sec) => {
+    const expected = "sha256=" + crypto.createHmac("sha256", sec).update(raw).digest("hex");
+    return signature.length === expected.length && crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+  });
+}
+
 // Instagram Direct: cada DM recebida vai para o atendente de IA (CRM + agenda)
 async function processEntry(entry: any, raw: string, signature: string) {
   const cfg = await getConfig();
-  const appSecret = cfg.META_APP_SECRET || (cfg.IG_LOGIN_MODE === "instagram" ? (await igAppCreds()).appSecret : "");
-  if (appSecret) {
-    const expected = "sha256=" + crypto.createHmac("sha256", appSecret).update(raw).digest("hex");
-    if (signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) {
-      await logActivity("instagram", "Webhook com assinatura inválida ignorado", "warn");
-      return;
-    }
+  const secrets = [cfg.META_APP_SECRET, cfg.IG_LOGIN_MODE === "instagram" ? (await igAppCreds()).appSecret : "", process.env.META_APP_SECRET];
+  if (!validSignature(raw, signature, secrets)) {
+    await logActivity("instagram", "Webhook com assinatura inválida ignorado", "warn");
+    return;
   }
   await prisma.webhookEvent.create({ data: { organizationId: currentOrgId(), source: "INSTAGRAM", event: "messaging", payload: entry } });
   const ownId = cfg.INSTAGRAM_BUSINESS_ID;
@@ -55,12 +62,9 @@ async function processEntry(entry: any, raw: string, signature: string) {
 // Facebook Messenger (object "page"): mensagens da Página vão para a mesma IA
 async function processPageEntry(entry: any, raw: string, signature: string) {
   const cfg = await getConfig();
-  if (cfg.META_APP_SECRET) {
-    const expected = "sha256=" + crypto.createHmac("sha256", cfg.META_APP_SECRET).update(raw).digest("hex");
-    if (signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) {
-      await logActivity("facebook", "Webhook do Messenger com assinatura inválida ignorado", "warn");
-      return;
-    }
+  if (!validSignature(raw, signature, [cfg.META_APP_SECRET, process.env.META_APP_SECRET])) {
+    await logActivity("facebook", "Webhook do Messenger com assinatura inválida ignorado", "warn");
+    return;
   }
   if (cfg.FB_AI_ENABLED === "off") return;
   for (const m of entry.messaging ?? []) {

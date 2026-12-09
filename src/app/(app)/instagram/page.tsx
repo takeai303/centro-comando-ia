@@ -6,6 +6,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Button, Card, Empty, ErrorBox, Loading, useApi, useToast } from "@/components/ui";
 import { cn, dateTimeBR } from "@/lib/format";
+import { MetaConnectButton, MetaPagePicker, MetaWebhookInfo } from "@/components/MetaConnect";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function Inbox() {
@@ -18,7 +19,7 @@ function Inbox() {
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const { toast, node } = useToast();
-  useEffect(() => { if (sp.get("ok")) toast(`Instagram @${sp.get("ok")} conectado! ✅`); if (sp.get("erro")) toast(sp.get("erro")!, "bad"); }, [sp, toast]);
+  useEffect(() => { if (sp.get("ok")) toast(`Instagram @${sp.get("ok")} conectado! ✅`); if (sp.get("pagina")) toast(`Página "${sp.get("pagina")}" conectada, mas ela não tem um Instagram profissional ligado.`, "bad"); if (sp.get("erro")) toast(sp.get("erro")!, "bad"); }, [sp, toast]);
   useEffect(() => {
     if (!open) return;
     setMsgs(null);
@@ -54,8 +55,10 @@ function Inbox() {
         <Card>
           <div className="flex flex-col items-center gap-4 py-10 text-center">
             <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-tr from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] text-white shadow-xl"><Instagram className="h-10 w-10" /></div>
-            <div><h2 className="text-lg font-semibold">Conecte seu Instagram profissional</h2><p className="max-w-md text-sm text-muted">Você entra com seu usuário e senha do Instagram, autoriza as mensagens e pronto: todas as conversas do Direct aparecem aqui e a IA passa a responder.</p></div>
-            <a href="/api/oauth/instagram/start"><Button className="!bg-gradient-to-r !from-[#ee2a7b] !to-[#6228d7] !text-white"><Instagram className="h-4 w-4" /> Conectar Instagram</Button></a>
+            <div><h2 className="text-lg font-semibold">Conecte seu Instagram profissional</h2><p className="max-w-md text-sm text-muted">Você entra com o Facebook, escolhe a Página ligada ao seu Instagram, autoriza as mensagens e pronto: todas as conversas do Direct aparecem aqui e a IA passa a responder.</p></div>
+            {sp.get("escolher") ? <MetaPagePicker onDone={() => setV((x) => x + 1)} /> : <MetaConnectButton />}
+            <a href="/api/oauth/instagram/start" className="text-xs text-muted underline">ou conectar pelo login direto do Instagram (modelo antigo)</a>
+            <MetaWebhookInfo />
             <p className="text-xs text-muted">Precisa ser conta Comercial ou de Criador. Prefere ManyChat? Configure em <Link href="/configuracoes#manychat" className="text-accent">Configurações → Instagram / ManyChat</Link>.</p>
           </div>
         </Card>

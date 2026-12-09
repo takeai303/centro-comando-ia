@@ -95,7 +95,7 @@ export type IgConversation = { id: string; updated: string; userId: string; user
 export async function listConversations(): Promise<IgConversation[]> {
   const cfg = await getConfig();
   const me = cfg.INSTAGRAM_BUSINESS_ID;
-  const owner = cfg.IG_LOGIN_MODE === "instagram" ? "me" : me;
+  const owner = cfg.IG_LOGIN_MODE === "instagram" ? "me" : cfg.IG_LOGIN_MODE === "facebook" && cfg.FB_PAGE_ID ? cfg.FB_PAGE_ID : me;
   const d = await igGet(`${owner}/conversations`, { platform: "instagram", fields: "id,updated_time,participants,messages.limit(1){message,from,created_time}", limit: "50" });
   return (d.data ?? []).map((c: any) => {
     const other = (c.participants?.data ?? []).find((p: any) => p.id !== me && p.username !== cfg.IG_USERNAME) ?? c.participants?.data?.[0] ?? {};

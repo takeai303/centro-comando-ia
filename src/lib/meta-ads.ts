@@ -58,6 +58,15 @@ async function graph<T>(path: string, params: Record<string, string> = {}, token
 }
 
 // Troca o código pelo token e já transforma em token de longa duração (~60 dias)
+export async function metaUserToken(code: string, req: Request) {
+  const { appId, appSecret } = metaCreds();
+  const short = await graph<{ access_token: string }>("oauth/access_token", { client_id: appId, client_secret: appSecret, redirect_uri: metaRedirect(req), code });
+  const long = await graph<{ access_token: string; expires_in?: number }>("oauth/access_token", { grant_type: "fb_exchange_token", client_id: appId, client_secret: appSecret, fb_exchange_token: short.access_token }).catch(() => ({ access_token: short.access_token, expires_in: 3600 }));
+  return long;
+}
+
+export { graph as metaGraph };
+
 export async function metaExchange(code: string, req: Request) {
   const { appId, appSecret } = metaCreds();
   const short = await graph<{ access_token: string }>("oauth/access_token", { client_id: appId, client_secret: appSecret, redirect_uri: metaRedirect(req), code });
