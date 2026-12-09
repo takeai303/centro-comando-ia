@@ -99,6 +99,7 @@ function Inbox() {
           </Card>
         </div>
       )}
+      {data?.connected && <details className="mt-4"><summary className="cursor-pointer text-xs text-muted">Dados para o Webhook (token de verificação)</summary><div className="mt-2"><MetaWebhookInfo /></div></details>}
     </>
   );
 }
