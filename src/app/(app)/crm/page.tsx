@@ -62,7 +62,7 @@ function CardItem({ c, tags, onOpen, onDragStart }: { c: Contact; tags: Tag[]; o
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?";
   return (
     <div draggable onDragStart={onDragStart} onClick={onOpen}
-      className="kanban-card group cursor-grab rounded-xl border border-line bg-panel-2/80 p-2.5 shadow-sm transition hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-lg active:cursor-grabbing">
+      className="kanban-card group cursor-grab rounded-xl border border-line bg-panel-2/80 p-3 shadow-sm transition hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-lg active:cursor-grabbing">
       <div className="flex items-center gap-2">
         <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white" style={{ background: avatarColor(name) }}>{initials}<span className="absolute -bottom-0.5 -right-0.5 rounded-full bg-panel p-px"><ChannelIcon c={c.channel} size="h-3 w-3" /></span></span>
         <div className="min-w-0 flex-1">
@@ -71,14 +71,19 @@ function CardItem({ c, tags, onOpen, onDragStart }: { c: Contact; tags: Tag[]; o
         </div>
         {c.unread > 0 && <span className="rounded-full bg-accent px-1.5 text-[10px] font-bold text-on-accent">{c.unread}</span>}
       </div>
-      {c.procedure && <div className="mt-1.5 truncate text-[12px] font-medium">{c.procedure}</div>}
-      {c.lastMessagePreview && <div className="mt-1 truncate text-[11.5px] text-muted">{c.lastMessagePreview}</div>}
-      {c.appointmentAt && <div className="mt-1 flex items-center gap-1 text-[10.5px] font-medium text-[#38bdf8]"><CalendarClock className="h-3 w-3" /> {dateTimeBR(c.appointmentAt)}</div>}
-      <div className="mt-1.5 flex flex-wrap items-center gap-1">
+      {c.procedure && <div className="mt-2 text-[13px] font-medium">{c.procedure}</div>}
+      {c.lastMessagePreview && <div className="mt-1 line-clamp-3 text-[12px] leading-snug text-muted">{c.lastMessagePreview}</div>}
+      {c.appointmentAt && <div className="mt-2 flex items-center gap-1 text-[11px] font-medium text-[#38bdf8]"><CalendarClock className="h-3 w-3" /> {dateTimeBR(c.appointmentAt)}</div>}
+      <div className="mt-2 flex items-center gap-2">
+        <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-600">● {c.aiPaused ? "Humano" : "Atendendo"}</span>
+        <span className={cn("text-[11px] font-semibold", c.dealValue ? "text-accent" : "text-muted")}>{c.dealValue ? brl(c.dealValue) : "Sem valor"}</span>
+        <button onClick={(e) => { e.stopPropagation(); onOpen(); }} className="btn-primary ml-auto rounded-lg px-2.5 py-1 text-[11px] font-semibold">👁 Abrir</button>
+      </div>
+      <div className="mt-1.5 text-[10px] text-muted">{ago(c.lastMessageAt ?? c.createdAt)}</div>
+      <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-line pt-2">
         <OriginChip origin={c.origin || "Orgânico / Direto"} />
-        {c.tags.slice(0, 2).map((t) => <TagChip key={t} name={t} tags={tags} />)}
-        {!!c.dealValue && <span className="text-[10.5px] font-semibold text-accent">{brl(c.dealValue)}</span>}
-        <span className="ml-auto flex items-center gap-1.5 text-[10px] text-muted">{ago(c.lastMessageAt ?? c.createdAt)} {c.aiPaused ? <Badge tone="warn">Humano</Badge> : <Badge tone="ok">IA</Badge>}</span>
+        {c.tags.map((t) => <TagChip key={t} name={t} tags={tags} />)}
+        <span className="ml-auto">{c.aiPaused ? <Badge tone="warn">● Humano</Badge> : <Badge tone="ok">● IA</Badge>}</span>
       </div>
     </div>
   );
