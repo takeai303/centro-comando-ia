@@ -11,10 +11,10 @@ const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curren
 const ROWS: [string, string | ((p: (typeof PLANS)[number]) => string)][] = [
   ["Números de WhatsApp", (p) => String(p.wa)], ["Agentes de IA", (p) => (p.agents ? String(p.agents) : "Ilimitados")],
   ["IA no WhatsApp (texto e áudio)", "whatsapp"], ["CRM Kanban e conversas", "crm"], ["Google Agenda", "agenda"], ["Instagram e Facebook", "instagram"], ["Financeiro Asaas", "financeiro"],
-  ["Voz ElevenLabs", "voz"], ["Secretário por Voz", "secretario"], ["Vitrine de Produtos", "vitrine"], ["Equipe & Comissões", "equipe"], ["Contador", "contador"], ["Escritório Virtual", "escritorio"], ["Disparo em massa", "prospeccao"],
+  ["Voz ElevenLabs", "voz"], ["Assistente por voz", "secretario"], ["Vitrine de Produtos", "vitrine"], ["Equipe & Comissões", "equipe"], ["Contador", "contador"], ["Escritório Virtual", "escritorio"], ["Disparo em massa", "prospeccao"],
   ["Hotmart / PerfectPay", "hotmart"], ["E-mail marketing (Brevo)", "marketing"], ["Gmail e Outlook", "emails"],
   ["Disparo de SMS", "sms"], ["1 site profissional grátis (2 atualizações/mês)", (p) => (p.id === "essencial" ? "—" : "✓")],
-  ["Tráfego pago com IA (várias contas de anúncio)", "trafego"], ["Sites para vender aos seus clientes", "sites"], ["Radar Google (empresas sem site)", "radar"],
+  ["Tráfego pago com IA (várias contas de anúncio)", "trafego"], ["Time de especialistas IA (copy, tráfego, design, social media, jurídico e contábil)", "especialistas"], ["Sites para vender aos seus clientes", "sites"], ["Radar Google (empresas sem site)", "radar"],
 ];
 
 function Plans() {

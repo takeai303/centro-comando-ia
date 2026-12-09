@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Users, Plus, LogIn, Pencil, Ban, CheckCircle, Trash2, Save, Link2, Copy, CalendarPlus } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Stat, Switch, useApi, useToast } from "@/components/ui";
-import { MODULES, PLANS, PLAN_BY_ID, DEFAULT_PLAN_PRICES, planModules, type ModuleId, type PlanTier, type PlanPrices } from "@/lib/modules";
+import { MODULES, PLANS_ALL as PLANS, PLAN_BY_ID, DEFAULT_PLAN_PRICES, planModules, type ModuleId, type PlanTier, type PlanPrices } from "@/lib/modules";
 import { dateBR, dateTimeBR } from "@/lib/format";
 import { LogoUpload } from "@/components/LogoUpload";
 

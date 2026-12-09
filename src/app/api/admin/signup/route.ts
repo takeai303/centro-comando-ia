@@ -4,7 +4,7 @@ import { MASTER_ORG_ID } from "@/lib/auth";
 import { getMasterConfig, saveSettings } from "@/lib/settings";
 import { planKey } from "@/lib/subscription";
 import { planPrices } from "@/lib/billing";
-import { PLANS } from "@/lib/modules";
+import { PLANS_ALL as PLANS } from "@/lib/modules";
 
 export const dynamic = "force-dynamic";
 

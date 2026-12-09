@@ -120,13 +120,14 @@ const AREAS = [
   { icon: MessagesSquare, t: "Todos os canais em um lugar", d: "WhatsApp, Instagram Direct e Messenger com a mesma IA atendendo.", items: ["Facebook e Instagram conectados em 1 clique, sem copiar token", "Todas as conversas em cards, com etiquetas e etapa do funil", "Você vê na hora quem está atendendo: a IA ou alguém da equipe"] },
   { icon: Radar, t: "Prospecção ativa de clientes", d: "A plataforma vai atrás do cliente, em vez de esperar ele chamar.", items: ["Extensão grátis do Google Maps: captura telefone, fotos e endereço das empresas", "Busca por CNAE com o nome do dono e dos sócios para abordar certo", "Importação da sua lista e SDR de IA que aborda, qualifica e faz follow-up"] },
   { icon: Target, t: "Tráfego pago com IA", d: "Conecte a conta de anúncios da Meta e tenha um gestor de tráfego analisando tudo.", items: ["Todas as campanhas desde o início: CPA, CPC, CTR, ROAS e frequência", "A IA diz o que escalar, otimizar ou pausar em cada campanha", "Relatório completo em PDF, pronto para enviar"] },
+  { icon: Users, t: "Time de especialistas IA", d: "Os profissionais que você teria que contratar, trabalhando para você.", items: ["Copywriter, gestor de tráfego, web designer e social media", "Consultor jurídico e consultor contábil", "Criativos com imagem gerados na hora, prontos para postar"] },
   { icon: Globe, t: "Sites prontos para vender", d: "Crie sites premium para os seus clientes e cobre todo mês.", items: ["Site completo, Página de Vendas ou Link na Bio do Instagram", "Prévia automática com as fotos do Google de cada empresa", "Link de pagamento e mensalidade cobrados sozinhos"] },
   { icon: CalendarDays, t: "Agendamentos automáticos", d: "Reuniões e horários marcados sem troca de mensagens.", items: ["Oferece horários livres da sua agenda", "Envia o link da reunião por e-mail e WhatsApp", "Lembretes automáticos"] },
   { icon: Megaphone, t: "Marketing em todos os canais", d: "Divulgue serviços e produtos para a sua base com hora marcada.", items: ["Disparos no WhatsApp, por SMS e por e-mail", "Agendamento de campanhas por dia e hora", "Relatório de aberturas, cliques e conversões"] },
   { icon: HeartHandshake, t: "Acompanhamento de clientes", d: "Ninguém mais fica esquecido no meio do caminho.", items: ["CRM em funil com cada conversa organizada", "Follow-up automático de quem sumiu", "Histórico completo de cada cliente"] },
   { icon: Wallet, t: "Gestão financeira completa", d: "O dinheiro do negócio na palma da mão.", items: ["Gráfico de faturamento por mês, por ano e de todo o período", "Cobrança automática por Pix e cartão", "Relatório para o contador e emissão de nota fiscal"] },
   { icon: Building, t: "Gestão de time", d: "Sua equipe conectada, de onde estiver.", items: ["Escritório virtual com chat da equipe", "Vendedores com comissão automática", "Acompanhamento de quem está online e vendendo"] },
-  { icon: Sparkles, t: "Inteligência para decidir", d: "Pergunte e a IA responde com os dados do seu negócio.", items: ["Secretário por voz", "Métricas e Centro de Comando", "Aviso de cada venda no celular, com som de caixa registradora"] },
+  { icon: Sparkles, t: "Inteligência para decidir", d: "Pergunte e a IA responde com os dados do seu negócio.", items: ["Assistente por voz que executa comandos", "Métricas e Centro de Comando", "Aviso de cada venda no celular, com som de caixa registradora"] },
 ];
 
 // Dores e ganhos por tipo de negócio
@@ -139,20 +140,20 @@ const SEGMENTS = [
     wins: ["A IA mostra o produto, quebra objeções e manda o link de pagamento", "Follow-up automático de quem sumiu", "Disparos no WhatsApp, SMS e e-mail com hora marcada", "1 site profissional grátis, sem pagar domínio nem hospedagem"] },
   { icon: Rocket, t: "Empresas que querem escalar e agências", who: "Redes, franquias, B2B, agências de marketing, gestores de tráfego", plan: "Grande Empresa & Agência",
     pains: ["A folha de pagamento cresce mais que o faturamento", "Agência e gestor de tráfego custam caro e entregam pouco", "O time comercial não dá conta de prospectar", "Cada área usa uma ferramenta diferente"],
-    wins: ["Prospecção ativa no Google e por CNAE, com o nome do dono", "Tráfego pago com IA: várias contas, análises e relatórios", "Sites para vender aos seus clientes, com mensalidade recorrente", "Tudo em um painel: comercial, marketing, financeiro e equipe"] },
+    wins: ["Prospecção ativa no Google e por CNAE, com o nome do dono", "Tráfego pago com IA: várias contas, análises e relatórios", "Sites para vender aos seus clientes, com mensalidade recorrente", "Time de especialistas IA: copywriter, tráfego, web designer, social media, jurídico e contábil"] },
 ];
 
 // O que cada plano substitui (valores médios de mercado)
 const SAVINGS = [
   { plan: "Autônomo", price: "R$ 397/mês", total: "R$ 3.250", items: [["Secretária ou recepcionista", "R$ 2.500"], ["Agenda online e CRM", "R$ 150"], ["Lembretes e confirmações", "R$ 100"], ["Horários perdidos por falta de resposta", "R$ 500+"]] },
   { plan: "Pequena e Média Empresa", price: "R$ 497/mês", top: true, total: "R$ 7.700", items: [["Atendente e vendedor", "R$ 5.000"], ["Auxiliar financeiro e cobrança", "R$ 2.000"], ["Ferramentas de disparo, e-mail e SMS", "R$ 300"], ["Site, domínio, hospedagem e manutenção", "R$ 250"], ["Sistema de nota fiscal e financeiro", "R$ 150"]] },
-  { plan: "Grande Empresa & Agência", price: "R$ 997/mês", total: "R$ 18.300", items: [["Agência de marketing e branding", "R$ 4.000"], ["Gestor de tráfego", "R$ 3.000"], ["SDR para prospecção", "R$ 3.500"], ["Equipe comercial e financeira", "R$ 7.000"], ["Ferramentas soltas de cada área", "R$ 800"]] },
+  { plan: "Grande Empresa & Agência", price: "R$ 997/mês", total: "R$ 24.500", items: [["Agência de marketing e branding", "R$ 4.000"], ["Gestor de tráfego", "R$ 3.000"], ["Copywriter, social media e designer", "R$ 4.500"], ["SDR para prospecção", "R$ 3.500"], ["Consultoria jurídica e contábil", "R$ 2.500"], ["Equipe comercial e financeira", "R$ 7.000"]] },
 ];
-const SAVE_TAG: Record<string, string> = { essencial: "Substitui cerca de R$ 3.250/mês", negocio: "Substitui cerca de R$ 7.700/mês", agencia: "Substitui cerca de R$ 18.300/mês" };
+const SAVE_TAG: Record<string, string> = { essencial: "Substitui cerca de R$ 3.250/mês", negocio: "Substitui cerca de R$ 7.700/mês", agencia: "Substitui cerca de R$ 24.500/mês" };
 
 const FAQ = [
   ["Isso é só mais uma IA de WhatsApp?", "Não. A IA de WhatsApp é uma parte. A Scala AI é uma plataforma de marketing e vendas que reúne atendimento em todos os canais, prospecção ativa, agendamentos, disparos por WhatsApp, e-mail e SMS, tráfego pago com IA, sites, gestão financeira e gestão de time num painel só."],
-  ["Qual plano é para mim?", "Se você atende e vende sozinho (manicure, psicóloga, personal, barbeiro), o Autônomo. Se você tem equipe e precisa organizar vendas e dinheiro (clínicas, salões, lojas), a Pequena e Média Empresa, que é o mais escolhido. Se você quer escalar sem contratar agência, gestor de tráfego e mais gente, ou é uma agência, o Grande Empresa & Agência."],
+  ["Qual plano é para mim?", "Se você atende e vende sozinho (manicure, psicóloga, personal, barbeiro), o Autônomo. Se você tem equipe e precisa organizar vendas e dinheiro (clínicas, salões, lojas), a Pequena e Média Empresa, que é o mais escolhido. Se você quer escalar sem contratar agência, gestor de tráfego, designer, advogado e contador, ou é uma agência, o Grande Empresa & Agência: ele vem com 4 vendedores de IA e um time de especialistas IA."],
   ["Como funciona o site grátis?", "No plano Pequena e Média Empresa você ganha 1 site profissional para a sua empresa, com 2 atualizações por mês. Você não paga criação, domínio nem hospedagem: é só enviar a logo e as informações pelo WhatsApp do suporte."],
   ["Serve para o meu tipo de negócio?", "Serve para qualquer negócio que vende e atende clientes: clínicas, imobiliárias, lojas, prestadores de serviço, infoprodutores, empresas B2B e agências. Do pequeno, que ainda não pode contratar, ao grande, que quer escalar sem inchar a equipe."],
   ["Vou ter que demitir alguém?", "Não é sobre isso. É sobre tirar da sua equipe o trabalho repetitivo, para ela render mais. E, quando precisar contratar, você contrata para a operação, não para ficar respondendo mensagem."],
@@ -194,6 +195,23 @@ function Offer() {
   }, [sp]);
   const link = (id: string, keysOk: boolean) => `/assinar/${id}?ciclo=${ciclo}${keys && keysOk ? "&chaves=1" : ""}${setor ? `&setor=${setor}` : ""}${ref ? `&ref=${ref}` : ""}${sp.get("de") ? `&de=${encodeURIComponent(sp.get("de")!)}` : ""}`;
   const goPlans = () => document.getElementById("planos")?.scrollIntoView({ behavior: "smooth" });
+
+  // Downsell: quem vai sair sem escolher plano vê o Start (R$ 143,40), só uma vez por visita
+  const [down, setDown] = useState(false);
+  useEffect(() => {
+    if (!revealed) return;
+    let shown = false;
+    try { shown = sessionStorage.getItem("scala_down") === "1"; } catch { /* ignore */ }
+    if (shown) return;
+    const show = () => { if (shown) return; shown = true; try { sessionStorage.setItem("scala_down", "1"); } catch { /* ignore */ } setDown(true); };
+    const onOut = (e: MouseEvent) => { if (!e.relatedTarget && e.clientY <= 0) show(); };
+    const onPop = () => { if (!shown) show(); };
+    history.pushState({ scalaDown: 1 }, "");
+    document.addEventListener("mouseout", onOut);
+    window.addEventListener("popstate", onPop);
+    return () => { document.removeEventListener("mouseout", onOut); window.removeEventListener("popstate", onPop); };
+  }, [revealed]);
+  const startPrice = info?.plans?.start?.monthly ?? 143.4;
 
   return (
     <main className="min-h-screen bg-white text-[#0b2342] [font-family:Inter,system-ui,sans-serif]">
@@ -605,6 +623,20 @@ function Offer() {
           <p className="mx-auto mt-4 max-w-3xl text-xs leading-relaxed text-slate-500">© 2026 Scala AI · Tecnologia em marketing e vendas. Todos os direitos reservados. Nenhuma parte deste material pode ser reproduzida, distribuída ou transmitida por qualquer forma ou meio sem a autorização prévia por escrito da empresa.</p>
         </div>
       </footer>
+      {down && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b2342]/70 p-4 backdrop-blur-sm" onClick={() => setDown(false)}>
+          <div className="relative w-full max-w-md rounded-3xl bg-white p-7 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <button onClick={() => setDown(false)} className="absolute right-4 top-4 text-slate-400 hover:text-slate-700" aria-label="Fechar"><X className="h-5 w-5" /></button>
+            <span className="inline-flex rounded-full bg-[#1fbf73]/10 px-3 py-1 text-xs font-black uppercase tracking-wider text-[#12965a]">Espera! Oferta só desta visita</span>
+            <h3 className="mt-3 text-2xl font-black">Ainda não é a hora do plano completo?</h3>
+            <p className="mt-2 text-slate-600">Comece pequeno e não perca mais nenhum cliente: um vendedor de IA atendendo no seu WhatsApp 24h por dia.</p>
+            <ul className="mx-auto mt-4 max-w-xs space-y-1.5 text-left text-sm">{["1 WhatsApp + 1 vendedor de IA 24h", "CRM com todas as conversas", "Usa a sua própria chave de IA", "Faça o upgrade quando quiser"].map((x) => <li key={x} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#1fbf73]" />{x}</li>)}</ul>
+            <div className="mt-5 text-4xl font-black">{brl(startPrice)}<span className="text-sm font-semibold text-slate-400">/mês</span></div>
+            <Link href={`/assinar/start?ciclo=mensal${setor ? `&setor=${setor}` : ""}${ref ? `&ref=${ref}` : ""}`} className={`mt-5 flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black text-white shadow-lg ${GRAD}`}><Rocket className="h-4 w-4" /> Quero começar com o Start</Link>
+            <button onClick={() => { setDown(false); goPlans(); }} className="mt-3 text-xs font-semibold text-slate-500 underline">Prefiro ver os planos completos</button>
+          </div>
+        </div>
+      )}
       <style>{`@keyframes fadeIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}`}</style>
     </main>
   );

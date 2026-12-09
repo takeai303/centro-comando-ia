@@ -5,7 +5,7 @@ export const MODULES = [
   { id: "agenda", label: "Agendamento Google Calendar" },
   { id: "crm", label: "CRM Kanban" },
   { id: "voz", label: "Áudio ElevenLabs" },
-  { id: "secretario", label: "Secretário por Voz" },
+  { id: "secretario", label: "Assistente por Voz" },
   { id: "global_keys", label: "Usar Chaves Globais do Admin" },
   { id: "financeiro", label: "Financeiro (Asaas)" },
   { id: "emails", label: "E-mails" },
@@ -21,27 +21,32 @@ export const MODULES = [
   { id: "radar", label: "Radar Google Meu Negócio (empresas sem site)" },
   { id: "sms", label: "Disparo de SMS (Comtele)" },
   { id: "trafego", label: "Tráfego Pago (Meta Ads) e gestão de contas de anúncio" },
+  { id: "especialistas", label: "Time de Especialistas IA (copywriter, tráfego, sites, social media, jurídico e contábil)" },
 ] as const;
 export type ModuleId = (typeof MODULES)[number]["id"];
 export const ALL_MODULES: ModuleId[] = MODULES.map((m) => m.id);
 
 // ===================== Planos oficiais da Scala AI =====================
-export type PlanTier = "essencial" | "negocio" | "empresa" | "agencia";
+export type PlanTier = "start" | "essencial" | "negocio" | "empresa" | "agencia";
 export type PlanDef = {
   id: PlanTier; name: string; tagline: string; wa: number; agents: number; // agents 0 = ilimitado
   modules: ModuleId[]; keysOption: boolean; highlights: string[];
   segments: string[]; // para quais segmentos o plano é ideal
 };
 const BASE: ModuleId[] = ["whatsapp", "crm", "agentes"];
+// Start: plano de entrada, oferecido só como downsell (não aparece na página de planos)
+const START: ModuleId[] = [...BASE];
 // Autônomo: atendimento e vendas no automático (sem gestão financeira)
 const ESSENCIAL: ModuleId[] = [...BASE, "agenda", "instagram", "voz", "vitrine"];
 // Pequena e Média Empresa: + gestão financeira, prospecção, disparos, marketing e equipe
 const NEGOCIO: ModuleId[] = [...ESSENCIAL, "financeiro", "contador", "prospeccao", "sms", "marketing", "emails", "equipe", "escritorio", "secretario", "hotmart"];
 const EMPRESA: ModuleId[] = [...NEGOCIO]; // plano antigo (clientes que já assinaram continuam com ele)
 // Grande Empresa & Agência: painel completo (tráfego pago, sites para clientes, radar)
-const AGENCIA: ModuleId[] = [...NEGOCIO, "sites", "radar", "trafego"];
+const AGENCIA: ModuleId[] = [...NEGOCIO, "sites", "radar", "trafego", "especialistas"];
 // Planos à venda: só estes 3. O "empresa" continua existindo para quem já assinou, mas não é mais oferecido.
 export const PLANS_ALL: (PlanDef & { legacy?: boolean })[] = [
+  { id: "start", name: "Start", tagline: "Para começar com 1 vendedor de IA", wa: 1, agents: 1, modules: START, keysOption: false, legacy: true,
+    highlights: ["1 WhatsApp + 1 vendedor de IA 24h", "CRM com todas as conversas", "Usa a sua própria chave de IA"], segments: ["Quem quer começar pequeno e crescer depois"] },
   { id: "essencial", name: "Autônomo", tagline: "Para quem atende e vende sozinho", wa: 1, agents: 1, modules: ESSENCIAL, keysOption: true,
     highlights: ["1 WhatsApp + 1 vendedor de IA 24h", "IA com texto e áudio, que agenda e vende", "Instagram Direct e Messenger em 1 clique", "CRM com todas as conversas", "Google Agenda com lembretes", "Vitrine: a IA envia foto, preço e link de pagamento"],
     segments: ["Manicures, cabeleireiras e esteticistas", "Psicólogos, nutricionistas e terapeutas", "Personal trainers e professores particulares", "Barbeiros e autônomos de serviços"] },
@@ -50,14 +55,14 @@ export const PLANS_ALL: (PlanDef & { legacy?: boolean })[] = [
     segments: ["Clínicas de estética, odontologia e saúde", "Salões de beleza e barbearias com equipe", "Lojas, delivery e comércio local", "Academias, escolas e cursos", "Imobiliárias e corretores"] },
   { id: "empresa", name: "Empresa", tagline: "Plano anterior", wa: 3, agents: 3, modules: EMPRESA, keysOption: true, legacy: true,
     highlights: ["3 WhatsApps + 3 Agentes"], segments: [] },
-  { id: "agencia", name: "Grande Empresa & Agência", tagline: "O painel completo para escalar sem contratar", wa: 4, agents: 10, modules: AGENCIA, keysOption: false,
-    highlights: ["4 WhatsApps + 10 vendedores de IA", "Tráfego pago com IA: várias contas de anúncio, análise e relatórios", "Sites para vender aos seus clientes, com cobrança recorrente", "Radar do Google Maps: empresas sem site", "Tudo da Pequena e Média Empresa", "Substitui agência, gestor de tráfego e parte do time comercial"],
+  { id: "agencia", name: "Grande Empresa & Agência", tagline: "O painel completo para escalar sem contratar", wa: 4, agents: 4, modules: AGENCIA, keysOption: false,
+    highlights: ["4 WhatsApps + 4 vendedores de IA (1 por número)", "Time de especialistas IA: copywriter, gestor de tráfego, web designer, social media, consultor jurídico e contábil", "Tráfego pago com IA: várias contas de anúncio, análise e relatórios", "Sites para vender aos seus clientes, com cobrança recorrente", "Assistente por voz e radar do Google Maps", "Tudo da Pequena e Média Empresa"],
     segments: ["Redes de clínicas, franquias e grandes operações", "Agências de marketing e gestores de tráfego", "Infoprodutores e lançamentos", "Empresas B2B: contabilidade, advocacia, energia solar"] },
 ];
 export const PLANS: PlanDef[] = PLANS_ALL.filter((p) => !p.legacy);
 export const PLAN_BY_ID = Object.fromEntries(PLANS_ALL.map((p) => [p.id, p])) as Record<PlanTier, PlanDef>;
 export const isPlanTier = (v: unknown): v is PlanTier => typeof v === "string" && v in PLAN_BY_ID;
-const RANK: PlanTier[] = ["essencial", "negocio", "empresa", "agencia"];
+const RANK: PlanTier[] = ["start", "essencial", "negocio", "empresa", "agencia"];
 export const planRank = (t: string) => RANK.indexOf(t as PlanTier);
 // Menor plano que libera um recurso (para o botão de upgrade)
 export const planFor = (m: string) => PLANS.find((p) => p.modules.includes(m as ModuleId)) ?? null;
@@ -79,6 +84,7 @@ export function planModules(tier: PlanTier, keys: boolean, sector = ""): ModuleI
 // Preços padrão (editáveis no Super Admin). "keys" = com as chaves de IA da Matriz inclusas
 export type PlanPrices = Record<PlanTier, { monthly: number; yearly: number; monthlyKeys: number; yearlyKeys: number }>;
 export const DEFAULT_PLAN_PRICES: PlanPrices = {
+  start: { monthly: 143.4, yearly: 1434, monthlyKeys: 0, yearlyKeys: 0 },
   essencial: { monthly: 397, yearly: 3970, monthlyKeys: 597, yearlyKeys: 5970 },
   negocio: { monthly: 497, yearly: 4970, monthlyKeys: 697, yearlyKeys: 6970 },
   empresa: { monthly: 497, yearly: 4970, monthlyKeys: 697, yearlyKeys: 6970 },

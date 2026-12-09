@@ -26,6 +26,7 @@ const NAV: Item[] = [
   { group: "Inteligência Artificial", href: "/agentes", label: "Agentes de IA", icon: Bot, color: "indigo", module: "agentes" },
   { group: "Inteligência Artificial", href: "/treinamento", label: "Treinamento da IA", icon: BrainCircuit, color: "indigo", anyModule: ["whatsapp", "instagram"] },
   { group: "Inteligência Artificial", href: "/voz", label: "Voz & Áudio IA", icon: AudioLines, color: "purple", module: "voz" },
+  { group: "Inteligência Artificial", href: "/especialistas", label: "Time de Especialistas IA", icon: Users, color: "indigo", module: "especialistas" },
 
   { group: "Marketing & Prospecção", href: "/prospeccao?captar=google", label: "Prospecção Google", icon: MapPin, color: "pink", module: "prospeccao" },
   { group: "Marketing & Prospecção", href: "/prospeccao?captar=cnae", label: "Prospecção por CNAE", icon: Building2, color: "pink", module: "prospeccao" },
