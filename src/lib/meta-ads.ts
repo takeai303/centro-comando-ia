@@ -15,7 +15,10 @@ export const META_ADS_SCOPES = [
 export function metaCreds() {
   const appId = process.env.META_APP_ID || "";
   const appSecret = process.env.META_APP_SECRET || "";
-  if (!appId || !appSecret) throw new Error("Meta Ads não configurado no servidor: defina META_APP_ID e META_APP_SECRET nas variáveis do Railway.");
+  if (!appId || !appSecret) {
+    const miss = [!appId && "META_APP_ID", !appSecret && "META_APP_SECRET"].filter(Boolean).join(" e ");
+    throw new Error(`O servidor não está enxergando ${miss}. Confira o nome exato nas variáveis do Railway e faça um novo deploy.`);
+  }
   return { appId, appSecret };
 }
 
@@ -100,9 +103,9 @@ export async function metaAccounts(tok?: string): Promise<AdAccount[]> {
 
 export async function metaStatus() {
   const cfg = await getConfig();
-  let configured = true;
-  try { metaCreds(); } catch { configured = false; }
-  if (!cfg.META_ADS_TOKEN) return { configured, connected: false as const };
+  let configured = true, configError = "";
+  try { metaCreds(); } catch (e) { configured = false; configError = (e as Error).message; }
+  if (!cfg.META_ADS_TOKEN) return { configured, configError, connected: false as const };
   const exp = cfg.META_ADS_TOKEN_EXP ? new Date(cfg.META_ADS_TOKEN_EXP) : null;
   const daysLeft = exp ? Math.ceil((exp.getTime() - Date.now()) / 86400000) : null;
   let accounts: AdAccount[] = [];

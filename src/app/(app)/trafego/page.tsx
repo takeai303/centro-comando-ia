@@ -8,7 +8,7 @@ import { brl, cn } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Account = { id: string; name: string; currency: string; status: number; spent: number; business: string };
-type Status = { configured: boolean; connected: boolean; user?: string; accountId?: string; accountName?: string; currency?: string; daysLeft?: number | null; accounts?: Account[]; error?: string; redirectUri?: string };
+type Status = { configured: boolean; configError?: string; connected: boolean; user?: string; accountId?: string; accountName?: string; currency?: string; daysLeft?: number | null; accounts?: Account[]; error?: string; redirectUri?: string };
 
 const ACC_STATUS: Record<number, { label: string; tone: "ok" | "warn" | "bad" }> = {
   1: { label: "Ativa", tone: "ok" }, 2: { label: "Desativada", tone: "bad" }, 3: { label: "Pagamento pendente", tone: "warn" },
@@ -77,7 +77,7 @@ function Trafego() {
             </div>
             {s.configured
               ? <a href="/api/meta-ads/start" className="inline-flex items-center gap-2 rounded-xl bg-[#1877F2] px-5 py-3 font-bold text-white shadow hover:opacity-90"><Link2 className="h-4 w-4" /> Conectar com o Facebook</a>
-              : <p className="rounded-xl border border-warn/40 bg-warn/10 px-4 py-2 text-sm">O servidor ainda não tem o app da Meta configurado (META_APP_ID e META_APP_SECRET).</p>}
+              : <p className="rounded-xl border border-warn/40 bg-warn/10 px-4 py-2 text-sm">{s.configError || "O servidor ainda não tem o app da Meta configurado (META_APP_ID e META_APP_SECRET)."}</p>}
             <p className="text-[11px] text-muted">Só lemos os dados das campanhas. Nada é criado, pausado ou alterado sem você mandar.</p>
           </div>
         </Card>
