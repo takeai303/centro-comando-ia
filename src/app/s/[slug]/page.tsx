@@ -11,6 +11,7 @@ import { OrderCard } from "./OrderCard";
 import { Reveal } from "./Reveal";
 import { Motion3D } from "./Motion3D";
 import { ScrollCinema } from "./ScrollCinema";
+import { nicheVideos, type StockVideo } from "@/lib/stock-video";
 import { SESSION_COOKIE, verifySession } from "@/lib/jwt";
 
 // Prévia de site ainda não pago: fica aberta por 1 minuto a partir da primeira visita do cliente.
@@ -436,7 +437,7 @@ function RingGallery({ pics, light, display, upper, HL, kicker }: { pics: string
   );
 }
 
-function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
+function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[] }) {
   const { c, P, A, images, uploaded } = k;
   const kind: "food" | "service" = FOOD.has(k.niche.id) ? "food" : "service";
   const light = LIGHT.has(k.niche.id);
@@ -558,7 +559,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
       {/* abertura cinematográfica: ao rolar, a câmera entra nas fotos e as frases aparecem (estilo site 3D) */}
       <ScrollCinema
         images={[...slides, ...images.slice(slides.length, 5)]}
-        video={(s.content as { heroVideo?: string } | null)?.heroVideo || (s.content as { videoFile?: string } | null)?.videoFile || undefined}
+        video={(s.content as { heroVideo?: string } | null)?.heroVideo || (s.content as { videoFile?: string } | null)?.videoFile || vids[0]?.hd || undefined}
         lines={[
           { kicker: `${k.niche.id === "outro" ? (s.category || "Atendimento") : k.niche.label}${s.city ? ` · ${s.city}` : ""}`, title: c.headline, text: c.subtitle },
           { kicker: kind === "food" ? "Feito para você" : "Experiência", title: c.highlights[0] || (kind === "food" ? "Sabor que faz voltar" : "Cuidado em cada detalhe"), text: svc.slice(0, 3).map((x) => x.name).join(" · ") },
@@ -566,7 +567,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
           { kicker: s.name, title: kind === "food" ? "Bateu a vontade? Peça agora." : "Agende o seu horário hoje.", text: kind === "food" ? "Pedido rápido pelo WhatsApp: retire ou receba em casa." : "Atendimento rápido pelo WhatsApp, sem aplicativo." },
         ]}
         cta={wa} ctaLabel={ctaLabel} color={P} accent={HL} font={display} upper={upper}
-        hero={(s.content as { heroVideo?: string } | null)?.heroVideo ? undefined : svc.length ? svcImg(svc[0].name, 0) : img(0)} orbit={svc.slice(1, 7).map((x, i) => svcImg(x.name, i + 1))} round={kind === "food"}
+        hero={undefined} orbit={[]} round={kind === "food"}
       />
 
       {/* faixa de confiança */}
@@ -610,7 +611,11 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
             {svc.map((x, i) => (
               <div key={x.name} className={`pm-rv ${svc.length % 3 === 2 && svc.length > 2 && i === 0 ? "lg:col-span-2" : ""} ${svc.length % 2 === 1 && svc.length > 1 && i === svc.length - 1 ? "sm:col-span-2 lg:col-span-1" : ""}`} style={{ animationDelay: `${(i % 3) * 0.08}s` }}><article className={`pm-card pm-tilt group h-full overflow-hidden ${card}`} data-tilt="9">
                 <div className="relative">
-                  <Photo src={svcImg(x.name, i)} k={k} className={`pm-zoom w-full ${svc.length === 2 || svc.length === 4 ? "aspect-[16/9]" : "aspect-[4/3]"}`} />
+                  {vids[i + 1] ? (
+                    <div className={`relative w-full overflow-hidden ${svc.length === 2 || svc.length === 4 ? "aspect-[16/9]" : "aspect-[4/3]"}`} style={{ background: P }}>
+                      <video src={vids[i + 1].sd} poster={vids[i + 1].poster} autoPlay loop muted playsInline preload="metadata" className="h-full w-full scale-105 object-cover transition duration-700 group-hover:scale-110" />
+                    </div>
+                  ) : <Photo src={svcImg(x.name, i)} k={k} className={`pm-zoom w-full ${svc.length === 2 || svc.length === 4 ? "aspect-[16/9]" : "aspect-[4/3]"}`} />}
                   {i === 0 && <span className="absolute left-4 top-4 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white" style={{ background: P }}>{kind === "food" ? "Mais pedido" : "Mais procurado"}</span>}
                 </div>
                 <div className="p-6">
@@ -649,7 +654,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
               <p className="mt-4 max-w-md text-white/70">{kind === "food" ? "Escolha, mande a mensagem e pronto: retire no balcão ou receba em casa." : "Atendimento rápido pelo WhatsApp, sem aplicativo e sem complicação."}</p>
               {wa && <a href={wa} className={`${btn} mt-8`} style={{ background: P }}><WaIcon className="h-5 w-5" /> {ctaLabel}</a>}
             </div>
-            <div className="relative min-h-[260px]"><Photo src={img(4)} k={k} className="pm-kb absolute inset-0" /><div className="absolute inset-0 bg-gradient-to-r from-black via-black/30 to-transparent md:from-black" /></div>
+            <div className="relative min-h-[260px]">{vids[5] || vids[1] ? <video src={(vids[5] || vids[1]).sd} poster={(vids[5] || vids[1]).poster} autoPlay loop muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" /> : <Photo src={img(4)} k={k} className="pm-kb absolute inset-0" />}<div className="absolute inset-0 bg-gradient-to-r from-black via-black/30 to-transparent md:from-black" /></div>
           </div>
         </div>
       </section>
@@ -659,7 +664,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
         <SectionBg src={img(3)} light={light} P={P} A={A} side="left" />
         <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 md:grid-cols-2">
           <div className="pm-rv relative pb-10 pr-10">
-            <Photo src={img(5)} k={k} className="pm-kb aspect-[4/5] w-full rounded-[2rem] shadow-2xl" />
+            {vids[4] || vids[2] ? <div className="aspect-[4/5] w-full overflow-hidden rounded-[2rem] shadow-2xl"><video src={(vids[4] || vids[2]).sd} poster={(vids[4] || vids[2]).poster} autoPlay loop muted playsInline preload="metadata" className="h-full w-full object-cover" /></div> : <Photo src={img(5)} k={k} className="pm-kb aspect-[4/5] w-full rounded-[2rem] shadow-2xl" />}
             <div className="absolute bottom-0 right-0 w-[46%]" data-depth="-0.5"><Photo src={img(6)} k={k} className="pm-float aspect-square w-full rounded-[1.5rem] border-8 border-[var(--bg)] shadow-2xl" /></div>
           </div>
           <div className="pm-rv">
@@ -957,6 +962,6 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
   // Layout Premium (escuro e editorial) é o padrão; sites já ativos ficam no clássico, a não ser que escolham o premium
   const layout = String((s.content as { layout?: string } | null)?.layout ?? "");
   const premium = layout === "premium" || (layout !== "classico" && !["active", "overdue"].includes(s.status));
-  const page = s.format === "bio" ? <BioPage s={s} k={k} /> : s.format === "vendas" ? <SalesPage s={s} k={k} /> : premium ? <PremiumSite s={s} k={k} /> : <FullSite s={s} k={k} />;
+  const page = s.format === "bio" ? <BioPage s={s} k={k} /> : s.format === "vendas" ? <SalesPage s={s} k={k} /> : premium ? <PremiumSite s={s} k={k} vids={await nicheVideos(s.organizationId, k.niche.id)} /> : <FullSite s={s} k={k} />;
   return gate.mode === "preview" ? <>{page}<PreviewBar left={gate.left} pay={activate} /></> : page;
 }

@@ -262,6 +262,7 @@ SETTINGS.push(
 
   // Google Places (New)
   { key: "GOOGLE_PLACES_API_KEY", label: "Google Places API Key", group: "places", type: "password", placeholder: "AIzaSy..." },
+  { key: "PEXELS_API_KEY", label: "Pexels API Key (vídeos dos sites – grátis)", group: "places", type: "password", help: "Vídeos em movimento do ramo (pizza, hambúrguer, barbearia…) nos sites, grátis. Crie em pexels.com/api → Your API Key. Na Matriz vale para todos os clientes." },
   { key: "MAPS_EXT_TOKEN", label: "Token da extensão Captura do Maps", group: "places", type: "password", hidden: true },
 
   // SMS Brasil (Comtele)
