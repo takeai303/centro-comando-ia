@@ -28,7 +28,7 @@ export const GROUPS: GroupDef[] = [
   { id: "evolution", title: "WhatsApp – Evolution API (global)", description: "Servidor Evolution API usado por TODAS as clínicas. Os clientes nunca veem estes dados: eles só clicam em 'Gerar QR Code'.", superAdminOnly: true },
   { id: "business", title: "Seu negócio", description: "Nome e contexto usados pela IA em respostas, e-mails e no Secretário." },
   { id: "ai", title: "Configurações de IA (OpenAI + Gemini)", description: "Use suas próprias chaves ou, se liberado pelo administrador, as chaves globais da plataforma." },
-  { id: "asaas", title: "Asaas (Financeiro + Assinaturas de Sites R$ 39,90/mês)", description: "Chave da API v3 ($aact_...), ambiente Produção (https://api.asaas.com/v3) ou Sandbox, e mensalidade padrão dos sites. O webhook atualiza cobranças e ativa os sites automaticamente.", module: "financeiro" },
+  { id: "asaas", title: "Asaas (Financeiro + Assinaturas de Sites R$ 79,90/mês)", description: "Chave da API v3 ($aact_...), ambiente Produção (https://api.asaas.com/v3) ou Sandbox, e mensalidade padrão dos sites. O webhook atualiza cobranças e ativa os sites automaticamente.", module: "financeiro" },
   { id: "instagram", title: "Instagram Direct", description: "Conecte o Direct para a IA responder pacientes, agendar e vender automaticamente.", module: "instagram" },
   { id: "email", title: "E-mail (Gmail + Outlook)", description: "Gmail via IMAP/SMTP com senha de app. Outlook via conta Microsoft.", module: "emails" },
   { id: "calendar", title: "Google Calendar", description: "Conecte sua agenda do Google com um clique.", module: "agenda" },
@@ -76,7 +76,7 @@ export const SETTINGS: SettingDef[] = [
 
   { key: "ASAAS_API_KEY", label: "Asaas API Key", group: "asaas", type: "password", placeholder: "$aact_..." },
   { key: "ASAAS_ENV", label: "Ambiente", group: "asaas", type: "select", default: "sandbox", options: [ { value: "sandbox", label: "Sandbox (testes)" }, { value: "production", label: "Produção" } ] },
-  { key: "SITE_MONTHLY_PRICE", label: "Mensalidade padrão dos Sites (R$)", group: "asaas", type: "number", default: "39.90", help: "Valor da assinatura 'Site Profissional + Hospedagem' cobrada dos Clientes de Sites." },
+  { key: "SITE_MONTHLY_PRICE", label: "Mensalidade padrão dos Sites (R$)", group: "asaas", type: "number", default: "79.90", help: "Valor da assinatura 'Site Profissional + Hospedagem' cobrada dos Clientes de Sites." },
   { key: "ASAAS_WEBHOOK_TOKEN", label: "Token do webhook (authToken)", group: "asaas", type: "password", help: "Invente um token e cole o mesmo valor no campo 'Token de autenticação' do webhook no Asaas." },
   { key: "NF_AUTO", label: "Emitir nota fiscal automática", group: "asaas", type: "switch", default: "off", help: "A cada pagamento confirmado no Asaas, a NFS-e é emitida sozinha para o cliente. Escolha o serviço em Financeiro → Notas fiscais." },
   { key: "NF_SERVICE_ID", label: "NF: ID do serviço municipal", group: "asaas", hidden: true },

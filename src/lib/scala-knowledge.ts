@@ -10,7 +10,7 @@ export async function scalaKnowledge(cfg: Record<string, string>, contactName = 
   const { planPrices } = await import("./billing");
   const prices = await planPrices().catch(() => null);
   const url = appUrl().replace(/\/$/, "");
-  const sitePrice = Number(cfg.SITE_MONTHLY_PRICE || 39.9) || 39.9;
+  const sitePrice = Number(cfg.SITE_MONTHLY_PRICE || 79.9) || 79.9;
   const first = (contactName || "").trim().split(/\s+/)[0] || "[nome do empresário]";
   const label = (id: string) => MODULES.find((m) => m.id === id)?.label ?? id;
   const ANCORA = PLANS.map((p) => `${p.name}: deixa de pagar cerca de ${money0(savingTotal(p.id))}/mês (${(PLAN_SAVINGS[p.id]?.items ?? []).map(([t, v]) => `${t} ${money0(v)}`).join("; ")})`).join(". ") + `. Start (só downsell): deixa de pagar ${money0(savingTotal("start"))}/mês. O Pequena e Média Empresa ainda inclui 1 site profissional grátis com 2 atualizações por mês. No Grande Empresa & Agência sobra dinheiro para investir em quem faz a operação crescer.`;

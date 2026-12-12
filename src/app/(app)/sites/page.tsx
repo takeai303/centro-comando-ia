@@ -182,7 +182,7 @@ export default function Page() {
     <>
       {node}
       <SectionTabs area="vitrine" />
-      <PageHeader title="Clientes de Sites" subtitle="Gerador de sites com IA (Site Completo, Link na Bio ou Página de Vendas). Crie manualmente ou importe do Google, envie em 2 passos e cobre pelo Asaas: Site (criação + mensalidade), Página de Vendas R$ 29,90/mês ou Link na Bio R$ 15,00/mês."
+      <PageHeader title="Clientes de Sites" subtitle="Gerador de sites com IA (Site Completo, Link na Bio ou Página de Vendas). Crie manualmente ou importe do Google, envie em 2 passos e cobre pelo Asaas: Site Completo R$ 79,90/mês (sem taxa de criação), Página de Vendas R$ 29,90/mês ou Link na Bio R$ 15,00/mês."
         actions={<><Button variant="ghost" onClick={reload}><RefreshCw className="h-4 w-4" /></Button><Button variant="ghost" onClick={() => setGoogle(true)}><Search className="h-4 w-4" /> Buscar no Google</Button><Button onClick={() => setCreate({ ...EMPTY_NEW })}><Plus className="h-4 w-4" /> Criar Novo Site Manualmente</Button></>} />
 
       <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -423,7 +423,7 @@ export default function Page() {
         <GooglePlacesSearch toast={toast} onImported={() => { reload(); }} />
       </Modal>
 
-      <Modal open={!!pay} onClose={() => setPay(null)} title={`Assinatura Asaas ${brl(pay?.price ?? 39.9)}/mês – ${pay?.name ?? ""}`}>
+      <Modal open={!!pay} onClose={() => setPay(null)} title={`Assinatura Asaas ${brl(pay?.price ?? 79.9)}/mês – ${pay?.name ?? ""}`}>
         {pay && (
           <div className="space-y-3">
             <p className="text-sm text-muted">Opcional: cria a assinatura já no nome do cliente (precisa de CPF/CNPJ e e-mail). Sem esses dados, use o botão do Passo 2, que gera um link recorrente onde o próprio cliente preenche tudo.</p>

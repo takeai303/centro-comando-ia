@@ -179,7 +179,7 @@ export function guessNiche(category: string): Niche {
 }
 
 export const SITE_FORMATS = [
-  { id: "site", label: "Site Completo", desc: "Página institucional com hero, serviços, avaliações, endereço e WhatsApp flutuante.", priceLabel: "Criação + mensalidade" },
+  { id: "site", label: "Site Completo", desc: "Página institucional com hero, serviços, avaliações, endereço e WhatsApp flutuante.", priceLabel: "R$ 79,90/mês · sem criação" },
   { id: "bio", label: "Link na Bio (Instagram)", desc: "Página mobile-first com logo, botões rápidos, serviços e pagamento.", priceLabel: "R$ 15,00/mês · sem criação" },
   { id: "vendas", label: "Página de Vendas", desc: "Oferta única, benefícios, garantia e botão direto para o checkout.", priceLabel: "R$ 29,90/mês · sem criação" },
 ] as const;

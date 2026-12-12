@@ -17,7 +17,7 @@ export const PATCH = api(async (req, ctx) => {
   const { id } = await ctx.params;
   const b = await body<Record<string, unknown>>(req);
   const data: Record<string, unknown> = {};
-  for (const k of EDITABLE) if (b[k] !== undefined) data[k] = k === "price" ? Number(b[k]) || 39.9 : typeof b[k] === "string" ? String(b[k]).trim() : b[k];
+  for (const k of EDITABLE) if (b[k] !== undefined) data[k] = k === "price" ? Number(b[k]) || 79.9 : typeof b[k] === "string" ? String(b[k]).trim() : b[k];
   if (Array.isArray(b.services)) data.services = (b.services as unknown[]).map(String).filter(Boolean).slice(0, 12);
   if (Array.isArray(b.hours)) data.hours = (b.hours as unknown[]).map(String).filter(Boolean).slice(0, 7);
   if (Array.isArray(b.images)) data.images = (b.images as unknown[]).map(String).filter(Boolean).slice(0, 12);
@@ -25,7 +25,7 @@ export const PATCH = api(async (req, ctx) => {
   // Trocou o formato e não mandou preço: aplica a mensalidade do formato (Página de Vendas R$ 29,90 · Link na Bio R$ 15,00)
   if (typeof data.format === "string" && b.price === undefined) {
     const cur = await prisma.siteClient.findUnique({ where: { id }, select: { format: true, price: true } });
-    if (cur && cur.format !== data.format) data.price = formatMonthly(data.format as string, isLightFormat(cur.format) ? Number((await getConfig()).SITE_MONTHLY_PRICE || 39.9) || 39.9 : cur.price);
+    if (cur && cur.format !== data.format) data.price = formatMonthly(data.format as string, isLightFormat(cur.format) ? Number((await getConfig()).SITE_MONTHLY_PRICE || 79.9) || 79.9 : cur.price);
   }
   if (typeof data.instagram === "string") data.instagram = (data.instagram as string).replace(/^@/, "");
   if (b.content && typeof b.content === "object") {
@@ -46,7 +46,7 @@ export const PATCH = api(async (req, ctx) => {
   if (b.setupPrice !== undefined) {
     const site = await prisma.siteClient.findUniqueOrThrow({ where: { id } });
     const cur = (data.content ?? site.content ?? {}) as Record<string, unknown>;
-    data.content = { ...cur, setupPrice: Math.max(0, Math.round(Number(b.setupPrice) || 0)) };
+    data.content = { ...cur, setupPrice: Math.max(0, Math.round(Number(b.setupPrice) || 0)), setupManual: true };
   }
   if (typeof data.whatsapp === "string") { const w = (data.whatsapp as string).replace(/\D/g, ""); data.whatsapp = w && !w.startsWith("55") ? `55${w}` : w; }
   return prisma.siteClient.update({ where: { id }, data });

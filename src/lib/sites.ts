@@ -4,7 +4,7 @@ import { prisma, logActivity } from "./db";
 import { currentOrgId, withSystem } from "./context";
 import { getConfig, appUrl } from "./settings";
 import { findOrCreateCustomer, createSubscription, subscriptionPayments, createPaymentLink, cancelSubscription, createCharge, cancelCharge } from "./asaas";
-import { guessNiche, NICHE_BY_ID, siteVariant, suggestSetup, isLightFormat, formatMonthly } from "./site-niches";
+import { guessNiche, NICHE_BY_ID, siteVariant, isLightFormat, formatMonthly } from "./site-niches";
 import { downloadPlacePhoto } from "./places";
 import { ensureStages, stageFor, ensureTags, mergeTags } from "./crm";
 import { sendText } from "./whatsapp";
@@ -16,7 +16,7 @@ export const SITE_STATUS: Record<string, string> = {
   preview: "Site no Ar - Prévia",
   pending: "Aguardando Pagamento",
   order: "Pedido pelo WhatsApp – aguardando pagamento",
-  active: "Ativo - R$ 39,90/mês",
+  active: "Ativo - R$ 79,90/mês",
   overdue: "Inadimplente",
 };
 
@@ -65,7 +65,7 @@ export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { nic
   const cfg = await getConfig();
   const niche = (opts.niche && NICHE_BY_ID[opts.niche]) || guessNiche(`${p.category} ${p.name}`);
   const vr = siteVariant(niche, city);
-  const content = { ...defaultContent(niche, p.name, city), palette: vr.palette, headline: vr.headline, photoShift: vr.photoShift, variant: vr.variant, setupPrice: suggestSetup(niche.id, { score: p.score, rating: p.rating, ratingCount: p.ratingCount }), ...(p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : {}), ...(p.website ? { siteAtual: p.website } : {}), ...(opts.contactName ? { contactName: opts.contactName } : {}), ...(opts.owners?.length ? { owners: opts.owners } : {}), ...(opts.funnel ? { funnel: opts.funnel } : {}) };
+  const content = { ...defaultContent(niche, p.name, city), palette: vr.palette, headline: vr.headline, photoShift: vr.photoShift, variant: vr.variant, ...(p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : {}), ...(p.website ? { siteAtual: p.website } : {}), ...(opts.contactName ? { contactName: opts.contactName } : {}), ...(opts.owners?.length ? { owners: opts.owners } : {}), ...(opts.funnel ? { funnel: opts.funnel } : {}) };
   // Capa com a foto real da empresa no Google (quando houver)
   // Fotos reais da empresa no Google (até 4): capa, sobre e galeria
   const images = await storePlacePhotos(organizationId, (p.photo ? (p.photos?.length ? p.photos : [p.photo]) : []), p.placeId);
@@ -74,7 +74,7 @@ export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { nic
       organizationId, slug: await uniqueSlug(p.name), name: p.name, category: p.category, description: content.about, services: content.services.map((x) => x.name),
       niche: niche.id, format: "site", content, images, batch: opts.batch ?? "", score: Math.round(p.score ?? 0),
       phone: p.phone, whatsapp: p.whatsapp, address: p.address, city, rating: p.rating, ratingCount: p.ratingCount, hours: p.hours,
-      placeId: p.placeId || null, color: vr.palette.primary, price: Number(cfg.SITE_MONTHLY_PRICE || 39.9) || 39.9,
+      placeId: p.placeId || null, color: vr.palette.primary, price: Number(cfg.SITE_MONTHLY_PRICE || 79.9) || 79.9,
     },
   });
   return { site, created: true };
@@ -106,8 +106,10 @@ export function siteSetup(site: { niche: string; rating: number | null; ratingCo
   if (isLightFormat(site.format)) return 0; // Página de Vendas e Link na Bio: só a mensalidade
   const c = (site.content ?? {}) as { setupPrice?: number; paidAt?: string };
   if (c.paidAt || site.status === "active" || site.status === "overdue") return 0;
-  if (typeof c.setupPrice === "number") return Math.max(0, c.setupPrice);
-  return suggestSetup(site.niche || "outro", { score: site.score, rating: site.rating, ratingCount: site.ratingCount });
+  // Padrão: sem taxa de criação, só a mensalidade. Só cobra criação se alguém definir manualmente no editor (setupManual).
+  const m = c as { setupPrice?: number; setupManual?: boolean };
+  if (m.setupManual && typeof m.setupPrice === "number") return Math.max(0, m.setupPrice);
+  return 0;
 }
 
 // Recaptura de um negócio que já tinha prévia: completa localização e preço sugerido que faltavam
@@ -115,7 +117,6 @@ export async function enrichSite(site: { id: string; content: unknown; niche: st
   const c = (site.content ?? {}) as Record<string, unknown>;
   const add: Record<string, unknown> = {};
   if (c.lat == null && p.lat != null && p.lng != null) { add.lat = p.lat; add.lng = p.lng; }
-  if (typeof c.setupPrice !== "number") add.setupPrice = suggestSetup(site.niche || "outro", { score: site.score, rating: p.rating, ratingCount: p.ratingCount });
   if (Object.keys(add).length) await prisma.siteClient.update({ where: { id: site.id }, data: { content: { ...c, ...add } as never } });
 }
 
@@ -139,7 +140,7 @@ export async function createSiteManual(d: ManualSiteInput) {
       description: content.about, services: content.services.map((x) => x.name), content, color: content.palette.primary,
       hours: d.hours?.length ? d.hours : niche.hours, instagram: (d.instagram ?? "").replace(/^@/, "").trim(), paymentLink: d.paymentLink?.trim() || undefined,
       phone: d.phone ?? "", whatsapp: wa && !wa.startsWith("55") ? `55${wa}` : wa, email: d.email ?? "", address: d.address ?? "", city: d.city ?? "",
-      price: formatMonthly(format, Number(cfg.SITE_MONTHLY_PRICE || 39.9) || 39.9),
+      price: formatMonthly(format, Number(cfg.SITE_MONTHLY_PRICE || 79.9) || 79.9),
     },
   });
   return { ...site, ai: gen.ai };
@@ -152,7 +153,7 @@ export function stepOneMessage(site: { name: string; content: unknown }) {
   return `Olá${nome ? ` ${nome}` : ""}! Vi o perfil da ${site.name} e montei uma prévia exclusiva do site de vocês já no ar. Posso te mandar o link para você ver como ficou?`;
 }
 
-// Link de ativação (R$ 39,90/mês) pelo checkout próprio: Pix Automático ou cartão de crédito, sem boleto
+// Link de ativação (R$ 79,90/mês) pelo checkout próprio: Pix Automático ou cartão de crédito, sem boleto
 export async function ensureActivationLink(siteId: string) {
   const site = await prisma.siteClient.findUniqueOrThrow({ where: { id: siteId } });
   const url = sitePayUrl(siteId);
@@ -165,7 +166,7 @@ export async function ensureActivationLink(siteId: string) {
 // Passo 2: link do site + link de ativação Asaas
 export function stepTwoMessage(site: { id?: string; name: string; slug: string; price: number; asaasLinkUrl: string | null; invoiceUrl: string | null }) {
   const pay = site.id ? sitePayUrl(site.id) : site.asaasLinkUrl || site.invoiceUrl;
-  return `Aqui está a prévia do site da ${site.name} 👇\n${siteUrl(site.slug)}\n\n⏳ A prévia fica disponível por 1 minuto depois que você abrir.\n\nPara deixar ele no ar definitivamente, com hospedagem, domínio no ar 24h e botão de WhatsApp para seus clientes, é só R$ ${(site.price || 39.9).toFixed(2).replace(".", ",")}/mês.${pay ? `\n\nAtive por aqui (Pix ou cartão):\n${pay}` : ""}\n\nQualquer ajuste no texto, fotos ou serviços é só me pedir! 😉`;
+  return `Aqui está a prévia do site da ${site.name} 👇\n${siteUrl(site.slug)}\n\n⏳ A prévia fica disponível por 1 minuto depois que você abrir.\n\nPara deixar ele no ar definitivamente, com hospedagem, domínio no ar 24h e botão de WhatsApp para seus clientes, é só R$ ${(site.price || 79.9).toFixed(2).replace(".", ",")}/mês.${pay ? `\n\nAtive por aqui (Pix ou cartão):\n${pay}` : ""}\n\nQualquer ajuste no texto, fotos ou serviços é só me pedir! 😉`;
 }
 
 // Assinatura mensal no Asaas (Pix Automático ou cartão de crédito) e link da 1ª cobrança
@@ -189,7 +190,7 @@ export async function createSiteSubscription(siteId: string, d: { document?: str
     if (prevCharge) await cancelCharge(prevCharge).catch(() => {}); // nova escolha: cancela a criação anterior não paga
     const ch = await createCharge({ customerId: customer.id, billingType: d.method ?? "PIX", value: setup, dueDate: today, description: `Criação do site profissional – ${site.name}`, externalReference: `site:${site.id}` });
     invoiceUrl = ch.payment.invoiceUrl ?? null;
-    const sub: any = await createSubscription({ customerId: customer.id, billingType: d.method ?? "PIX", value: site.price || 39.9, cycle: "MONTHLY", nextDueDate: next, description: "Assinatura Mensal - Hospedagem do Site Profissional" });
+    const sub: any = await createSubscription({ customerId: customer.id, billingType: d.method ?? "PIX", value: site.price || 79.9, cycle: "MONTHLY", nextDueDate: next, description: "Assinatura Mensal - Hospedagem do Site Profissional" });
     const updated = await prisma.siteClient.update({
       where: { id: site.id },
       data: { document, email, asaasCustomerId: customer.id, asaasSubscriptionId: sub.id, invoiceUrl, status: site.status === "order" ? "order" : "pending", content: { ...((site.content ?? {}) as object), setupChargeId: ch.payment.id, setupValue: setup } as never },
@@ -199,7 +200,7 @@ export async function createSiteSubscription(siteId: string, d: { document?: str
   const oldCharge = ((site.content ?? {}) as { setupChargeId?: string }).setupChargeId;
   if (oldCharge && isLightFormat(site.format) && !((site.content ?? {}) as { paidAt?: string }).paidAt) await cancelCharge(oldCharge).catch(() => {}); // trocou para um formato sem criação: cancela a criação pendente
   const fmtName = site.format === "bio" ? "Link na Bio" : site.format === "vendas" ? "Página de Vendas" : "Site Profissional";
-  const sub: any = await createSubscription({ customerId: customer.id, billingType: d.method ?? "PIX", value: site.price || 39.9, cycle: "MONTHLY", nextDueDate: today, description: `Assinatura Mensal - ${fmtName} + Hospedagem` });
+  const sub: any = await createSubscription({ customerId: customer.id, billingType: d.method ?? "PIX", value: site.price || 79.9, cycle: "MONTHLY", nextDueDate: today, description: `Assinatura Mensal - ${fmtName} + Hospedagem` });
   for (let i = 0; i < 3 && !invoiceUrl; i++) {
     const pays = await subscriptionPayments(sub.id).catch(() => []);
     invoiceUrl = pays[0]?.invoiceUrl ?? null;
