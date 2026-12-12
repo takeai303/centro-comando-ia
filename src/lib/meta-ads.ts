@@ -75,10 +75,11 @@ export async function metaPost<T>(path: string, params: Record<string, unknown>,
   form.set("access_token", token);
   form.set("appsecret_proof", crypto.createHmac("sha256", appSecret).update(token).digest("hex"));
   const r = await fetch(`${GRAPH}/${path.replace(/^\//, "")}`, { method: "POST", body: form, cache: "no-store", signal: AbortSignal.timeout(60000) });
-  const j = (await r.json().catch(() => ({}))) as T & { error?: { message?: string; code?: number; error_user_title?: string; error_user_msg?: string } };
+  const j = (await r.json().catch(() => ({}))) as T & { error?: { message?: string; code?: number; error_subcode?: number; error_user_title?: string; error_user_msg?: string } };
   if (!r.ok || j.error) {
     const e = j.error;
-    throw new Error(e?.error_user_msg ? `Meta: ${e.error_user_title ? `${e.error_user_title}: ` : ""}${e.error_user_msg}` : explain(e));
+    const cod = e?.code ? ` [${e.code}${e.error_subcode ? `/${e.error_subcode}` : ""}]` : "";
+    throw new Error((e?.error_user_msg ? `Meta: ${e.error_user_title ? `${e.error_user_title}: ` : ""}${e.error_user_msg}` : explain(e)) + cod);
   }
   return j;
 }

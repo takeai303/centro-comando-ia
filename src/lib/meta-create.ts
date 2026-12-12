@@ -211,10 +211,11 @@ export async function createCampaign(plan0: AdPlan, req?: Request) {
     });
     // Se a conta do Instagram não estiver liberada para esta conta de anúncios, cria só com a Página
     // (o anúncio continua aparecendo no Instagram usando a Página)
-    const creative = await metaPost<{ id: string }>(`${act}/adcreatives`, spec(true), token).catch(async (e) => {
-      if (!page.instagram_business_account || plan.destino_mensagens === "instagram") throw e;
-      return metaPost<{ id: string }>(`${act}/adcreatives`, spec(false), token);
-    }).catch(async (e) => {
+    // Tenta: com Instagram → só Página → com o token da Página (algumas contas só aceitam assim)
+    const ptok = page.access_token;
+    const creative = await metaPost<{ id: string }>(`${act}/adcreatives`, spec(true), token)
+      .catch(async (e) => { if (!page.instagram_business_account || plan.destino_mensagens === "instagram") throw e; return metaPost<{ id: string }>(`${act}/adcreatives`, spec(false), token); })
+      .catch(async (e) => { if (!ptok) throw e; return metaPost<{ id: string }>(`${act}/adcreatives`, spec(plan.destino_mensagens === "instagram"), ptok).catch(() => { throw e; }); }).catch(async (e) => {
       // Diagnóstico para saber exatamente o que falta liberar
       const perms = await metaGraph<{ data: { permission: string; status: string }[] }>("me/permissions", {}, token).then((r) => r.data.filter((x) => x.status === "granted").map((x) => x.permission)).catch(() => [] as string[]);
       const falta = ["pages_manage_ads", "pages_show_list", "ads_management", "business_management"].filter((x) => perms.length && !perms.includes(x));
