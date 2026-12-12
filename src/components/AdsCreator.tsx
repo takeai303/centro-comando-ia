@@ -22,6 +22,8 @@ export function AdsCreator({ accountName }: { accountName?: string }) {
   const [ok, setOk] = useState("");
   const msgRef = useRef<HTMLDivElement>(null);
   const showMsg = () => setTimeout(() => msgRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  const [pages, setPages] = useState<{ id: string; name: string; ig: string; atual: boolean }[]>([]);
+  useEffect(() => { if (plan && !pages.length) apiFetch<{ pages: any[] }>("/api/meta-ads/create", { method: "POST", json: { action: "pages" } }).then((r) => setPages(r.pages)).catch(() => {}); }, [plan, pages.length]);
   const load = () => apiFetch<{ drafts: any[] }>("/api/meta-ads/create").then((r) => setDrafts(r.drafts)).catch(() => {});
   useEffect(() => { load(); }, []);
 
@@ -74,6 +76,7 @@ export function AdsCreator({ accountName }: { accountName?: string }) {
           <div className="grid gap-2 md:grid-cols-3">
             <div><Label>Nome</Label><Input value={plan.nome_campanha} onChange={(e) => set("nome_campanha", e.target.value)} /></div>
             <div><Label>Objetivo</Label><Select value={plan.objetivo} onChange={(e) => set("objetivo", e.target.value)}>{Object.entries(OBJ).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></div>
+            {pages.length > 0 && <div className="md:col-span-3"><Label>Página que vai anunciar</Label><Select value={plan.pagina_id ?? pages.find((x) => x.atual)?.id ?? pages[0].id} onChange={(e) => set("pagina_id", e.target.value)}>{pages.map((x) => <option key={x.id} value={x.id}>{x.name}{x.ig ? ` · Instagram @${x.ig}` : ""}</option>)}</Select></div>}
             <div><Label>Verba por dia (R$)</Label><Input type="number" value={plan.orcamento_diario} onChange={(e) => set("orcamento_diario", Number(e.target.value))} /></div>
             {plan.objetivo === "mensagens" && <div><Label>Onde a conversa acontece</Label><Select value={plan.destino_mensagens ?? "whatsapp"} onChange={(e) => set("destino_mensagens", e.target.value)}><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram Direct</option><option value="messenger">Messenger</option></Select></div>}
             {plan.objetivo === "mensagens" && (plan.destino_mensagens ?? "whatsapp") === "whatsapp" && <div><Label>WhatsApp (com DDD)</Label><Input value={plan.whatsapp ?? ""} onChange={(e) => set("whatsapp", e.target.value)} placeholder="Usa o número conectado se ficar vazio" /></div>}

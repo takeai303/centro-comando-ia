@@ -18,6 +18,7 @@ export type AdPlan = {
   publico: { cidades: string[]; estados: string[]; pais: string; raio_km: number; idade_min: number; idade_max: number; generos: "todos" | "mulheres" | "homens"; interesses: string[] };
   anuncios: { nome: string; texto_principal: string; titulo: string; descricao: string; prompt_imagem: string; imagem?: string }[];
   observacoes?: string;
+  pagina_id?: string;
 };
 
 const SYSTEM = `Você é um gestor de tráfego sênior de Meta Ads no Brasil. Transforme o pedido do usuário em um plano de campanha pronto para criar pela API.
@@ -63,6 +64,7 @@ function sanitize(p: Partial<AdPlan>): AdPlan {
       imagem: typeof a?.imagem === "string" && /^data:image\/(png|jpe?g|webp);base64,/.test(a.imagem) && a.imagem.length < 12_000_000 ? a.imagem : undefined,
     })).filter((a) => a.texto_principal),
     observacoes: p.observacoes ? String(p.observacoes).slice(0, 1500) : undefined,
+    pagina_id: p.pagina_id ? String(p.pagina_id).replace(/\D/g, "") : undefined,
   };
 }
 
@@ -75,6 +77,15 @@ export async function adImage(prompt: string): Promise<string> {
   } catch (e) {
     throw new Error(`A IA não conseguiu criar a imagem. Motivo: ${e instanceof Error ? e.message : e}`);
   }
+}
+
+// Páginas em que dá para anunciar com a conta escolhida (para o usuário escolher)
+export async function adPages() {
+  const cfg = await getConfig();
+  if (!cfg.META_ADS_ACCOUNT_ID) return [];
+  const token = await metaTokenForAccount(cfg.META_ADS_ACCOUNT_ID);
+  const j = await metaGraph<{ data: Page[] }>("me/accounts", { fields: "id,name,tasks,instagram_business_account{username}", limit: "100" }, token);
+  return (j.data ?? []).filter((x) => !x.tasks || x.tasks.includes("ADVERTISE")).map((x) => ({ id: x.id, name: x.name, ig: (x.instagram_business_account as { username?: string } | undefined)?.username ?? "", atual: x.id === cfg.FB_PAGE_ID }));
 }
 
 // Botão "Gerar imagem agora": tenta a IA; se não der, devolve o criativo com a foto da Página e explica
@@ -135,7 +146,7 @@ export async function createCampaign(plan0: AdPlan, req?: Request) {
   const act = cfg.META_ADS_ACCOUNT_ID;
   if (!act) throw new Error("Escolha a conta de anúncios em Tráfego Pago.");
   const token = await metaTokenForAccount(act);
-  const page = await pickPage(token);
+  const page = await pickPage(token, plan.pagina_id);
   const conn = await prisma.waConnection.findFirst({ where: { organizationId: currentOrgId(), phone: { not: "" } }, select: { phone: true } }).catch(() => null);
   let wa = String(plan.whatsapp || conn?.phone || "").replace(/\D/g, "");
   if (wa && wa.length <= 11) wa = `55${wa}`;
