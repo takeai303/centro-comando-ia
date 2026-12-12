@@ -527,3 +527,19 @@ section.rounded-xl { border-radius: 1rem; }
 :root[data-theme="light"]:not([data-black]) .alfred-brain { filter: drop-shadow(0 0 10px rgba(34, 200, 120, 0.35)); }
 .alfred-live .alfred-brain { filter: drop-shadow(0 0 12px rgba(34, 229, 143, 0.8)) drop-shadow(0 0 30px rgba(34, 229, 143, 0.4)); }
 .alfred-bubble { background: linear-gradient(160deg, rgba(4, 44, 30, 0.94), rgba(3, 24, 20, 0.94)) !important; border-color: rgba(60, 240, 150, 0.4) !important; box-shadow: 0 0 24px rgba(34, 229, 143, 0.25), 0 12px 30px rgba(0, 0, 0, 0.35) !important; }
+
+/* ===== Celular: nada pode alargar a página (senão o navegador "afasta" e o painel fica minúsculo) ===== */
+html, body { max-width: 100%; overflow-x: clip; }
+@supports not (overflow-x: clip) { html, body { overflow-x: hidden; } }
+body { overflow-wrap: anywhere; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+img, video, canvas, iframe, svg { max-width: 100%; }
+pre, code { white-space: pre-wrap; word-break: break-word; }
+table { max-width: 100%; }
+@media (max-width: 640px) {
+  input, select, textarea { font-size: 16px !important; } /* evita o zoom automático do iPhone ao tocar no campo */
+  .cc-value { font-size: 20px; }
+}
+@media (max-width: 640px) {
+  .kpi-vivid .text-3xl, .kpi-vivid .text-4xl { font-size: clamp(1.15rem, 6vw, 1.75rem); line-height: 1.15; }
+  .kpi-vivid { min-width: 0; }
+}

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Scala AI", statusBarStyle: "black-translucent" },
   icons: { apple: "/icon.png" },
 };
-export const viewport = { themeColor: "#141414" };
+export const viewport = { themeColor: "#141414", width: "device-width", initialScale: 1, viewportFit: "cover" as const, interactiveWidget: "resizes-content" as const };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Tema salvo em cookie para não "piscar" ao carregar. Padrão: claro.
