@@ -83,13 +83,14 @@ export async function adImagePreview(prompt: string): Promise<{ image: string; n
 }
 
 // ---------- Criação na Meta (tudo PAUSADO) ----------
-type Page = { id: string; name: string; access_token?: string; instagram_business_account?: { id: string } };
+type Page = { id: string; name: string; access_token?: string; tasks?: string[]; instagram_business_account?: { id: string } };
 
 async function pickPage(token: string, pageId?: string): Promise<Page> {
-  const j = await metaGraph<{ data: Page[] }>("me/accounts", { fields: "id,name,access_token,instagram_business_account{id}", limit: "100" }, token);
+  const j = await metaGraph<{ data: Page[] }>("me/accounts", { fields: "id,name,access_token,tasks,instagram_business_account{id}", limit: "100" }, token);
   const pages = j.data ?? [];
   const cfg = await getConfig();
-  const p = pages.find((x) => x.id === (pageId || cfg.FB_PAGE_ID)) ?? pages[0];
+  const canAd = (x: Page) => !x.tasks || x.tasks.includes("ADVERTISE");
+  const p = pages.find((x) => x.id === (pageId || cfg.FB_PAGE_ID) && canAd(x)) ?? pages.find(canAd) ?? pages[0];
   if (!p) throw new Error("Nenhuma Página do Facebook encontrada nesta conexão. O anúncio precisa sair em nome de uma Página.");
   return p;
 }
@@ -213,7 +214,13 @@ export async function createCampaign(plan0: AdPlan, req?: Request) {
     const creative = await metaPost<{ id: string }>(`${act}/adcreatives`, spec(true), token).catch(async (e) => {
       if (!page.instagram_business_account || plan.destino_mensagens === "instagram") throw e;
       return metaPost<{ id: string }>(`${act}/adcreatives`, spec(false), token);
-    }).catch((e) => { throw new Error(`Etapa criativo (Página ${page.name}): ${e instanceof Error ? e.message : e}`); });
+    }).catch(async (e) => {
+      // Diagnóstico para saber exatamente o que falta liberar
+      const perms = await metaGraph<{ data: { permission: string; status: string }[] }>("me/permissions", {}, token).then((r) => r.data.filter((x) => x.status === "granted").map((x) => x.permission)).catch(() => [] as string[]);
+      const falta = ["pages_manage_ads", "pages_show_list", "ads_management", "business_management"].filter((x) => perms.length && !perms.includes(x));
+      const dica = falta.length ? ` Faltou autorizar: ${falta.join(", ")}. Reconecte em Tráfego Pago e marque tudo.` : page.tasks && !page.tasks.includes("ADVERTISE") ? ` Seu usuário não tem a função "Anunciar" na Página ${page.name}.` : ` Permissões OK (${perms.length}); tarefas na Página: ${(page.tasks ?? []).join(", ") || "?"}. A conta de anúncios ${act} precisa ter permissão para anunciar pela Página ${page.name} (no Gerenciador de Negócios: Contas → Páginas → ${page.name} → Contas de anúncios conectadas).`;
+      throw new Error(`Etapa criativo (Página ${page.name}): ${e instanceof Error ? e.message : e}.${dica}`);
+    });
     const ad = await metaPost<{ id: string }>(`${act}/ads`, { name: a.nome, adset_id: adset.id, creative: { creative_id: creative.id }, status: "PAUSED" }, token).catch((e) => { throw new Error(`Etapa anúncio: ${e instanceof Error ? e.message : e}`); });
     adIds.push(ad.id);
   }
