@@ -119,12 +119,14 @@ async function openaiImageModel(cfg: Config, prompt: string, model: string): Pro
         prompt,
         size: "1024x1024",
         n: 1,
-        ...(model.startsWith("dall-e") ? { response_format: "b64_json" } : { quality: "medium" }),
+        ...(model.startsWith("dall-e") ? {} : { quality: "medium" }),
       }),
     },
     "OpenAI Imagem"
   );
-  const b64 = data.data?.[0]?.b64_json;
+  let b64 = data.data?.[0]?.b64_json;
+  // DALL-E devolve um link da imagem: baixamos e convertemos
+  if (!b64 && data.data?.[0]?.url) b64 = Buffer.from(await (await fetch(data.data[0].url)).arrayBuffer()).toString("base64");
   if (!b64) throw new Error("OpenAI não retornou imagem.");
   return { base64: b64, mimeType: "image/png" };
 }
