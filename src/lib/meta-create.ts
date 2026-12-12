@@ -261,3 +261,39 @@ export async function publishCampaign(campaignId: string, active = true) {
   await saveDrafts(list);
   return d;
 }
+
+// Apagar campanhas (a campanha apagada leva junto o conjunto e os anúncios dela)
+export async function deleteCampaignById(campaignId: string) {
+  const list = await drafts();
+  const d = list.find((x) => x.campaignId === campaignId);
+  const cfg = await getConfig();
+  const token = await metaTokenForAccount(d?.account || cfg.META_ADS_ACCOUNT_ID);
+  try { await metaDelete(campaignId, token); }
+  catch (e) { if (!/does not exist|not exist|Unsupported|cannot be loaded|already been deleted/i.test((e as Error).message)) throw e; }
+  await saveDrafts(list.filter((x) => x.campaignId !== campaignId));
+  return { ok: true };
+}
+
+export async function deleteAllCreated() {
+  const list = await drafts();
+  let ok = 0; const fails: string[] = [];
+  for (const d of list) {
+    try { await deleteCampaignById(d.campaignId); ok++; }
+    catch (e) { fails.push(`${d.name}: ${(e as Error).message}`); }
+  }
+  return { apagadas: ok, falhas: fails };
+}
+
+// Apaga TODAS as campanhas da conta de anúncios selecionada (inclusive as criadas no Gerenciador)
+export async function deleteAllInAccount() {
+  const cfg = await getConfig();
+  const act = cfg.META_ADS_ACCOUNT_ID;
+  if (!act) throw new Error("Escolha a conta de anúncios.");
+  const token = await metaTokenForAccount(act);
+  const r = await metaGraph<{ data: { id: string; name: string }[] }>(`${act}/campaigns`, { fields: "id,name", limit: "500" }, token);
+  let ok = 0; const fails: string[] = [];
+  for (const c of r.data ?? []) {
+    try { await deleteCampaignById(c.id); ok++; } catch (e) { fails.push(`${c.name}: ${(e as Error).message}`); }
+  }
+  return { apagadas: ok, falhas: fails };
+}

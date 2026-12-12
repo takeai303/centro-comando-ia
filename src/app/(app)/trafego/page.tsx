@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Megaphone, Link2, LogOut, RefreshCw, AlertTriangle, CheckCircle2, TrendingUp, MousePointerClick, Users, MessageCircle, DollarSign } from "lucide-react";
+import { Megaphone, Link2, LogOut, RefreshCw, AlertTriangle, CheckCircle2, TrendingUp, MousePointerClick, Users, MessageCircle, DollarSign, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Loading, Select, Stat, useApi, useToast } from "@/components/ui";
 import { brl, cn } from "@/lib/format";
@@ -46,6 +46,18 @@ function Trafego() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const [delBusy, setDelBusy] = useState("");
+  async function del(scope: "one" | "created" | "account", campaignId?: string, name?: string) {
+    const msg = scope === "account" ? "Apagar TODAS as campanhas desta conta de anúncios (inclusive as criadas no Gerenciador)? Não dá para desfazer."
+      : scope === "created" ? "Apagar todas as campanhas criadas pelo painel? Não dá para desfazer." : `Apagar a campanha "${name}"? Não dá para desfazer.`;
+    if (!window.confirm(msg)) return;
+    setDelBusy(campaignId || scope);
+    try {
+      const r = await apiFetch<{ apagadas: number; falhas: string[] }>("/api/meta-ads/delete", { method: "POST", json: { scope, campaignId } });
+      toast(r.falhas.length ? `${r.apagadas} apagada(s). Não consegui apagar: ${r.falhas.join(" | ").slice(0, 200)}` : `${r.apagadas} campanha(s) apagada(s) ✅`, r.falhas.length ? "bad" : "ok");
+      load();
+    } catch (e) { toast((e as Error).message, "bad"); } finally { setDelBusy(""); }
+  }
   async function load(p = period) {
     setLoading(true); setErr("");
     try { setData(await apiFetch(`/api/meta-ads/campaigns?periodo=${p}`)); } catch (e) { setErr((e as Error).message); } finally { setLoading(false); }
@@ -143,7 +155,7 @@ function Trafego() {
               {t && <AdsAnalyst period={period} periodLabel={PERIODS.find(([k]) => k === period)?.[1] ?? period} />}
 
               {data && (
-                <Card title={`Campanhas (${data.campaigns.length})`} icon={<TrendingUp className="h-4 w-4" />}>
+                <Card title={`Campanhas (${data.campaigns.length})`} icon={<TrendingUp className="h-4 w-4" />} actions={data.campaigns.length ? <div className="flex flex-wrap gap-1.5"><Button size="sm" variant="ghost" loading={delBusy === "created"} onClick={() => del("created")}><Trash2 className="h-3.5 w-3.5" /> Apagar as criadas pelo painel</Button><Button size="sm" variant="danger" loading={delBusy === "account"} onClick={() => del("account")}><Trash2 className="h-3.5 w-3.5" /> Apagar todas</Button></div> : undefined}>
                   {!data.campaigns.length ? <Empty>Nenhuma campanha nesta conta ainda.</Empty> : (
                     <div className="space-y-2">
                       {data.campaigns.map((c: any) => (
@@ -152,6 +164,7 @@ function Trafego() {
                             <b className="min-w-0 flex-1 truncate">{c.name}</b>
                             <Badge tone={(CAMP_STATUS[c.status]?.tone as any) ?? "neutral"}>{CAMP_STATUS[c.status]?.label ?? c.status}</Badge>
                             {c.budget != null && <span className="text-xs text-muted">Verba {c.budgetType}: {brl(c.budget)}</span>}
+                            <Button size="sm" variant="ghost" loading={delBusy === c.id} onClick={() => del("one", c.id, c.name)} className="text-bad"><Trash2 className="h-3.5 w-3.5" /> Apagar</Button>
                           </div>
                           <div className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 lg:grid-cols-6">
                             <Metric icon={<DollarSign className="h-3 w-3" />} label="Investido" value={brl(c.spend)} />

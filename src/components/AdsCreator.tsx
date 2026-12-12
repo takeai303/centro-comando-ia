@@ -42,6 +42,16 @@ export function AdsCreator({ accountName }: { accountName?: string }) {
     setBusy(id); setErr("");
     try { await apiFetch("/api/meta-ads/publish", { method: "POST", json: { campaignId: id, active } }); load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   }
+  async function remove(id: string, name: string) {
+    if (!confirm(`Apagar a campanha "${name}" na Meta? Não dá para desfazer.`)) return;
+    setBusy(id); setErr("");
+    try { await apiFetch("/api/meta-ads/delete", { method: "POST", json: { scope: "one", campaignId: id } }); load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+  }
+  async function removeAll() {
+    if (!confirm("Apagar TODAS as campanhas criadas pelo painel na Meta? Não dá para desfazer.")) return;
+    setBusy("all"); setErr("");
+    try { await apiFetch("/api/meta-ads/delete", { method: "POST", json: { scope: "created" } }); load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+  }
   // Imagem do anúncio: gerar com a IA (para ver antes) ou enviar uma imagem própria
   async function genImage(i: number) {
     setBusy(`img${i}`); setErr("");
@@ -129,7 +139,7 @@ export function AdsCreator({ accountName }: { accountName?: string }) {
       {ok && <div ref={plan ? undefined : msgRef} className="mt-4 rounded-xl border border-ok/40 bg-ok/10 p-3 text-sm font-semibold text-ok">✅ {ok}</div>}
       {drafts.length > 0 && (
         <div className="mt-5">
-          <b className="text-sm">Campanhas criadas pela IA</b>
+          <div className="flex items-center justify-between gap-2"><b className="text-sm">Campanhas criadas pela IA</b><Button size="sm" variant="ghost" loading={busy === "all"} onClick={removeAll} className="text-bad"><Trash2 className="h-3.5 w-3.5" /> Apagar todas</Button></div>
           <div className="mt-2 divide-y divide-line rounded-xl border border-line">
             {drafts.map((d) => (
               <div key={d.campaignId} className="flex flex-wrap items-center gap-2 p-3 text-sm">
@@ -141,6 +151,7 @@ export function AdsCreator({ accountName }: { accountName?: string }) {
                 {d.status === "ACTIVE"
                   ? <Button size="sm" variant="ghost" onClick={() => publish(d.campaignId, false)} loading={busy === d.campaignId}><PauseCircle className="h-3.5 w-3.5" /> Pausar</Button>
                   : <Button size="sm" onClick={() => publish(d.campaignId, true)} loading={busy === d.campaignId}><PlayCircle className="h-3.5 w-3.5" /> Pode publicar</Button>}
+                <Button size="sm" variant="ghost" onClick={() => remove(d.campaignId, d.name)} loading={busy === d.campaignId} className="text-bad"><Trash2 className="h-3.5 w-3.5" /> Apagar</Button>
               </div>
             ))}
           </div>
