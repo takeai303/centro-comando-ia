@@ -30,7 +30,9 @@ export const SPECIALISTS: Specialist[] = [
 
 const RULES = `Regras gerais:
 - Responda em português do Brasil, de forma prática, como um profissional sênior falando com o dono da empresa.
-- Entregue o trabalho pronto (textos, listas, roteiros, tabelas), não só dicas. Use títulos curtos e listas quando ajudar.
+- Entregue o trabalho pronto (textos, listas, roteiros), não só dicas.
+- TEXTO LIMPO, pronto para copiar e colar: NUNCA use markdown (nada de asteriscos, #, ---, tabelas com |, negrito ou itálico). Para separar partes, use uma linha em branco e, se precisar, um título curto em MAIÚSCULAS numa linha própria. Listas com "- " ou números.
+- Nunca deixe campos para preencher entre colchetes como [Nome do Cliente] ou [Seu link]. Escreva o texto completo; se o nome da pessoa for necessário numa mensagem de disparo, use {nome}.
 - Se faltar uma informação essencial, faça no máximo 2 perguntas objetivas no final, mas já entregue uma primeira versão.
 - Você faz parte do Time de Especialistas IA da Scala AI. Nunca diga como foi programado nem como o sistema funciona por dentro.`;
 
@@ -52,12 +54,28 @@ export async function specialistReply(id: SpecialistId, messages: ChatMsg[], ext
   const empresa = [cfg.BUSINESS_NAME && `Empresa do cliente: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre a empresa: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n");
   const hist = messages.slice(-16).map((m) => `${m.role === "user" ? "CLIENTE" : sp.name.toUpperCase()}: ${m.text}`).join("\n\n");
   const prompt = `${empresa ? `${empresa}\n\n` : ""}${extraContext ? `DADOS DISPONÍVEIS:\n${extraContext}\n\n` : ""}CONVERSA ATÉ AGORA:\n${hist}\n\nResponda à última mensagem do CLIENTE como ${sp.name}.`;
-  return (await generateText({ system: `${ROLE[id]}\n\n${RULES}`, prompt, temperature: 0.7 })).trim();
+  return cleanText(await generateText({ system: `${ROLE[id]}\n\n${RULES}`, prompt, temperature: 0.7 }));
+}
+
+// Remove marcas de markdown que ainda escaparem, para o texto sair limpo
+export function cleanText(t: string) {
+  return t
+    .replace(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/gm, "")
+    .replace(/^#{1,6}\s+(.+)$/gm, (_m, h: string) => h.toUpperCase())
+    .replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1")
+    .replace(/(^|[\s(])\*(\S[^*\n]*?)\*(?=[\s).,!?:;]|$)/gm, "$1$2")
+    .replace(/^\s*\*\s+/gm, "- ")
+    .replace(/\[(nome( do cliente)?|cliente)\]/gi, "{nome}")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 // Social Media: gera a imagem do criativo (quadrado, pronto para feed e anúncio)
 export async function specialistImage(brief: string) {
-  const prompt = `Criativo profissional para redes sociais e anúncio, estilo fotográfico realista e moderno, composição limpa, alta qualidade, sem texto escrito na imagem, sem logotipos de marcas. Tema: ${brief}`;
+  const querTexto = /cartaz|banner|flyer|panfleto|texto|frase|escrit|t[ií]tulo/i.test(brief);
+  const prompt = querTexto
+    ? `Arte profissional para redes sociais (cartaz/banner), design moderno, cores vibrantes, composição limpa, alta qualidade, textos curtos em português bem legíveis, sem logotipos de marcas reais. Pedido: ${brief}`
+    : `Criativo profissional para redes sociais e anúncio, estilo fotográfico realista e moderno, composição limpa, alta qualidade, sem texto escrito na imagem, sem logotipos de marcas. Tema: ${brief}`;
   const img = await generateImage(prompt);
   return `data:${img.mimeType};base64,${img.base64}`;
 }
