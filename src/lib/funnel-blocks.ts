@@ -3,7 +3,7 @@ export type Cta = { text: string; href: string }; // href: #checkout | #next | #
 export type Block =
   | { type: "hero"; eyebrow?: string; title: string; subtitle?: string; cta?: Cta; image?: string; video?: string; note?: string }
   | { type: "video"; title?: string; url: string; cta?: Cta }
-  | { type: "cards"; title: string; subtitle?: string; items: { title: string; text: string }[] }
+  | { type: "cards"; title: string; subtitle?: string; items: { title: string; text: string; image?: string }[] }
   | { type: "list"; title: string; items: string[] }
   | { type: "text"; title?: string; text: string }
   | { type: "image"; src: string; caption?: string }

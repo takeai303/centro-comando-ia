@@ -59,7 +59,7 @@ const BLOCKS_DOC = `Tipos de bloco (use só estes, em JSON):
 Links dos botões: "#checkout" = checkout do produto desta página; "#next" = próxima página do funil; "#whatsapp" = falar no WhatsApp.`;
 
 const PAGE_GUIDE: Record<PageKind, string> = {
-  sales: "Página de vendas longa e persuasiva: hero com headline forte e botão #checkout; cards de dores; cards de benefícios/como funciona; list 'para quem é'; offer com o preço real; guarantee; faq (5 perguntas); cta final #checkout.",
+  sales: "Página de vendas longa de ALTA CONVERSÃO: hero com eyebrow, headline forte focada no resultado, subtítulo e botão #checkout com note ('Acesso imediato · Compra segura'); cards de dores (3, títulos curtos e diretos); text curto de virada ('Existe um jeito mais simples'); cards de benefícios/como funciona (3 a 6); list 'para quem é'; testimonials (3, só se o briefing trouxer depoimentos reais; se não, pule); offer com o preço real, itens do que recebe e oldPrice só se o briefing informar; guarantee; faq (5 perguntas que quebram objeções); cta final #checkout com urgência.",
   vsl: "Página VSL: hero curto (eyebrow + headline + subtítulo, SEM botão); video (url {VIDEO}) com botão #checkout abaixo; cards com 3 benefícios; offer com o preço real; guarantee; faq (4 perguntas); cta final #checkout.",
   capture: "Página de captura do material gratuito: hero com headline sobre o material (sem botão); list com o que a pessoa vai aprender/receber (4 a 6 itens); capture (nome, e-mail e WhatsApp) com botão forte; text curto sobre quem oferece.",
   upsell: "Página de oferta extra logo depois da compra: hero com 'Espere! Seu pedido ainda não terminou' e headline da oferta; cards com 3 benefícios; offer com o preço real e botão #checkout (texto 'Sim, quero adicionar'); cta com texto 'Não, obrigado' e href #next.",
@@ -113,6 +113,7 @@ Responda APENAS com JSON no formato {"palette":{"primary":"#hex","accent":"#hex"
     },
   });
   await linkProducts(funnel.id);
+  await addStockPhotos(funnel.id, `${product?.name ?? ""} ${input.briefing}`);
   await logActivity("funis", `Funil criado pela IA: ${name}`);
   return funnel;
 }
@@ -148,7 +149,7 @@ export function cleanBlocks(raw: unknown[], videoUrl = ""): Block[] {
     switch (b.type) {
       case "hero": out.push({ type: "hero", eyebrow: s(b.eyebrow, 80), title: s(b.title, 160), subtitle: s(b.subtitle, 300), cta: cta(b.cta), note: s(b.note, 120), image: s(b.image, 400), video: s(b.video, 400) }); break;
       case "video": out.push({ type: "video", title: s(b.title, 160), url: s(b.url, 400).replace("{VIDEO}", videoUrl), cta: cta(b.cta) }); break;
-      case "cards": out.push({ type: "cards", title: s(b.title, 160), subtitle: s(b.subtitle, 300), items: arr(b.items).slice(0, 8).map((i) => ({ title: s((i as Record<string, unknown>).title, 100), text: s((i as Record<string, unknown>).text, 300) })) }); break;
+      case "cards": out.push({ type: "cards", title: s(b.title, 160), subtitle: s(b.subtitle, 300), items: arr(b.items).slice(0, 8).map((i) => ({ title: s((i as Record<string, unknown>).title, 100), text: s((i as Record<string, unknown>).text, 300), image: s((i as Record<string, unknown>).image, 400) || undefined })) }); break;
       case "list": out.push({ type: "list", title: s(b.title, 160), items: arr(b.items).slice(0, 12).map((i) => s(i, 200)).filter(Boolean) }); break;
       case "text": out.push({ type: "text", title: s(b.title, 160), text: s(b.text, 1500) }); break;
       case "image": out.push({ type: "image", src: s(b.src, 400), caption: s(b.caption, 160) }); break;
@@ -294,4 +295,24 @@ export async function runCheckoutRemarketing(limit = 40) {
     }
   }
   return sent;
+}
+
+// Fotos profissionais do segmento já nas páginas (topo e cartões); o cliente troca clicando na foto
+export async function addStockPhotos(funnelId: string, about: string) {
+  const { guessNiche, nichePhotos } = await import("./site-niches");
+  const f = await prisma.funnel.findUnique({ where: { id: funnelId } });
+  if (!f) return;
+  const photos = nichePhotos(guessNiche(about).id, 1400);
+  if (!photos.length) return;
+  let n = 0;
+  const pick = () => photos[n++ % photos.length];
+  const pages = (f.pages as unknown as FunnelPage[]).map((p) => ({
+    ...p,
+    blocks: p.blocks.map((b) => {
+      if (b.type === "hero" && !b.image && !b.video && p.kind !== "thanks" && p.kind !== "quiz") return { ...b, image: pick() };
+      if (b.type === "cards" && b.items.length >= 3 && b.items.length <= 6 && n < 6 && p.kind === "sales") return { ...b, items: b.items.map((it) => ({ ...it, image: it.image || pick() })) };
+      return b;
+    }),
+  }));
+  await prisma.funnel.update({ where: { id: funnelId }, data: { pages: pages as never } });
 }

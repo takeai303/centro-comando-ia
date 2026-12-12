@@ -1,7 +1,7 @@
 "use client";
 // Página do funil: a mesma tela é a página pública e o editor (no editor, clique em qualquer texto, foto, botão ou vídeo).
-import { useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, ImagePlus, Link2, Lock, Plus, ShieldCheck, Trash2, Video, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, Clock, Copy, ImagePlus, Link2, Lock, Plus, ShieldCheck, Star, Trash2, Video, X, Zap } from "lucide-react";
 import type { Block, BlockType, Cta, FunnelPage, Palette, QuizQuestion } from "@/lib/funnel-blocks";
 
 /* eslint-disable @next/next/no-img-element, @typescript-eslint/no-explicit-any */
@@ -15,10 +15,10 @@ type Props = {
 const BLOCK_LABEL: Record<BlockType, string> = { hero: "Topo com título e botão", video: "Vídeo", cards: "Cartões (dores, benefícios)", list: "Lista com checks", text: "Texto", image: "Imagem", offer: "Oferta com preço", testimonials: "Depoimentos", guarantee: "Garantia", faq: "Perguntas frequentes", capture: "Formulário de captura", quiz: "Quiz (perguntas SPIN)", cta: "Chamada final com botão", thanks: "Obrigado" };
 
 // Texto editável no clique
-function T({ v, set, edit, as: Tag = "span", className = "", ph = "Clique para escrever" }: { v?: string; set: (s: string) => void; edit?: boolean; as?: any; className?: string; ph?: string }) {
-  if (!edit) return v ? <Tag className={`${className} whitespace-pre-line`}>{v}</Tag> : null;
+function T({ v, set, edit, as: Tag = "span", className = "", ph = "Clique para escrever", style }: { v?: string; set: (s: string) => void; edit?: boolean; as?: any; className?: string; ph?: string; style?: React.CSSProperties }) {
+  if (!edit) return v ? <Tag className={`${className} whitespace-pre-line`} style={style}>{v}</Tag> : null;
   return (
-    <Tag contentEditable suppressContentEditableWarning spellCheck={false} data-ph={ph}
+    <Tag style={style} contentEditable suppressContentEditableWarning spellCheck={false} data-ph={ph}
       onBlur={(e: React.FocusEvent<HTMLElement>) => { const t = e.currentTarget.innerText.trim(); if (t !== (v ?? "")) set(t); }}
       className={`${className} whitespace-pre-line rounded-md outline-none ring-sky-400/70 transition hover:ring-2 focus:ring-2 empty:before:text-current/40 empty:before:content-[attr(data-ph)]`}>{v}</Tag>
   );
@@ -36,7 +36,7 @@ function Btn({ cta, set, edit, links, pal, big, ghost }: { cta?: Cta; set: (c: C
   const [open, setOpen] = useState(false);
   if (!cta) return edit ? <button onClick={() => set({ text: "Quero agora", href: "#checkout" })} className="mt-4 rounded-full border border-dashed border-current/40 px-4 py-2 text-xs opacity-70 hover:opacity-100"><Plus className="mr-1 inline h-3 w-3" />Adicionar botão</button> : null;
   const style = ghost ? { color: "inherit" } : { background: `linear-gradient(135deg, ${pal.primary}, ${pal.accent})`, color: "#06120b", boxShadow: `0 12px 40px ${pal.primary}55` };
-  const cls = ghost ? "inline-block underline underline-offset-4 opacity-70 hover:opacity-100 text-sm" : `inline-block rounded-full font-extrabold tracking-wide transition hover:scale-[1.03] ${big ? "px-9 py-5 text-lg" : "px-7 py-4 text-base"}`;
+  const cls = ghost ? "inline-block underline underline-offset-4 opacity-70 hover:opacity-100 text-sm" : `fx-btn inline-flex items-center justify-center gap-2 rounded-2xl font-extrabold uppercase tracking-wide transition hover:-translate-y-0.5 hover:brightness-110 ${big ? "fx-pulse w-full max-w-md px-8 py-5 text-base sm:text-lg" : "px-7 py-4 text-sm"}`;
   if (!edit) return <a href={resolve(cta.href, links)} className={cls} style={style}>{cta.text}</a>;
   const dest = ["#checkout", "#next", "#whatsapp"].includes(cta.href) ? cta.href : "custom";
   return (
@@ -102,22 +102,63 @@ export function FunnelPageView({ page, palette: pal, links, edit, onChange, onUp
   const set = (i: number, patch: Partial<Block>) => onChange?.(blocks.map((b, j) => (j === i ? ({ ...b, ...patch } as Block) : b)));
   const move = (i: number, d: number) => { const n = [...blocks]; const [b] = n.splice(i, 1); n.splice(Math.max(0, Math.min(n.length, i + d)), 0, b); onChange?.(n); };
   const add = (i: number, t: BlockType) => { if (!newBlock) return; const n = [...blocks]; n.splice(i, 0, newBlock(t)); onChange?.(n); };
-  const upload = async (i: number, key: string, v: string | File) => {
-    if (typeof v === "string") return set(i, { [key]: v } as Partial<Block>);
-    if (!onUpload) return;
-    try { set(i, { [key]: await onUpload(v) } as Partial<Block>); } catch (e) { alert((e as Error).message); }
+  const upload = async (i: number, key: string, v: string | File, j?: number) => {
+    let url = "";
+    if (typeof v === "string") url = v;
+    else { if (!onUpload) return; try { url = await onUpload(v); } catch (e) { alert((e as Error).message); return; } }
+    if (j !== undefined) {
+      const b = blocks[i] as Extract<Block, { type: "cards" }>;
+      return set(i, { items: b.items.map((x, k) => (k === j ? { ...x, image: url || undefined } : x)) } as Partial<Block>);
+    }
+    set(i, { [key]: url } as Partial<Block>);
   };
   const bg = pal.dark ? "#06080d" : "#f6f8fb";
   const fg = pal.dark ? "#eef2f7" : "#0b1220";
   const card = pal.dark ? "bg-white/[0.04] border-white/10" : "bg-white border-black/[0.07] shadow-sm";
   const muted = pal.dark ? "text-white/70" : "text-slate-600";
 
+  const offer = blocks.find((b) => b.type === "offer") as Extract<Block, { type: "offer" }> | undefined;
+  const selling = ["sales", "vsl", "upsell", "downsell"].includes(page.kind) && !!offer;
+  // Rolagem: revela as seções e mostra a barra fixa de compra no celular
+  const [sticky, setSticky] = useState(false);
+  useEffect(() => {
+    if (edit) return;
+    const els = Array.from(document.querySelectorAll<HTMLElement>(".fx-rv"));
+    const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("fx-on"); io?.unobserve(e.target); } }), { threshold: 0.12 }) : null;
+    els.forEach((el) => (io ? io.observe(el) : el.classList.add("fx-on")));
+    const onScroll = () => setSticky(window.scrollY > 700);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { io?.disconnect(); window.removeEventListener("scroll", onScroll); };
+  }, [edit, blocks.length]);
+
   return (
-    <div style={{ background: bg, color: fg, ["--p" as any]: pal.primary, ["--a" as any]: pal.accent }} className="relative min-h-screen overflow-x-clip font-sans antialiased">
-      <div className={`pointer-events-none ${edit ? "absolute" : "fixed"} inset-0 opacity-60`} style={{ background: `radial-gradient(900px 500px at 15% -10%, ${pal.primary}33, transparent 60%), radial-gradient(800px 500px at 100% 10%, ${pal.accent}22, transparent 60%)` }} />
-      <div className="relative">
+    <div style={{ background: bg, color: fg, ["--p" as any]: pal.primary, ["--a" as any]: pal.accent, fontFamily: "Inter, ui-sans-serif, system-ui" }} className="fx relative min-h-screen overflow-x-clip antialiased">
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@700;800&display=swap" />
+      <style>{`
+        .fx h1,.fx h2,.fx h3{font-family:Sora,Inter,sans-serif;letter-spacing:-.02em}
+        .fx-btn{position:relative;overflow:hidden}
+        .fx-btn:after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);transform:translateX(-130%) skewX(-20deg);animation:fxShine 3.2s ease-in-out infinite}
+        @keyframes fxShine{0%{transform:translateX(-130%) skewX(-20deg)}55%,100%{transform:translateX(260%) skewX(-20deg)}}
+        .fx-pulse{animation:fxPulse 2.4s ease-in-out infinite}
+        @keyframes fxPulse{0%,100%{box-shadow:0 14px 40px ${pal.primary}55,0 0 0 0 ${pal.primary}66}50%{box-shadow:0 14px 40px ${pal.primary}66,0 0 0 14px ${pal.primary}00}}
+        @keyframes fxFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+        .fx-float{animation:fxFloat 5s ease-in-out infinite}
+        .fx-rv{opacity:0;transform:translateY(36px);transition:opacity .8s ease,transform .9s cubic-bezier(.2,.8,.2,1)}
+        .fx-rv.fx-on{opacity:1;transform:none}
+        .fx-edit .fx-rv{opacity:1;transform:none}
+        .fx-grad{background:linear-gradient(135deg,${pal.primary},${pal.accent});-webkit-background-clip:text;background-clip:text;color:transparent}
+        .fx-glow{position:relative}
+        .fx-glow:before{content:"";position:absolute;inset:0;z-index:2;border-radius:inherit;padding:2px;background:linear-gradient(135deg,${pal.primary},${pal.accent},${pal.primary});-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+        .fx-lift{transition:transform .4s cubic-bezier(.2,.8,.2,1),box-shadow .4s}
+        .fx-lift:hover{transform:translateY(-6px);box-shadow:0 24px 50px -24px rgba(0,0,0,.55)}
+        @media (prefers-reduced-motion: reduce){.fx *{animation:none!important}.fx-rv{opacity:1;transform:none}}
+      `}</style>
+      {selling && <UrgencyBar pal={pal} edit={edit} />}
+      <div className={`pointer-events-none ${edit ? "absolute" : "fixed"} inset-0 opacity-70`} style={{ background: `radial-gradient(900px 520px at 12% -10%, ${pal.primary}38, transparent 60%), radial-gradient(800px 520px at 100% 8%, ${pal.accent}26, transparent 60%)` }} />
+      {pal.dark && <div className={`pointer-events-none ${edit ? "absolute" : "fixed"} inset-0 opacity-[.07]`} style={{ backgroundImage: "linear-gradient(rgba(255,255,255,.6) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.6) 1px,transparent 1px)", backgroundSize: "56px 56px", maskImage: "radial-gradient(ellipse at top, #000 20%, transparent 70%)", WebkitMaskImage: "radial-gradient(ellipse at top, #000 20%, transparent 70%)" }} />}
+      <div className={`relative ${edit ? "fx-edit" : ""}`}>
         {blocks.map((b, i) => (
-          <section key={i} className="group relative">
+          <section key={i} className={`group relative ${i > 0 ? "fx-rv" : ""}`}>
             {edit && (
               <div className="absolute right-3 top-3 z-40 flex gap-1 rounded-full bg-black/80 p-1 text-white opacity-0 shadow-lg transition group-hover:opacity-100">
                 <span className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white/60">{BLOCK_LABEL[b.type]}</span>
@@ -132,8 +173,43 @@ export function FunnelPageView({ page, palette: pal, links, edit, onChange, onUp
           </section>
         ))}
         {edit && !blocks.length && <AddBar onAdd={(t) => add(0, t)} />}
-        <footer className={`px-6 py-10 text-center text-xs ${muted}`}><Lock className="mr-1 inline h-3 w-3" /> Compra 100% segura · {orgName || ""}</footer>
+        <footer className={`px-6 pb-28 pt-10 text-center text-xs ${muted}`}><Lock className="mr-1 inline h-3 w-3" /> Compra 100% segura · Pix ou cartão · {orgName || ""}</footer>
       </div>
+      {selling && !edit && (
+        <div className={`fixed inset-x-0 bottom-0 z-50 border-t p-3 backdrop-blur-md transition-transform duration-500 md:hidden ${sticky ? "translate-y-0" : "translate-y-full"}`} style={{ background: pal.dark ? "rgba(6,8,13,.9)" : "rgba(255,255,255,.92)", borderColor: pal.dark ? "rgba(255,255,255,.1)" : "rgba(0,0,0,.08)" }}>
+          <a href={resolve(offer!.cta?.href || "#checkout", links)} className="fx-btn flex items-center justify-center gap-2 rounded-2xl py-4 text-sm font-extrabold uppercase" style={{ background: `linear-gradient(135deg, ${pal.primary}, ${pal.accent})`, color: "#06120b" }}><Zap className="h-4 w-4" /> {offer!.cta?.text || "Quero agora"} · {offer!.price}</a>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Barra de urgência no topo: contagem regressiva por visitante (15 minutos, guardada no navegador)
+function UrgencyBar({ pal, edit }: { pal: Palette; edit?: boolean }) {
+  const [left, setLeft] = useState(15 * 60);
+  useEffect(() => {
+    if (edit) return;
+    let end = Date.now() + 15 * 60_000;
+    try { const k = `fx-end-${location.pathname.split("/")[2] ?? ""}`; const v = Number(localStorage.getItem(k)); if (v > Date.now()) end = v; else localStorage.setItem(k, String(end)); } catch { /* */ }
+    const t = setInterval(() => setLeft(Math.max(0, Math.round((end - Date.now()) / 1000))), 1000);
+    return () => clearInterval(t);
+  }, [edit]);
+  const mm = String(Math.floor(left / 60)).padStart(2, "0"), ss = String(left % 60).padStart(2, "0");
+  return (
+    <div className="relative z-40 flex items-center justify-center gap-2 px-3 py-2.5 text-center text-xs font-bold uppercase tracking-wider text-black sm:text-sm" style={{ background: `linear-gradient(90deg, ${pal.primary}, ${pal.accent})` }}>
+      <Clock className="h-4 w-4" /> {left > 0 ? <>Condição especial termina em <span className="rounded-md bg-black/85 px-2 py-0.5 font-mono text-white">{mm}:{ss}</span></> : "Últimas vagas com esta condição"}
+    </div>
+  );
+}
+
+// Trocar/remover a foto de um cartão (editor)
+function SmallPick({ url, onPick }: { url?: string; onPick: (v: string | File) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <div className={`${url ? "absolute inset-x-0 bottom-2" : "flex h-full items-center"} z-10 flex justify-center gap-1.5`}>
+      <button type="button" onClick={() => ref.current?.click()} className="rounded-full bg-black/70 px-3 py-1 text-[11px] font-semibold text-white"><ImagePlus className="mr-1 inline h-3 w-3" />{url ? "Trocar foto" : "Colocar foto"}</button>
+      {url && <button type="button" onClick={() => onPick("")} className="rounded-full bg-black/70 px-2 py-1 text-[11px] text-white"><X className="inline h-3 w-3" /></button>}
+      <input ref={ref} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onPick(f); e.target.value = ""; }} />
     </div>
   );
 }
@@ -152,7 +228,7 @@ function AddBar({ onAdd }: { onAdd: (t: BlockType) => void }) {
   );
 }
 
-function BlockView({ b, i, set, upload, edit, links, pal, card, muted, slug, page }: { b: Block; i: number; set: (i: number, p: Partial<Block>) => void; upload: (i: number, k: string, v: string | File) => void; edit?: boolean; links: Links; pal: Palette; card: string; muted: string; slug?: string; page: FunnelPage }) {
+function BlockView({ b, i, set, upload, edit, links, pal, card, muted, slug, page }: { b: Block; i: number; set: (i: number, p: Partial<Block>) => void; upload: (i: number, k: string, v: string | File, j?: number) => void; edit?: boolean; links: Links; pal: Palette; card: string; muted: string; slug?: string; page: FunnelPage }) {
   const s = (p: Partial<Block>) => set(i, p);
   const W = "mx-auto w-full max-w-5xl px-5 sm:px-8";
   const H2 = "text-3xl font-black leading-tight tracking-tight sm:text-4xl";
@@ -160,19 +236,37 @@ function BlockView({ b, i, set, upload, edit, links, pal, card, muted, slug, pag
   const rm = <K,>(items: K[], j: number, set2: (n: K[]) => void) => edit && <button type="button" onClick={() => set2(items.filter((_, k) => k !== j))} className="absolute right-2 top-2 rounded-full p-1 opacity-0 hover:bg-red-500/20 group-hover/item:opacity-100"><X className="h-3 w-3" /></button>;
 
   switch (b.type) {
-    case "hero":
+    case "hero": {
+      const hasImg = Boolean(b.image) || edit;
       return (
-        <div className={`${W} grid items-center gap-10 py-16 sm:py-24 ${b.image || (edit && b.image !== undefined) ? "lg:grid-cols-[1.1fr_1fr]" : ""}`}>
-          <div className={b.image ? "" : "mx-auto max-w-3xl text-center"}>
-            <T v={b.eyebrow} set={(v) => s({ eyebrow: v })} edit={edit} as="div" ph="Frase curta acima do título" className="mb-4 inline-block rounded-full border px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em]" />
-            <T v={b.title} set={(v) => s({ title: v })} edit={edit} as="h1" className="text-4xl font-black leading-[1.05] tracking-tight sm:text-6xl" />
-            <T v={b.subtitle} set={(v) => s({ subtitle: v })} edit={edit} as="p" ph="Subtítulo" className={`mt-5 text-lg sm:text-xl ${muted}`} />
-            <div className="mt-8"><Btn cta={b.cta} set={(c) => s({ cta: c })} edit={edit} links={links} pal={pal} big /></div>
+        <div className={`${W} grid items-center gap-12 py-14 sm:py-20 ${hasImg ? "lg:max-w-6xl lg:grid-cols-[1.05fr_1fr]" : ""}`}>
+          <div className={hasImg ? "text-center lg:text-left" : "mx-auto max-w-3xl text-center"}>
+            <T v={b.eyebrow} set={(v) => s({ eyebrow: v })} edit={edit} as="div" ph="Frase curta acima do título" className="mb-5 inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.2em]" style={{ background: `${pal.primary}1f`, color: pal.primary, borderColor: `${pal.primary}55` }} />
+            <T v={b.title} set={(v) => s({ title: v })} edit={edit} as="h1" className="text-[2.4rem] font-extrabold leading-[1.04] sm:text-6xl" />
+            <T v={b.subtitle} set={(v) => s({ subtitle: v })} edit={edit} as="p" ph="Subtítulo" className={`mt-5 text-lg leading-relaxed sm:text-xl ${muted}`} />
+            <div className={`mt-8 flex ${hasImg ? "justify-center lg:justify-start" : "justify-center"}`}><Btn cta={b.cta} set={(c) => s({ cta: c })} edit={edit} links={links} pal={pal} big /></div>
             <T v={b.note} set={(v) => s({ note: v })} edit={edit} as="p" ph="Frase abaixo do botão (opcional)" className={`mt-3 text-xs ${muted}`} />
+            {b.cta && (
+              <div className={`mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold ${muted} ${hasImg ? "justify-center lg:justify-start" : "justify-center"}`}>
+                <span className="flex items-center gap-1"><span className="flex text-amber-400">{[0, 1, 2, 3, 4].map((k) => <Star key={k} className="h-3.5 w-3.5 fill-current" />)}</span></span>
+                <span className="flex items-center gap-1"><Lock className="h-3.5 w-3.5" /> Compra segura</span>
+                <span className="flex items-center gap-1"><Zap className="h-3.5 w-3.5" /> Acesso imediato</span>
+                <span className="flex items-center gap-1"><ShieldCheck className="h-3.5 w-3.5" /> Garantia</span>
+              </div>
+            )}
           </div>
-          {(b.image || edit) && <Media kind="image" url={b.image} edit={edit} onPick={(v) => upload(i, "image", v)} />}
+          {hasImg && (
+            <div className="relative">
+              <div className="absolute -inset-6 rounded-[2.5rem] opacity-60 blur-3xl" style={{ background: `linear-gradient(135deg, ${pal.primary}66, ${pal.accent}55)` }} />
+              <div className="fx-glow relative rounded-[2rem]"><div className="overflow-hidden rounded-[2rem]"><Media kind="image" url={b.image} edit={edit} onPick={(v) => upload(i, "image", v)} /></div></div>
+              <div className="fx-float absolute -bottom-5 -left-3 hidden rounded-2xl border px-4 py-3 shadow-2xl backdrop-blur-md sm:block" style={{ background: pal.dark ? "rgba(10,14,22,.85)" : "rgba(255,255,255,.9)", borderColor: pal.dark ? "rgba(255,255,255,.12)" : "rgba(0,0,0,.08)" }}>
+                <div className="flex items-center gap-2 text-sm font-extrabold"><span className="flex h-8 w-8 items-center justify-center rounded-full" style={{ background: `linear-gradient(135deg, ${pal.primary}, ${pal.accent})`, color: "#06120b" }}><Check className="h-4 w-4" /></span>Resultado de verdade</div>
+              </div>
+            </div>
+          )}
         </div>
       );
+    }
     case "video":
       return (
         <div className={`${W} max-w-4xl py-10 text-center`}>
@@ -183,16 +277,19 @@ function BlockView({ b, i, set, upload, edit, links, pal, card, muted, slug, pag
       );
     case "cards":
       return (
-        <div className={`${W} py-16`}>
-          <T v={b.title} set={(v) => s({ title: v })} edit={edit} as="h2" className={`${H2} text-center`} />
+        <div className={`${W} max-w-6xl py-16 sm:py-20`}>
+          <T v={b.title} set={(v) => s({ title: v })} edit={edit} as="h2" className={`${H2} mx-auto max-w-3xl text-center`} />
           <T v={b.subtitle} set={(v) => s({ subtitle: v })} edit={edit} as="p" ph="Subtítulo (opcional)" className={`mx-auto mt-3 max-w-2xl text-center ${muted}`} />
-          <div className={`mt-10 grid gap-4 ${b.items.length % 3 === 0 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+          <div className={`mt-12 grid gap-5 ${b.items.length % 3 === 0 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
             {b.items.map((it, j) => (
-              <div key={j} className={`group/item relative rounded-2xl border p-6 ${card}`}>
+              <div key={j} className={`fx-lift group/item relative overflow-hidden rounded-3xl border ${card}`}>
                 {rm(b.items, j, (n) => s({ items: n }))}
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl text-lg font-black" style={{ background: `${pal.primary}22`, color: pal.primary }}>{j + 1}</div>
-                <T v={it.title} set={(v) => s({ items: b.items.map((x, k) => (k === j ? { ...x, title: v } : x)) })} edit={edit} as="h3" className="text-lg font-bold" />
-                <T v={it.text} set={(v) => s({ items: b.items.map((x, k) => (k === j ? { ...x, text: v } : x)) })} edit={edit} as="p" className={`mt-2 text-sm leading-relaxed ${muted}`} />
+                {(it.image || edit) && <div className="relative aspect-[16/10] overflow-hidden">{it.image ? <><img src={it.image} alt="" className="h-full w-full object-cover transition duration-700 group-hover/item:scale-105" /><div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" /></> : null}{edit && <SmallPick url={it.image} onPick={(v) => upload(i, "items", v, j)} />}</div>}
+                <div className="p-6">
+                  <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl text-base font-black" style={{ background: `linear-gradient(135deg, ${pal.primary}, ${pal.accent})`, color: "#06120b" }}>{j + 1}</div>
+                  <T v={it.title} set={(v) => s({ items: b.items.map((x, k) => (k === j ? { ...x, title: v } : x)) })} edit={edit} as="h3" className="text-lg font-bold" />
+                  <T v={it.text} set={(v) => s({ items: b.items.map((x, k) => (k === j ? { ...x, text: v } : x)) })} edit={edit} as="p" className={`mt-2 text-sm leading-relaxed ${muted}`} />
+                </div>
               </div>
             ))}
           </div>
@@ -224,36 +321,50 @@ function BlockView({ b, i, set, upload, edit, links, pal, card, muted, slug, pag
       );
     case "image":
       return <div className={`${W} max-w-4xl py-10`}><Media kind="image" url={b.src} edit={edit} onPick={(v) => upload(i, "src", v)} /><T v={b.caption} set={(v) => s({ caption: v })} edit={edit} as="p" ph="Legenda (opcional)" className={`mt-3 text-center text-sm ${muted}`} /></div>;
-    case "offer":
+    case "offer": {
+      const num = (t?: string) => Number(String(t ?? "").replace(/[^\d,]/g, "").replace(",", ".")) || 0;
+      const off = num(b.oldPrice) > num(b.price) && num(b.price) > 0 ? Math.round((1 - num(b.price) / num(b.oldPrice)) * 100) : 0;
       return (
-        <div className={`${W} max-w-3xl py-16`}>
-          <div className="relative overflow-hidden rounded-3xl border-2 p-8 text-center sm:p-12" style={{ borderColor: pal.primary, background: `linear-gradient(180deg, ${pal.primary}14, transparent)` }}>
-            <T v={b.title} set={(v) => s({ title: v })} edit={edit} as="h2" className={H2} />
-            <ul className="mx-auto mt-6 max-w-md space-y-2 text-left">
-              {b.items.map((it, j) => (
-                <li key={j} className="group/item relative flex items-start gap-2">{rm(b.items, j, (n) => s({ items: n }))}<Check className="mt-1 h-4 w-4 shrink-0" style={{ color: pal.primary }} /><T v={it} set={(v) => s({ items: b.items.map((x, k) => (k === j ? v : x)) })} edit={edit} /></li>
-              ))}
-            </ul>
-            {editItems(b.items, (n) => s({ items: n }), "Novo item")}
-            <div className="mt-8">
-              <T v={b.oldPrice} set={(v) => s({ oldPrice: v })} edit={edit} as="div" ph="De R$ ... (opcional)" className={`text-sm line-through ${muted}`} />
-              <T v={b.price} set={(v) => s({ price: v })} edit={edit} as="div" className="text-5xl font-black sm:text-6xl" />
-              <T v={b.priceNote} set={(v) => s({ priceNote: v })} edit={edit} as="div" ph="à vista no Pix ou em até 12x" className={`mt-1 text-sm ${muted}`} />
+        <div id="oferta" className={`${W} max-w-3xl py-16 sm:py-20`}>
+          <div className="relative">
+            <div className="absolute -inset-4 rounded-[2.5rem] opacity-50 blur-3xl" style={{ background: `linear-gradient(135deg, ${pal.primary}55, ${pal.accent}44)` }} />
+            <div className="fx-glow relative overflow-hidden rounded-[2rem] p-8 text-center sm:p-12" style={{ background: pal.dark ? "linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02))" : "#fff" }}>
+              <span className="absolute left-1/2 top-0 -translate-x-1/2 rounded-b-2xl px-5 py-1.5 text-[11px] font-extrabold uppercase tracking-widest" style={{ background: `linear-gradient(135deg, ${pal.primary}, ${pal.accent})`, color: "#06120b" }}>Oferta especial</span>
+              <T v={b.title} set={(v) => s({ title: v })} edit={edit} as="h2" className={`${H2} mt-4`} />
+              <ul className="mx-auto mt-7 max-w-md space-y-3 text-left">
+                {b.items.map((it, j) => (
+                  <li key={j} className="group/item relative flex items-start gap-3">{rm(b.items, j, (n) => s({ items: n }))}<span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full" style={{ background: `${pal.primary}26`, color: pal.primary }}><Check className="h-4 w-4" /></span><T v={it} set={(v) => s({ items: b.items.map((x, k) => (k === j ? v : x)) })} edit={edit} className="font-medium" /></li>
+                ))}
+              </ul>
+              {editItems(b.items, (n) => s({ items: n }), "Novo item")}
+              <div className="mt-9 rounded-2xl border border-dashed p-5" style={{ borderColor: `${pal.primary}66` }}>
+                <div className="flex items-center justify-center gap-3">
+                  <T v={b.oldPrice} set={(v) => s({ oldPrice: v })} edit={edit} as="div" ph="De R$ ... (opcional)" className={`text-lg line-through ${muted}`} />
+                  {off > 0 && <span className="rounded-full px-2.5 py-0.5 text-xs font-extrabold text-white" style={{ background: "#ef4444" }}>-{off}%</span>}
+                </div>
+                <T v={b.price} set={(v) => s({ price: v })} edit={edit} as="div" className="fx-grad text-6xl font-black sm:text-7xl" />
+                <T v={b.priceNote} set={(v) => s({ priceNote: v })} edit={edit} as="div" ph="à vista no Pix ou em até 12x" className={`mt-1 text-sm ${muted}`} />
+              </div>
+              <div className="mt-8 flex justify-center"><Btn cta={b.cta} set={(c) => s({ cta: c ?? { text: "Quero agora", href: "#checkout" } })} edit={edit} links={links} pal={pal} big /></div>
+              <div className={`mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold ${muted}`}>
+                <span className="flex items-center gap-1"><Lock className="h-3 w-3" /> Pagamento 100% seguro</span>
+                {["PIX", "VISA", "MASTER", "ELO"].map((x) => <span key={x} className="rounded-md border px-2 py-0.5" style={{ borderColor: pal.dark ? "rgba(255,255,255,.15)" : "rgba(0,0,0,.12)" }}>{x}</span>)}
+              </div>
             </div>
-            <div className="mt-8"><Btn cta={b.cta} set={(c) => s({ cta: c ?? { text: "Quero agora", href: "#checkout" } })} edit={edit} links={links} pal={pal} big /></div>
-            <p className={`mt-4 flex items-center justify-center gap-1 text-xs ${muted}`}><Lock className="h-3 w-3" /> Pagamento seguro · Pix ou cartão</p>
           </div>
         </div>
       );
+    }
     case "testimonials":
       return (
         <div className={`${W} py-14`}>
           <T v={b.title} set={(v) => s({ title: v })} edit={edit} as="h2" className={`${H2} text-center`} />
           <div className="mt-8 grid gap-4 md:grid-cols-3">
             {b.items.map((it, j) => (
-              <div key={j} className={`group/item relative rounded-2xl border p-6 ${card}`}>{rm(b.items, j, (n) => s({ items: n }))}
+              <div key={j} className={`fx-lift group/item relative rounded-3xl border p-6 ${card}`}>{rm(b.items, j, (n) => s({ items: n }))}
+                <div className="mb-3 flex text-amber-400">{[0, 1, 2, 3, 4].map((k) => <Star key={k} className="h-4 w-4 fill-current" />)}</div>
                 <T v={it.text} set={(v) => s({ items: b.items.map((x, k) => (k === j ? { ...x, text: v } : x)) })} edit={edit} as="p" className={`text-sm leading-relaxed ${muted}`} />
-                <T v={it.name} set={(v) => s({ items: b.items.map((x, k) => (k === j ? { ...x, name: v } : x)) })} edit={edit} as="div" className="mt-4 font-bold" />
+                <div className="mt-5 flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-black" style={{ background: `linear-gradient(135deg, ${pal.primary}, ${pal.accent})`, color: "#06120b" }}>{(it.name || "?").trim().charAt(0).toUpperCase()}</span><T v={it.name} set={(v) => s({ items: b.items.map((x, k) => (k === j ? { ...x, name: v } : x)) })} edit={edit} as="div" className="font-bold" /></div>
               </div>
             ))}
           </div>
@@ -263,8 +374,10 @@ function BlockView({ b, i, set, upload, edit, links, pal, card, muted, slug, pag
     case "guarantee":
       return (
         <div className={`${W} max-w-3xl py-12`}>
-          <div className={`flex flex-col items-center gap-5 rounded-3xl border p-8 text-center sm:flex-row sm:text-left ${card}`}>
-            <ShieldCheck className="h-16 w-16 shrink-0" style={{ color: pal.primary }} />
+          <div className={`flex flex-col items-center gap-6 rounded-3xl border p-8 text-center sm:flex-row sm:text-left ${card}`}>
+            <div className="relative flex h-28 w-28 shrink-0 items-center justify-center rounded-full text-center" style={{ background: `conic-gradient(from 0deg, ${pal.primary}, ${pal.accent}, ${pal.primary})` }}>
+              <div className="flex h-[92px] w-[92px] flex-col items-center justify-center rounded-full" style={{ background: pal.dark ? "#0b0f17" : "#fff" }}><ShieldCheck className="h-7 w-7" style={{ color: pal.primary }} /><span className="text-[10px] font-black uppercase leading-tight">Garantia<br />total</span></div>
+            </div>
             <div><T v={b.title} set={(v) => s({ title: v })} edit={edit} as="h3" className="text-2xl font-black" /><T v={b.text} set={(v) => s({ text: v })} edit={edit} as="p" className={`mt-2 ${muted}`} /></div>
           </div>
         </div>

@@ -1,7 +1,7 @@
 "use client";
 // Editor da página do funil: clique em qualquer texto, foto, botão ou vídeo para trocar; ou peça para a IA.
 import { use, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, ExternalLink, Loader2, Palette as PaletteIcon, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, ExternalLink, Image as ImageIcon, Loader2, Palette as PaletteIcon, Sparkles } from "lucide-react";
 import { FunnelPageView } from "@/components/FunnelPageView";
 import { apiFetch, Button, ErrorBox, Loading, useApi, useToast } from "@/components/ui";
 import { cn } from "@/lib/format";
@@ -91,6 +91,7 @@ export default function EditFunnelPage({ params }: { params: Promise<{ id: strin
               </div>
             )}
           </div>
+          <Button size="sm" variant="ghost" onClick={async () => { try { const r = await apiFetch<{ pages: FunnelPage[] }>(`/api/funnels/${id}/photos`, { method: "POST" }); setPages(r.pages); toast("Fotos colocadas ✅ Clique em qualquer foto para trocar pela sua."); } catch (e) { toast((e as Error).message, "bad"); } }}><ImageIcon className="h-4 w-4" /> Fotos automáticas</Button>
           <a href={`/f/${f.slug}/${page.id}?preview=1`} target="_blank" rel="noreferrer"><Button size="sm" variant="ghost"><ExternalLink className="h-4 w-4" /> Ver página</Button></a>
         </div>
         <div className="mt-2 flex gap-2">
