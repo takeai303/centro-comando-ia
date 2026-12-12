@@ -1,6 +1,6 @@
 import { api, body } from "@/lib/api";
 import { prisma } from "@/lib/db";
-import { createSiteSubscription, siteSetup, siteUrl, siteWhatsappMessage, stepOneMessage, stepTwoMessage, ensureActivationLink, previewMessage, markContacted, sendPreview } from "@/lib/sites";
+import { createSiteSubscription, siteSetup, siteUrl, siteWhatsappMessage, stepOneMessage, stepTwoMessage, ensureActivationLink, previewMessage, markContacted, sendPreview, dispatchSites } from "@/lib/sites";
 import { sitePayUrl } from "@/lib/checkout";
 import { aiEditSite, generateSitePhoto, generateSiteContent, addSiteImage, contentOf, sanitizeContent, nicheOf } from "@/lib/site-ai";
 import { sendText } from "@/lib/whatsapp";
@@ -9,7 +9,7 @@ import { getConfig } from "@/lib/settings";
 
 export const maxDuration = 26;
 
-type Action = "subscribe" | "whatsapp" | "send_invoice" | "step1" | "step2" | "step2_text" | "ai_edit" | "ai_regen" | "ai_photo" | "upload" | "preview_text" | "preview_send" | "mark_contacted";
+type Action = "subscribe" | "whatsapp" | "send_invoice" | "step1" | "step2" | "step2_text" | "ai_edit" | "ai_regen" | "ai_photo" | "upload" | "preview_text" | "preview_send" | "mark_contacted" | "send_to";
 
 const EDITABLE = ["name", "category", "description", "phone", "whatsapp", "email", "document", "address", "city", "color", "paymentLink", "status", "price", "niche", "format", "logoUrl", "instagram"] as const;
 
@@ -61,13 +61,22 @@ export const DELETE = api(async (_req, ctx) => {
 // subscribe: gera a assinatura Asaas R$ 39,90 · whatsapp: envia a abordagem com o link do site
 export const POST = api(async (req, ctx) => {
   const { id } = await ctx.params;
-  const b = await body<{ action: Action; document?: string; email?: string; text?: string; instruction?: string; prompt?: string; data?: string; mime?: string; kind?: "hero" | "gallery" | "logo"; info?: string }>(req);
+  const b = await body<{ action: Action; document?: string; email?: string; text?: string; instruction?: string; prompt?: string; data?: string; mime?: string; kind?: "hero" | "gallery" | "logo"; info?: string; phone?: string; mode?: "preview" | "ai" }>(req);
   const site = await prisma.siteClient.findUniqueOrThrow({ where: { id } });
   if (b.action === "subscribe") return createSiteSubscription(id, { document: b.document, email: b.email });
   if (b.action === "ai_edit") return aiEditSite(id, b.instruction ?? "");
   if (b.action === "preview_text") return { text: previewMessage(site), wa: site.whatsapp ? `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(previewMessage(site))}` : null };
   if (b.action === "mark_contacted") return markContacted(id);
   if (b.action === "preview_send") return sendPreview(id, b.text);
+  // Enviar para UM WhatsApp direto do editor: link da prévia agora, ou abordagem da IA (pergunta pelo dono)
+  if (b.action === "send_to") {
+    let w = String(b.phone ?? site.whatsapp ?? "").replace(/\D/g, "");
+    if (w.length === 10 || w.length === 11) w = `55${w}`;
+    if (w.length < 12) throw new Error("Informe o WhatsApp com DDD (ex.: 71 99999-9999).");
+    if (w !== site.whatsapp) await prisma.siteClient.update({ where: { id }, data: { whatsapp: w } });
+    if (b.mode === "ai") return dispatchSites({ siteIds: [id], funnel: "site", minDelay: 1, maxDelay: 5, resend: true });
+    return sendPreview(id);
+  }
   if (b.action === "ai_photo") return generateSitePhoto(id, b.prompt ?? "");
   if (b.action === "upload") return addSiteImage(id, String(b.data ?? "").replace(/^data:[^,]+,/, ""), b.mime ?? "image/jpeg", b.kind ?? "gallery");
   if (b.action === "ai_regen") {

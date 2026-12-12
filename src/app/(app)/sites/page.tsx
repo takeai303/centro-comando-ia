@@ -119,6 +119,14 @@ export default function Page() {
       setEdit((e: any) => ({ ...e, ...r, content: e.content })); setFrame((x) => x + 1); reload();
     } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); }
   }
+  async function sendTo(mode: "preview" | "ai") {
+    setBusy(`send_to:${mode}`);
+    try {
+      await apiFetch<any>(`/api/sites/${edit.id}`, { method: "POST", json: { action: "send_to", phone: edit.whatsapp, mode } });
+      toast(mode === "preview" ? "Link da prévia enviado no WhatsApp ✅" : "A IA já começou a conversa no WhatsApp ✅");
+      reload();
+    } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); }
+  }
   async function aiEdit() {
     setBusy("ai");
     try {
@@ -394,10 +402,18 @@ export default function Page() {
               <div className="overflow-hidden rounded-2xl border border-line">
                 <div className="flex items-center justify-between border-b border-line px-3 py-1.5 text-xs"><b>Prévia ao vivo</b><a href={edit.url} target="_blank" rel="noreferrer" className="text-accent">abrir ↗</a></div>
                 <div className="relative h-[420px] overflow-hidden bg-white">
-                  <iframe key={frame} src={edit.url} title="Prévia" className="absolute left-0 top-0 h-[1050px] w-[250%] origin-top-left scale-[.4] border-0" />
+                  <iframe key={frame} src={`/s/${edit.slug}`} title="Prévia" className="absolute left-0 top-0 h-[1050px] w-[250%] origin-top-left scale-[.4] border-0" />
                 </div>
               </div>
               <Button className="w-full" onClick={() => saveEdit()} loading={busy === "edit"}><Send className="h-4 w-4" /> Salvar e publicar</Button>
+              <div className="rounded-2xl border border-ok/40 bg-ok/5 p-3">
+                <Label>Enviar para o WhatsApp do cliente</Label>
+                <Input value={edit.whatsapp ?? ""} onChange={(e) => setEdit({ ...edit, whatsapp: e.target.value })} placeholder="71 99999-9999" />
+                <div className="mt-2 grid gap-1.5">
+                  <Button size="sm" variant="success" loading={busy === "send_to:preview"} onClick={() => sendTo("preview")}><Send className="h-3.5 w-3.5" /> Mandar o link da prévia agora</Button>
+                  <Button size="sm" variant="ghost" loading={busy === "send_to:ai"} onClick={() => sendTo("ai")}><Sparkles className="h-3.5 w-3.5" /> IA aborda primeiro (pergunta pelo dono)</Button>
+                </div>
+              </div>
             </div>
           </div>
         )}
