@@ -67,6 +67,37 @@ function FormatPicker({ value, onChange }: { value: string; onChange: (v: string
 
 const EMPTY_NEW = { name: "", niche: "barbearia", format: "site", contactName: "", phone: "", city: "", address: "", instagram: "", email: "", info: "", paymentLink: "", useAi: true };
 
+// Prévia ao vivo do site: computador (1280 px) ou celular (390 px), em escala para caber no quadro
+function SitePreview({ src, frame }: { src: string; frame: number }) {
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const box = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(340);
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    ro.observe(el); setW(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+  const vw = device === "desktop" ? 1280 : 390, vh = device === "desktop" ? 800 : 844;
+  const scale = Math.min(1, (w - (device === "mobile" ? 60 : 0)) / vw);
+  return (
+    <div className="overflow-hidden rounded-2xl border border-line">
+      <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 text-xs">
+        <b>Prévia ao vivo</b>
+        <div className="ml-auto flex overflow-hidden rounded-lg border border-line">
+          {(["desktop", "mobile"] as const).map((d) => <button key={d} onClick={() => setDevice(d)} className={`px-2 py-0.5 ${device === d ? "bg-accent/20 text-accent" : "text-muted"}`}>{d === "desktop" ? "Computador" : "Celular"}</button>)}
+        </div>
+        <a href={src} target="_blank" rel="noreferrer" className="text-accent">abrir ↗</a>
+      </div>
+      <div ref={box} className="relative flex justify-center overflow-hidden bg-black" style={{ height: Math.round(vh * scale) + (device === "mobile" ? 16 : 0) }}>
+        <div className={device === "mobile" ? "mt-2 overflow-hidden rounded-[18px] ring-4 ring-black/80" : ""} style={{ width: vw * scale, height: vh * scale }}>
+          <iframe key={`${frame}-${device}`} src={src} title="Prévia" style={{ width: vw, height: vh, maxWidth: "none", transform: `scale(${scale})`, transformOrigin: "top left", border: 0 }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Page() {
   const [v, setV] = useState(0);
   const { data, loading, error } = useApi<any[]>(`/api/sites?v=${v}`);
@@ -427,12 +458,7 @@ export default function Page() {
                 </div>
               </div>
 
-              <div className="overflow-hidden rounded-2xl border border-line">
-                <div className="flex items-center justify-between border-b border-line px-3 py-1.5 text-xs"><b>Prévia ao vivo</b><a href={edit.url} target="_blank" rel="noreferrer" className="text-accent">abrir ↗</a></div>
-                <div className="relative h-[420px] overflow-hidden bg-white">
-                  <iframe key={frame} src={`/s/${edit.slug}`} title="Prévia" className="absolute left-0 top-0 h-[1050px] w-[250%] origin-top-left scale-[.4] border-0" />
-                </div>
-              </div>
+              <SitePreview src={`/s/${edit.slug}`} frame={frame} />
               <Button className="w-full" onClick={() => saveEdit()} loading={busy === "edit"}><Send className="h-4 w-4" /> Salvar e publicar</Button>
               <div className="rounded-2xl border border-ok/40 bg-ok/5 p-3">
                 <Label>Enviar para o WhatsApp do cliente</Label>

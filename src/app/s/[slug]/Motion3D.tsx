@@ -42,6 +42,24 @@ export function Motion3D() {
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("deviceorientation", onTilt, { passive: true });
     offs.push(() => { window.removeEventListener("pointermove", onMove); window.removeEventListener("scroll", onScroll); window.removeEventListener("deviceorientation", onTilt); if (raf) cancelAnimationFrame(raf); });
+    // Todas as fotos do site em movimento 3D: cada foto inclina e desliza conforme passa pela tela e "respira" sozinha
+    const photos = Array.from(root.querySelectorAll<HTMLElement>(".pm-ph3 > div"));
+    let alive = true, loopRaf = 0;
+    const vh = () => window.innerHeight || 800;
+    const loop = () => {
+      if (!alive) return;
+      const t = performance.now() / 1000, H = vh();
+      photos.forEach((el, i) => {
+        const r = el.parentElement!.getBoundingClientRect();
+        if (r.bottom < -100 || r.top > H + 100) return;
+        const d = Math.max(-1, Math.min(1, (r.top + r.height / 2 - H / 2) / H)); // -1 (em cima) .. 1 (embaixo)
+        const w = Math.sin(t * 0.6 + i) * 1.5;
+        el.style.transform = `perspective(900px) rotateX(${(-d * 9 + w * 0.6).toFixed(2)}deg) rotateY(${(d * 4 + w).toFixed(2)}deg) translate3d(0, ${(-d * 5).toFixed(2)}%, 0) scale(${(1.04 + Math.abs(d) * 0.04 + Math.sin(t * 0.4 + i) * 0.015).toFixed(3)})`;
+      });
+      loopRaf = requestAnimationFrame(loop);
+    };
+    loop();
+    offs.push(() => { alive = false; cancelAnimationFrame(loopRaf); });
     return () => offs.forEach((f) => f());
   }, []);
   return null;

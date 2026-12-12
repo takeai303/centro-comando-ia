@@ -532,7 +532,7 @@ section.rounded-xl { border-radius: 1rem; }
 html, body { max-width: 100%; overflow-x: clip; }
 @supports not (overflow-x: clip) { html, body { overflow-x: hidden; } }
 body { overflow-wrap: anywhere; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-img, video, canvas, iframe, svg { max-width: 100%; }
+img, video, canvas, svg { max-width: 100%; }
 pre, code { white-space: pre-wrap; word-break: break-word; }
 table { max-width: 100%; }
 @media (max-width: 640px) {

@@ -117,7 +117,7 @@ function Photo({ src, k, className = "", emoji = false }: { src?: string; k: Ctx
   return (
     <div className={`${/\b(absolute|fixed)\b/.test(className) ? "" : "relative "}overflow-hidden ${className}`} style={{ background: `linear-gradient(135deg, ${k.P}, ${k.S})` }}>
       {emoji && <span className="absolute inset-0 flex items-center justify-center text-8xl opacity-80">{k.niche.emoji}</span>}
-      {src && <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />}
+      {src && <div className="pm-ph3 absolute -inset-[7%]"><div className="h-full w-full bg-cover bg-center will-change-transform" style={{ backgroundImage: `url("${src}")` }} /></div>}
     </div>
   );
 }
@@ -519,6 +519,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
         .pm-card:hover{transform:translateY(-8px);box-shadow:0 30px 60px -28px rgba(0,0,0,${light ? ".35" : ".9"})}
         .pm-card:hover .pm-zoom>div:last-child{transform:scale(1.08)}
         .pm-zoom>div:last-child{transition:transform 1.2s cubic-bezier(.2,.8,.2,1)}
+        .pm-ph3{transform-style:preserve-3d}
         @supports (animation-timeline: view()){.pm-rv{animation:pmUp linear both;animation-timeline:view();animation-range:entry 0% cover 26%}}
         .pm-js .pm-rv{opacity:0;transform:perspective(1100px) rotateX(16deg) translateY(46px) scale(.95);transform-origin:50% 100%;transition:opacity .9s ease,transform 1s cubic-bezier(.2,.8,.2,1)}
         .pm-js .pm-rv.pm-on{opacity:1;transform:none}
