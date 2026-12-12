@@ -35,16 +35,20 @@ export async function POST(req: Request) {
     if (!/^\S+@\S+\.\S+$/.test(email)) return NextResponse.json({ error: "E-mail inválido." }, { status: 400 });
     if (phone.length < 10) return NextResponse.json({ error: "Informe o WhatsApp com DDD." }, { status: 400 });
     if (password.length < 6) return NextResponse.json({ error: "A senha precisa ter pelo menos 6 caracteres." }, { status: 400 });
-    const plan = b.plano === "anual" || b.ciclo === "anual" ? "anual" : "mensal";
+    // Já comprou o painel antes de criar a conta (Hotmart, PerfectPay...): entrega o plano comprado, sem nova cobrança
+    const { findPendingPurchase, removePendingPurchase } = await import("@/lib/panel-purchase");
+    const bought = await findPendingPurchase(email, phone).catch(() => null);
+    const plan = bought ? bought.cycle : b.plano === "anual" || b.ciclo === "anual" ? "anual" : "mensal";
     // Plano oficial (Essencial, Negócio, Empresa, Agência) + chaves inclusas + setor
-    const tier: PlanTier | null = isPlanTier(b.tier) ? (b.tier as PlanTier) : null;
-    const keys = Boolean(tier && b.keys && PLAN_BY_ID[tier].keysOption);
+    const tier: PlanTier | null = bought ? bought.tier : isPlanTier(b.tier) ? (b.tier as PlanTier) : null;
+    const keys = bought ? Boolean(bought.keys && PLAN_BY_ID[bought.tier].keysOption) : Boolean(tier && b.keys && PLAN_BY_ID[tier].keysOption);
     const sector = typeof b.setor === "string" && SECTORS[b.setor] ? b.setor : "";
     // Indicação do vendedor/afiliado (?ref=CODIGO) → comissão e split automático
     const seller = b.ref ? await sellerByRef(String(b.ref)).catch(() => null) : null;
     // Cadastro pago: o painel só é liberado quando o Asaas confirmar o pagamento (mensal ou anual)
     const billing = await panelBilling();
-    const pay = billing.required;
+    if (b.primeiroAcesso && !bought) return NextResponse.json({ error: "Não encontramos uma compra com este e-mail ou WhatsApp. Use os mesmos dados da compra ou fale com o suporte." }, { status: 400 });
+    const pay = billing.required && !bought;
     if (pay && document.length !== 11 && document.length !== 14) return NextResponse.json({ error: "Informe o CPF ou CNPJ para emitir a cobrança." }, { status: 400 });
     if (pay && !billing.ready) return NextResponse.json({ error: "Os pagamentos ainda não estão configurados. Fale com o suporte." }, { status: 503 });
 
@@ -58,7 +62,7 @@ export async function POST(req: Request) {
         data: {
           name: company, contactName: name, status: pay ? "BLOCKED" : "ACTIVE", blockedReason: pay ? "awaiting_payment" : "", modules, ...limits,
           plan, expiresAt: pay ? null : new Date(Date.now() + PLAN_DAYS[plan] * 86400_000), autoBlock: cfg.SIGNUP_AUTOBLOCK !== "0",
-          source: "link", phone, document, ...(seller ? { referredBy: seller.id, referralCode: seller.code } : {}),
+          source: "link", phone, document, ...(bought ? { paidAt: new Date(), lastPaymentValue: bought.value, lastPaymentMethod: bought.ref.split(":")[0] } : {}), ...(seller ? { referredBy: seller.id, referralCode: seller.code } : {}),
           users: { create: { email, name, role: "cliente", passwordHash: await bcrypt.hash(password, 10) } },
         },
         include: { users: true },
@@ -83,7 +87,8 @@ export async function POST(req: Request) {
         if (r?.invoiceUrl) extras.push({ name: allowed.get(id) ?? "Adicional", invoiceUrl: r.invoiceUrl });
       }
     }
-    await withOrg(MASTER_ORG_ID, () => logActivity("admin", `🆕 Novo cliente pelo link universal: ${company} (${email}) – plano ${plan}`)).catch(() => {});
+    if (bought) await removePendingPurchase(bought.ref).catch(() => {});
+    await withOrg(MASTER_ORG_ID, () => logActivity("admin", bought ? `🆕 Cadastro de quem já comprou (${bought.ref}): ${company} (${email}) – plano ${PLAN_BY_ID[bought.tier].name} ${plan} liberado` : `🆕 Novo cliente pelo link universal: ${company} (${email}) – plano ${plan}`)).catch(() => {});
 
     const token = await signSession({ sub: user.id, email: user.email, name: user.name });
     const res = NextResponse.json({ ok: true, pay, invoiceUrl, extras });

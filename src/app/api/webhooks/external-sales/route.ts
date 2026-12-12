@@ -32,6 +32,17 @@ export async function POST(req: Request) {
       const tag = `[venda ${p.platform} ${p.externalId}]`;
       const done = await prisma.activityLog.findFirst({ where: { organizationId: org.id, message: { contains: tag } } });
       const client = done ? null : await withSystem(() => prisma.user.findUnique({ where: { email: p.buyerEmail }, include: { organization: true } }));
+      if (!done && !client) {
+        const { detectPlan, addPendingPurchase, welcomeText } = await import("@/lib/panel-purchase");
+        const plan = detectPlan(p.product, p.value);
+        if (plan && await addPendingPurchase({ email: p.buyerEmail, phone: p.buyerPhone, name: p.buyerName, ...plan, product: p.product, value: p.value, at: new Date().toISOString(), ref: `${p.platform}:${p.externalId}` })) {
+          const { sendOrgEmail, sendWa } = await import("@/lib/funnel");
+          const text = welcomeText(p.buyerName);
+          await sendWa(p.buyerPhone, text).catch(() => false);
+          await sendOrgEmail(p.buyerEmail, p.buyerName, "Sua Compra Foi Aprovada! Bem-vindo à Scala AI", text).catch(() => false);
+          await logActivity("admin", `Compra do plano ${plan.tier} (${plan.cycle}) por ${p.buyerEmail} sem conta ainda: plano guardado para o cadastro ${tag}`);
+        }
+      }
       if (client && !client.organization.isMaster) {
         const plan = /anual|annual|12\s*meses|1\s*ano|yearly/i.test(p.product) ? "anual" : "mensal";
         await withSystem(() => renewClient(client.organizationId, plan, `${p.platform} ${p.product}`));

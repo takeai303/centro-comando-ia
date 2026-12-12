@@ -29,7 +29,7 @@ export async function sendOrgEmail(to: string, name: string, subject: string, te
   } catch { return false; }
 }
 
-async function sendWa(phone: string, text: string) {
+export async function sendWa(phone: string, text: string) {
   const to = brPhone(phone);
   if (to.length < 12) return false;
   try { await sendText(to, text); return true; } catch { return false; }

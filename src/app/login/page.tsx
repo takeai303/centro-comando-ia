@@ -49,7 +49,8 @@ export default function LoginPage() {
           <Button type="submit" loading={loading} className="w-full">
             <Lock className="h-4 w-4" /> Entrar
           </Button>
-          <p className="text-center text-xs text-muted">Ainda não tem conta? <a href="/cadastro" className="text-accent hover:underline">Criar minha conta</a></p>
+          <a href="/primeiro-acesso" className="block rounded-xl border border-ok/50 bg-ok/10 px-4 py-2.5 text-center text-sm font-semibold text-ok hover:bg-ok/20">Acabou de comprar? Crie suas credenciais de acesso</a>
+          <p className="text-center text-xs text-muted">Ainda não é cliente? <a href="/cadastro" className="text-accent hover:underline">Ver os planos</a></p>
         </div>
       </form>
     </main>
