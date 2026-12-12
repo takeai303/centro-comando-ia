@@ -13,23 +13,27 @@ export type Block =
   | { type: "faq"; title: string; items: { q: string; a: string }[] }
   | { type: "capture"; title: string; subtitle?: string; button: string; phone?: boolean }
   | { type: "cta"; title: string; text?: string; cta: Cta }
-  | { type: "thanks"; title: string; text: string; cta?: Cta };
+  | { type: "thanks"; title: string; text: string; cta?: Cta }
+  | { type: "quiz"; title: string; subtitle?: string; questions: QuizQuestion[]; captureTitle: string; button: string; resultTitle: string; resultText: string; cta?: Cta };
+// Pergunta do quiz (técnica SPIN: S = situação, P = problema, I = implicação, N = necessidade de solução)
+export type QuizQuestion = { q: string; stage: "S" | "P" | "I" | "N"; options: string[] };
 export type BlockType = Block["type"];
 
-export type PageKind = "sales" | "vsl" | "capture" | "upsell" | "downsell" | "thanks";
+export type PageKind = "sales" | "vsl" | "capture" | "upsell" | "downsell" | "thanks" | "quiz";
 export type FunnelPage = { id: string; kind: PageKind; name: string; blocks: Block[] };
 export type Palette = { primary: string; accent: string; dark: boolean };
 export type FunnelSettings = { palette: Palette; whatsapp?: string; remarketing?: boolean; upsellProductId?: string; downsellProductId?: string };
-export type TemplateId = "vendas" | "vsl" | "isca" | "upsell";
+export type TemplateId = "vendas" | "vsl" | "isca" | "upsell" | "quiz";
 
 // Etapas de cada modelo. "checkout" não é página: é o checkout da Vitrine (Pix/cartão, order bump).
 export const TEMPLATES: { id: TemplateId; name: string; desc: string; steps: (PageKind | "checkout")[] }[] = [
   { id: "vendas", name: "Vendas", desc: "Página de vendas → Checkout → Obrigado", steps: ["sales", "checkout", "thanks"] },
   { id: "vsl", name: "VSL", desc: "Página com vídeo de vendas → Checkout → Obrigado", steps: ["vsl", "checkout", "thanks"] },
   { id: "isca", name: "Isca / Captura", desc: "Página de captura (e-book, aula grátis) → Obrigado", steps: ["capture", "thanks"] },
+  { id: "quiz", name: "Quiz (SPIN Selling)", desc: "Quiz com perguntas SPIN → Página de vendas → Checkout → Obrigado", steps: ["quiz", "sales", "checkout", "thanks"] },
   { id: "upsell", name: "Upsell e Downsell", desc: "Vendas → Checkout → Oferta extra → Oferta mais barata → Obrigado", steps: ["sales", "checkout", "upsell", "downsell", "thanks"] },
 ];
-export const KIND_NAME: Record<PageKind, string> = { sales: "Página de Vendas", vsl: "Página VSL", capture: "Página de Captura", upsell: "Oferta Extra (Upsell)", downsell: "Oferta Mais Barata (Downsell)", thanks: "Página de Obrigado" };
+export const KIND_NAME: Record<PageKind, string> = { sales: "Página de Vendas", vsl: "Página VSL", capture: "Página de Captura", upsell: "Oferta Extra (Upsell)", downsell: "Oferta Mais Barata (Downsell)", thanks: "Página de Obrigado", quiz: "Quiz" };
 
 
 // Blocos novos adicionados pelo cliente no editor
@@ -47,6 +51,7 @@ export function newBlock(type: BlockType): Block {
     case "faq": return { type, title: "Perguntas frequentes", items: [{ q: "Pergunta?", a: "Resposta." }] };
     case "capture": return { type, title: "Receba agora", subtitle: "", button: "Quero receber", phone: true };
     case "cta": return { type, title: "Pronto para começar?", text: "", cta: { text: "Quero agora", href: "#checkout" } };
+    case "quiz": return { type, title: "Descubra em 1 minuto o melhor caminho para você", subtitle: "Responda e veja o resultado", questions: [{ q: "Como está hoje?", stage: "S", options: ["Opção 1", "Opção 2", "Opção 3"] }, { q: "Qual é o maior problema?", stage: "P", options: ["Opção 1", "Opção 2", "Opção 3"] }], captureTitle: "Onde enviamos o seu resultado?", button: "Ver meu resultado", resultTitle: "Seu resultado", resultText: "Explique aqui o que a pessoa ganha resolvendo isso.", cta: { text: "Ver a solução", href: "#next" } };
     case "thanks": return { type, title: "Obrigado!", text: "Em instantes você recebe tudo no e-mail e no WhatsApp.", cta: { text: "Falar no WhatsApp", href: "#whatsapp" } };
   }
 }

@@ -55,6 +55,7 @@ const BLOCKS_DOC = `Tipos de bloco (use só estes, em JSON):
 - {"type":"capture","title":"","subtitle":"","button":"texto do botão","phone":true}
 - {"type":"cta","title":"","text":"","cta":{"text":"","href":"#checkout"}}
 - {"type":"thanks","title":"","text":"","cta":{"text":"","href":"#whatsapp"}}
+- {"type":"quiz","title":"","subtitle":"","questions":[{"q":"pergunta","stage":"S","options":["",""]}],"captureTitle":"","button":"Ver meu resultado","resultTitle":"","resultText":"","cta":{"text":"","href":"#next"}}
 Links dos botões: "#checkout" = checkout do produto desta página; "#next" = próxima página do funil; "#whatsapp" = falar no WhatsApp.`;
 
 const PAGE_GUIDE: Record<PageKind, string> = {
@@ -63,6 +64,7 @@ const PAGE_GUIDE: Record<PageKind, string> = {
   capture: "Página de captura do material gratuito: hero com headline sobre o material (sem botão); list com o que a pessoa vai aprender/receber (4 a 6 itens); capture (nome, e-mail e WhatsApp) com botão forte; text curto sobre quem oferece.",
   upsell: "Página de oferta extra logo depois da compra: hero com 'Espere! Seu pedido ainda não terminou' e headline da oferta; cards com 3 benefícios; offer com o preço real e botão #checkout (texto 'Sim, quero adicionar'); cta com texto 'Não, obrigado' e href #next.",
   downsell: "Página da oferta mais barata (depois de recusar a extra): hero 'Última chance' com headline; list curta do que inclui; offer com o preço real e botão #checkout; cta 'Não, quero continuar' href #next.",
+  quiz: "Página com 1 bloco quiz usando a técnica SPIN Selling: 6 a 8 perguntas de múltipla escolha (3 ou 4 opções curtas cada) na ordem S (situação atual, 2 perguntas), P (problema/dor, 2), I (implicação: quanto isso custa ou atrapalha, 2), N (necessidade: como seria resolver, 1 ou 2). stage = S, P, I ou N. Título do quiz instigante ('Descubra em 1 minuto...'). captureTitle pedindo os dados para mostrar o resultado; resultTitle e resultText personalizados mostrando o diagnóstico e que existe solução; cta 'Ver a solução' href #next.",
   thanks: "Página de obrigado: thanks com título comemorando, texto com próximos passos (acesso chega no e-mail e no WhatsApp) e botão 'Falar no WhatsApp' href #whatsapp; list com 3 próximos passos.",
 };
 
@@ -157,6 +159,9 @@ export function cleanBlocks(raw: unknown[], videoUrl = ""): Block[] {
       case "capture": out.push({ type: "capture", title: s(b.title, 160), subtitle: s(b.subtitle, 300), button: s(b.button, 60) || "Quero receber", phone: b.phone !== false }); break;
       case "cta": out.push({ type: "cta", title: s(b.title, 160), text: s(b.text, 300), cta: cta(b.cta) ?? { text: "Quero agora", href: "#checkout" } }); break;
       case "thanks": out.push({ type: "thanks", title: s(b.title, 160), text: s(b.text, 600), cta: cta(b.cta) }); break;
+      case "quiz": out.push({ type: "quiz", title: s(b.title, 160), subtitle: s(b.subtitle, 300),
+        questions: arr(b.questions).slice(0, 12).map((x) => { const q = (x ?? {}) as Record<string, unknown>; const st = String(q.stage ?? "S").toUpperCase(); return { q: s(q.q, 200), stage: (["S", "P", "I", "N"].includes(st) ? st : "S") as "S" | "P" | "I" | "N", options: arr(q.options).slice(0, 6).map((o) => s(o, 120)).filter(Boolean) }; }).filter((q) => q.q && q.options.length >= 2),
+        captureTitle: s(b.captureTitle, 160) || "Onde enviamos o seu resultado?", button: s(b.button, 60) || "Ver meu resultado", resultTitle: s(b.resultTitle, 160), resultText: s(b.resultText, 1200), cta: cta(b.cta) ?? { text: "Ver a solução", href: "#next" } }); break;
     }
   }
   return out;
@@ -221,7 +226,7 @@ export function pageLinks(d: NonNullable<Awaited<ReturnType<typeof publicFunnel>
 }
 
 // ---------- Captura de leads ----------
-export async function captureLead(slug: string, pageId: string, lead: { name: string; email: string; phone: string }) {
+export async function captureLead(slug: string, pageId: string, lead: { name: string; email: string; phone: string; answers?: { q: string; a: string; stage?: string }[] }) {
   const d = await publicFunnel(slug);
   if (!d || d.funnel.status !== "published") throw new Error("Página indisponível.");
   const phone = lead.phone.replace(/\D/g, "");
@@ -229,13 +234,14 @@ export async function captureLead(slug: string, pageId: string, lead: { name: st
   await withOrg(d.funnel.organizationId, async () => {
     const { ensureStages, stageFor, ensureTags, mergeTags } = await import("./crm");
     await ensureStages();
-    const tags = await ensureTags([`Funil: ${d.funnel.name}`.slice(0, 40)]);
+    const tags = await ensureTags([`Funil: ${d.funnel.name}`.slice(0, 40), ...(lead.answers?.length ? ["Respondeu o quiz"] : [])]);
+    const quiz = lead.answers?.length ? `\n\nRespostas do quiz (${d.funnel.name}):\n${lead.answers.slice(0, 15).map((x) => `${x.stage ? `[${x.stage}] ` : ""}${x.q} → ${x.a}`).join("\n")}` : "";
     const organizationId = d.funnel.organizationId;
     const ex = full ? await prisma.contact.findFirst({ where: { organizationId, channel: "whatsapp", OR: [{ phone: full }, { externalId: `${full}@s.whatsapp.net` }] } }) : null;
-    if (ex) await prisma.contact.update({ where: { id: ex.id }, data: { tags: mergeTags(ex.tags, tags as string[]) as never, ...(lead.email && !ex.email ? { email: lead.email } : {}) } });
+    if (ex) await prisma.contact.update({ where: { id: ex.id }, data: { tags: mergeTags(ex.tags, tags as string[]) as never, ...(lead.email && !ex.email ? { email: lead.email } : {}), ...(quiz ? { notes: `${ex.notes ?? ""}${quiz}`.slice(-8000) } : {}) } });
     else {
       const st = await stageFor("new");
-      await prisma.contact.create({ data: { organizationId, channel: "whatsapp", externalId: full ? `${full}@s.whatsapp.net` : `lead-${Date.now()}`, name: lead.name.slice(0, 80), phone: full, email: lead.email.slice(0, 120), stageId: st.id, origin: "Funil", tags: tags as never, notes: `Lead do funil ${d.funnel.name} (${pageId})` } });
+      await prisma.contact.create({ data: { organizationId, channel: "whatsapp", externalId: full ? `${full}@s.whatsapp.net` : `lead-${Date.now()}`, name: lead.name.slice(0, 80), phone: full, email: lead.email.slice(0, 120), stageId: st.id, origin: "Funil", tags: tags as never, notes: `Lead do funil ${d.funnel.name} (${pageId})${quiz}` } });
     }
     await logActivity("funis", `Novo lead no funil ${d.funnel.name}: ${lead.name} ${lead.email} ${full}`);
   });

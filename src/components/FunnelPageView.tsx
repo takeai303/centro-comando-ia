@@ -2,7 +2,7 @@
 // Página do funil: a mesma tela é a página pública e o editor (no editor, clique em qualquer texto, foto, botão ou vídeo).
 import { useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, ImagePlus, Link2, Lock, Plus, ShieldCheck, Trash2, Video, X } from "lucide-react";
-import type { Block, BlockType, Cta, FunnelPage, Palette } from "@/lib/funnel-blocks";
+import type { Block, BlockType, Cta, FunnelPage, Palette, QuizQuestion } from "@/lib/funnel-blocks";
 
 /* eslint-disable @next/next/no-img-element, @typescript-eslint/no-explicit-any */
 export type Links = { checkout: string; next: string; whatsapp: string };
@@ -12,7 +12,7 @@ type Props = {
   slug?: string; orgName?: string;
 };
 
-const BLOCK_LABEL: Record<BlockType, string> = { hero: "Topo com título e botão", video: "Vídeo", cards: "Cartões (dores, benefícios)", list: "Lista com checks", text: "Texto", image: "Imagem", offer: "Oferta com preço", testimonials: "Depoimentos", guarantee: "Garantia", faq: "Perguntas frequentes", capture: "Formulário de captura", cta: "Chamada final com botão", thanks: "Obrigado" };
+const BLOCK_LABEL: Record<BlockType, string> = { hero: "Topo com título e botão", video: "Vídeo", cards: "Cartões (dores, benefícios)", list: "Lista com checks", text: "Texto", image: "Imagem", offer: "Oferta com preço", testimonials: "Depoimentos", guarantee: "Garantia", faq: "Perguntas frequentes", capture: "Formulário de captura", quiz: "Quiz (perguntas SPIN)", cta: "Chamada final com botão", thanks: "Obrigado" };
 
 // Texto editável no clique
 function T({ v, set, edit, as: Tag = "span", className = "", ph = "Clique para escrever" }: { v?: string; set: (s: string) => void; edit?: boolean; as?: any; className?: string; ph?: string }) {
@@ -285,6 +285,8 @@ function BlockView({ b, i, set, upload, edit, links, pal, card, muted, slug, pag
           {editItems(b.items, (n) => s({ items: n }), { q: "Pergunta?", a: "Resposta." })}
         </div>
       );
+    case "quiz":
+      return <Quiz b={b} s={s} edit={edit} pal={pal} card={card} muted={muted} slug={slug} pageId={page.id} links={links} />;
     case "capture":
       return <Capture b={b} s={s} edit={edit} pal={pal} card={card} muted={muted} slug={slug} pageId={page.id} />;
     case "cta":
@@ -342,6 +344,116 @@ function Capture({ b, s, edit, pal, card, muted, slug, pageId }: { b: Extract<Bl
           <p className={`mt-3 text-center text-xs ${muted}`}><Lock className="mr-1 inline h-3 w-3" />Seus dados estão seguros.</p>
         </>}
       </form>
+    </div>
+  );
+}
+
+const STAGE: Record<string, string> = { S: "Situação", P: "Problema", I: "Implicação", N: "Necessidade" };
+
+// Quiz: uma pergunta por vez com barra de progresso → dados de contato → resultado → próxima etapa do funil
+function Quiz({ b, s, edit, pal, card, muted, slug, pageId, links }: { b: Extract<Block, { type: "quiz" }>; s: (p: Partial<Block>) => void; edit?: boolean; pal: Palette; card: string; muted: string; slug?: string; pageId: string; links: Links }) {
+  const [step, setStep] = useState(0);
+  const [answers, setAnswers] = useState<{ q: string; a: string; stage: string }[]>([]);
+  const [f, setF] = useState({ name: "", email: "", phone: "" });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [next, setNext] = useState<string | null>(null);
+  const qs = b.questions;
+  const grad = { background: `linear-gradient(135deg, ${pal.primary}, ${pal.accent})`, color: "#06120b" };
+  const inp = `w-full rounded-xl border px-4 py-3.5 text-base outline-none ${pal.dark ? "border-white/15 bg-white/5 placeholder:text-white/40" : "border-black/10 bg-white"}`;
+  const setQ = (j: number, patch: Partial<QuizQuestion>) => s({ questions: qs.map((x, k) => (k === j ? { ...x, ...patch } : x)) });
+
+  if (edit) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-5 py-14">
+        <T v={b.title} set={(v) => s({ title: v })} edit as="h2" className="text-center text-3xl font-black sm:text-4xl" />
+        <T v={b.subtitle} set={(v) => s({ subtitle: v })} edit as="p" ph="Subtítulo (opcional)" className={`mt-2 text-center ${muted}`} />
+        <div className="mt-8 space-y-3">
+          {qs.map((q, j) => (
+            <div key={j} className={`group/item relative rounded-2xl border p-5 ${card}`}>
+              <button type="button" onClick={() => s({ questions: qs.filter((_, k) => k !== j) })} className="absolute right-2 top-2 rounded-full p-1 opacity-0 hover:bg-red-500/20 group-hover/item:opacity-100"><X className="h-3 w-3" /></button>
+              <div className="mb-2 flex items-center gap-2 text-xs">
+                <span className={muted}>Pergunta {j + 1}</span>
+                <select value={q.stage} onChange={(e) => setQ(j, { stage: e.target.value as QuizQuestion["stage"] })} className="rounded-md border border-current/20 bg-transparent px-1.5 py-0.5 text-xs">{Object.entries(STAGE).map(([k, l]) => <option key={k} value={k} className="text-black">{k} · {l}</option>)}</select>
+              </div>
+              <T v={q.q} set={(v) => setQ(j, { q: v })} edit as="h3" className="text-lg font-bold" />
+              <div className="mt-3 space-y-2">
+                {q.options.map((o, k) => (
+                  <div key={k} className="flex items-center gap-2"><span className="h-4 w-4 rounded-full border-2" style={{ borderColor: pal.primary }} /><T v={o} set={(v) => setQ(j, { options: q.options.map((x, m) => (m === k ? v : x)) })} edit className="flex-1" /><button type="button" onClick={() => setQ(j, { options: q.options.filter((_, m) => m !== k) })} className="opacity-50 hover:opacity-100"><X className="h-3 w-3" /></button></div>
+                ))}
+                <button type="button" onClick={() => setQ(j, { options: [...q.options, "Nova opção"] })} className="text-xs opacity-70 hover:opacity-100"><Plus className="mr-1 inline h-3 w-3" />Opção</button>
+              </div>
+            </div>
+          ))}
+          <button type="button" onClick={() => s({ questions: [...qs, { q: "Nova pergunta?", stage: "P", options: ["Opção 1", "Opção 2", "Opção 3"] }] })} className="rounded-full border border-dashed border-current/30 px-3 py-1 text-xs opacity-70 hover:opacity-100"><Plus className="mr-1 inline h-3 w-3" />Adicionar pergunta</button>
+        </div>
+        <div className={`mt-8 rounded-2xl border p-5 ${card}`}>
+          <div className={`mb-1 text-xs ${muted}`}>Antes do resultado (dados de contato)</div>
+          <T v={b.captureTitle} set={(v) => s({ captureTitle: v })} edit as="h3" className="text-xl font-bold" />
+          <div className="mt-3 inline-block rounded-full px-5 py-2 font-bold" style={grad}><T v={b.button} set={(v) => s({ button: v })} edit /></div>
+        </div>
+        <div className={`mt-4 rounded-2xl border p-5 ${card}`}>
+          <div className={`mb-1 text-xs ${muted}`}>Resultado</div>
+          <T v={b.resultTitle} set={(v) => s({ resultTitle: v })} edit as="h3" className="text-2xl font-black" />
+          <T v={b.resultText} set={(v) => s({ resultText: v })} edit as="p" className={`mt-2 ${muted}`} />
+          <div className="mt-4"><Btn cta={b.cta} set={(c) => s({ cta: c })} edit links={links} pal={pal} /></div>
+        </div>
+      </div>
+    );
+  }
+
+  const total = qs.length;
+  const pct = next !== null ? 100 : Math.round((Math.min(step, total) / (total + 1)) * 100);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!slug) return;
+    setBusy(true); setErr("");
+    const r = await fetch("/api/public/funnel-lead", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, pageId, ...f, answers }) });
+    const d = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return setErr(d.error || "Não foi possível enviar.");
+    setNext(d.next || "");
+  }
+  return (
+    <div className="mx-auto w-full max-w-2xl px-5 py-12 sm:py-20">
+      {step === 0 && <><T v={b.title} set={() => {}} as="h1" className="text-center text-3xl font-black leading-tight sm:text-5xl" /><T v={b.subtitle} set={() => {}} as="p" className={`mt-3 text-center text-lg ${muted}`} /></>}
+      <div className="mt-8 h-2 w-full overflow-hidden rounded-full bg-current/10"><div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, ...grad }} /></div>
+      <div className={`mt-6 rounded-3xl border p-6 sm:p-9 ${card}`} style={{ boxShadow: `0 30px 80px ${pal.primary}22` }}>
+        {next !== null ? (
+          <div className="text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full" style={grad}><Check className="h-8 w-8" /></div>
+            <h2 className="text-2xl font-black sm:text-3xl">{b.resultTitle}</h2>
+            <p className={`mt-3 whitespace-pre-line text-lg ${muted}`}>{b.resultText}</p>
+            {b.cta && <a href={b.cta.href === "#next" ? next || links.next : resolve(b.cta.href, links)} className="mt-8 inline-block rounded-full px-8 py-4 text-lg font-extrabold transition hover:scale-[1.03]" style={grad}>{b.cta.text}</a>}
+          </div>
+        ) : step < total ? (
+          <div key={step}>
+            <div className={`text-xs font-bold uppercase tracking-widest ${muted}`}>Pergunta {step + 1} de {total}</div>
+            <h2 className="mt-2 text-2xl font-black leading-snug sm:text-3xl">{qs[step].q}</h2>
+            <div className="mt-6 space-y-3">
+              {qs[step].options.map((o, k) => (
+                <button key={k} type="button" onClick={() => { setAnswers([...answers.slice(0, step), { q: qs[step].q, a: o, stage: qs[step].stage }]); setStep(step + 1); }}
+                  className={`flex w-full items-center gap-3 rounded-2xl border px-5 py-4 text-left text-base font-semibold transition hover:scale-[1.01] ${pal.dark ? "border-white/15 hover:bg-white/10" : "border-black/10 hover:bg-black/5"}`}>
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-black" style={grad}>{String.fromCharCode(65 + k)}</span>{o}
+                </button>
+              ))}
+            </div>
+            {step > 0 && <button type="button" onClick={() => setStep(step - 1)} className={`mt-4 text-sm ${muted}`}>← Voltar</button>}
+          </div>
+        ) : (
+          <form onSubmit={submit}>
+            <h2 className="text-center text-2xl font-black sm:text-3xl">{b.captureTitle}</h2>
+            <div className="mt-6 space-y-3">
+              <input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Seu nome" className={inp} />
+              <input required type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="Seu melhor e-mail" className={inp} />
+              <input required value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="WhatsApp com DDD" className={inp} />
+            </div>
+            {err && <p className="mt-3 text-sm text-red-400">{err}</p>}
+            <button type="submit" disabled={busy} className="mt-5 w-full rounded-full px-6 py-4 text-lg font-extrabold transition hover:scale-[1.02]" style={grad}>{busy ? "Enviando..." : b.button}</button>
+            <p className={`mt-3 text-center text-xs ${muted}`}><Lock className="mr-1 inline h-3 w-3" />Seus dados estão seguros.</p>
+          </form>
+        )}
+      </div>
     </div>
   );
 }
