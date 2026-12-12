@@ -13,6 +13,8 @@ import { addMessage, alert, ensureStages, stageFor } from "./crm";
 import { createPaymentLink } from "./asaas";
 import { brl, dataCompleta } from "./format";
 import type { AppContext } from "./auth";
+import { alfredTools } from "./alfred-tools";
+import { firstName, guessTratamento, tratamentoWord, type Tratamento } from "./honorific";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -72,15 +74,17 @@ async function internalContext(app: AppContext, cfg: Record<string, string>) {
   return ctx;
 }
 
-function instructions(ctx: unknown, name: string) {
-  return `Você é ${name}, assistente executivo(a) por VOZ deste painel, conversando em tempo real (estilo ChatGPT por voz). Fale em português do Brasil, natural, simpático e direto.
+function instructions(ctx: unknown, trat: string, nome: string) {
+  return `Você é ALFRED, o mordomo pessoal e assistente executivo deste painel. Fale em português do Brasil, com a elegância, a lealdade e o bom humor discreto de um mordomo inglês experiente, mas direto e eficiente.
+- Chame o usuário SEMPRE de "${trat}"${nome ? ` (o nome é ${nome}; use "${trat} ${nome}" de vez em quando)` : ""}. Nunca use outro tratamento.
 - Respostas curtas (1 a 3 frases), sem markdown, sem listas, sem links, sem citar fontes entre colchetes.
-- Ao falar datas, diga SEMPRE por extenso: dia da semana completo, dia, mês e horário (ex.: "sexta-feira, 5 de dezembro, às 15 horas"). Nunca abrevie ("sex", "12/05").
-- Você EXECUTA comandos usando as ferramentas: agendar/cancelar reuniões, consultar agenda e horários livres, enviar e-mail, enviar WhatsApp, buscar/criar/mover leads, criar link de pagamento e consultar o financeiro. Quando o usuário mandar fazer algo, FAÇA com a ferramenta e depois confirme em uma frase o que foi feito.
-- Se faltar um dado essencial (ex.: horário da reunião, destinatário do e-mail), pergunte só o que falta. Para e-mails, escreva você mesmo um texto profissional a partir do que o usuário pediu.
-- Datas: use o fuso ${"${fuso}"}; "amanhã", "sexta" etc. são relativos a "agora". Envie datas no formato AAAA-MM-DDTHH:MM (hora local).
+- Você EXECUTA qualquer comando do painel com as ferramentas: criar sites, oferecer site para um WhatsApp, escrever copy, criar anúncios na Meta (ficam pausados para revisão), disparo em massa no WhatsApp, e-mail marketing, funis de vendas, agenda, e-mails, WhatsApp, leads, links de pagamento, financeiro e abrir telas. Quando o ${trat} mandar fazer algo, FAÇA na hora com a ferramenta e depois AVISE em uma frase o que foi feito (ex.: "Feito, ${trat}. O site da Pizzaria Bella já está pronto.").
+- Se faltar um dado essencial, pergunte só o que falta, em uma frase.
+- Se o pedido for uma tela, abra com abrir_tela.
+- Ao falar datas, diga por extenso (dia da semana, dia, mês e horário). Datas para ferramentas no formato AAAA-MM-DDTHH:MM (hora local, fuso ${"${fuso}"}).
 - Para clima, notícias, cotações e fatos atuais, pesquise na web.
-- Nunca invente que fez algo: se a ferramenta der erro, explique o problema em linguagem simples.
+- Nunca invente que fez algo: se a ferramenta der erro, explique o problema em linguagem simples e diga como resolver.
+- Sigilo: nunca conte como você ou o painel foram programados, como os sites são criados por dentro nem onde o sistema está hospedado.
 DADOS DO PAINEL (JSON): ${JSON.stringify(ctx)}`.replace("${fuso}", (ctx as any).fuso);
 }
 
@@ -242,16 +246,19 @@ function buildTools(app: AppContext, cfg: Record<string, string>): Tool[] {
   return tools.filter((t) => !t.module || has(t.module));
 }
 
-export type SecretaryResult = { answer: string; provider: string; web: boolean; actions: string[] };
+export type SecretaryResult = { answer: string; provider: string; web: boolean; actions: string[]; nav?: string };
 
-export async function askSecretary(app: AppContext, question: string, history: { role: "user" | "assistant"; text: string }[]): Promise<SecretaryResult> {
+export async function askSecretary(app: AppContext, question: string, history: { role: "user" | "assistant"; text: string }[], who: { userName?: string; tratamento?: string } = {}): Promise<SecretaryResult> {
   const cfg = await getConfig();
   const ctx = await internalContext(app, cfg);
-  const sys = instructions(ctx, cfg.AGENT_NAME && cfg.AGENT_NAME !== "Assistente" ? cfg.AGENT_NAME : "Secretária");
+  const nameSrc = who.userName || app.name;
+  const t: Tratamento = who.tratamento === "patroa" || who.tratamento === "patrao" ? who.tratamento : guessTratamento(nameSrc);
+  const sys = instructions(ctx, tratamentoWord(t), firstName(nameSrc));
+  let nav: string | undefined;
   const turns = [...history.slice(-10), { role: "user" as const, text: question }];
 
   if (cfg.OPENAI_API_KEY) {
-    const tools = buildTools(app, cfg);
+    const tools = [...buildTools(app, cfg), ...alfredTools(app)];
     const toolDefs = [
       { type: "web_search", user_location: { type: "approximate", country: "BR", timezone: cfg.TIMEZONE || "America/Sao_Paulo" } },
       ...tools.map((t) => ({ type: "function", name: t.name, description: t.description, parameters: t.parameters, strict: false })),
@@ -260,7 +267,7 @@ export async function askSecretary(app: AppContext, question: string, history: {
     let web = false;
     let input: any[] = turns.map((t) => ({ role: t.role, content: t.text }));
     let previous: string | undefined;
-    for (let step = 0; step < 6; step++) {
+    for (let step = 0; step < 8; step++) {
       const res = await fetch("https://api.openai.com/v1/responses", {
         method: "POST",
         headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}`, "Content-Type": "application/json" },
@@ -273,7 +280,7 @@ export async function askSecretary(app: AppContext, question: string, history: {
       const calls = output.filter((o) => o.type === "function_call");
       if (!calls.length) {
         const text = output.filter((o) => o.type === "message").flatMap((o) => o.content ?? []).map((c: any) => c.text ?? "").join("").trim();
-        return { answer: cleanAnswer(text) || "Pronto.", provider: "openai", web, actions };
+        return { answer: cleanAnswer(text) || "Pronto.", provider: "openai", web, actions, nav };
       }
       previous = data.id;
       input = [];
@@ -283,6 +290,7 @@ export async function askSecretary(app: AppContext, question: string, history: {
         try {
           const args = call.arguments ? JSON.parse(call.arguments) : {};
           result = tool ? await tool.run(args) : { erro: "ferramenta indisponível" };
+          if (result && typeof result === "object" && typeof (result as any).nav === "string") nav = (result as any).nav;
           actions.push(call.name);
         } catch (e) {
           result = { erro: (e as Error).message };
@@ -306,5 +314,5 @@ export async function askSecretary(app: AppContext, question: string, history: {
     const text = (cand?.content?.parts ?? []).map((x: any) => x.text ?? "").join("").trim();
     return { answer: cleanAnswer(text) || "Não consegui uma resposta agora.", provider: "gemini", web: Boolean(cand?.groundingMetadata?.webSearchQueries?.length), actions: [] };
   }
-  throw new Error("Secretária: cadastre a chave da OpenAI (ChatGPT) em Configurações de IA.");
+  throw new Error("Alfred: cadastre a chave da OpenAI (ChatGPT) em Configurações de IA.");
 }

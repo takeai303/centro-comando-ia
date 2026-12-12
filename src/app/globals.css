@@ -498,3 +498,25 @@ section.rounded-xl { border-radius: 1rem; }
 :root[data-black="roxo"] input, :root[data-black="roxo"] select, :root[data-black="roxo"] textarea { color-scheme: dark; }
 :root[data-black="roxo"] ::-webkit-scrollbar-thumb { background: #3a2468; }
 :root[data-black="roxo"] .cc-tile { background: linear-gradient(145deg, #22104a 0%, #2f1862 100%); border-color: #3b2470; }
+
+/* ===== Alfred: holograma flutuante ===== */
+.alfred-holo { overflow: visible; filter: drop-shadow(0 0 10px rgba(80, 225, 255, 0.55)) drop-shadow(0 0 26px rgba(80, 225, 255, 0.25)); cursor: pointer; }
+.alfred-holo .holo-float { animation: holoFloat 3.6s ease-in-out infinite; transform-origin: 60px 100px; }
+.alfred-holo .holo-flicker { animation: holoFlicker 5.5s steps(1) infinite; }
+.alfred-holo .holo-scan { animation: holoScan 2.2s linear infinite; }
+.alfred-holo .holo-beam { animation: holoBeam 2.8s ease-in-out infinite; }
+.alfred-holo .holo-base { animation: holoBase 2.2s ease-in-out infinite; }
+.alfred-live .alfred-holo { filter: drop-shadow(0 0 12px rgba(80, 255, 200, 0.7)) drop-shadow(0 0 32px rgba(80, 225, 255, 0.4)); }
+@keyframes holoFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes holoFlicker { 0%, 100% { opacity: 1; } 47% { opacity: 1; } 48% { opacity: .55; } 49% { opacity: 1; } 83% { opacity: .8; } 84% { opacity: 1; } }
+@keyframes holoScan { from { transform: translateY(0); } to { transform: translateY(6px); } }
+@keyframes holoBeam { 0%, 100% { opacity: .55; } 50% { opacity: .85; } }
+@keyframes holoBase { 0%, 100% { opacity: .8; transform: scaleX(1); } 50% { opacity: 1; transform: scaleX(1.06); } }
+.alfred-holo .holo-base { transform-origin: 60px 190px; }
+.alfred-bubble {
+  background: linear-gradient(160deg, rgba(6, 40, 58, 0.92), rgba(4, 22, 40, 0.92));
+  border: 1px solid rgba(110, 235, 255, 0.35);
+  box-shadow: 0 0 24px rgba(60, 210, 255, 0.25), 0 12px 30px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(8px);
+}
+:root[data-theme="light"]:not([data-black]) .alfred-holo { filter: drop-shadow(0 0 1px rgba(0, 70, 100, 0.9)) drop-shadow(0 0 10px rgba(40, 190, 240, 0.8)) drop-shadow(0 0 22px rgba(40, 190, 240, 0.45)); }
