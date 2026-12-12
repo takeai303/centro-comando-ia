@@ -73,40 +73,13 @@ export async function adImage(prompt: string): Promise<string> {
     const img = await generateImage(`Foto realista e profissional para anúncio, sem texto escrito, sem logotipos. ${prompt}`);
     return `data:${img.mimeType || "image/png"};base64,${img.base64}`;
   } catch (e) {
-    throw new Error(`A IA não conseguiu criar a imagem: ${e instanceof Error ? e.message : e}. Envie uma imagem sua no anúncio ou confira a chave de imagens em Configurações → IA.`);
+    throw new Error(`A IA não conseguiu criar a imagem. Motivo: ${e instanceof Error ? e.message : e}`);
   }
-}
-
-// Reserva final: se nenhuma IA de imagem funcionar, monta um criativo com a foto da Página sobre um fundo
-// degradê (sem texto, para não depender de fontes no servidor). Assim a campanha sempre é criada.
-async function pageCard(page: { id: string; access_token?: string }, token: string): Promise<string> {
-  const sharp = (await import("sharp")).default;
-  const W = 1080;
-  const bg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${W}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b3d91"/><stop offset="0.55" stop-color="#1287c7"/><stop offset="1" stop-color="#19c37d"/></linearGradient><radialGradient id="r" cx="0.5" cy="0.45" r="0.6"><stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs><rect width="${W}" height="${W}" fill="url(#g)"/><rect width="${W}" height="${W}" fill="url(#r)"/><circle cx="${W / 2}" cy="${W / 2}" r="330" fill="#ffffff" fill-opacity="0.95"/></svg>`);
-  const layers: { input: Buffer; top: number; left: number }[] = [];
-  try {
-    const pic = await metaGraph<{ data?: { url?: string } }>(`${page.id}/picture`, { width: "640", height: "640", redirect: "false" }, page.access_token || token);
-    if (pic.data?.url) {
-      const raw = Buffer.from(await (await fetch(pic.data.url)).arrayBuffer());
-      const S = 600;
-      const mask = Buffer.from(`<svg width="${S}" height="${S}"><circle cx="${S / 2}" cy="${S / 2}" r="${S / 2}" fill="#fff"/></svg>`);
-      const round = await sharp(raw).resize(S, S, { fit: "cover" }).composite([{ input: mask, blend: "dest-in" }]).png().toBuffer();
-      layers.push({ input: round, top: (W - S) / 2, left: (W - S) / 2 });
-    }
-  } catch { /* sem foto da Página: fica só o fundo */ }
-  const png = await sharp(bg).composite(layers).png().toBuffer();
-  return `data:image/png;base64,${png.toString("base64")}`;
 }
 
 // Botão "Gerar imagem agora": tenta a IA; se não der, devolve o criativo com a foto da Página e explica
 export async function adImagePreview(prompt: string): Promise<{ image: string; note?: string }> {
-  try { return { image: await adImage(prompt) }; } catch (e) {
-    const cfg = await getConfig();
-    if (!cfg.META_ADS_ACCOUNT_ID) throw e;
-    const token = await metaTokenForAccount(cfg.META_ADS_ACCOUNT_ID);
-    const page = await pickPage(token);
-    return { image: await pageCard(page, token), note: "A IA de imagens não está disponível na sua chave agora, então usei a foto da sua Página como imagem. Você pode trocar por uma foto sua em \"Enviar minha imagem\"." };
-  }
+  return { image: await adImage(prompt) };
 }
 
 // ---------- Criação na Meta (tudo PAUSADO) ----------
@@ -170,7 +143,7 @@ export async function createCampaign(plan0: AdPlan, req?: Request) {
   // 0) Imagens primeiro: se alguma falhar, nada é criado na Meta
   const hashes: { hash: string; url?: string }[] = [];
   for (const [i, a] of plan.anuncios.entries()) {
-    const data = a.imagem || (await adImage(a.prompt_imagem).catch(() => pageCard(page, token)));
+    const data = a.imagem || (await adImage(a.prompt_imagem).catch((e) => { throw new Error(`Anúncio ${i + 1}: ${e instanceof Error ? e.message : e}`); }));
     const b64 = data.split(",")[1] ?? "";
     try {
       const up = await metaPost<{ images: Record<string, { hash: string; url?: string }> }>(`${act}/adimages`, { bytes: b64 }, token);

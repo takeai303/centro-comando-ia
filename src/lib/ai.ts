@@ -97,14 +97,15 @@ async function openaiImage(cfg: Config, prompt: string): Promise<GeneratedImage>
   const model = cfg.OPENAI_IMAGE_MODEL || "gpt-image-1";
   // Se o modelo não estiver liberado na conta (gpt-image-1 exige organização verificada), tenta os outros
   const tries = [model, "gpt-image-1-mini", "dall-e-3"].filter((m, i, a) => a.indexOf(m) === i);
-  let last: unknown;
+  const errs: string[] = [];
   for (const m of tries) {
     try { return await openaiImageModel(cfg, prompt, m); } catch (e) {
-      last = e;
-      if (!/does not exist|not found|verified|403|404|access|permission|invalid model/i.test(String((e as Error)?.message ?? e))) throw e;
+      const msg = String((e as Error)?.message ?? e);
+      errs.push(`${m}: ${msg.slice(0, 220)}`);
+      if (!/does not exist|not found|verified|403|404|access|permission|invalid model|deprecated/i.test(msg)) break;
     }
   }
-  throw last;
+  throw new Error(errs.join(" · "));
 }
 
 async function openaiImageModel(cfg: Config, prompt: string, model: string): Promise<GeneratedImage> {
@@ -163,14 +164,15 @@ async function geminiImage(cfg: Config, prompt: string): Promise<GeneratedImage>
 export async function generateImage(prompt: string, provider?: Provider): Promise<GeneratedImage> {
   const cfg = await getConfig();
   const p = (provider || cfg.AI_IMAGE_PROVIDER || "openai") as Provider;
-  const first = p === "gemini" ? () => geminiImage(cfg, prompt) : () => openaiImage(cfg, prompt);
-  try { return await first(); } catch (e) {
-    // Reserva: se o provedor escolhido falhar, tenta o outro que tiver chave cadastrada
-    if (provider) throw e;
-    if (p !== "gemini" && cfg.GEMINI_API_KEY) return geminiImage(cfg, prompt).catch(() => { throw e; });
-    if (p === "gemini" && cfg.OPENAI_API_KEY) return openaiImage(cfg, prompt).catch(() => { throw e; });
-    throw e;
+  const order: Provider[] = p === "gemini" ? ["gemini", "openai"] : ["openai", "gemini"];
+  const errs: string[] = [];
+  for (const prov of provider ? [p] : order) {
+    if (prov === "openai" && !cfg.OPENAI_API_KEY && !provider) { errs.push("ChatGPT: sem chave cadastrada"); continue; }
+    if (prov === "gemini" && !cfg.GEMINI_API_KEY && !provider) { errs.push("Google: sem chave cadastrada"); continue; }
+    try { return prov === "gemini" ? await geminiImage(cfg, prompt) : await openaiImage(cfg, prompt); }
+    catch (e) { errs.push(`${prov === "gemini" ? "Google" : "ChatGPT"}: ${e instanceof Error ? e.message : e}`); }
   }
+  throw new Error(errs.join(" | "));
 }
 
 export async function testProvider(provider: Provider) {
