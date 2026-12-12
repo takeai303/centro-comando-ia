@@ -6,10 +6,11 @@ import { aiEditSite, generateSitePhoto, generateSiteContent, addSiteImage, conte
 import { sendText } from "@/lib/whatsapp";
 import { formatMonthly, isLightFormat } from "@/lib/site-niches";
 import { getConfig } from "@/lib/settings";
+import { removeSiteVideo, siteVideoStatus, startSiteVideo } from "@/lib/site-video";
 
 export const maxDuration = 26;
 
-type Action = "subscribe" | "whatsapp" | "send_invoice" | "step1" | "step2" | "step2_text" | "ai_edit" | "ai_regen" | "ai_photo" | "upload" | "preview_text" | "preview_send" | "mark_contacted" | "send_to";
+type Action = "subscribe" | "whatsapp" | "send_invoice" | "step1" | "step2" | "step2_text" | "ai_edit" | "ai_regen" | "ai_photo" | "upload" | "preview_text" | "preview_send" | "mark_contacted" | "send_to" | "ai_video" | "ai_video_status" | "ai_video_remove";
 
 const EDITABLE = ["name", "category", "description", "phone", "whatsapp", "email", "document", "address", "city", "color", "paymentLink", "status", "price", "niche", "format", "logoUrl", "instagram"] as const;
 
@@ -78,6 +79,9 @@ export const POST = api(async (req, ctx) => {
     return sendPreview(id);
   }
   if (b.action === "ai_photo") return generateSitePhoto(id, b.prompt ?? "");
+  if (b.action === "ai_video") return startSiteVideo(id, b.prompt ?? "");
+  if (b.action === "ai_video_status") return siteVideoStatus(id);
+  if (b.action === "ai_video_remove") return removeSiteVideo(id);
   if (b.action === "upload") return addSiteImage(id, String(b.data ?? "").replace(/^data:[^,]+,/, ""), b.mime ?? "image/jpeg", b.kind ?? "gallery");
   if (b.action === "ai_regen") {
     const cur = contentOf(site);

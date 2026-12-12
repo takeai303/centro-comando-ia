@@ -351,8 +351,9 @@ function FullSite({ s, k }: { s: Site; k: Ctx }) {
 
 // ============================ LINK NA BIO ============================
 // ============================ SITE PREMIUM (escuro, editorial, por nicho) ============================
-const FOOD = new Set(["pizzaria", "restaurante", "hamburgueria", "confeitaria", "lanchonete"]);
+const FOOD = new Set(["pizzaria", "restaurante", "hamburgueria", "confeitaria", "lanchonete", "japones", "acai", "padaria", "cafeteria", "churrascaria"]);
 const DISPLAY: Record<string, string> = {
+  churrascaria: "anton", tatuagem: "anton", lavajato: "anton", celular: "sora", japones: "playfair", acai: "fraunces", padaria: "fraunces", cafeteria: "fraunces", unhas: "playfair", pilates: "playfair",
   academia: "anton", barbearia: "anton", oficina: "anton", autoescola: "anton", construcao: "anton", solar: "anton", hamburgueria: "anton",
   pizzaria: "fraunces", restaurante: "fraunces", confeitaria: "fraunces", lanchonete: "fraunces", eventos: "fraunces",
   estetica: "playfair", advocacia: "playfair", salao: "playfair", fotografia: "playfair", moda: "playfair", psicologia: "playfair", imobiliaria: "playfair",
@@ -392,7 +393,7 @@ function PayBadges({ dark = true }: { dark?: boolean }) {
   );
 }
 
-const LIGHT = new Set(["odontologia", "clinica", "fisioterapia", "nutricao", "psicologia", "estetica"]);
+const LIGHT = new Set(["odontologia", "clinica", "fisioterapia", "nutricao", "psicologia", "estetica", "pilates"]);
 const TRUST: Record<"food" | "service", [string, string, string][]> = {
   food: [["Ingredientes frescos", "Escolhidos todos os dias", "M12 3c4 3 6 6 6 9a6 6 0 01-12 0c0-3 2-6 6-9z"], ["Feito na hora", "Do preparo direto para você", "M12 6v6l4 2M12 3a9 9 0 100 18 9 9 0 000-18z"], ["Entrega ou retirada", "Você escolhe como receber", "M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zm10 0a2 2 0 100-4 2 2 0 000 4z"], ["Pagamento seguro", "Pix e cartão", "M3 6h18v12H3zM3 10h18"]],
   service: [["Hora marcada", "Sem espera, no seu horário", "M8 3v3M16 3v3M4 8h16M5 5h14v15H5z"], ["Profissionais experientes", "Cuidado em cada detalhe", "M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"], ["Ambiente confortável", "Pensado para você", "M3 11l9-7 9 7v9H3z"], ["Pagamento facilitado", "Pix e cartão", "M3 6h18v12H3zM3 10h18"]],
@@ -556,7 +557,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
       {/* abertura cinematográfica: ao rolar, a câmera entra nas fotos e as frases aparecem (estilo site 3D) */}
       <ScrollCinema
         images={[...slides, ...images.slice(slides.length, 5)]}
-        video={/\.(mp4|webm)(\?|$)/i.test(String((c as { video?: string }).video ?? "")) ? String((c as { video?: string }).video) : undefined}
+        video={(s.content as { heroVideo?: string } | null)?.heroVideo || (s.content as { videoFile?: string } | null)?.videoFile || undefined}
         lines={[
           { kicker: `${k.niche.id === "outro" ? (s.category || "Atendimento") : k.niche.label}${s.city ? ` · ${s.city}` : ""}`, title: c.headline, text: c.subtitle },
           { kicker: kind === "food" ? "Feito para você" : "Experiência", title: c.highlights[0] || (kind === "food" ? "Sabor que faz voltar" : "Cuidado em cada detalhe"), text: svc.slice(0, 3).map((x) => x.name).join(" · ") },
@@ -564,7 +565,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
           { kicker: s.name, title: kind === "food" ? "Bateu a vontade? Peça agora." : "Agende o seu horário hoje.", text: kind === "food" ? "Pedido rápido pelo WhatsApp: retire ou receba em casa." : "Atendimento rápido pelo WhatsApp, sem aplicativo." },
         ]}
         cta={wa} ctaLabel={ctaLabel} color={P} accent={HL} font={display} upper={upper}
-        hero={svc.length ? svcImg(svc[0].name, 0) : img(0)} orbit={svc.slice(1, 7).map((x, i) => svcImg(x.name, i + 1))} round={kind === "food"}
+        hero={(s.content as { heroVideo?: string } | null)?.heroVideo ? undefined : svc.length ? svcImg(svc[0].name, 0) : img(0)} orbit={svc.slice(1, 7).map((x, i) => svcImg(x.name, i + 1))} round={kind === "food"}
       />
 
       {/* faixa de confiança */}

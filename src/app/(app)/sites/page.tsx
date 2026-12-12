@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, RefreshCw, ExternalLink, Pencil, Wallet, Send, Search, Trash2, Copy, Globe, Star, Sparkles, ImagePlus, Wand2, X, MessageSquareText, Rocket, Smartphone, LayoutTemplate, ShoppingCart } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionTabs } from "@/components/SectionTabs";
@@ -118,6 +118,24 @@ export default function Page() {
       if (!silent) toast("Site atualizado e publicado ✅");
       setEdit((e: any) => ({ ...e, ...r, content: e.content })); setFrame((x) => x + 1); reload();
     } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); }
+  }
+  const [video, setVideo] = useState<{ status: string; progress?: number; url?: string }>({ status: "none" });
+  useEffect(() => {
+    if (video.status !== "pending" || !edit?.id) return;
+    const t = setInterval(async () => {
+      try { const r = await apiFetch<any>(`/api/sites/${edit.id}`, { method: "POST", json: { action: "ai_video_status" } }); setVideo(r); if (r.status === "ready") { toast("Vídeo 3D pronto e já no topo do site ✅"); setFrame((x) => x + 1); reload(); } }
+      catch (e) { setVideo({ status: "none" }); toast((e as Error).message, "bad"); }
+    }, 8000);
+    return () => clearInterval(t);
+  }, [video.status, edit?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setVideo({ status: edit?.content?.videoJob ? "pending" : "none" }); }, [edit?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function startVideo() {
+    try { setVideo(await apiFetch<any>(`/api/sites/${edit.id}`, { method: "POST", json: { action: "ai_video" } })); toast("A IA começou a gerar o vídeo. Pode continuar usando o painel."); }
+    catch (e) { toast((e as Error).message, "bad"); }
+  }
+  async function removeVideo() {
+    try { await apiFetch<any>(`/api/sites/${edit.id}`, { method: "POST", json: { action: "ai_video_remove" } }); setVideo({ status: "none" }); setEdit({ ...edit, content: { ...edit.content, heroVideo: "" } }); setFrame((x) => x + 1); }
+    catch (e) { toast((e as Error).message, "bad"); }
   }
   async function sendTo(mode: "preview" | "ai") {
     setBusy(`send_to:${mode}`);
@@ -397,6 +415,16 @@ export default function Page() {
                   <Button size="sm" onClick={() => aiAction("ai_photo", {}, "Foto profissional gerada pela IA ✅")} loading={busy === "ai_photo"}><Sparkles className="h-3.5 w-3.5" /> Gerar foto com IA</Button>
                 </div>
                 <p className="mt-1 text-[10px] text-muted">A foto com IA leva ~15 s. Clique em Salvar depois de mudar capa/remover.</p>
+                <div className="mt-3 rounded-xl border border-accent/30 bg-accent/5 p-2.5">
+                  <Label>Vídeo 3D do topo (IA)</Label>
+                  <p className="text-[11px] text-muted">A IA cria um vídeo de 8 s do produto em movimento (ex.: pizza com queijo derretendo, hambúrguer com ingredientes voando) e coloca no topo do site.</p>
+                  {(edit.content?.heroVideo || video.url) && <video src={video.url || edit.content?.heroVideo} autoPlay loop muted playsInline className="mt-2 aspect-video w-full rounded-lg bg-black object-cover" />}
+                  {video.status === "pending" && <p className="mt-1 flex items-center gap-1 text-[11px] text-accent"><Sparkles className="h-3 w-3 animate-pulse" /> Gerando o vídeo… {video.progress ? `${video.progress}%` : ""} (leva de 1 a 4 minutos)</p>}
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <Button size="sm" onClick={startVideo} loading={video.status === "pending"}><Sparkles className="h-3.5 w-3.5" /> {edit.content?.heroVideo || video.url ? "Gerar outro vídeo" : "Gerar vídeo 3D com IA"}</Button>
+                    {(edit.content?.heroVideo || video.url) && <Button size="sm" variant="ghost" onClick={removeVideo}><X className="h-3.5 w-3.5" /> Tirar vídeo</Button>}
+                  </div>
+                </div>
               </div>
 
               <div className="overflow-hidden rounded-2xl border border-line">

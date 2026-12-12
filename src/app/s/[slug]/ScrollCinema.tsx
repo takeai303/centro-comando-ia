@@ -66,8 +66,8 @@ export function ScrollCinema({ images, lines, video, cta, ctaLabel, color, accen
         el.style.opacity = String(Math.min(1, 0.35 + p * 2));
       });
       if (hint.current) hint.current.style.opacity = String(Math.max(0, 1 - p * 8));
-      const v = vid.current;
-      if (v && v.duration) v.currentTime = Math.min(v.duration - 0.05, p * v.duration);
+      // com vídeo: ele roda em loop e a câmera aproxima conforme a rolagem
+      if (vid.current && imgs.current[0]) { imgs.current[0].style.opacity = "1"; imgs.current[0].style.transform = reduce ? "none" : `scale(${1 + p * 0.25})`; }
     };
     let alive = true;
     const loop = () => { if (!alive) return; paint(); raf = requestAnimationFrame(loop); };
@@ -99,7 +99,7 @@ export function ScrollCinema({ images, lines, video, cta, ctaLabel, color, accen
     <section ref={wrap} className="relative" style={{ height: `${(n + 0.6) * 100}svh` }}>
       <div className="sticky top-0 h-[100svh] w-full overflow-hidden bg-black">
         {video ? (
-          <video ref={vid} src={video} muted playsInline preload="auto" className="absolute inset-0 h-full w-full object-cover" />
+          <div ref={(e) => { imgs.current[0] = e; }} className="absolute inset-0 will-change-transform"><video ref={vid} src={video} autoPlay loop muted playsInline preload="auto" className="h-full w-full object-cover" /></div>
         ) : frames.map((src, i) => (
           <div key={i} ref={(e) => { imgs.current[i] = e; }} className="absolute inset-0 will-change-transform" style={{ opacity: i === 0 ? 1 : 0, background: `linear-gradient(135deg, ${color}, #000)` }}>
             {src && <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />}
