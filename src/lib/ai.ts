@@ -120,11 +120,13 @@ async function geminiImage(cfg: Config, prompt: string): Promise<GeneratedImage>
   const model = cfg.GEMINI_IMAGE_MODEL || "imagen-4.0-generate-001";
   const headers = { "x-goog-api-key": cfg.GEMINI_API_KEY, "Content-Type": "application/json" };
   if (model.startsWith("imagen")) {
+    // Imagen nem sempre está liberado na conta: se não existir, cai para o Gemini de imagens
     const data = await fetchJSON(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:predict`,
       { method: "POST", headers, body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1, aspectRatio: "1:1" } }) },
       "Imagen"
-    );
+    ).catch((e) => (String(e?.message ?? e).match(/404|not found|not supported/i) ? null : Promise.reject(e)));
+    if (!data) return geminiImage({ ...cfg, GEMINI_IMAGE_MODEL: "gemini-2.5-flash-image" }, prompt);
     const p = data.predictions?.[0];
     if (!p?.bytesBase64Encoded) throw new Error("Imagen não retornou imagem (verifique se o modelo está liberado na sua conta).");
     return { base64: p.bytesBase64Encoded, mimeType: p.mimeType || "image/png" };
@@ -144,7 +146,14 @@ async function geminiImage(cfg: Config, prompt: string): Promise<GeneratedImage>
 export async function generateImage(prompt: string, provider?: Provider): Promise<GeneratedImage> {
   const cfg = await getConfig();
   const p = (provider || cfg.AI_IMAGE_PROVIDER || "openai") as Provider;
-  return p === "gemini" ? geminiImage(cfg, prompt) : openaiImage(cfg, prompt);
+  const first = p === "gemini" ? () => geminiImage(cfg, prompt) : () => openaiImage(cfg, prompt);
+  try { return await first(); } catch (e) {
+    // Reserva: se o provedor escolhido falhar, tenta o outro que tiver chave cadastrada
+    if (provider) throw e;
+    if (p !== "gemini" && cfg.GEMINI_API_KEY) return geminiImage(cfg, prompt).catch(() => { throw e; });
+    if (p === "gemini" && cfg.OPENAI_API_KEY) return openaiImage(cfg, prompt).catch(() => { throw e; });
+    throw e;
+  }
 }
 
 export async function testProvider(provider: Provider) {
