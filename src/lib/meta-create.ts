@@ -189,7 +189,7 @@ export async function createCampaign(plan0: AdPlan, req?: Request) {
     leadFormId = form.id;
     adsetParams = { ...adsetParams, optimization_goal: "LEAD_GENERATION", destination_type: "ON_AD", promoted_object: { page_id: page.id } };
   }
-  const adset = await metaPost<{ id: string }>(`${act}/adsets`, adsetParams, token);
+  const adset = await metaPost<{ id: string }>(`${act}/adsets`, adsetParams, token).catch((e) => { throw new Error(`Etapa público/verba: ${e instanceof Error ? e.message : e}`); });
 
   // 3) Criativos (imagem gerada pela IA) e anúncios, todos pausados
   const adIds: string[] = [];
@@ -201,14 +201,20 @@ export async function createCampaign(plan0: AdPlan, req?: Request) {
     const cta = plan.objetivo === "mensagens"
       ? (plan.destino_mensagens === "whatsapp" || !plan.destino_mensagens ? { type: "WHATSAPP_MESSAGE", value: { app_destination: "WHATSAPP" } } : { type: "MESSAGE_PAGE", value: { app_destination: plan.destino_mensagens === "instagram" ? "INSTAGRAM_DIRECT" : "MESSENGER" } })
       : plan.objetivo === "leads" ? { type: "SIGN_UP", value: { lead_gen_form_id: leadFormId } } : { type: "LEARN_MORE", value: { link } };
-    const creative = await metaPost<{ id: string }>(`${act}/adcreatives`, {
+    const spec = (withIg: boolean) => ({
       name: a.nome,
       object_story_spec: {
-        page_id: page.id, ...(page.instagram_business_account ? { instagram_user_id: page.instagram_business_account.id } : {}),
+        page_id: page.id, ...(withIg && page.instagram_business_account ? { instagram_user_id: page.instagram_business_account.id } : {}),
         link_data: { message: a.texto_principal, name: a.titulo, description: a.descricao, link: plan.objetivo === "leads" ? `https://www.facebook.com/${page.id}` : link, image_hash, call_to_action: cta },
       },
-    }, token);
-    const ad = await metaPost<{ id: string }>(`${act}/ads`, { name: a.nome, adset_id: adset.id, creative: { creative_id: creative.id }, status: "PAUSED" }, token);
+    });
+    // Se a conta do Instagram não estiver liberada para esta conta de anúncios, cria só com a Página
+    // (o anúncio continua aparecendo no Instagram usando a Página)
+    const creative = await metaPost<{ id: string }>(`${act}/adcreatives`, spec(true), token).catch(async (e) => {
+      if (!page.instagram_business_account || plan.destino_mensagens === "instagram") throw e;
+      return metaPost<{ id: string }>(`${act}/adcreatives`, spec(false), token);
+    }).catch((e) => { throw new Error(`Etapa criativo (Página ${page.name}): ${e instanceof Error ? e.message : e}`); });
+    const ad = await metaPost<{ id: string }>(`${act}/ads`, { name: a.nome, adset_id: adset.id, creative: { creative_id: creative.id }, status: "PAUSED" }, token).catch((e) => { throw new Error(`Etapa anúncio: ${e instanceof Error ? e.message : e}`); });
     adIds.push(ad.id);
   }
 
