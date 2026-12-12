@@ -95,6 +95,19 @@ export type GeneratedImage = { base64: string; mimeType: string };
 async function openaiImage(cfg: Config, prompt: string): Promise<GeneratedImage> {
   if (!cfg.OPENAI_API_KEY) throw new Error("OpenAI: cadastre a OpenAI API Key em Configurações.");
   const model = cfg.OPENAI_IMAGE_MODEL || "gpt-image-1";
+  // Se o modelo não estiver liberado na conta (gpt-image-1 exige organização verificada), tenta os outros
+  const tries = [model, "gpt-image-1-mini", "dall-e-3"].filter((m, i, a) => a.indexOf(m) === i);
+  let last: unknown;
+  for (const m of tries) {
+    try { return await openaiImageModel(cfg, prompt, m); } catch (e) {
+      last = e;
+      if (!/does not exist|not found|verified|403|404|access|permission|invalid model/i.test(String((e as Error)?.message ?? e))) throw e;
+    }
+  }
+  throw last;
+}
+
+async function openaiImageModel(cfg: Config, prompt: string, model: string): Promise<GeneratedImage> {
   const data = await fetchJSON(
     "https://api.openai.com/v1/images/generations",
     {
@@ -131,12 +144,16 @@ async function geminiImage(cfg: Config, prompt: string): Promise<GeneratedImage>
     if (!p?.bytesBase64Encoded) throw new Error("Imagen não retornou imagem (verifique se o modelo está liberado na sua conta).");
     return { base64: p.bytesBase64Encoded, mimeType: p.mimeType || "image/png" };
   }
-  // Modelos Gemini com saída de imagem (ex.: gemini-2.5-flash-image)
+  // Modelos Gemini com saída de imagem (ex.: gemini-2.5-flash-image); se não existir, tenta o anterior
   const data = await fetchJSON(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
     { method: "POST", headers, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["IMAGE", "TEXT"] } }) },
     "Gemini Imagem"
-  );
+  ).catch((e) => {
+    if (model !== "gemini-2.0-flash-preview-image-generation" && /404|not found|not supported/i.test(String(e?.message ?? e))) return null;
+    throw e;
+  });
+  if (!data) return geminiImage({ ...cfg, GEMINI_IMAGE_MODEL: "gemini-2.0-flash-preview-image-generation" }, prompt);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const part = (data.candidates?.[0]?.content?.parts ?? []).find((x: any) => x.inlineData);
   if (!part) throw new Error("Gemini não retornou imagem.");

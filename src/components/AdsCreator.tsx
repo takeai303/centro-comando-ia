@@ -43,7 +43,7 @@ export function AdsCreator({ accountName }: { accountName?: string }) {
   // Imagem do anúncio: gerar com a IA (para ver antes) ou enviar uma imagem própria
   async function genImage(i: number) {
     setBusy(`img${i}`); setErr("");
-    try { const r = await apiFetch<{ image: string }>("/api/meta-ads/create", { method: "POST", json: { action: "image", prompt: plan.anuncios[i].prompt_imagem } }); set(`anuncios.${i}.imagem`, r.image); }
+    try { const r = await apiFetch<{ image: string; note?: string }>("/api/meta-ads/create", { method: "POST", json: { action: "image", prompt: plan.anuncios[i].prompt_imagem } }); set(`anuncios.${i}.imagem`, r.image); if (r.note) setOk(r.note); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   }
   function upload(i: number, f?: File) {
