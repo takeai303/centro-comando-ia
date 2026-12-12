@@ -335,8 +335,8 @@ export function SiteBatches({ sites, toast, reload, onEdit, initialBatch }: { si
               <Label>Mensagem (pode editar)</Label>
               <textarea value={msg.text} onChange={(e) => setMsg({ ...msg, text: e.target.value })} rows={8} className="w-full rounded-xl border border-line bg-bg/60 p-2.5 text-sm outline-none focus:border-accent/60" />
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => openWa(msg.site)}><WhatsAppLogo className="h-4 w-4" /> Abrir no WhatsApp</Button>
-                <Button variant="ghost" onClick={() => sendApi(msg.site)} loading={busy === msg.site.id}><Send className="h-4 w-4" /> Enviar pela API</Button>
+                <Button variant="success" onClick={() => sendApi(msg.site)} loading={busy === msg.site.id}><Send className="h-4 w-4" /> Enviar agora pelo WhatsApp do painel</Button>
+                <Button variant="ghost" onClick={() => openWa(msg.site)}><WhatsAppLogo className="h-4 w-4" /> Abrir no WhatsApp Web</Button>
                 <a href={msg.site.url} target="_blank" rel="noreferrer"><Button variant="ghost"><ExternalLink className="h-4 w-4" /> Ver site</Button></a>
               </div>
               <p className="text-[11px] text-muted">Ao enviar, o dono entra no CRM (Novo Lead, etiqueta “Prévia de site”). Quando ele responder, a IA e você continuam a conversa por lá.</p>
