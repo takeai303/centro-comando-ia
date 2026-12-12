@@ -301,14 +301,28 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
     } catch { /* */ }
     if (first || recent) setBubble(true);
     if (!first) return;
-    const say = () => { speakWith(null, text).catch(() => {}); };
-    // O navegador só deixa tocar som depois do primeiro toque/clique na página
-    if ((navigator as any).userActivation?.hasBeenActive) say();
-    else {
-      const once = () => { window.removeEventListener("pointerdown", once); window.removeEventListener("keydown", once); say(); };
-      window.addEventListener("pointerdown", once); window.addEventListener("keydown", once);
-      return () => { window.removeEventListener("pointerdown", once); window.removeEventListener("keydown", once); };
-    }
+    // Fala a saudação já ao abrir. Se o navegador bloquear o som (sem clique ainda), fala no primeiro toque/tecla.
+    const cancelled = false;
+    const waitGesture = (fn: () => void) => {
+      const once = () => { window.removeEventListener("pointerdown", once, true); window.removeEventListener("keydown", once, true); if (!cancelled) fn(); };
+      window.addEventListener("pointerdown", once, true); window.addEventListener("keydown", once, true);
+    };
+    (async () => {
+      let blob: Blob | null = null;
+      try {
+        const r = await fetch("/api/secretary/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+        if (r.status === 200) blob = await r.blob();
+      } catch { /* usa a voz do navegador */ }
+      if (cancelled) return;
+      if (blob) {
+        const url = URL.createObjectURL(blob);
+        const play = () => new Audio(url).play();
+        try { await play(); } catch { waitGesture(() => { play().catch(() => {}); }); }
+        return;
+      }
+      const browserSay = () => { try { const u = new SpeechSynthesisUtterance(text); u.lang = "pt-BR"; const v = window.speechSynthesis.getVoices().find((x) => x.lang?.toLowerCase().startsWith("pt")); if (v) u.voice = v; window.speechSynthesis.speak(u); } catch { /* */ } };
+      if ((navigator as any).userActivation?.hasBeenActive) browserSay(); else waitGesture(browserSay);
+    })();
   }, [userName]);
 
   const getLevels = useCallback((): FaceLevels => {
