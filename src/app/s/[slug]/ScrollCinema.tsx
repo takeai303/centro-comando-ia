@@ -5,9 +5,13 @@ import { useEffect, useRef } from "react";
 
 type Line = { kicker?: string; title: string; text?: string };
 
-export function ScrollCinema({ images, lines, video, cta, ctaLabel, color, accent, font, upper }: {
+export function ScrollCinema({ images, lines, video, cta, ctaLabel, color, accent, font, upper, hero, orbit = [], round }: {
   images: string[]; lines: Line[]; video?: string; cta?: string | null; ctaLabel: string; color: string; accent: string; font: string; upper?: boolean;
+  hero?: string; orbit?: string[]; round?: boolean; // objeto principal flutuando em 3D + "ingredientes" que se espalham ao rolar
 }) {
+  const obj = useRef<HTMLDivElement>(null);
+  const orb = useRef<(HTMLDivElement | null)[]>([]);
+  const dust = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const imgs = useRef<(HTMLDivElement | null)[]>([]);
   const txts = useRef<(HTMLDivElement | null)[]>([]);
@@ -24,7 +28,6 @@ export function ScrollCinema({ images, lines, video, cta, ctaLabel, color, accen
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     let raf = 0;
     const paint = () => {
-      raf = 0;
       const el = wrap.current;
       if (!el) return;
       const r = el.getBoundingClientRect();
@@ -50,15 +53,46 @@ export function ScrollCinema({ images, lines, video, cta, ctaLabel, color, accen
         }
       });
       if (bar.current) bar.current.style.transform = `scaleX(${p})`;
+      const t = performance.now() / 1000;
+      if (obj.current && !reduce) {
+        const bob = Math.sin(t * 1.2) * 12;
+        obj.current.style.transform = `translate3d(0, ${bob - p * 60}px, 0) rotateX(${(round ? 58 : 18) * (1 - p) + Math.sin(t * 0.8) * 4}deg) rotateY(${Math.sin(t * 0.6) * 10 + p * 25}deg) rotateZ(${round ? p * 220 + t * 6 : Math.sin(t * 0.7) * 3}deg) scale(${0.82 + p * 0.28})`;
+      }
+      orb.current.forEach((el, i) => {
+        if (!el) return;
+        const ang = (i / Math.max(1, orb.current.length)) * Math.PI * 2 + t * 0.25 + p * 3;
+        const rad = 110 + p * 230 + Math.sin(t + i) * 10;
+        el.style.transform = `translate3d(${Math.cos(ang) * rad}px, ${Math.sin(ang) * rad * 0.55 - p * 40}px, ${Math.sin(ang) * 120}px) rotate(${t * 40 + i * 50}deg) scale(${0.7 + p * 0.5})`;
+        el.style.opacity = String(Math.min(1, 0.35 + p * 2));
+      });
       if (hint.current) hint.current.style.opacity = String(Math.max(0, 1 - p * 8));
       const v = vid.current;
       if (v && v.duration) v.currentTime = Math.min(v.duration - 0.05, p * v.duration);
     };
-    const req = () => { if (!raf) raf = requestAnimationFrame(paint); };
-    paint();
-    window.addEventListener("scroll", req, { passive: true });
-    window.addEventListener("resize", req);
-    return () => { window.removeEventListener("scroll", req); window.removeEventListener("resize", req); if (raf) cancelAnimationFrame(raf); };
+    let alive = true;
+    const loop = () => { if (!alive) return; paint(); raf = requestAnimationFrame(loop); };
+    loop();
+    // partículas brilhantes subindo (poeira de luz / brasas)
+    const cv = dust.current, cx = cv?.getContext("2d");
+    let draw = 0;
+    if (cv && cx && !reduce) {
+      const D = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 2.2, v: 0.0006 + Math.random() * 0.0016, w: Math.random() * 6 }));
+      const tick = () => {
+        if (!alive) return;
+        const W = (cv.width = cv.clientWidth), H = (cv.height = cv.clientHeight);
+        cx.clearRect(0, 0, W, H);
+        for (const d of D) {
+          d.y -= d.v; if (d.y < -0.05) { d.y = 1.05; d.x = Math.random(); }
+          const x = (d.x + Math.sin(performance.now() / 1500 + d.w) * 0.01) * W, y = d.y * H;
+          const g = cx.createRadialGradient(x, y, 0, x, y, d.r * 3);
+          g.addColorStop(0, accent); g.addColorStop(1, "transparent");
+          cx.globalAlpha = 0.55; cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, d.r * 3, 0, Math.PI * 2); cx.fill();
+        }
+        draw = requestAnimationFrame(tick);
+      };
+      tick();
+    }
+    return () => { alive = false; if (raf) cancelAnimationFrame(raf); if (draw) cancelAnimationFrame(draw); };
   }, [n, frames.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -71,7 +105,26 @@ export function ScrollCinema({ images, lines, video, cta, ctaLabel, color, accen
             {src && <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />}
           </div>
         ))}
-        <div className="pointer-events-none absolute inset-0" style={{ background: "linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.35) 45%, rgba(0,0,0,.05) 100%), linear-gradient(0deg, rgba(0,0,0,.65) 0%, transparent 45%)" }} />
+        <div className="pointer-events-none absolute inset-0" style={{ background: hero ? `radial-gradient(ellipse at 70% 50%, ${color}40, transparent 60%), linear-gradient(90deg, rgba(0,0,0,.88) 0%, rgba(0,0,0,.7) 50%, rgba(0,0,0,.55) 100%)` : "linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.35) 45%, rgba(0,0,0,.05) 100%), linear-gradient(0deg, rgba(0,0,0,.65) 0%, transparent 45%)" }} />
+        <canvas ref={dust} className="pointer-events-none absolute inset-0 h-full w-full" />
+        {hero && (
+          <div className="pointer-events-none absolute inset-x-0 top-[12%] flex justify-center md:inset-y-0 md:left-auto md:right-[6%] md:top-0 md:w-[46%] md:items-center" style={{ perspective: "1200px" }}>
+            <div className="relative" style={{ transformStyle: "preserve-3d" }}>
+              {orbit.slice(0, 6).map((src, i) => (
+                <div key={i} ref={(e) => { orb.current[i] = e; }} className="absolute left-1/2 top-1/2 -ml-8 -mt-8 h-16 w-16 overflow-hidden rounded-full border-2 border-white/20 shadow-[0_15px_30px_rgba(0,0,0,.6)] md:-ml-11 md:-mt-11 md:h-22 md:w-22" style={{ opacity: 0.4, background: color }}>
+                  {src && <div className="h-full w-full bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />}
+                </div>
+              ))}
+              <div ref={obj} className={`relative h-[min(62vw,300px)] w-[min(62vw,300px)] md:h-[min(34vw,460px)] md:w-[min(34vw,460px)] ${round ? "rounded-full" : "rounded-[2.5rem]"}`} style={{ transformStyle: "preserve-3d", boxShadow: `0 60px 80px -30px rgba(0,0,0,.85), 0 0 80px ${accent}33` }}>
+                <div className={`absolute inset-0 overflow-hidden ${round ? "rounded-full" : "rounded-[2.5rem]"} border border-white/15`} style={{ background: color }}>
+                  <div className="h-full w-full bg-cover bg-center" style={{ backgroundImage: `url("${hero}")` }} />
+                  <div className="absolute inset-0" style={{ background: "radial-gradient(circle at 30% 25%, rgba(255,255,255,.25), transparent 45%)" }} />
+                </div>
+              </div>
+              <div className="absolute -bottom-16 left-1/2 h-8 w-[70%] -translate-x-1/2 rounded-[50%] bg-black/60 blur-xl" />
+            </div>
+          </div>
+        )}
         {lines.map((l, i) => (
           <div key={i} ref={(e) => { txts.current[i] = e; }} className="absolute inset-x-0 bottom-[22%] mx-auto w-full max-w-7xl px-6 text-white md:bottom-auto md:top-1/2 md:-translate-y-1/2" style={{ opacity: i === 0 ? 1 : 0 }}>
             {l.kicker && <p className="mb-4 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.3em]" style={{ color: accent }}><span className="h-px w-8" style={{ background: accent }} />{l.kicker}</p>}

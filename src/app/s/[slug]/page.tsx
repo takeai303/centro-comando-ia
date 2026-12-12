@@ -398,6 +398,43 @@ const TRUST: Record<"food" | "service", [string, string, string][]> = {
   service: [["Hora marcada", "Sem espera, no seu horário", "M8 3v3M16 3v3M4 8h16M5 5h14v15H5z"], ["Profissionais experientes", "Cuidado em cada detalhe", "M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"], ["Ambiente confortável", "Pensado para você", "M3 11l9-7 9 7v9H3z"], ["Pagamento facilitado", "Pix e cartão", "M3 6h18v12H3zM3 10h18"]],
 };
 
+// Fundo ilustrativo das seções: foto do próprio negócio, escurecida e com profundidade (move ao rolar), e luzes 3D
+function SectionBg({ src, light, P, A, side = "right" }: { src?: string; light: boolean; P: string; A: string; side?: "left" | "right" }) {
+  return (
+    <div className="pointer-events-none absolute inset-0 -z-0 overflow-hidden" aria-hidden>
+      {src && <div className="absolute -inset-y-24 inset-x-0" data-depth="-0.35"><div className="h-full w-full bg-cover bg-center" style={{ backgroundImage: `url("${src}")`, opacity: light ? 0.1 : 0.22, filter: "blur(2px) saturate(1.1)" }} /></div>}
+      <div className="absolute inset-0" style={{ background: light ? "linear-gradient(180deg, var(--bg) 0%, rgba(246,242,236,.75) 30%, rgba(246,242,236,.75) 70%, var(--bg) 100%)" : "linear-gradient(180deg, var(--bg) 0%, rgba(0,0,0,.55) 25%, rgba(0,0,0,.55) 75%, var(--bg) 100%)" }} />
+      <span className={`pm-orb ${side === "right" ? "-right-16" : "-left-16"} top-24 h-56 w-56 opacity-60`} data-depth="0.6" style={{ background: `radial-gradient(circle at 35% 30%, ${A}, ${P} 55%, transparent 72%)`, filter: "blur(2px)" }} />
+      <span className={`pm-orb ${side === "right" ? "left-[8%]" : "right-[8%]"} bottom-16 h-20 w-20 opacity-70`} data-depth="-0.8" style={{ background: `radial-gradient(circle at 35% 30%, #fff, ${A} 45%, ${P})`, animationDelay: "-3s" }} />
+      <div className="pm-stage absolute right-[6%] top-1/3 hidden h-64 w-64 opacity-40 lg:block" data-depth="0.4"><span className="pm-ring inset-0" style={{ color: A, borderColor: A }} /></div>
+    </div>
+  );
+}
+
+// Galeria 3D: as fotos giram num anel em perspectiva (arraste ou passe o mouse para pausar)
+function RingGallery({ pics, light, display, upper, HL, kicker }: { pics: string[]; light: boolean; display: string; upper: boolean; HL: string; kicker: React.ReactNode }) {
+  const n = pics.length;
+  const r = Math.round(170 / Math.tan(Math.PI / n)) + 40;
+  return (
+    <section className="relative overflow-hidden py-24">
+      <div className="mx-auto max-w-7xl px-5 text-center">
+        <div className="pm-rv [&>p]:justify-center">{kicker}<h2 className={`text-4xl leading-[1.04] md:text-[3.4rem] ${upper ? "uppercase tracking-tight" : "font-black tracking-tight"}`} style={{ fontFamily: display }}>Conheça o nosso <span className={upper ? "" : "italic"} style={{ color: HL }}>espaço</span></h2></div>
+      </div>
+      <div className="pm-stage relative mx-auto mt-14 h-[300px] w-full max-w-5xl sm:h-[380px]" style={{ perspective: "1400px" }}>
+        <div className="pm-ring3d absolute left-1/2 top-1/2 h-[220px] w-[160px] sm:h-[280px] sm:w-[210px]" style={{ transformStyle: "preserve-3d", marginLeft: -105, marginTop: -140 }}>
+          {pics.map((src, i) => (
+            <div key={i} className="absolute inset-0 overflow-hidden rounded-3xl shadow-[0_30px_60px_-20px_rgba(0,0,0,.7)]" style={{ transform: `rotateY(${(360 / n) * i}deg) translateZ(${r}px)`, backfaceVisibility: "hidden", background: light ? "#ddd" : "#111" }}>
+              <div className="h-full w-full bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+            </div>
+          ))}
+        </div>
+        <div className="absolute inset-x-0 bottom-0 mx-auto h-10 w-2/3 rounded-[50%] blur-2xl" style={{ background: light ? "rgba(0,0,0,.18)" : `${HL}40` }} />
+      </div>
+    </section>
+  );
+}
+
 function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
   const { c, P, A, images, uploaded } = k;
   const kind: "food" | "service" = FOOD.has(k.niche.id) ? "food" : "service";
@@ -496,6 +533,9 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
         .pm-ring.b{animation:pmSpinB 18s linear infinite;transform:rotateY(70deg);opacity:.4}
         .pm-orb{position:absolute;border-radius:9999px;filter:blur(.5px);animation:pmOrb 7s ease-in-out infinite;box-shadow:inset -14px -18px 40px rgba(0,0,0,.45),inset 10px 12px 30px rgba(255,255,255,.35),0 30px 60px -20px rgba(0,0,0,.6)}
         .pm-stage{perspective:1000px}
+        @keyframes pmRing3d{from{transform:rotateX(-6deg) rotateY(0)}to{transform:rotateX(-6deg) rotateY(-360deg)}}
+        .pm-ring3d{animation:pmRing3d 36s linear infinite}
+        .pm-ring3d:hover{animation-play-state:paused}
         @media (prefers-reduced-motion: reduce){.pm *{animation:none!important}.pm-slide:first-child{opacity:1}}
       `}</style>
 
@@ -524,6 +564,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
           { kicker: s.name, title: kind === "food" ? "Bateu a vontade? Peça agora." : "Agende o seu horário hoje.", text: kind === "food" ? "Pedido rápido pelo WhatsApp: retire ou receba em casa." : "Atendimento rápido pelo WhatsApp, sem aplicativo." },
         ]}
         cta={wa} ctaLabel={ctaLabel} color={P} accent={HL} font={display} upper={upper}
+        hero={svc.length ? svcImg(svc[0].name, 0) : img(0)} orbit={svc.slice(1, 7).map((x, i) => svcImg(x.name, i + 1))} round={kind === "food"}
       />
 
       {/* faixa de confiança */}
@@ -556,17 +597,18 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
       )}
 
       {/* serviços / cardápio em cartões com foto */}
-      <section id="servicos" className="py-24">
-        <div className="mx-auto max-w-7xl px-5">
+      <section id="servicos" className="relative isolate overflow-hidden py-24">
+        <SectionBg src={img(2)} light={light} P={P} A={A} />
+        <div className="relative mx-auto max-w-7xl px-5">
           <div className="pm-rv flex flex-wrap items-end justify-between gap-4">
             <div>{kicker(kind === "food" ? "Cardápio" : "Serviços")}<H2 a={kind === "food" ? "Os mais" : "O que a gente"} b={kind === "food" ? "pedidos" : "faz por você"} /></div>
             {wa && <a href={wa} className="text-sm font-bold uppercase tracking-wider" style={{ color: HL }}>{kind === "food" ? "Pedir agora" : "Agendar agora"} →</a>}
           </div>
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className={`mt-12 grid gap-5 sm:grid-cols-2 ${svc.length === 2 || svc.length === 4 ? "lg:grid-cols-2" : svc.length === 1 ? "" : "lg:grid-cols-3"}`}>
             {svc.map((x, i) => (
-              <div key={x.name} className="pm-rv" style={{ animationDelay: `${(i % 3) * 0.08}s` }}><article className={`pm-card pm-tilt group h-full overflow-hidden ${card}`} data-tilt="9">
+              <div key={x.name} className={`pm-rv ${svc.length % 3 === 2 && svc.length > 2 && i === 0 ? "lg:col-span-2" : ""} ${svc.length % 2 === 1 && svc.length > 1 && i === svc.length - 1 ? "sm:col-span-2 lg:col-span-1" : ""}`} style={{ animationDelay: `${(i % 3) * 0.08}s` }}><article className={`pm-card pm-tilt group h-full overflow-hidden ${card}`} data-tilt="9">
                 <div className="relative">
-                  <Photo src={svcImg(x.name, i)} k={k} className="pm-zoom aspect-[4/3] w-full" />
+                  <Photo src={svcImg(x.name, i)} k={k} className={`pm-zoom w-full ${svc.length === 2 || svc.length === 4 ? "aspect-[16/9]" : "aspect-[4/3]"}`} />
                   {i === 0 && <span className="absolute left-4 top-4 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white" style={{ background: P }}>{kind === "food" ? "Mais pedido" : "Mais procurado"}</span>}
                 </div>
                 <div className="p-6">
@@ -582,6 +624,9 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
           </div>
         </div>
       </section>
+
+      {/* galeria 3D */}
+      {images.length >= 4 && <RingGallery pics={[...images, ...images].slice(0, 8)} light={light} display={display} upper={upper} HL={HL} kicker={kicker("Galeria")} />}
 
       {/* faixa animada */}
       {tape.length > 0 && (
@@ -608,8 +653,9 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
       </section>
 
       {/* sobre */}
-      <section id="sobre" className="pb-24">
-        <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 md:grid-cols-2">
+      <section id="sobre" className="relative isolate overflow-hidden py-24">
+        <SectionBg src={img(3)} light={light} P={P} A={A} side="left" />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 md:grid-cols-2">
           <div className="pm-rv relative pb-10 pr-10">
             <Photo src={img(5)} k={k} className="pm-kb aspect-[4/5] w-full rounded-[2rem] shadow-2xl" />
             <div className="absolute bottom-0 right-0 w-[46%]" data-depth="-0.5"><Photo src={img(6)} k={k} className="pm-float aspect-square w-full rounded-[1.5rem] border-8 border-[var(--bg)] shadow-2xl" /></div>
