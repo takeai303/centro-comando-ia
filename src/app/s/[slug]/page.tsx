@@ -12,6 +12,8 @@ import { Reveal } from "./Reveal";
 import { Motion3D } from "./Motion3D";
 import { ScrollCinema } from "./ScrollCinema";
 import { nicheVideos, type StockVideo } from "@/lib/stock-video";
+import { libraryVideos, type VideoSrc } from "@/lib/video-library";
+import { VideoTile } from "./VideoTile";
 import { SESSION_COOKIE, verifySession } from "@/lib/jwt";
 
 // Prévia de site ainda não pago: fica aberta por 1 minuto a partir da primeira visita do cliente.
@@ -414,7 +416,7 @@ function SectionBg({ src, light, P, A, side = "right" }: { src?: string; light: 
 }
 
 // Galeria 3D: as fotos giram num anel em perspectiva (arraste ou passe o mouse para pausar)
-function RingGallery({ pics, light, display, upper, HL, kicker }: { pics: string[]; light: boolean; display: string; upper: boolean; HL: string; kicker: React.ReactNode }) {
+function RingGallery({ pics, light, display, upper, HL, kicker, videos = [] }: { pics: string[]; light: boolean; display: string; upper: boolean; HL: string; kicker: React.ReactNode; videos?: VideoSrc[] }) {
   const n = pics.length;
   const r = Math.round(170 / Math.tan(Math.PI / n)) + 40;
   return (
@@ -426,7 +428,7 @@ function RingGallery({ pics, light, display, upper, HL, kicker }: { pics: string
         <div className="pm-ring3d absolute left-1/2 top-1/2 h-[220px] w-[160px] sm:h-[280px] sm:w-[210px]" style={{ transformStyle: "preserve-3d", marginLeft: -105, marginTop: -140 }}>
           {pics.map((src, i) => (
             <div key={i} className="absolute inset-0 overflow-hidden rounded-3xl shadow-[0_30px_60px_-20px_rgba(0,0,0,.7)]" style={{ transform: `rotateY(${(360 / n) * i}deg) translateZ(${r}px)`, backfaceVisibility: "hidden", background: light ? "#ddd" : "#111" }}>
-              <div className="h-full w-full bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />
+              {i % 3 === 1 && videos[Math.floor(i / 3)] ? <VideoTile sources={videos[Math.floor(i / 3)].sources} poster={videos[Math.floor(i / 3)].poster} fallback={src} className="h-full w-full" /> : <div className="h-full w-full bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />}
               <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
             </div>
           ))}
@@ -456,6 +458,10 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
   // Foto do produto/serviço: a que combina com o nome (ex.: calabresa, barba, clareamento); senão, as fotos do site em sequência
   const svcImg = (name: string, i: number) => serviceStock(k.niche.id, name) ?? img(i + 1);
   const svc = c.services.slice(0, 6);
+  // Vídeos em movimento do ramo: da chave Pexels (se houver) + biblioteca pronta; misturados com as fotos
+  const media: VideoSrc[] = [...vids.map((v) => ({ sources: [v.sd, v.hd], poster: v.poster })), ...libraryVideos(k.niche.id)];
+  const heroSrc = vids[0] ? [vids[0].hd, vids[0].sd] : libraryVideos(k.niche.id, "hd")[0]?.sources ?? [];
+  const mv = (i: number) => (media.length ? media[i % media.length] : null);
   const tape = [...svc.map((x) => x.name), ...c.highlights].filter(Boolean);
   const wa = k.wa(kind === "food" ? `Olá, ${s.name}! Quero fazer um pedido.` : `Olá, ${s.name}! Vi o site e quero agendar um horário.`);
   const ctaLabel = kind === "food" ? "Pedir no WhatsApp" : c.cta || "Agendar no WhatsApp";
@@ -559,7 +565,8 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
       {/* abertura cinematográfica: ao rolar, a câmera entra nas fotos e as frases aparecem (estilo site 3D) */}
       <ScrollCinema
         images={[...slides, ...images.slice(slides.length, 5)]}
-        video={(s.content as { heroVideo?: string } | null)?.heroVideo || (s.content as { videoFile?: string } | null)?.videoFile || vids[0]?.hd || undefined}
+        video={(s.content as { heroVideo?: string } | null)?.heroVideo || (s.content as { videoFile?: string } | null)?.videoFile || undefined}
+        videoSources={heroSrc}
         lines={[
           { kicker: `${k.niche.id === "outro" ? (s.category || "Atendimento") : k.niche.label}${s.city ? ` · ${s.city}` : ""}`, title: c.headline, text: c.subtitle },
           { kicker: kind === "food" ? "Feito para você" : "Experiência", title: c.highlights[0] || (kind === "food" ? "Sabor que faz voltar" : "Cuidado em cada detalhe"), text: svc.slice(0, 3).map((x) => x.name).join(" · ") },
@@ -611,9 +618,9 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
             {svc.map((x, i) => (
               <div key={x.name} className={`pm-rv ${svc.length % 3 === 2 && svc.length > 2 && i === 0 ? "lg:col-span-2" : ""} ${svc.length % 2 === 1 && svc.length > 1 && i === svc.length - 1 ? "sm:col-span-2 lg:col-span-1" : ""}`} style={{ animationDelay: `${(i % 3) * 0.08}s` }}><article className={`pm-card pm-tilt group h-full overflow-hidden ${card}`} data-tilt="9">
                 <div className="relative">
-                  {vids[i + 1] ? (
+                  {i % 2 === 0 && mv(i + 1) ? (
                     <div className={`relative w-full overflow-hidden ${svc.length === 2 || svc.length === 4 ? "aspect-[16/9]" : "aspect-[4/3]"}`} style={{ background: P }}>
-                      <video src={vids[i + 1].sd} poster={vids[i + 1].poster} autoPlay loop muted playsInline preload="metadata" className="h-full w-full scale-105 object-cover transition duration-700 group-hover:scale-110" />
+                      <VideoTile sources={mv(i + 1)!.sources} poster={mv(i + 1)!.poster} fallback={svcImg(x.name, i)} className="h-full w-full scale-105 transition duration-700 group-hover:scale-110" />
                     </div>
                   ) : <Photo src={svcImg(x.name, i)} k={k} className={`pm-zoom w-full ${svc.length === 2 || svc.length === 4 ? "aspect-[16/9]" : "aspect-[4/3]"}`} />}
                   {i === 0 && <span className="absolute left-4 top-4 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white" style={{ background: P }}>{kind === "food" ? "Mais pedido" : "Mais procurado"}</span>}
@@ -633,7 +640,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
       </section>
 
       {/* galeria 3D */}
-      {images.length >= 4 && <RingGallery pics={[...images, ...images].slice(0, 8)} light={light} display={display} upper={upper} HL={HL} kicker={kicker("Galeria")} />}
+      {images.length >= 4 && <RingGallery pics={[...images, ...images].slice(0, 8)} videos={media.slice(4, 7)} light={light} display={display} upper={upper} HL={HL} kicker={kicker("Galeria")} />}
 
       {/* faixa animada */}
       {tape.length > 0 && (
@@ -654,7 +661,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
               <p className="mt-4 max-w-md text-white/70">{kind === "food" ? "Escolha, mande a mensagem e pronto: retire no balcão ou receba em casa." : "Atendimento rápido pelo WhatsApp, sem aplicativo e sem complicação."}</p>
               {wa && <a href={wa} className={`${btn} mt-8`} style={{ background: P }}><WaIcon className="h-5 w-5" /> {ctaLabel}</a>}
             </div>
-            <div className="relative min-h-[260px]">{vids[5] || vids[1] ? <video src={(vids[5] || vids[1]).sd} poster={(vids[5] || vids[1]).poster} autoPlay loop muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" /> : <Photo src={img(4)} k={k} className="pm-kb absolute inset-0" />}<div className="absolute inset-0 bg-gradient-to-r from-black via-black/30 to-transparent md:from-black" /></div>
+            <div className="relative min-h-[260px]">{mv(3) ? <VideoTile sources={mv(3)!.sources} poster={mv(3)!.poster} fallback={img(4)} className="absolute inset-0 h-full w-full" /> : <Photo src={img(4)} k={k} className="pm-kb absolute inset-0" />}<div className="absolute inset-0 bg-gradient-to-r from-black via-black/30 to-transparent md:from-black" /></div>
           </div>
         </div>
       </section>
@@ -664,7 +671,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
         <SectionBg src={img(3)} light={light} P={P} A={A} side="left" />
         <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 md:grid-cols-2">
           <div className="pm-rv relative pb-10 pr-10">
-            {vids[4] || vids[2] ? <div className="aspect-[4/5] w-full overflow-hidden rounded-[2rem] shadow-2xl"><video src={(vids[4] || vids[2]).sd} poster={(vids[4] || vids[2]).poster} autoPlay loop muted playsInline preload="metadata" className="h-full w-full object-cover" /></div> : <Photo src={img(5)} k={k} className="pm-kb aspect-[4/5] w-full rounded-[2rem] shadow-2xl" />}
+            {mv(2) ? <div className="aspect-[4/5] w-full overflow-hidden rounded-[2rem] shadow-2xl" style={{ background: P }}><VideoTile sources={mv(2)!.sources} poster={mv(2)!.poster} fallback={img(5)} className="h-full w-full" /></div> : <Photo src={img(5)} k={k} className="pm-kb aspect-[4/5] w-full rounded-[2rem] shadow-2xl" />}
             <div className="absolute bottom-0 right-0 w-[46%]" data-depth="-0.5"><Photo src={img(6)} k={k} className="pm-float aspect-square w-full rounded-[1.5rem] border-8 border-[var(--bg)] shadow-2xl" /></div>
           </div>
           <div className="pm-rv">

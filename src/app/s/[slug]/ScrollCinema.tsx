@@ -1,17 +1,20 @@
 "use client";
 // Abertura cinematográfica "3D" (jogo de imagens): ao rolar, a câmera avança dentro das fotos (zoom e movimento),
 // uma foto se funde na outra e frases grandes aparecem e somem. Com vídeo .mp4, o vídeo avança junto com a rolagem.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Line = { kicker?: string; title: string; text?: string };
 
-export function ScrollCinema({ images, lines, video, cta, ctaLabel, color, accent, font, upper, hero, orbit = [], round }: {
-  images: string[]; lines: Line[]; video?: string; cta?: string | null; ctaLabel: string; color: string; accent: string; font: string; upper?: boolean;
+export function ScrollCinema({ images, lines, video, videoSources, cta, ctaLabel, color, accent, font, upper, hero, orbit = [], round }: {
+  images: string[]; lines: Line[]; video?: string; videoSources?: string[]; cta?: string | null; ctaLabel: string; color: string; accent: string; font: string; upper?: boolean;
   hero?: string; orbit?: string[]; round?: boolean; // objeto principal flutuando em 3D + "ingredientes" que se espalham ao rolar
 }) {
   const obj = useRef<HTMLDivElement>(null);
   const orb = useRef<(HTMLDivElement | null)[]>([]);
   const dust = useRef<HTMLCanvasElement>(null);
+  const [vFail, setVFail] = useState(false);
+  const srcs = (video ? [video] : videoSources ?? []).filter(Boolean);
+  const hasVideo = srcs.length > 0 && !vFail;
   const wrap = useRef<HTMLDivElement>(null);
   const imgs = useRef<(HTMLDivElement | null)[]>([]);
   const txts = useRef<(HTMLDivElement | null)[]>([]);
@@ -93,13 +96,17 @@ export function ScrollCinema({ images, lines, video, cta, ctaLabel, color, accen
       tick();
     }
     return () => { alive = false; if (raf) cancelAnimationFrame(raf); if (draw) cancelAnimationFrame(draw); };
-  }, [n, frames.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [n, frames.length, hasVideo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <section ref={wrap} className="relative" style={{ height: `${(n + 0.6) * 100}svh` }}>
       <div className="sticky top-0 h-[100svh] w-full overflow-hidden bg-black">
-        {video ? (
-          <div ref={(e) => { imgs.current[0] = e; }} className="absolute inset-0 will-change-transform"><video ref={vid} src={video} autoPlay loop muted playsInline preload="auto" className="h-full w-full object-cover" /></div>
+        {hasVideo ? (
+          <div ref={(e) => { imgs.current[0] = e; }} className="absolute inset-0 will-change-transform" style={{ background: `linear-gradient(135deg, ${color}, #000)` }}>
+            <video ref={vid} autoPlay loop muted playsInline preload="auto" poster={frames[0] || undefined} className="h-full w-full object-cover" onError={() => setVFail(true)}>
+              {srcs.map((u, i) => <source key={u} src={u} type="video/mp4" onError={i === srcs.length - 1 ? () => setVFail(true) : undefined} />)}
+            </video>
+          </div>
         ) : frames.map((src, i) => (
           <div key={i} ref={(e) => { imgs.current[i] = e; }} className="absolute inset-0 will-change-transform" style={{ opacity: i === 0 ? 1 : 0, background: `linear-gradient(135deg, ${color}, #000)` }}>
             {src && <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />}
