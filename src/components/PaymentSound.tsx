@@ -23,14 +23,16 @@ async function ensurePush() {
   await fetch("/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub.toJSON()) });
 }
 
+const saleText = (m: string) => { const t = m.replace(/^💰\s*/, "").replace(/^Venda aprovada:\s*/i, "Venda aprovada ").trim(); return /^venda aprovada/i.test(t) || /^teste de som/i.test(t) ? t : `Venda aprovada · ${t}`; };
+
 // Notificação do sistema (aparece no PC, celular e tablet, inclusive com a janela minimizada)
 async function systemNotify(message: string, tag: string) {
   try {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
-    const opts = { body: message.replace(/^Venda aprovada:\s*/i, ""), tag, icon: "/icon.png", badge: "/icon.png", renotify: true, vibrate: [180, 80, 180, 80, 420], data: { url: "/financeiro" } } as NotificationOptions;
+    const opts = { body: saleText(message), tag, icon: "/notif/venda.png", badge: "/notif/badge.png", renotify: true, vibrate: [180, 80, 180, 80, 420], data: { url: "/financeiro" } } as NotificationOptions;
     const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
-    if (reg) await reg.showNotification("💰 Venda aprovada!", opts);
-    else new Notification("💰 Venda aprovada!", opts);
+    if (reg) await reg.showNotification("VENDA APROVADA", opts);
+    else new Notification("VENDA APROVADA", opts);
   } catch { /* ignore */ }
 }
 
@@ -137,7 +139,7 @@ export function PaymentSound() {
               <BadgeDollarSign className="h-7 w-7 shrink-0" />
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-semibold uppercase tracking-wider text-white/85">Venda aprovada</div>
-                <div className="truncate text-base font-bold">{s.message.replace(/^Venda aprovada:\s*/i, "")}</div>
+                <div className="truncate text-base font-bold">{saleText(s.message)}</div>
               </div>
               <button onClick={() => setSales((x) => x.filter((y) => y.id !== s.id))} className="text-white/80 hover:text-white"><X className="h-4 w-4" /></button>
             </div>

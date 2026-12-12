@@ -1,4 +1,4 @@
-// Service worker do Scala AI: notificações de venda (push) mesmo com o app fechado + app instalável
+// v2 · Service worker do Scala AI: notificações de venda (push) mesmo com o app fechado + app instalável
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", () => {}); // necessário para alguns navegadores oferecerem "Instalar app"
@@ -7,13 +7,13 @@ self.addEventListener("push", (event) => {
   event.waitUntil((async () => {
     let d = null;
     try { const r = await fetch("/api/push/latest", { credentials: "include", cache: "no-store" }); if (r.ok) d = await r.json(); } catch (e) { /* offline */ }
-    const title = (d && d.title) || "💰 Venda aprovada!";
+    const title = (d && d.title) || "VENDA APROVADA";
     const body = (d && d.body) || "Um novo pagamento caiu na sua conta.";
     const tag = (d && d.tag) || "venda";
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     wins.forEach((w) => w.postMessage({ type: "sale", message: body, tag }));
     await self.registration.showNotification(title, {
-      body, tag, renotify: true, icon: "/icon.png", badge: "/icon.png",
+      body, tag, renotify: true, icon: "/notif/venda.png", badge: "/notif/badge.png",
       vibrate: [180, 80, 180, 80, 420], data: { url: "/financeiro" },
     });
   })());

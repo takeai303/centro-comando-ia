@@ -106,7 +106,7 @@ async function deliverUnlocks(o: { id: string; email: string; phone: string; nam
   if (painel) notes.push(`🚀 Vamos liberar o seu acesso ao painel Scala AI (${meses} meses) e te mandar o login por aqui.`);
   if (mentoria || painel) {
     const { alert } = await import("./crm");
-    await alert(`💰 Venda ${[mentoria && `Black Arkan ${mentoria}`, painel && `painel Scala AI ${meses} meses`].filter(Boolean).join(" + ")}: ${o.name} · ${o.phone} · ${o.email}. Agende a mentoria e/ou libere o painel.`, "pagamento").catch(() => {});
+    await alert(`Venda aprovada ${[mentoria && `Black Arkan ${mentoria}`, painel && `painel Scala AI ${meses} meses`].filter(Boolean).join(" + ")}: ${o.name} · ${o.phone} · ${o.email}. Agende a mentoria e/ou libere o painel.`, "pagamento").catch(() => {});
   }
   for (const key of keys) {
     if (key === "prompts_premium") {

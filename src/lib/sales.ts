@@ -88,7 +88,7 @@ export async function recordExternalSale(p: ParsedSale, raw: unknown) {
   const sale = existing ? await prisma.sale.update({ where: { id: existing.id }, data }) : await prisma.sale.create({ data: { organizationId, platform: p.platform, externalId: p.externalId, ...data } });
   const label = p.platform === "hotmart" ? "Hotmart" : "PerfectPay";
   await logActivity("financeiro", `💰 Venda ${label}: ${brl(p.value)} – ${p.product}${seller ? ` (vendedor ${seller.name})` : ""}`);
-  await alert(`Venda aprovada: ${brl(p.value)} – ${label}`, "pagamento");
+  await alert(`Venda aprovada ${brl(p.value)} – ${label}`, "pagamento");
   await announceSale(`💰 Venda aprovada (${label}): ${brl(p.value)} – ${p.product || "produto"}${seller ? ` · Vendedor: ${seller.name}` : ""}`);
   return { ok: true, saleId: sale.id };
 }

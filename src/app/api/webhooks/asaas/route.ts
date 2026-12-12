@@ -78,7 +78,7 @@ export async function POST(req: Request) {
         else if (site) await prisma.siteClient.update({ where: { id: site.id }, data: { status: "active" } });
         // Cartão gera CONFIRMED e depois RECEIVED para o mesmo pagamento: avisa (som + notificação) só uma vez
         const seen = await prisma.webhookEvent.count({ where: { organizationId: currentOrgId(), source: "ASAAS", event: { in: ["PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"] }, payload: { path: ["payment", "id"], equals: payment.id } } }).catch(() => 1);
-        if (seen <= 1) await alert(site ? `Venda aprovada: ${brl(payment.value)} – Site ${site.name} ativado` : `Venda aprovada: ${brl(payment.value)}${payment.description ? ` – ${String(payment.description).slice(0, 60)}` : " – Asaas"}`, "pagamento");
+        if (seen <= 1) await alert(site ? `Venda aprovada ${brl(payment.value)} – Site ${site.name} ativado` : `Venda aprovada ${brl(payment.value)}${payment.description ? ` – ${String(payment.description).slice(0, 60)}` : " – Asaas"}`, "pagamento");
         // Vendedor pelo código no externalReference (ex.: "src=JOAO") + aviso para a equipe
         const ref = String((payment as AsaasPayment & { externalReference?: string }).externalReference ?? "");
         // Conexão de WhatsApp adicional (vendida pela Matriz): libera +1 QR Code para o cliente (máx. 4).

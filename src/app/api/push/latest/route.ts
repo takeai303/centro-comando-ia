@@ -10,6 +10,7 @@ export const GET = api(async () => {
     where: { organizationId: currentOrgId(), module: "alerta:pagamento", createdAt: { gt: new Date(Date.now() - 15 * 60_000) } },
     orderBy: { createdAt: "desc" },
   });
-  if (!a) return { title: "💰 Venda aprovada!", body: "Um novo pagamento caiu na sua conta.", tag: "venda" };
-  return { title: "💰 Venda aprovada!", body: a.message.replace(/^Venda aprovada:\s*/i, ""), tag: `venda-${a.id}` };
+  if (!a) return { title: "VENDA APROVADA", body: "Um novo pagamento caiu na sua conta.", tag: "venda" };
+  const t = a.message.replace(/^💰\s*/, "").replace(/^Venda aprovada:\s*/i, "Venda aprovada ").trim();
+  return { title: "VENDA APROVADA", body: /^venda aprovada/i.test(t) ? t : `Venda aprovada · ${t}`, tag: `venda-${a.id}` };
 });
