@@ -23,8 +23,9 @@ export async function POST(req: Request) {
   return withOrg(org.id, async () => {
     const cfg = await getConfig();
     if (!cfg.EXTERNAL_SALES_TOKEN || cfg.EXTERNAL_SALES_TOKEN !== token) return NextResponse.json({ error: "token inválido" }, { status: 401 });
-    await prisma.webhookEvent.create({ data: { organizationId: org.id, source: "EXTERNAL_SALES", event: String((body as { event?: string }).event ?? (body as { sale_status_enum_key?: string }).sale_status_enum_key ?? "unknown"), payload: body as never } }).catch(() => {});
-    const p = parseSale(body);
+    await prisma.webhookEvent.create({ data: { organizationId: org.id, source: "EXTERNAL_SALES", event: (url.searchParams.get("platform") ? url.searchParams.get("platform") + ":" : "") + String((body as { event?: string }).event ?? (body as { sale_status_enum_key?: string }).sale_status_enum_key ?? "unknown"), payload: body as never } }).catch(() => {});
+    const platform = (url.searchParams.get("platform") ?? "").toLowerCase().replace(/[^a-z0-9]/g, "") || undefined;
+    const p = parseSale(body, platform);
     if (!p) return NextResponse.json({ ok: true, ignored: "formato não reconhecido" });
     const result = await recordExternalSale(p, body);
     // Venda do PAINEL na Matriz (Hotmart/PerfectPay): renova sozinho o cliente com o mesmo e-mail (+30 dias ou +1 ano)
