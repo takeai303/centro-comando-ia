@@ -1,7 +1,7 @@
 // Gestor de Tráfego IA: o usuário escreve o pedido, a IA monta o plano da campanha (objetivo, público,
 // verba, textos e imagem) e o painel cria tudo na Meta PAUSADO. Só vai ao ar quando o usuário clica em Publicar.
 import { generateJSON, generateImage } from "./ai";
-import { metaGraph, metaPost, metaTokenForAccount } from "./meta-ads";
+import { metaDelete, metaGraph, metaPost, metaTokenForAccount } from "./meta-ads";
 import { appUrl, getConfig, saveSettings } from "./settings";
 import { prisma } from "./db";
 import { currentOrgId } from "./context";
@@ -223,7 +223,7 @@ export async function createCampaign(plan0: AdPlan, req?: Request) {
   return d;
   } catch (e) {
     // Não deixa campanha pela metade na conta do cliente
-    await metaPost(camp.id, { status: "DELETED" }, token).catch(() => {});
+    await metaDelete(camp.id, token).catch(() => {});
     throw e;
   }
 }

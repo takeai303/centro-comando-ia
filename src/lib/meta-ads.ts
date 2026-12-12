@@ -82,6 +82,13 @@ export async function metaPost<T>(path: string, params: Record<string, unknown>,
   }
   return j;
 }
+// Apaga um objeto (campanha, conjunto, anúncio) na Meta
+export async function metaDelete(id: string, token: string) {
+  const { appSecret } = metaCreds();
+  const q = new URLSearchParams({ access_token: token, appsecret_proof: crypto.createHmac("sha256", appSecret).update(token).digest("hex") });
+  const r = await fetch(`${GRAPH}/${id}?${q}`, { method: "DELETE", cache: "no-store", signal: AbortSignal.timeout(30000) });
+  if (!r.ok) await metaPost(id, { status: "DELETED" }, token);
+}
 export async function metaTokenForAccount(accountId: string) { return tokenFor(accountId); }
 
 export async function metaExchange(code: string, req: Request) {
