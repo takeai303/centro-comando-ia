@@ -131,36 +131,42 @@ async function openaiImageModel(cfg: Config, prompt: string, model: string): Pro
   return { base64: b64, mimeType: "image/png" };
 }
 
+// Google: tenta o modelo configurado e depois todos os modelos de imagem que a chave enxerga
+// (a lista muda com o tempo e com o plano da conta; alguns têm cota no plano gratuito, outros não)
 async function geminiImage(cfg: Config, prompt: string): Promise<GeneratedImage> {
   if (!cfg.GEMINI_API_KEY) throw new Error("Gemini: cadastre a Google Gemini API Key em Configurações.");
-  const model = cfg.GEMINI_IMAGE_MODEL || "imagen-4.0-generate-001";
   const headers = { "x-goog-api-key": cfg.GEMINI_API_KEY, "Content-Type": "application/json" };
-  if (model.startsWith("imagen")) {
-    // Imagen nem sempre está liberado na conta: se não existir, cai para o Gemini de imagens
-    const data = await fetchJSON(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:predict`,
-      { method: "POST", headers, body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1, aspectRatio: "1:1" } }) },
-      "Imagen"
-    ).catch((e) => (String(e?.message ?? e).match(/404|not found|not supported/i) ? null : Promise.reject(e)));
-    if (!data) return geminiImage({ ...cfg, GEMINI_IMAGE_MODEL: "gemini-2.5-flash-image" }, prompt);
-    const p = data.predictions?.[0];
-    if (!p?.bytesBase64Encoded) throw new Error("Imagen não retornou imagem (verifique se o modelo está liberado na sua conta).");
-    return { base64: p.bytesBase64Encoded, mimeType: p.mimeType || "image/png" };
+  let listed: string[] = [];
+  try {
+    const r = await fetchJSON(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200`, { headers }, "Gemini modelos");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    listed = (r.models ?? []).map((m: any) => String(m.name ?? "").replace(/^models\//, "")).filter((n: string) => /image|imagen/i.test(n) && !/edit|upscale|segment/i.test(n));
+  } catch { /* sem lista: usa os conhecidos */ }
+  const known = ["gemini-2.5-flash-image", "gemini-2.0-flash-preview-image-generation", "gemini-2.0-flash-exp-image-generation", "gemini-2.0-flash-exp", "imagen-4.0-fast-generate-001", "imagen-4.0-generate-001", "imagen-3.0-generate-002"];
+  // Os "flash" (mais baratos, com cota gratuita quando existe) primeiro; Imagen por último
+  const rank = (m: string) => (m.startsWith("imagen") ? 2 : /flash/.test(m) ? 0 : 1);
+  const models = [cfg.GEMINI_IMAGE_MODEL, ...[...listed, ...known].sort((x, y) => rank(x) - rank(y))].filter((m, i, arr): m is string => !!m && arr.indexOf(m) === i).slice(0, 10);
+  const errs: string[] = [];
+  for (const model of models) {
+    try {
+      if (model.startsWith("imagen")) {
+        const data = await fetchJSON(`https://generativelanguage.googleapis.com/v1beta/models/${model}:predict`, { method: "POST", headers, body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1, aspectRatio: "1:1" } }) }, "Imagen");
+        const p = data.predictions?.[0];
+        if (p?.bytesBase64Encoded) return { base64: p.bytesBase64Encoded, mimeType: p.mimeType || "image/png" };
+        throw new Error("não retornou imagem");
+      }
+      const data = await fetchJSON(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: "POST", headers, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["IMAGE", "TEXT"] } }) }, "Gemini Imagem");
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const part = (data.candidates?.[0]?.content?.parts ?? []).find((x: any) => x.inlineData);
+      if (part) return { base64: part.inlineData.data, mimeType: part.inlineData.mimeType || "image/png" };
+      throw new Error("não retornou imagem");
+    } catch (e) {
+      const msg = String((e as Error)?.message ?? e);
+      errs.push(`${model}: ${/429|quota/i.test(msg) ? "sem cota no plano gratuito" : /404|not found|not supported/i.test(msg) ? "não disponível" : msg.slice(0, 160)}`);
+      if (/401|403|API key not valid|permission/i.test(msg) && !/quota/i.test(msg)) break;
+    }
   }
-  // Modelos Gemini com saída de imagem (ex.: gemini-2.5-flash-image); se não existir, tenta o anterior
-  const data = await fetchJSON(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-    { method: "POST", headers, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["IMAGE", "TEXT"] } }) },
-    "Gemini Imagem"
-  ).catch((e) => {
-    if (model !== "gemini-2.0-flash-preview-image-generation" && /404|not found|not supported/i.test(String(e?.message ?? e))) return null;
-    throw e;
-  });
-  if (!data) return geminiImage({ ...cfg, GEMINI_IMAGE_MODEL: "gemini-2.0-flash-preview-image-generation" }, prompt);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const part = (data.candidates?.[0]?.content?.parts ?? []).find((x: any) => x.inlineData);
-  if (!part) throw new Error("Gemini não retornou imagem.");
-  return { base64: part.inlineData.data, mimeType: part.inlineData.mimeType || "image/png" };
+  throw new Error(errs.join(" · "));
 }
 
 export async function generateImage(prompt: string, provider?: Provider): Promise<GeneratedImage> {
