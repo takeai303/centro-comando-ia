@@ -1,6 +1,6 @@
 "use client";
 // Gestor de Tráfego IA: comando → plano da campanha (editável) → cria na Meta PAUSADA → "Pode publicar".
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Rocket, Sparkles, Send, PauseCircle, PlayCircle, ExternalLink, Trash2, ImagePlus, Wand2 } from "lucide-react";
 import { apiFetch, Badge, Button, Card, ErrorBox, Input, Label, Select, Textarea } from "@/components/ui";
 import { brl } from "@/lib/format";
@@ -19,6 +19,9 @@ export function AdsCreator({ accountName }: { accountName?: string }) {
   const [busy, setBusy] = useState<"" | "plan" | "create" | string>("");
   const [err, setErr] = useState("");
   const [drafts, setDrafts] = useState<any[]>([]);
+  const [ok, setOk] = useState("");
+  const msgRef = useRef<HTMLDivElement>(null);
+  const showMsg = () => setTimeout(() => msgRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
   const load = () => apiFetch<{ drafts: any[] }>("/api/meta-ads/create").then((r) => setDrafts(r.drafts)).catch(() => {});
   useEffect(() => { load(); }, []);
 
@@ -28,7 +31,9 @@ export function AdsCreator({ accountName }: { accountName?: string }) {
   }
   async function create() {
     setBusy("create"); setErr("");
-    try { await apiFetch("/api/meta-ads/create", { method: "POST", json: { action: "create", plan } }); setPlan(null); setCmd(""); load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+    setOk("");
+    try { const r = await apiFetch<{ draft: any }>("/api/meta-ads/create", { method: "POST", json: { action: "create", plan } }); setPlan(null); setCmd(""); setOk(`Campanha "${r.draft?.name}" criada na Meta, PAUSADA (não gasta nada). Ela aparece logo abaixo em "Campanhas criadas pela IA". Para ir ao ar, clique em "Pode publicar".`); await load(); showMsg(); }
+    catch (e) { setErr((e as Error).message); showMsg(); } finally { setBusy(""); }
   }
   async function publish(id: string, active: boolean) {
     if (active && !confirm("Publicar esta campanha? Ela começa a rodar e a gastar a verba diária na Meta.")) return;
@@ -109,7 +114,7 @@ export function AdsCreator({ accountName }: { accountName?: string }) {
             ))}
           </div>
           {plan.observacoes && <p className="whitespace-pre-line rounded-xl bg-panel-2 p-3 text-xs"><b>Dicas do gestor: </b>{plan.observacoes}</p>}
-          {err && <ErrorBox error={err} />}
+          {err && <div ref={msgRef} className="rounded-xl ring-2 ring-bad/40"><ErrorBox error={`Não criou: ${err}`} /></div>}
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={create} loading={busy === "create"}><Send className="h-4 w-4" /> {busy === "create" ? "Criando na Meta (gerando as imagens)..." : "Criar na Meta (pausada)"}</Button>
             <Button variant="ghost" onClick={() => setPlan(null)}>Descartar</Button>
@@ -118,6 +123,7 @@ export function AdsCreator({ accountName }: { accountName?: string }) {
         </div>
       )}
 
+      {ok && <div ref={plan ? undefined : msgRef} className="mt-4 rounded-xl border border-ok/40 bg-ok/10 p-3 text-sm font-semibold text-ok">✅ {ok}</div>}
       {drafts.length > 0 && (
         <div className="mt-5">
           <b className="text-sm">Campanhas criadas pela IA</b>
