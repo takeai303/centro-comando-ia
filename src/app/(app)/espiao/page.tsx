@@ -24,6 +24,15 @@ export default function Espiao() {
   const [adding, setAdding] = useState(false);
   const [analyzing, setAnalyzing] = useState("");
   const [open, setOpen] = useState("");
+  const [apify, setApify] = useState<{ connected: boolean } | null>(null);
+  const [apifyKey, setApifyKey] = useState("");
+  const [apifyOpen, setApifyOpen] = useState(false);
+  useEffect(() => { apiFetch<{ connected: boolean }>("/api/spy/apify").then(setApify).catch(() => setApify({ connected: false })); }, []);
+  async function saveApify(token: string) {
+    try { const r = await apiFetch<{ connected: boolean }>("/api/spy/apify", { method: "POST", json: { token } }); setApify(r); setApifyKey(""); setApifyOpen(false); toast(r.connected ? "Apify conectada ✅ Agora a busca do Brasil roda aqui dentro." : "Apify desconectada."); }
+    catch (e) { toast((e as Error).message, "bad"); }
+  }
+  const inPanel = apify?.connected || EU.includes(country);
 
   const loadSaved = () => apiFetch<{ saved: any[] }>("/api/spy/saved").then((r) => setSaved(r.saved)).catch((e) => setErr(e.message));
   useEffect(() => { loadSaved(); }, []);
@@ -36,7 +45,7 @@ export default function Espiao() {
 
   async function search() {
     setErr(""); setRes(null);
-    if (!EU.includes(country)) { window.open(L.meta, "_blank"); return; }
+    if (!inPanel) { setApifyOpen(true); return; }
     setBusy(true);
     try { setRes(await apiFetch("/api/spy/search", { method: "POST", json: { q, country, active } })); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
@@ -64,7 +73,7 @@ export default function Espiao() {
         <div className="grid gap-2 md:grid-cols-[1fr_180px_auto]">
           <Input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && search()} placeholder="Palavra-chave ou nome do anunciante (ex.: harmonização facial, curso de inglês)" />
           <Select value={country} onChange={(e) => setCountry(e.target.value)}>{COUNTRIES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</Select>
-          <Button onClick={search} loading={busy}><Search className="h-4 w-4" /> {EU.includes(country) ? "Buscar aqui no painel" : "Buscar"}</Button>
+          <Button onClick={search} loading={busy}><Search className="h-4 w-4" /> Buscar aqui no painel</Button>
         </div>
         <label className="mt-2 flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Só anúncios ativos agora</label>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -72,7 +81,16 @@ export default function Espiao() {
           <a href={L.google} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-2 text-xs font-bold"><ExternalLink className="h-3.5 w-3.5" /> Central de Transparência do Google</a>
           <a href={L.tiktok} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-2 text-xs font-bold"><ExternalLink className="h-3.5 w-3.5" /> Top anúncios do TikTok</a>
         </div>
-        <p className="mt-3 flex gap-2 rounded-xl bg-accent/5 p-3 text-xs text-muted"><Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" /><span>Para o <b>Brasil</b>, a Meta mostra os anúncios comerciais só no site da Biblioteca: o botão abre a busca já filtrada. Achou um bom? Clique em <b>Salvar anúncio</b> abaixo e cole o link. Para <b>Portugal e Europa</b>, a busca roda aqui dentro e o painel calcula os dias no ar e as variações sozinho.</span></p>
+        <div className={cn("mt-3 rounded-xl border p-3 text-xs", apifyOpen && !apify?.connected ? "border-warn ring-2 ring-warn/30" : "border-line")}>
+          {apify?.connected ? (
+            <div className="flex flex-wrap items-center gap-2"><Badge tone="ok">Apify conectada</Badge><span className="text-muted">Anúncios do Brasil e de qualquer país aparecem aqui com foto, vídeo, texto e título.</span><button className="ml-auto text-muted underline" onClick={() => saveApify("")}>desconectar</button></div>
+          ) : (
+            <div className="space-y-2">
+              <p className="flex gap-2 text-muted"><Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" /><span>Para ver os anúncios do <b>Brasil</b> aqui dentro (foto, vídeo, texto e título), conecte a <b>Apify</b>: crie a conta em apify.com, vá em <b>Settings → API & Integrations</b>, copie a <b>Personal API token</b> e cole abaixo. Custa centavos por busca.</span></p>
+              {<div className="flex gap-2"><Input type="password" value={apifyKey} onChange={(e) => setApifyKey(e.target.value)} placeholder="Cole aqui a chave da Apify (apify_api_...)" /><Button onClick={() => saveApify(apifyKey)} disabled={!apifyKey.trim()}>Conectar Apify</Button></div>}
+            </div>
+          )}
+        </div>
       </Card>
 
       <Card title="Como identificar um anúncio vencedor" icon={<Flame className="h-4 w-4" />}>
@@ -98,12 +116,19 @@ export default function Espiao() {
                     <span className="rounded-full bg-panel-2 px-2 py-0.5">📣 {a.pageAds} anúncio(s) da página</span>
                     {a.active ? <span className="rounded-full bg-ok/15 px-2 py-0.5 text-ok">Ativo</span> : <span className="rounded-full bg-panel-2 px-2 py-0.5">Encerrado</span>}
                   </div>
+                  {a.video ? (
+                    <video src={a.video} poster={a.poster || undefined} controls preload="none" className="mt-2 aspect-square w-full rounded-xl bg-black object-contain" />
+                  ) : a.images?.length ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={a.images[0]} alt="" loading="lazy" className="mt-2 aspect-square w-full rounded-xl bg-panel-2 object-cover" />
+                  ) : null}
+                  {a.images?.length > 1 && <div className="mt-1 flex gap-1">{a.images.slice(1, 4).map((u: string) => <img key={u} src={u} alt="" loading="lazy" className="h-12 w-12 rounded-lg object-cover" />)}</div>}
                   {a.title && <p className="mt-2 text-sm font-semibold">{a.title}</p>}
                   <p className="mt-1 line-clamp-4 flex-1 text-xs text-muted">{a.text || "(anúncio sem texto)"}</p>
-                  {a.domain && <p className="mt-1 text-[11px] text-accent">{a.domain}</p>}
+                  {(a.domain || a.cta) && <p className="mt-1 flex items-center justify-between gap-2 text-[11px] text-accent"><span className="truncate">{a.domain}</span>{a.cta && <span className="rounded bg-accent/15 px-1.5 py-0.5 font-semibold">{a.cta}</span>}</p>}
                   <div className="mt-2 flex gap-2">
                     <a href={a.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-xs font-semibold"><ExternalLink className="h-3 w-3" /> Ver anúncio</a>
-                    <button onClick={() => save({ page: a.page, url: a.url, landing: a.domain, text: [a.title, a.text].filter(Boolean).join("\n"), start: a.start, variations: a.variations, platform: a.platforms.join(", ") })} className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1 text-xs font-semibold text-on-accent"><Bookmark className="h-3 w-3" /> Salvar</button>
+                    <button onClick={() => save({ page: a.page, url: a.url, landing: a.landing || a.domain, text: [a.title, a.text].filter(Boolean).join("\n"), start: a.start, variations: a.variations, platform: a.platforms.join(", ") })} className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1 text-xs font-semibold text-on-accent"><Bookmark className="h-3 w-3" /> Salvar</button>
                   </div>
                 </div>
               ))}

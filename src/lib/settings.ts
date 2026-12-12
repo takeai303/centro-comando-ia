@@ -115,6 +115,8 @@ export const SETTINGS: SettingDef[] = [
   { key: "PANEL_PENDING_PURCHASES", label: "Compras do painel aguardando cadastro", group: "meta_ads", hidden: true },
   { key: "CRM_CONNECTIONS", label: "CRMs externos conectados", group: "meta_ads", type: "password", hidden: true },
   { key: "SPY_SAVED", label: "Espião de Anúncios – anúncios salvos", group: "meta_ads", hidden: true },
+  { key: "APIFY_TOKEN", label: "Apify – chave da API (Espião de Anúncios do Brasil)", group: "meta_ads", type: "password", hidden: true },
+  { key: "APIFY_SPY_ACTOR", label: "Apify – leitor da Biblioteca de Anúncios", group: "meta_ads", hidden: true },
   { key: "META_PAGES_USER_TOKEN", label: "Facebook/Instagram – conexão", group: "meta_ads", type: "password", hidden: true },
   { key: "GOOGLE_ACCOUNT_EMAIL", label: "Google – conta conectada", group: "calendar", hidden: true },
   { key: "GOOGLE_ACCESS_TOKEN", label: "Google – access token", group: "internal", type: "password", hidden: true },
