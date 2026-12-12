@@ -9,7 +9,7 @@ import { WhatsAppLogo, InstagramLogo, FacebookLogo } from "./BrandLogos";
 import { cn } from "@/lib/format";
 import type { AppContext } from "@/lib/auth";
 import { SidebarBrand } from "./Brand";
-import { ThemeToggle, SidebarStyleToggle, BlackThemeToggle } from "./ThemeToggle";
+import { ThemeToggle, SidebarStyleToggle, BlackThemeToggle, PurpleThemeToggle } from "./ThemeToggle";
 
 type Item = { brand?: "calendar" | "asaas" | "whatsapp"; href: string; label: string; icon: React.ElementType; color?: string; module?: string; anyModule?: string[]; superAdmin?: boolean; contador?: boolean; ownerOnly?: boolean; vendedor?: boolean; vendedorOnly?: boolean; clientOnly?: boolean; group: string; sub?: boolean };
 
@@ -199,6 +199,7 @@ export function Sidebar({ app }: { app: AppContext }) {
         </div>
         <ThemeToggle className="w-full" />
         <BlackThemeToggle className="w-full" />
+        <PurpleThemeToggle className="w-full" />
         <SidebarStyleToggle className="w-full" />
         <button onClick={logout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:bg-panel-2 hover:text-bad">
           <LogOut className="h-4 w-4" /> Sair
@@ -245,6 +246,7 @@ export function MobileNav({ app }: { app: AppContext }) {
               <div className="mb-2 px-2 text-xs"><div className="font-medium">{app.name}</div><div className="truncate text-muted">{app.email}</div></div>
               <ThemeToggle className="w-full" />
         <BlackThemeToggle className="w-full" />
+        <PurpleThemeToggle className="w-full" />
         <SidebarStyleToggle className="w-full" />
               <button onClick={logout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:text-bad"><LogOut className="h-4 w-4" /> Sair</button>
             </div>
