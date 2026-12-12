@@ -517,6 +517,36 @@ function CampaignDetail({ id, onChanged, toast }: { id: string; onChanged: () =>
   );
 }
 
+// Oferecer site para UM número: prévia pronta com o nome da empresa + abertura no WhatsApp (a IA segue o Funil Site)
+function SingleSiteOffer({ toast, onDone }: { toast: Toast; onDone: () => void }) {
+  const [f, setF] = useState({ phone: "", company: "", segment: "", city: "", contact: "" });
+  const [busy, setBusy] = useState<"" | "preview" | "send">("");
+  const [res, setRes] = useState<{ previa: string; sent: boolean } | null>(null);
+  async function go(dispatch: boolean) {
+    setBusy(dispatch ? "send" : "preview"); setRes(null);
+    try { const r = await apiFetch<{ previa: string; sent: boolean }>("/api/prospect/single", { method: "POST", json: { ...f, dispatch } }); setRes(r); onDone(); toast(dispatch ? "Mensagem enviada. A IA continua a conversa e manda a prévia." : "Prévia criada."); }
+    catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); }
+  }
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  return (
+    <Card title="Oferecer site para um número" icon={<Globe className="h-4 w-4" />}>
+      <p className="mb-3 text-xs text-muted">Coloque o WhatsApp e o nome da empresa. O sistema cria a prévia do site com a cara da empresa e a IA chama no WhatsApp: pergunta pelo responsável e envia o link da prévia.</p>
+      <div className="grid gap-2 md:grid-cols-5">
+        <div><Label>WhatsApp *</Label><Input value={f.phone} onChange={set("phone")} placeholder="71 99999-9999" /></div>
+        <div><Label>Empresa *</Label><Input value={f.company} onChange={set("company")} placeholder="Pizzaria do João" /></div>
+        <div><Label>Ramo</Label><Input value={f.segment} onChange={set("segment")} placeholder="Pizzaria" /></div>
+        <div><Label>Cidade</Label><Input value={f.city} onChange={set("city")} placeholder="Salvador" /></div>
+        <div><Label>Nome do dono</Label><Input value={f.contact} onChange={set("contact")} placeholder="João" /></div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button onClick={() => go(true)} loading={busy === "send"} disabled={!!busy}><MessageCircle className="h-4 w-4" /> Criar prévia e chamar no WhatsApp</Button>
+        <Button variant="ghost" onClick={() => go(false)} loading={busy === "preview"} disabled={!!busy}><Globe className="h-4 w-4" /> Só criar a prévia</Button>
+        {res && <a href={res.previa} target="_blank" rel="noreferrer" className="text-sm text-accent underline">Ver prévia</a>}
+      </div>
+    </Card>
+  );
+}
+
 export default function Page() {
   const [v, setV] = useState(0);
   const leads = useApi<any[]>(`/api/prospect/leads?v=${v}`);
@@ -550,6 +580,7 @@ export default function Page() {
       <PageHeader title="Prospecção & Disparo em Massa" subtitle="Capte leads (planilha, lista ou CNAE) e dispare no WhatsApp com variação por ChatGPT e intervalo aleatório."
         actions={<Button onClick={() => setCapture("file")}><Users className="h-4 w-4" /> Captar / Importar Leads</Button>} />
       <div className="space-y-4">
+        <SingleSiteOffer toast={toast} onDone={refresh} />
         <Card title="Leads captados" icon={<Users className="h-4 w-4" />} actions={<div className="flex gap-1.5">{selLeads.size > 0 && <Button size="sm" variant="danger" onClick={removeLeads}><Trash2 className="h-3.5 w-3.5" /> Excluir {selLeads.size}</Button>}<Button size="sm" variant="ghost" onClick={() => leads.data && exportSheet(leads.data.map((l) => ({ Nome: l.name, Empresa: l.company, CNPJ: l.cnpj, Telefone: l.phone, "E-mail": l.email, Cidade: l.city, UF: l.uf, Origem: l.source })), "leads-prospeccao", "csv")}><Download className="h-3.5 w-3.5" /> CSV</Button></div>}>
           {leads.loading ? <Loading /> : leads.error ? <ErrorBox error={leads.error} /> : !leads.data?.length ? (
             <Empty><button onClick={() => setCapture("file")} className="text-accent">Captar / Importar Leads</button> por planilha, lista colada ou pelo extrator de empresas por CNAE.</Empty>
