@@ -175,6 +175,9 @@ SETTINGS.push(
   { key: "SECRETARY_AVATAR_ID", label: "Rosto da Secretária (imagem)", group: "internal", hidden: true },
   { key: "SECRETARY_AVATAR_MOUTH", label: "Posição da boca no rosto", group: "internal", hidden: true },
   { key: "SECRETARY_AVATAR_JOB", label: "Geração do rosto em andamento", group: "internal", hidden: true },
+  { key: "ALFRED_AVATAR_ID", label: "Alfred – foto realista (imagem)", group: "internal", hidden: true },
+  { key: "ALFRED_AVATAR_MOUTH", label: "Alfred – posição da boca", group: "internal", hidden: true },
+  { key: "ALFRED_AVATAR_JOB", label: "Alfred – geração da foto em andamento", group: "internal", hidden: true },
   { key: "SECRETARY_VOICE", label: "Voz da Secretária", group: "internal", default: "elevenlabs", hidden: true },
   { key: "WA_NUMBER", label: "Número conectado", group: "internal", hidden: true },
 

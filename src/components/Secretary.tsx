@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Send, Volume2, VolumeX, X, Globe, BellRing, BellOff, Loader2, Keyboard, Settings2, Zap, PhoneOff } from "lucide-react";
 import { apiFetch, Input, Switch, useToast } from "./ui";
 import { cn } from "@/lib/format";
-import { type FaceLevels } from "./AiFace";
-import { AlfredHologram } from "./AlfredHologram";
+import { type FaceLevels, type Mouth } from "./AiFace";
+import { RealisticAlfred, removeBackground } from "./RealisticAlfred";
 import { useRouter } from "next/navigation";
 import { alfredGreeting, guessTratamento, tratamentoWord, type Tratamento } from "@/lib/honorific";
 
@@ -280,6 +280,30 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
   tratRef.current = trat;
   const [greeting, setGreeting] = useState("");
   const [holoSize, setHoloSize] = useState(132);
+  // Foto realista do Alfred (gerada pela IA com fundo transparente ou enviada; o fundo sai no navegador)
+  const [avatar, setAvatar] = useState<{ status: "none" | "pending" | "ready" | "error"; url?: string; mouth?: Mouth; canGenerate?: boolean; error?: string }>({ status: "none" });
+  const [cutting, setCutting] = useState(false);
+  const autoGen = useRef(false);
+  const avatarAction = useCallback(async (json: Record<string, unknown>) => {
+    try { setAvatar(await apiFetch<any>("/api/secretary/avatar", { method: "POST", json })); }
+    catch (e) { setAvatar({ status: "error", error: (e as Error).message }); }
+  }, []);
+  useEffect(() => { apiFetch<any>("/api/secretary/avatar").then((a) => { setAvatar(a); if (a.status === "none" && a.canGenerate && !autoGen.current) { autoGen.current = true; avatarAction({ action: "generate" }); } }).catch(() => {}); }, [avatarAction]);
+  useEffect(() => {
+    if (avatar.status !== "pending") return;
+    const t = setInterval(() => apiFetch<any>("/api/secretary/avatar").then(setAvatar).catch((e) => setAvatar({ status: "error", error: (e as Error).message })), 5000);
+    return () => clearInterval(t);
+  }, [avatar.status]);
+  async function uploadAvatar(file?: File) {
+    if (!file) return;
+    setCutting(true);
+    try {
+      const dataUrl = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(file); });
+      const cut = await removeBackground(dataUrl).catch(() => dataUrl);
+      setAvatar({ status: "pending" });
+      await avatarAction({ action: "upload", dataUrl: cut });
+    } finally { setCutting(false); }
+  }
   useEffect(() => {
     try { const v = localStorage.getItem("alfred-trat"); if (v === "patrao" || v === "patroa") setTrat(v); } catch { /* */ }
     const fit = () => setHoloSize(window.innerWidth < 640 ? 96 : 132);
@@ -514,6 +538,14 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
                   <option value="patroa">Patroa</option>
                 </select>
               </div>
+              <div className="border-t border-line pt-2">
+                <div className="mb-1 text-[11px] uppercase tracking-wide text-muted">Foto do Alfred (realista)</div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button onClick={() => avatarAction({ action: "generate" })} disabled={avatar.status === "pending"} className="rounded-lg border border-line px-2 py-1 text-xs hover:border-accent/50 disabled:opacity-50">{avatar.status === "pending" ? "Criando…" : "✨ Criar foto realista com IA"}</button>
+                  <label className="cursor-pointer rounded-lg border border-line px-2 py-1 text-xs hover:border-accent/50">{cutting ? "Tirando o fundo…" : "📷 Enviar foto (o fundo sai sozinho)"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => uploadAvatar(e.target.files?.[0])} /></label>
+                </div>
+                {avatar.status === "error" && <p className="mt-1 text-[11px] text-warn">{avatar.error}</p>}
+              </div>
               <PrefRow label={<span className="flex items-center gap-1.5">{prefs.voiceAlerts ? <BellRing className="h-3.5 w-3.5 text-accent" /> : <BellOff className="h-3.5 w-3.5" />} Avisos falados (leads, agenda)</span>} checked={prefs.voiceAlerts} onChange={(v) => savePrefs({ voiceAlerts: v })} />
               <div className={cn("space-y-2", !prefs.voiceAlerts && "pointer-events-none opacity-50")}>
                 <PrefRow label="Anunciar novos leads" checked={prefs.leads} onChange={(v) => savePrefs({ leads: v })} />
@@ -551,7 +583,9 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
           )}
         </div>
         <button onClick={() => { if (!bubble) setBubble(true); onOrbTap(); }} aria-label="Alfred" title={active ? "Alfred está ouvindo — toque para encerrar" : "Toque no Alfred para falar com ele"} className={cn("pointer-events-auto relative -mb-1 block", active && "alfred-live")}>
-          <AlfredHologram getLevels={getLevels} size={holoSize} />
+          {avatar.status === "ready" && avatar.url && avatar.mouth
+            ? <RealisticAlfred src={avatar.url} mouth={avatar.mouth} getLevels={getLevels} width={Math.round(holoSize * 1.15)} height={Math.round(holoSize * 1.6)} />
+            : <span className="alfred-monogram" style={{ width: holoSize * 0.62, height: holoSize * 0.62 }}>{avatar.status === "pending" || cutting ? <Loader2 className="h-6 w-6 animate-spin" /> : "A"}</span>}
           {active && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 rounded-full bg-cyan-300/90 px-2 py-px text-[10px] font-extrabold text-[#02303a] shadow">{state === "speaking" ? "falando" : state === "thinking" ? "pensando" : "ouvindo"}</span>}
         </button>
       </div>
