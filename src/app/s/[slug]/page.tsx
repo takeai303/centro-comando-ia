@@ -9,6 +9,7 @@ import { appUrl } from "@/lib/settings";
 import { cookies, headers } from "next/headers";
 import { OrderCard } from "./OrderCard";
 import { Reveal } from "./Reveal";
+import { Motion3D } from "./Motion3D";
 import { SESSION_COOKIE, verifySession } from "@/lib/jwt";
 
 // Prévia de site ainda não pago: fica aberta por 1 minuto a partir da primeira visita do cliente.
@@ -454,7 +455,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
         .pm .mut{color:var(--mut)}
         @keyframes pmMarq{to{transform:translateX(-50%)}}
         @keyframes pmMarqR{from{transform:translateX(-50%)}to{transform:translateX(0)}}
-        @keyframes pmUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+        @keyframes pmUp{from{opacity:0;transform:perspective(1100px) rotateX(16deg) translateY(46px) scale(.95)}to{opacity:1;transform:none}}
         @keyframes pmWord{from{opacity:0;transform:translateY(.45em)}to{opacity:1;transform:none}}
         @keyframes pmSlide{0%{opacity:0;transform:scale(1.12)}6%{opacity:1}33%{opacity:1}40%{opacity:0;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
         @keyframes pmKb{from{transform:scale(1.02)}to{transform:scale(1.14) translate(-2%,-1%)}}
@@ -480,9 +481,20 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
         .pm-card:hover .pm-zoom>div:last-child{transform:scale(1.08)}
         .pm-zoom>div:last-child{transition:transform 1.2s cubic-bezier(.2,.8,.2,1)}
         @supports (animation-timeline: view()){.pm-rv{animation:pmUp linear both;animation-timeline:view();animation-range:entry 0% cover 26%}}
-        .pm-js .pm-rv{opacity:0;transform:translateY(32px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
+        .pm-js .pm-rv{opacity:0;transform:perspective(1100px) rotateX(16deg) translateY(46px) scale(.95);transform-origin:50% 100%;transition:opacity .9s ease,transform 1s cubic-bezier(.2,.8,.2,1)}
         .pm-js .pm-rv.pm-on{opacity:1;transform:none}
         .pm-grain{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E")}
+        .pm-tilt{transform-style:preserve-3d;transition:transform .35s cubic-bezier(.2,.8,.2,1);will-change:transform;position:relative}
+        .pm-tilt:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:var(--go,0);transition:opacity .3s;background:radial-gradient(circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.28),transparent 55%)}
+        .pm-pop{transform:translateZ(60px)}
+        [data-depth]{will-change:transform;transition:transform .12s linear}
+        @keyframes pmSpin{to{transform:rotateX(72deg) rotateZ(360deg)}}
+        @keyframes pmSpinB{to{transform:rotateY(70deg) rotateZ(-360deg)}}
+        @keyframes pmOrb{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(0,-26px,0) scale(1.06)}}
+        .pm-ring{position:absolute;border-radius:9999px;border:2px solid;transform:rotateX(72deg);animation:pmSpin 14s linear infinite;box-shadow:0 0 40px currentColor,inset 0 0 30px currentColor;opacity:.55}
+        .pm-ring.b{animation:pmSpinB 18s linear infinite;transform:rotateY(70deg);opacity:.4}
+        .pm-orb{position:absolute;border-radius:9999px;filter:blur(.5px);animation:pmOrb 7s ease-in-out infinite;box-shadow:inset -14px -18px 40px rgba(0,0,0,.45),inset 10px 12px 30px rgba(255,255,255,.35),0 30px 60px -20px rgba(0,0,0,.6)}
+        .pm-stage{perspective:1000px}
         @media (prefers-reduced-motion: reduce){.pm *{animation:none!important}.pm-slide:first-child{opacity:1}}
       `}</style>
 
@@ -514,8 +526,10 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
               </div>
               {rating && <div className="mt-8 flex items-center gap-3 text-sm mut"><Stars value={s.rating ?? 5} /><b style={{ color: fg }}>{rating}</b> no Google{s.ratingCount ? ` · ${s.ratingCount} avaliações` : ""}</div>}
             </div>
-            <div className="pm-in relative" style={{ animationDelay: ".15s" }}>
-              <div className="relative aspect-[4/5] overflow-hidden rounded-[2.5rem] shadow-[0_40px_90px_-40px_rgba(0,0,0,.5)] md:aspect-[5/6]"><Slides /></div>
+            <div className="pm-in pm-stage relative" style={{ animationDelay: ".15s" }}>
+              <span className="pm-orb pointer-events-none -right-6 -top-6 hidden h-24 w-24 md:block" data-depth="1.2" style={{ background: `radial-gradient(circle at 35% 30%, ${A}, ${P})` }} />
+              <span className="pm-orb pointer-events-none -bottom-8 left-10 hidden h-14 w-14 md:block" data-depth="-0.9" style={{ background: `radial-gradient(circle at 35% 30%, #fff, ${P})`, animationDelay: "-3s" }} />
+              <div className="pm-tilt relative aspect-[4/5] overflow-hidden rounded-[2.5rem] shadow-[0_40px_90px_-40px_rgba(0,0,0,.5)] md:aspect-[5/6]" data-tilt="8"><Slides /></div>
               <div className="pm-float absolute -left-6 bottom-10 hidden rounded-2xl border border-white/60 bg-white/80 px-5 py-4 shadow-xl backdrop-blur-md sm:block">
                 <p className="text-[10px] font-bold uppercase tracking-widest text-black/50">Atendimento</p>
                 <p className="font-bold text-black">Agende pelo WhatsApp</p>
@@ -528,7 +542,13 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
         <section className="pm-grain relative flex min-h-[88vh] items-end overflow-hidden md:items-center">
           <Slides />
           <div className="absolute inset-0" style={{ background: `linear-gradient(90deg, ${bg} 0%, ${bg}e6 32%, ${bg}66 62%, ${bg}10 100%), linear-gradient(0deg, ${bg} 0%, transparent 40%)` }} />
-          <div className="pointer-events-none absolute -bottom-6 left-0 whitespace-nowrap text-[22vw] leading-none opacity-[.07]" style={{ fontFamily: display }}>
+          <div className="pm-stage pointer-events-none absolute right-[4%] top-[14%] hidden h-[440px] w-[440px] md:block" data-depth="0.8">
+            <span className="pm-ring inset-6" style={{ color: HL, borderColor: HL }} />
+            <span className="pm-ring b inset-20" style={{ color: P, borderColor: P }} />
+            <span className="pm-orb inset-0 m-auto h-28 w-28" style={{ background: `radial-gradient(circle at 35% 30%, ${A}, ${P} 60%, #000)` }} />
+          </div>
+          <span className="pm-orb pointer-events-none bottom-[22%] right-[38%] hidden h-12 w-12 md:block" data-depth="-1.4" style={{ background: `radial-gradient(circle at 35% 30%, #fff, ${HL})`, animationDelay: "-2s" }} />
+          <div className="pointer-events-none absolute -bottom-6 left-0 whitespace-nowrap text-[22vw] leading-none opacity-[.07]" style={{ fontFamily: display }} data-depth="0.4">
             <span className={`pm-drift inline-block ${upper ? "uppercase" : "font-black italic"}`} style={{ WebkitTextStroke: `2px ${fg}`, color: "transparent" }}>{word} · {word} · {word}</span>
           </div>
           <div className="relative mx-auto w-full max-w-7xl px-5 pb-16 pt-28 md:py-24">
@@ -585,7 +605,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
           </div>
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {svc.map((x, i) => (
-              <article key={x.name} className={`pm-rv pm-card group overflow-hidden ${card}`} style={{ animationDelay: `${(i % 3) * 0.08}s` }}>
+              <div key={x.name} className="pm-rv" style={{ animationDelay: `${(i % 3) * 0.08}s` }}><article className={`pm-card pm-tilt group h-full overflow-hidden ${card}`} data-tilt="9">
                 <div className="relative">
                   <Photo src={svcImg(x.name, i)} k={k} className="pm-zoom aspect-[4/3] w-full" />
                   {i === 0 && <span className="absolute left-4 top-4 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white" style={{ background: P }}>{kind === "food" ? "Mais pedido" : "Mais procurado"}</span>}
@@ -598,7 +618,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
                   {x.description && <p className="mt-2 text-sm mut">{x.description}</p>}
                   {s.whatsapp && <a href={k.wa(kind === "food" ? `Olá, ${s.name}! Quero pedir: ${x.name}.` : `Olá, ${s.name}! Quero agendar: ${x.name}.`) ?? "#"} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:brightness-110" style={{ background: P }}><WaIcon className="h-4 w-4" /> {kind === "food" ? "Pedir este" : "Agendar"}</a>}
                 </div>
-              </article>
+              </article></div>
             ))}
           </div>
         </div>
@@ -633,7 +653,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
         <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 md:grid-cols-2">
           <div className="pm-rv relative pb-10 pr-10">
             <Photo src={img(5)} k={k} className="pm-kb aspect-[4/5] w-full rounded-[2rem] shadow-2xl" />
-            <Photo src={img(6)} k={k} className="pm-float absolute bottom-0 right-0 aspect-square w-[46%] rounded-[1.5rem] border-8 border-[var(--bg)] shadow-2xl" />
+            <div className="absolute bottom-0 right-0 w-[46%]" data-depth="-0.5"><Photo src={img(6)} k={k} className="pm-float aspect-square w-full rounded-[1.5rem] border-8 border-[var(--bg)] shadow-2xl" /></div>
           </div>
           <div className="pm-rv">
             {kicker("Sobre nós")}
@@ -783,6 +803,7 @@ function PremiumSite({ s, k }: { s: Site; k: Ctx }) {
         </>
       )}
       <Reveal />
+      <Motion3D />
     </div>
   );
 }
