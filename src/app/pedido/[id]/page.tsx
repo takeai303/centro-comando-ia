@@ -7,7 +7,7 @@ import { Button } from "@/components/ui";
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 type Offer = { id: string; name: string; description: string; price: number; billing: string; image: string };
 type View = {
-  orgName: string; buyerName: string; mainPaid: boolean;
+  orgName: string; buyerName: string; mainPaid: boolean; thanksUrl?: string;
   items: { id: string; kind: string; name: string; value: number; billing: string; status: string; invoiceUrl: string; access: { name: string; url: string }[] }[];
   offers: { upsell: Offer | null; downsell: Offer | null };
 };
@@ -38,6 +38,9 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
   const up = v?.offers.upsell && !declined.includes(v.offers.upsell.id) ? v.offers.upsell : null;
   const offer = v?.mainPaid ? (up ?? (v.offers.downsell && !declined.includes(v.offers.downsell.id) ? v.offers.downsell : null)) : null;
   const isDown = Boolean(offer && !up);
+  // Funil de vendas: depois da compra (e das ofertas), leva para a página de obrigado do funil
+  const goThanks = Boolean(v?.mainPaid && !offer && v?.thanksUrl && !pending);
+  useEffect(() => { if (!goThanks || !v?.thanksUrl) return; const t = setTimeout(() => { window.location.href = v.thanksUrl!; }, 3500); return () => clearTimeout(t); }, [goThanks, v?.thanksUrl]);
 
   return (
     <main data-palette="scala" className="app-shell grid-bg min-h-screen p-4 sm:p-8">
@@ -50,6 +53,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
               <p className="mt-1 text-sm text-white/80">{v.mainPaid ? "Pagamento confirmado. Enviamos os detalhes no seu WhatsApp e no e-mail." : "Clique em pagar: a fatura abre em outra aba. Esta página atualiza sozinha quando o pagamento for confirmado."}</p>
             </div>
             <div className="space-y-2 p-4 sm:p-6">
+              {goThanks && <a href={v.thanksUrl} className="block"><Button className="w-full py-3"><PartyPopper className="h-4 w-4" /> Continuar</Button></a>}
               {v.items.map((i) => (
                 <div key={i.id} className="rounded-2xl border border-line p-3">
                   <div className="flex flex-wrap items-center gap-2">

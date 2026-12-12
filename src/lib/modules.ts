@@ -22,6 +22,7 @@ export const MODULES = [
   { id: "sms", label: "Disparo de SMS (Comtele)" },
   { id: "trafego", label: "Tráfego Pago (Meta Ads) e gestão de contas de anúncio" },
   { id: "especialistas", label: "Time de Especialistas IA (copywriter, tráfego, sites, social media, jurídico e contábil)" },
+  { id: "funis", label: "Funis de Vendas com IA (páginas, checkout, upsell e remarketing)" },
 ] as const;
 export type ModuleId = (typeof MODULES)[number]["id"];
 export const ALL_MODULES: ModuleId[] = MODULES.map((m) => m.id);
@@ -42,7 +43,7 @@ const ESSENCIAL: ModuleId[] = [...BASE, "agenda", "instagram", "voz", "vitrine"]
 const NEGOCIO: ModuleId[] = [...ESSENCIAL, "financeiro", "contador", "prospeccao", "sms", "marketing", "emails", "equipe", "escritorio", "secretario", "hotmart"];
 const EMPRESA: ModuleId[] = [...NEGOCIO]; // plano antigo (clientes que já assinaram continuam com ele)
 // Grande Empresa & Agência: painel completo (tráfego pago, sites para clientes, radar)
-const AGENCIA: ModuleId[] = [...NEGOCIO, "sites", "radar", "trafego", "especialistas"];
+const AGENCIA: ModuleId[] = [...NEGOCIO, "sites", "radar", "trafego", "especialistas", "funis"];
 // Planos à venda: só estes 3. O "empresa" continua existindo para quem já assinou, mas não é mais oferecido.
 export const PLANS_ALL: (PlanDef & { legacy?: boolean })[] = [
   { id: "start", name: "Start", tagline: "Para começar com 1 vendedor de IA", wa: 1, agents: 1, modules: START, keysOption: false, legacy: true,
@@ -56,7 +57,7 @@ export const PLANS_ALL: (PlanDef & { legacy?: boolean })[] = [
   { id: "empresa", name: "Empresa", tagline: "Plano anterior", wa: 3, agents: 3, modules: EMPRESA, keysOption: true, legacy: true,
     highlights: ["3 WhatsApps + 3 Agentes"], segments: [] },
   { id: "agencia", name: "Grande Empresa & Agência", tagline: "O painel completo para escalar sem contratar", wa: 4, agents: 4, modules: AGENCIA, keysOption: false,
-    highlights: ["4 WhatsApps + 4 vendedores de IA (1 por número)", "Time de especialistas IA: copywriter, gestor de tráfego, web designer, social media, consultor jurídico e contábil", "Tráfego pago com IA (várias contas, análise e relatórios) + Espião de Anúncios dos concorrentes", "Sites para vender aos seus clientes, com cobrança recorrente", "Assistente por voz e radar do Google Maps", "Tudo da Pequena e Média Empresa"],
+    highlights: ["4 WhatsApps + 4 vendedores de IA (1 por número)", "Time de especialistas IA: copywriter, gestor de tráfego, web designer, social media, consultor jurídico e contábil", "Tráfego pago com IA (várias contas, análise e relatórios) + Espião de Anúncios dos concorrentes", "Funis de vendas criados pela IA: páginas, checkout, upsell e remarketing no WhatsApp e e-mail", "Sites para vender aos seus clientes, com cobrança recorrente", "Assistente por voz e radar do Google Maps", "Tudo da Pequena e Média Empresa"],
     segments: ["Redes de clínicas, franquias e grandes operações", "Agências de marketing e gestores de tráfego", "Infoprodutores e lançamentos", "Empresas B2B: contabilidade, advocacia, energia solar"] },
 ];
 export const PLANS: PlanDef[] = PLANS_ALL.filter((p) => !p.legacy);

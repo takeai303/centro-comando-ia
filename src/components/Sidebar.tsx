@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
-import { GraduationCap, Menu, X, Lock, Search } from "lucide-react";
+import { GraduationCap, Menu, X, Lock, Search, Workflow } from "lucide-react";
 import { BadgeCheck, LayoutDashboard, Wallet, CalendarDays, Settings, LogOut, AudioLines, Users, KanbanSquare, BrainCircuit, BarChart3, Send, Megaphone, UserCog, FileSpreadsheet, Globe, Store, MessagesSquare, LayoutGrid, Trophy, Bot, Building, MapPin, Building2, Upload, MessageSquareText, ChevronDown } from "lucide-react";
 import { IconTile, CalendarTile } from "./IconTile";
 import { WhatsAppLogo, InstagramLogo, FacebookLogo } from "./BrandLogos";
@@ -39,6 +39,7 @@ const NAV: Item[] = [
 
   { group: "Vendas & Produtos", href: "/vitrine", label: "Vitrine de Produtos", icon: Store, color: "orange", module: "vitrine" },
   { group: "Vendas & Produtos", href: "/sites", label: "Clientes de Sites", icon: Globe, color: "sky", module: "sites", sub: true },
+  { group: "Vendas & Produtos", href: "/funis", label: "Funis de Vendas", icon: Workflow, color: "green", module: "funis" },
 
   { group: "Finanças", href: "/financeiro", label: "Financeiro Asaas", icon: Wallet, brand: "asaas", color: "yellow", module: "financeiro", contador: true },
   { group: "Finanças", href: "/contabil", label: "Relatório Contábil", icon: FileSpreadsheet, color: "lime", module: "contador", contador: true },

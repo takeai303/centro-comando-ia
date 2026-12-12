@@ -504,6 +504,7 @@ model Product {
   meetingOnly       Boolean   @default(false) // a IA agenda reunião em vez de mandar o link
   unlockKey         String    @default("") // o que a compra libera: prompts_premium | site_order
   featured          Boolean   @default(false) // produto principal da vitrine
+  thanksUrl         String    @default("") // página de obrigado do funil (depois da compra)
   createdAt      DateTime     @default(now())
 
   @@index([organizationId])
@@ -685,8 +686,26 @@ model ProductOrder {
   paidAt         DateTime?
   upsellAt       DateTime?
   upsellSentAt   DateTime?
+  remarketStep   Int       @default(0) // remarketing do checkout abandonado: 0 = nada enviado, 1 = 15 min, 2 = 24 h, 3 = 72 h
   createdAt      DateTime  @default(now())
 
   @@index([organizationId, createdAt], map: "ProductOrder_org_idx")
   @@index([upsellAt], map: "ProductOrder_upsell_idx")
+}
+
+// Funis de Vendas com IA: páginas (vendas, VSL, captura, oferta extra, obrigado) ligadas ao checkout da Vitrine
+model Funnel {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String   @default("")
+  slug           String   @unique
+  template       String   @default("vendas")
+  status         String   @default("draft")
+  productId      String   @default("")
+  pages          Json     @default("[]")
+  settings       Json     @default("{}")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@index([organizationId], map: "Funnel_org_idx")
 }

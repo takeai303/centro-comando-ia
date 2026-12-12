@@ -194,6 +194,7 @@ export async function orderView(id: string) {
           access: o.status === "paid" ? [p, b].filter((x) => x?.accessUrl).map((x) => ({ name: x!.name, url: x!.accessUrl })) : [] };
       }),
       mainPaid: main.status === "paid",
+      thanksUrl: mp?.thanksUrl ?? "",
       offers: { upsell: up ? pub(up) : null, downsell: down ? pub(down) : null },
     };
   });
@@ -282,5 +283,7 @@ export async function runFunnels() {
   let products = 0;
   for (const o of due) if (await withOrg(o.organizationId, () => sendProductUpsell(o.id)).catch(() => false)) products++;
   const plans = await runPlanUpsells(20).catch(() => 0);
-  return { products, plans };
+  // Funis de Vendas: checkout abandonado (15 min, 24 h, 72 h)
+  const remarketing = await (await import("./funnels")).runCheckoutRemarketing(40).catch(() => 0);
+  return { products, plans, remarketing };
 }
