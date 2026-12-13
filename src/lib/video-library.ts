@@ -14,9 +14,9 @@ const LIB: Record<string, V[]> = {
   confeitaria: [[28037364, 30, 2160, 3840], [4458661, null, 1920, 1080], [7525498, null, 1920, 1080]],
   salao: [[7754398, 30, 1920, 1080], [7754397, 30, 1920, 1080]],
 };
+// Só ramos realmente parecidos usam os vídeos de outro (unhas NÃO usa vídeo de cabelo, por exemplo)
 const ALIAS: Record<string, string> = {
-  lanchonete: "hamburgueria", restaurante: "churrascaria", padaria: "cafeteria", acai: "confeitaria", unhas: "salao", estetica: "salao",
-  oficina: "lavajato", pilates: "academia", fisioterapia: "academia", moda: "salao", eventos: "confeitaria",
+  lanchonete: "hamburgueria", restaurante: "churrascaria", padaria: "cafeteria", oficina: "lavajato", pilates: "academia",
 };
 
 export type VideoSrc = { sources: string[]; poster: string };
@@ -29,8 +29,10 @@ function sizes(w: number, h: number, prefer: "light" | "hd") {
   return L.filter(([a]) => a <= Math.max(w, h)).map(([a, b, q]) => (land ? `${q}_${a}_${b}` : `${q}_${b}_${a}`));
 }
 
-export function libraryVideos(nicheId: string, prefer: "light" | "hd" = "light"): VideoSrc[] {
-  const list = LIB[nicheId] ?? LIB[ALIAS[nicheId] ?? ""] ?? [];
+export function libraryVideos(nicheId: string, prefer: "light" | "hd" = "light", seed = 0): VideoSrc[] {
+  const base = LIB[nicheId] ?? LIB[ALIAS[nicheId] ?? ""] ?? [];
+  const k = base.length ? seed % base.length : 0;
+  const list = [...base.slice(k), ...base.slice(0, k)]; // cada site começa por um vídeo diferente
   return list.map(([id, fps, w, h, exact]) => {
     const fpsList = fps ? [fps] : [30, 25, 24];
     const base = `https://videos.pexels.com/video-files/${id}/${id}-`;

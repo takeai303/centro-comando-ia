@@ -1,4 +1,4 @@
-// v2 · Service worker do Scala AI: notificações de venda (push) mesmo com o app fechado + app instalável
+// v3 · Service worker do Scala AI: notificações de venda (push) mesmo com o app fechado + app instalável
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", () => {}); // necessário para alguns navegadores oferecerem "Instalar app"
@@ -13,14 +13,19 @@ self.addEventListener("push", (event) => {
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     wins.forEach((w) => w.postMessage({ type: "sale", message: body, tag }));
     await self.registration.showNotification(title, {
-      body, tag, renotify: true, icon: "/notif/venda.png", badge: "/notif/badge.png",
+      body, tag, renotify: true, silent: false, requireInteraction: false, icon: "/notif/venda.png", badge: "/notif/badge.png",
       vibrate: [180, 80, 180, 80, 420], data: { url: "/financeiro" },
     });
+    // número de vendas novas no ícone do app (iPhone com app na Tela de Início, Android e PC)
+    try { const n = (self.__badge || 0) + 1; self.__badge = n; if (self.navigator.setAppBadge) await self.navigator.setAppBadge(n); } catch (e) { /* sem suporte */ }
   })());
 });
 
+self.addEventListener("message", (e) => { if (e.data && e.data.type === "clear-badge") { self.__badge = 0; try { self.navigator.clearAppBadge && self.navigator.clearAppBadge(); } catch (x) { /* */ } } });
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  self.__badge = 0; try { self.navigator.clearAppBadge && self.navigator.clearAppBadge(); } catch (x) { /* */ }
   const url = (event.notification.data && event.notification.data.url) || "/";
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

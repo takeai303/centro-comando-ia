@@ -144,8 +144,24 @@ export const NICHES: Niche[] = [
 // Fotos profissionais por nicho (Pexels – licença gratuita para uso comercial). Usadas quando o cliente ainda não enviou fotos.
 const PHOTOS: Record<string, number[]> = {"barbearia": [7518728, 13138476], "odontologia": [5355715, 6529119], "pizzaria": [1878346, 13946695], "estetica": [3985329, 4586741], "advocacia": [6077961, 8112185], "oficina": [8985455, 4116225], "academia": [9545914, 29224211], "imobiliaria": [7587880, 5177211], "petshop": [6131147], "salao": [3993290, 3065171], "restaurante": [34686219, 32738698], "hamburgueria": [28525209, 2454610], "solar": [6233727, 12943046], "clinica": [7579831, 4266939], "psicologia": [7579312, 7176028], "fisioterapia": [7339492, 5473182], "nutricao": [15795821, 1640770], "contabilidade": [8296970, 33175651], "construcao": [5493656, 5493654], "autoescola": [9518021, 9518015], "escola": [18931270], "fotografia": [15935628, 19222076], "eventos": [17206153, 17315458], "moda": [5424922, 4940756], "confeitaria": [32125167, 19310821], "veterinaria": [6234618, 7470754], "limpeza": [], "outro": [36729529, 36729522], "lanchonete": [34686219, 32738698], "japones": [2098143, 2323398, 670705, 343870], "acai": [8230020, 8230032, 12273052, 6637835], "padaria": [30826792, 27165965, 29307618, 29625638], "cafeteria": [30226594, 16466496, 30867857, 35059237], "churrascaria": [28893428, 40646906, 36570436, 8477355], "tatuagem": [7147781, 6024213, 15130381, 14408648], "unhas": [16363470, 5484948], "pilates": [25599821, 31509827, 33360053, 36833354], "celular": [6754839, 6755092, 6755056], "lavajato": [5693659, 29922284, 20051469, 5693651]};
 export const pexels = (id: number, w = 1600) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=${w}`;
-export function nichePhotos(id: string, w = 1600, shift = 0): string[] {
-  const l = STOCK[id]?.length ? STOCK[id].map((p) => unsplash(p, w)) : (PHOTOS[id] ?? []).map((p) => pexels(p, w));
+// Ramos com poucas fotos próprias recebem fotos de ramos parecidos (sem misturar assuntos diferentes)
+const RELATED: Record<string, string[]> = {
+  unhas: ["estetica"], japones: ["restaurante"], acai: ["confeitaria"], padaria: ["confeitaria"], cafeteria: ["confeitaria"],
+  churrascaria: ["restaurante"], pilates: ["fisioterapia"], lavajato: ["oficina"], veterinaria: ["petshop"], lanchonete: ["hamburgueria"],
+};
+const EXTRA: Record<string, string[]> = { unhas: ["1632345031435-8727f6897d53"] }; // foto de unhas do banco do salão
+function basePhotos(id: string, w: number): string[] {
+  return STOCK[id]?.length ? STOCK[id].map((p) => unsplash(p, w)) : (PHOTOS[id] ?? []).map((p) => pexels(p, w));
+}
+// seed: número próprio de cada site → ordem diferente das fotos em cada site do mesmo ramo
+export function nichePhotos(id: string, w = 1600, shift = 0, seed = 0): string[] {
+  let l = [...(EXTRA[id] ?? []).map((p) => unsplash(p, w)), ...basePhotos(id, w)];
+  if (l.length < 8) for (const r of RELATED[id] ?? []) l.push(...basePhotos(r, w));
+  l = [...new Set(l)];
+  if (seed) {
+    let x = seed >>> 0;
+    for (let i = l.length - 1; i > 0; i--) { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; const j = x % (i + 1); [l[i], l[j]] = [l[j], l[i]]; }
+  }
   const k = l.length ? ((Math.round(shift) % l.length) + l.length) % l.length : 0;
   return [...l.slice(k), ...l.slice(0, k)];
 }
@@ -216,12 +232,12 @@ export function guessNiche(category: string): Niche {
 
 export const SITE_FORMATS = [
   { id: "site", label: "Site Completo", desc: "Página institucional com hero, serviços, avaliações, endereço e WhatsApp flutuante.", priceLabel: "R$ 79,90/mês · sem criação" },
-  { id: "bio", label: "Link na Bio (Instagram)", desc: "Página mobile-first com logo, botões rápidos, serviços e pagamento.", priceLabel: "R$ 15,00/mês · sem criação" },
-  { id: "vendas", label: "Página de Vendas", desc: "Oferta única, benefícios, garantia e botão direto para o checkout.", priceLabel: "R$ 29,90/mês · sem criação" },
+  { id: "bio", label: "Link na Bio (Instagram)", desc: "Página mobile-first com logo, botões rápidos, serviços e pagamento.", priceLabel: "R$ 47,00/mês · sem criação" },
+  { id: "vendas", label: "Página de Vendas", desc: "Oferta única, benefícios, garantia e botão direto para o checkout.", priceLabel: "R$ 47,00/mês · sem criação" },
 ] as const;
 
 // Formatos mais simples (opção para quem achou o site caro): só mensalidade para manter no ar e atualizar, sem criação
-export const FORMAT_MONTHLY: Record<string, number> = { vendas: 29.9, bio: 15 };
+export const FORMAT_MONTHLY: Record<string, number> = { vendas: 47, bio: 29.9 };
 export const isLightFormat = (format?: string | null) => format === "vendas" || format === "bio";
 export const formatMonthly = (format: string | null | undefined, sitePrice: number) => FORMAT_MONTHLY[String(format)] ?? sitePrice;
 

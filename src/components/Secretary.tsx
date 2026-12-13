@@ -41,8 +41,12 @@ class VoiceEngine {
   outAnalyser: AnalyserNode | null = null;
   outLevel = 0; // volume da voz da IA (anima a boca do rosto)
   simulate = false; // voz tocando fora do WebAudio: o rosto simula a boca
+  peak = 0; // volume mais alto da fala atual (o fim da fala é medido em relação a ele)
+  zeroMs = 0;
+  dead = false; // medidor do microfone mudo (acontece em alguns iPhones): passa para "toque para enviar"
   onUtterance: (blob: Blob, mime: string) => void = () => {};
   onSpeechStart: () => void = () => {};
+  onDead: () => void = () => {};
 
   static supported() {
     return typeof window !== "undefined" && !!navigator.mediaDevices?.getUserMedia && typeof (window as any).MediaRecorder !== "undefined";
@@ -66,6 +70,15 @@ class VoiceEngine {
     this.ctx = ctx;
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     if (this.ctx.state !== "running") await this.ctx.resume().catch(() => {});
+    // iPhone: o áudio criado antes do microfone pode ficar "interrompido" e o medidor não escuta nada → cria outro
+    if (this.ctx.state !== "running") {
+      try {
+        const AC = window.AudioContext || (window as any).webkitAudioContext;
+        const fresh: AudioContext = new AC();
+        await fresh.resume().catch(() => {});
+        if (fresh.state === "running") { this.ctx.close().catch(() => {}); this.ctx = fresh; } else fresh.close().catch(() => {});
+      } catch { /* segue com o atual */ }
+    }
     const src = this.ctx.createMediaStreamSource(this.stream);
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = 1024;
@@ -97,22 +110,43 @@ class VoiceEngine {
       this.outLevel = Math.sqrt(so / ob.length);
     }
     if (this.paused) return;
-    const threshold = Math.max(0.018, this.noise * 3.2);
+    // Microfone gravando mas o medidor sempre em zero (iPhone): grava direto e envia quando você tocar no Alfred
+    if (!this.dead) {
+      this.zeroMs = r < 1e-6 ? this.zeroMs + 50 : 0;
+      if (this.zeroMs >= 2500) { this.dead = true; this.speaking = true; this.onDead(); }
+    }
+    if (this.dead) {
+      if (this.recorder && Date.now() - this.recStartedAt > 20000) this.finishUtterance();
+      return;
+    }
+    // Limite adaptável: celulares com cancelamento de ruído captam a voz bem mais baixa
+    const threshold = Math.max(0.006, this.noise * 2.6);
     if (!this.speaking) {
       if (r < threshold) this.noise = this.noise * 0.97 + r * 0.03; // aprende o ruído ambiente
       this.speechFrames = r > threshold ? this.speechFrames + 1 : 0;
       if (this.speechFrames >= 3) { // ~150 ms de voz
         this.speaking = true;
         this.silenceMs = 0;
+        this.peak = r;
         this.onSpeechStart();
       } else if (this.recorder && Date.now() - this.recStartedAt > 12000) {
         this.restartRecorder(); // descarta silêncio longo
       }
       return;
     }
-    this.silenceMs = r < threshold * 0.75 ? this.silenceMs + 50 : 0;
-    const long = Date.now() - this.recStartedAt > 30000;
-    if (this.silenceMs >= 1100 || long) this.finishUtterance();
+    this.peak = Math.max(this.peak * 0.999, r);
+    // fim da fala: volume caiu bem abaixo do pico da sua voz (funciona mesmo com ruído de fundo)
+    const quiet = Math.max(threshold * 0.8, this.peak * 0.22);
+    this.silenceMs = r < quiet ? this.silenceMs + 50 : 0;
+    const long = Date.now() - this.recStartedAt > 20000;
+    if (this.silenceMs >= 900 || long) this.finishUtterance();
+  }
+
+  // Toque no Alfred enquanto fala: envia agora o que já foi dito (sem esperar o silêncio)
+  sendNow() {
+    if (this.paused || !this.recorder || Date.now() - this.recStartedAt < 500) return false;
+    this.finishUtterance();
+    return true;
   }
 
   private newRecorder() {
@@ -150,7 +184,9 @@ class VoiceEngine {
 
   listen() {
     this.stopPlayback();
-    this.speaking = false;
+    this.speaking = this.dead; // sem medidor: já começa gravando
+    this.peak = 0;
+    this.silenceMs = 0;
     this.speechFrames = 0;
     this.paused = false;
     if (!this.recorder) this.newRecorder();
@@ -280,6 +316,7 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
   tratRef.current = trat;
   const [greeting, setGreeting] = useState("");
   const [holoSize, setHoloSize] = useState(132);
+  const [manual, setManual] = useState(false); // medidor do microfone mudo: toque no Alfred para enviar
 
   useEffect(() => {
     try { const v = localStorage.getItem("alfred-trat"); if (v === "patrao" || v === "patroa") setTrat(v); } catch { /* */ }
@@ -335,7 +372,7 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
 
   const resume = useCallback(() => {
     busyRef.current = false;
-    if (activeRef.current && engineRef.current) { engineRef.current.listen(); setState("listening"); }
+    if (activeRef.current && engineRef.current) { engineRef.current.listen(); setState(engineRef.current.dead ? "hearing" : "listening"); }
     else setState("idle");
   }, []);
 
@@ -408,6 +445,7 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
     const eng = new VoiceEngine();
     eng.onUtterance = (b, m) => onUtterance(b, m);
     eng.onSpeechStart = () => setState("hearing");
+    eng.onDead = () => { setManual(true); setState("hearing"); };
     try {
       await eng.start(ctx);
     } catch {
@@ -419,10 +457,11 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
     setActive(true);
     setBubble(true);
     eng.listen();
-    setState("listening");
+    setState(eng.dead ? "hearing" : "listening");
   }
 
   function endSession() {
+    setManual(false);
     activeRef.current = false;
     setActive(false);
     engineRef.current?.stop();
@@ -434,7 +473,11 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
   function onOrbTap() {
     if (!active) return startSession();
     if (state === "speaking") { engineRef.current?.stopPlayback(); return; } // interrompe a fala e volta a ouvir
-    endSession();
+    if (state === "thinking") return;
+    // ouvindo: o toque envia na hora o que você falou (para encerrar, use "Encerrar conversa por voz")
+    if (engineRef.current?.sendNow()) { setState("thinking"); return; }
+    if (state === "hearing") return;
+    toast("Pode falar: quando terminar, eu respondo sozinho (ou toque em mim para enviar).");
   }
 
   useEffect(() => () => { engineRef.current?.stop(); }, []);
@@ -498,7 +541,7 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
   const lastAssistant = [...turns].reverse().find((t) => t.role === "assistant");
   const caption = lastAssistant ? (lastAssistant.text.length > 260 ? lastAssistant.text.slice(0, 260) + "…" : lastAssistant.text) : greeting;
   const lastActions = lastAssistant?.actions?.length ? [...new Set(lastAssistant.actions)] : [];
-  const hint = !active ? "toque em mim para falar" : state === "hearing" ? "ouvindo" : state === "listening" ? "pode falar" : state === "thinking" ? "pensando" : state === "speaking" ? "falando (toque para interromper)" : "pronto";
+  const hint = !active ? "toque em mim para falar" : state === "hearing" ? (manual ? "ouvindo · toque em mim ao terminar" : "ouvindo") : state === "listening" ? "pode falar" : state === "thinking" ? "pensando" : state === "speaking" ? "falando (toque para interromper)" : "pronto";
 
   return (
     <>
@@ -547,11 +590,12 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
                 {state === "thinking" ? <span className="flex items-center gap-1.5 text-emerald-100"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Um momento…</span> : caption}
               </div>
               {lastActions.length > 0 && state !== "thinking" && <div className="mt-1.5 flex flex-wrap gap-1">{lastActions.map((a) => <span key={a} className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] text-emerald-300"><Zap className="h-2.5 w-2.5" />{ACTION_LABEL[a] ?? a}</span>)}</div>}
+              {active && (state === "listening" || state === "hearing") && <button onClick={() => { if (engineRef.current?.sendNow()) setState("thinking"); }} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-400/90 py-1.5 text-[12px] font-bold text-[#03301c] hover:bg-emerald-300"><Send className="h-3 w-3" /> Terminei de falar · enviar</button>}
               {active && <button onClick={endSession} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-red-400/30 py-1 text-[11px] text-red-300 hover:bg-red-500/10"><PhoneOff className="h-3 w-3" /> Encerrar conversa por voz</button>}
             </div>
           )}
         </div>
-        <button onClick={() => { if (!bubble) setBubble(true); onOrbTap(); }} aria-label="Alfred" title={active ? "Alfred está ouvindo — toque para encerrar" : "Toque no Alfred para falar com ele"} className={cn("pointer-events-auto relative -mb-1 block", active && "alfred-live")}>
+        <button onClick={() => { if (!bubble) setBubble(true); onOrbTap(); }} aria-label="Alfred" title={active ? "Alfred está ouvindo: toque para enviar o que você falou" : "Toque no Alfred para falar com ele"} className={cn("pointer-events-auto relative -mb-1 block", active && "alfred-live")}>
           <BrainHologram getLevels={getLevels} width={Math.round(holoSize * 1.45)} height={Math.round(holoSize * 1.45)} />
           {active && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 rounded-full bg-emerald-300/90 px-2 py-px text-[10px] font-extrabold text-[#03301c] shadow">{state === "speaking" ? "falando" : state === "thinking" ? "pensando" : "ouvindo"}</span>}
         </button>

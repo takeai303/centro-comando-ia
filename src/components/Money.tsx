@@ -42,7 +42,17 @@ function cashEl() {
   if (!cashAudio) { cashAudio = new Audio("/sounds/caixa-registradora.mp3"); cashAudio.preload = "auto"; cashAudio.volume = 1; }
   return cashAudio;
 }
+// iPhone (iOS 17+): toca como "reprodução" para sair pelo alto-falante mesmo com a chave do silencioso ligada
+function loudSession() {
+  try {
+    const as = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+    if (!as || as.type === "play-and-record") return; // Alfred com o microfone aberto: não mexe
+    as.type = "playback";
+    setTimeout(() => { try { as.type = "auto"; } catch { /* ignore */ } }, 3000);
+  } catch { /* ignore */ }
+}
 export function playCashRegister() {
+  loudSession();
   try {
     const a = cashEl(); // o mesmo elemento já liberado no 1º toque (necessário no iPhone/Android)
     a.muted = false; a.volume = 1; a.currentTime = 0;

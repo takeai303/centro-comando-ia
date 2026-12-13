@@ -61,10 +61,11 @@ export function ScrollCinema({ images, lines, video, videoSources, cta, ctaLabel
         const bob = Math.sin(t * 1.2) * 12;
         obj.current.style.transform = `translate3d(0, ${bob - p * 60}px, 0) rotateX(${(round ? 58 : 18) * (1 - p) + Math.sin(t * 0.8) * 4}deg) rotateY(${Math.sin(t * 0.6) * 10 + p * 25}deg) rotateZ(${round ? p * 220 + t * 6 : Math.sin(t * 0.7) * 3}deg) scale(${0.82 + p * 0.28})`;
       }
+      const small = window.innerWidth < 640; // celular: órbita menor para caber na tela
       orb.current.forEach((el, i) => {
         if (!el) return;
         const ang = (i / Math.max(1, orb.current.length)) * Math.PI * 2 + t * 0.25 + p * 3;
-        const rad = 110 + p * 230 + Math.sin(t + i) * 10;
+        const rad = (small ? 0.58 : 1) * (110 + p * 230) + Math.sin(t + i) * 10;
         el.style.transform = `translate3d(${Math.cos(ang) * rad}px, ${Math.sin(ang) * rad * 0.55 - p * 40}px, ${Math.sin(ang) * 120}px) rotate(${t * 40 + i * 50}deg) scale(${0.7 + p * 0.5})`;
         el.style.opacity = String(Math.min(1, 0.35 + p * 2));
       });
@@ -115,14 +116,14 @@ export function ScrollCinema({ images, lines, video, videoSources, cta, ctaLabel
         <div className="pointer-events-none absolute inset-0" style={{ background: hero ? `radial-gradient(ellipse at 70% 50%, ${color}40, transparent 60%), linear-gradient(90deg, rgba(0,0,0,.88) 0%, rgba(0,0,0,.7) 50%, rgba(0,0,0,.55) 100%)` : "linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.35) 45%, rgba(0,0,0,.05) 100%), linear-gradient(0deg, rgba(0,0,0,.65) 0%, transparent 45%)" }} />
         <canvas ref={dust} className="pointer-events-none absolute inset-0 h-full w-full" />
         {hero && (
-          <div className="pointer-events-none absolute inset-x-0 top-[12%] flex justify-center md:inset-y-0 md:left-auto md:right-[6%] md:top-0 md:w-[46%] md:items-center" style={{ perspective: "1200px" }}>
+          <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+5.5rem)] flex justify-center md:inset-y-0 md:left-auto md:right-[6%] md:top-0 md:w-[46%] md:items-center" style={{ perspective: "1200px" }}>
             <div className="relative" style={{ transformStyle: "preserve-3d" }}>
               {orbit.slice(0, 6).map((src, i) => (
-                <div key={i} ref={(e) => { orb.current[i] = e; }} className="absolute left-1/2 top-1/2 -ml-8 -mt-8 h-16 w-16 overflow-hidden rounded-full border-2 border-white/20 shadow-[0_15px_30px_rgba(0,0,0,.6)] md:-ml-11 md:-mt-11 md:h-22 md:w-22" style={{ opacity: 0.4, background: color }}>
+                <div key={i} ref={(e) => { orb.current[i] = e; }} className="absolute left-1/2 top-1/2 -ml-6 -mt-6 h-12 w-12 overflow-hidden rounded-full border-2 border-white/20 sm:-ml-8 sm:-mt-8 sm:h-16 sm:w-16 shadow-[0_15px_30px_rgba(0,0,0,.6)] md:-ml-11 md:-mt-11 md:h-22 md:w-22" style={{ opacity: 0.4, background: color }}>
                   {src && <div className="h-full w-full bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />}
                 </div>
               ))}
-              <div ref={obj} className={`relative h-[min(62vw,300px)] w-[min(62vw,300px)] md:h-[min(34vw,460px)] md:w-[min(34vw,460px)] ${round ? "rounded-full" : "rounded-[2.5rem]"}`} style={{ transformStyle: "preserve-3d", boxShadow: `0 60px 80px -30px rgba(0,0,0,.85), 0 0 80px ${accent}33` }}>
+              <div ref={obj} className={`relative h-[min(52vw,230px)] w-[min(52vw,230px)] sm:h-[min(62vw,300px)] sm:w-[min(62vw,300px)] md:h-[min(34vw,460px)] md:w-[min(34vw,460px)] ${round ? "rounded-full" : "rounded-[2.5rem]"}`} style={{ transformStyle: "preserve-3d", boxShadow: `0 60px 80px -30px rgba(0,0,0,.85), 0 0 80px ${accent}33` }}>
                 <div className={`absolute inset-0 overflow-hidden ${round ? "rounded-full" : "rounded-[2.5rem]"} border border-white/15`} style={{ background: color }}>
                   <div className="h-full w-full bg-cover bg-center" style={{ backgroundImage: `url("${hero}")` }} />
                   <div className="absolute inset-0" style={{ background: "radial-gradient(circle at 30% 25%, rgba(255,255,255,.25), transparent 45%)" }} />
@@ -133,9 +134,9 @@ export function ScrollCinema({ images, lines, video, videoSources, cta, ctaLabel
           </div>
         )}
         {lines.map((l, i) => (
-          <div key={i} ref={(e) => { txts.current[i] = e; }} className="absolute inset-x-0 bottom-[22%] mx-auto w-full max-w-7xl px-6 text-white md:bottom-auto md:top-1/2 md:-translate-y-1/2" style={{ opacity: i === 0 ? 1 : 0 }}>
+          <div key={i} ref={(e) => { txts.current[i] = e; }} className="absolute inset-x-0 bottom-[19%] mx-auto w-full max-w-7xl px-6 text-white md:bottom-auto md:top-1/2 md:-translate-y-1/2" style={{ opacity: i === 0 ? 1 : 0 }}>
             {l.kicker && <p className="mb-4 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.3em]" style={{ color: accent }}><span className="h-px w-8" style={{ background: accent }} />{l.kicker}</p>}
-            <h2 className={`max-w-3xl text-[2.6rem] leading-[1.02] sm:text-6xl md:text-[5.4rem] ${upper ? "uppercase tracking-tight" : "font-black tracking-tight"}`} style={{ fontFamily: font, textShadow: "0 10px 40px rgba(0,0,0,.45)" }}>{l.title}</h2>
+            <h2 className={`max-w-3xl ${hero ? "text-[2.2rem]" : "text-[2.6rem]"} leading-[1.02] sm:text-6xl md:text-[5.4rem] ${upper ? "uppercase tracking-tight" : "font-black tracking-tight"}`} style={{ fontFamily: font, textShadow: "0 10px 40px rgba(0,0,0,.45)" }}>{l.title}</h2>
             {l.text && <p className="mt-5 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">{l.text}</p>}
           </div>
         ))}

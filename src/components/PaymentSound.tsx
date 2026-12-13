@@ -45,7 +45,13 @@ export function PaymentSound() {
 
   useEffect(() => {
     // App instalável + push
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").then(() => ensurePush()).catch(() => {});
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").then((r) => { r.update().catch(() => {}); return ensurePush(); }).catch(() => {});
+    // abriu o app: zera o número de vendas no ícone
+    const clearBadge = () => {
+      try { (navigator as unknown as { clearAppBadge?: () => Promise<void> }).clearAppBadge?.().catch(() => {}); } catch { /* ignore */ }
+      navigator.serviceWorker?.controller?.postMessage({ type: "clear-badge" });
+    };
+    clearBadge();
     let dismissed = false;
     try { dismissed = localStorage.getItem("scala_notif_ask") === "0"; } catch { /* ignore */ }
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -92,7 +98,7 @@ export function PaymentSound() {
       } catch { /* silencioso */ }
     };
     const t = setInterval(poll, 5000);
-    const onVisible = () => { if (document.visibilityState === "visible") poll(); };
+    const onVisible = () => { if (document.visibilityState === "visible") { poll(); clearBadge(); } };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       clearInterval(t);

@@ -11,7 +11,7 @@ import { OrderCard } from "./OrderCard";
 import { Reveal } from "./Reveal";
 import { Motion3D } from "./Motion3D";
 import { ScrollCinema } from "./ScrollCinema";
-import { nicheVideos, type StockVideo } from "@/lib/stock-video";
+import { nicheVideos, nichePhotosLive, seedOf, type StockVideo } from "@/lib/stock-video";
 import { libraryVideos, type VideoSrc } from "@/lib/video-library";
 import { VideoTile } from "./VideoTile";
 import { SESSION_COOKIE, verifySession } from "@/lib/jwt";
@@ -76,7 +76,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const s = await load((await params).slug);
   if (!s) return { title: "Site não encontrado" };
   const c = contentOf(s);
-  const raw = (s.images as string[])?.[0] || nichePhotos(nicheOf(s.niche, s.category).id, 1200, Number((s.content as { photoShift?: number } | null)?.photoShift ?? 0))[0];
+  const raw = (s.images as string[])?.[0] || nichePhotos(nicheOf(s.niche, s.category).id, 1200, Number((s.content as { photoShift?: number } | null)?.photoShift ?? 0), seedOf(s.id))[0];
   const img = raw ? (raw.startsWith("http") ? raw : `${appUrl()}${raw}`) : undefined;
   return {
     metadataBase: new URL(appUrl()),
@@ -100,18 +100,20 @@ const WA_PATH = "M16 3C8.8 3 3 8.7 3 15.8c0 2.5.7 4.9 2 7L3 29l6.4-2c2 1.1 4.3 1
 const WaIcon = ({ className = "h-5 w-5" }: { className?: string }) => <svg viewBox="0 0 32 32" className={className} fill="currentColor"><path d={WA_PATH} /></svg>;
 const Check = ({ color }: { color: string }) => <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg>;
 
-function ctx(s: Site) {
+function ctx(s: Site, live: string[] = []) {
   const c = contentOf(s);
   const niche = nicheOf(s.niche, s.category);
+  const seed = seedOf(s.id);
   const uploaded = ((Array.isArray(s.images) ? s.images : []) as string[]).filter(Boolean);
-  // Sem fotos enviadas: fotos profissionais do nicho (o fundo em degradê aparece se alguma não carregar)
-  const images = [...uploaded, ...nichePhotos(niche.id, 1600, Number((s.content as { photoShift?: number } | null)?.photoShift ?? 0))];
+  // Fotos do cliente primeiro; depois fotos do ramo numa combinação própria deste site (Pexels ao vivo + banco fixo),
+  // sem repetir a mesma foto (o fundo em degradê aparece se alguma não carregar)
+  const images = [...new Set([...uploaded, ...live, ...nichePhotos(niche.id, 1600, Number((s.content as { photoShift?: number } | null)?.photoShift ?? 0), seed)])];
   const wa = (msg?: string) => (s.whatsapp ? `https://wa.me/${s.whatsapp}?text=${encodeURIComponent(msg ?? `Olá ${s.name}! Vi o site de vocês e gostaria de mais informações.`)}` : null);
   const maps = s.placeId ? `https://www.google.com/maps/place/?q=place_id:${s.placeId}` : s.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.name} ${s.address}`)}` : null;
   const hours = (Array.isArray(s.hours) ? s.hours : []) as string[];
   const initials = s.name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
   const pay = c.offer.checkoutUrl || s.paymentLink || null;
-  return { c, niche, images, uploaded, wa, maps, hours, initials, pay, P: c.palette.primary, S: c.palette.secondary, A: c.palette.accent };
+  return { c, niche, seed, images, uploaded, wa, maps, hours, initials, pay, P: c.palette.primary, S: c.palette.secondary, A: c.palette.accent };
 }
 type Ctx = ReturnType<typeof ctx>;
 
@@ -205,9 +207,10 @@ function FullSite({ s, k }: { s: Site; k: Ctx }) {
   return (
     <div className="min-h-screen bg-white text-[#3c4257] antialiased" style={{ fontFamily: "Poppins, ui-sans-serif, system-ui" }}>
       <link rel="stylesheet" href={FONT} precedence="default" />
-      {/* topo */}
-      <header className="sticky top-0 z-40 border-b border-slate-100 bg-[#fafafa]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-4">
+      <style>{`html,body{background:#fafafa!important;background-image:none!important}`}</style>
+      {/* topo (respeita o entalhe/relógio do iPhone) */}
+      <header className="sticky top-0 z-40 border-b border-slate-100 bg-[#fafafa]" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-5 sm:py-4">
           {s.logoUrl ? <img src={s.logoUrl} alt={s.name} className="h-12 w-auto max-w-[180px] object-contain" /> : (
             <>
               <span className="flex h-11 w-11 items-center justify-center rounded-2xl text-lg font-extrabold text-white" style={{ background: `linear-gradient(135deg, ${P}, ${S})` }}>{k.niche.emoji}</span>
@@ -217,7 +220,7 @@ function FullSite({ s, k }: { s: Site; k: Ctx }) {
           <nav className="ml-auto hidden items-center gap-7 text-sm font-medium text-slate-600 lg:flex">
             <a href="#servicos" className="hover:text-slate-900">Serviços</a><a href="#sobre" className="hover:text-slate-900">Sobre</a><a href="#contato" className="hover:text-slate-900">Contato</a>
           </nav>
-          {k.wa() && <a href={k.wa()!} className="ml-auto rounded-full px-6 py-3 text-sm font-bold italic text-white shadow-md lg:ml-6" style={{ background: P }}>{c.cta}</a>}
+          {k.wa() && <a href={k.wa()!} className="ml-auto shrink-0 whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-bold italic text-white shadow-md sm:px-6 sm:py-3 sm:text-sm lg:ml-6" style={{ background: P }}>{c.cta}</a>}
         </div>
       </header>
 
@@ -459,9 +462,11 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
   const svcImg = (name: string, i: number) => serviceStock(k.niche.id, name) ?? img(i + 1);
   const svc = c.services.slice(0, 6);
   // Vídeos em movimento do ramo: da chave Pexels (se houver) + biblioteca pronta; misturados com as fotos
-  const media: VideoSrc[] = [...vids.map((v) => ({ sources: [v.sd, v.hd], poster: v.poster })), ...libraryVideos(k.niche.id)];
-  const heroSrc = vids[0] ? [vids[0].hd, vids[0].sd] : libraryVideos(k.niche.id, "hd")[0]?.sources ?? [];
-  const mv = (i: number) => (media.length ? media[i % media.length] : null);
+  // Cada vídeo aparece uma vez só: o 1º vai no topo, os outros nos cartões/banner/galeria; acabou, entram fotos
+  const lib = libraryVideos(k.niche.id, "light", k.seed);
+  const media: VideoSrc[] = [...vids.map((v) => ({ sources: [v.sd, v.hd], poster: v.poster })), ...lib];
+  const heroSrc = vids[0] ? [vids[0].hd, vids[0].sd] : libraryVideos(k.niche.id, "hd", k.seed)[0]?.sources ?? [];
+  const mv = (i: number) => media[i] ?? null;
   const tape = [...svc.map((x) => x.name), ...c.highlights].filter(Boolean);
   const wa = k.wa(kind === "food" ? `Olá, ${s.name}! Quero fazer um pedido.` : `Olá, ${s.name}! Vi o site e quero agendar um horário.`);
   const ctaLabel = kind === "food" ? "Pedir no WhatsApp" : c.cta || "Agendar no WhatsApp";
@@ -474,6 +479,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
       {a} <span className={upper ? "" : "italic"} style={{ color: HL }}>{b}</span>
     </h2>
   );
+  const navLinks: [string, string][] = [["#servicos", kind === "food" ? "Cardápio" : "Serviços"], ["#sobre", "Sobre"], ["#pedido", kind === "food" ? "Pedido" : "Agendar"], ["#contato", "Contato"]];
   const btn = "pm-shine inline-flex items-center gap-2 rounded-full px-7 py-4 text-sm font-bold uppercase tracking-wider text-white transition hover:-translate-y-0.5";
   const ghost = "inline-flex items-center gap-2 rounded-full border px-7 py-4 text-sm font-bold uppercase tracking-wider transition hover:bg-[var(--fg)] hover:text-[var(--bg)]";
   const card = "rounded-3xl border border-[var(--line)] bg-[var(--card)]";
@@ -497,6 +503,8 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
     <div className="pm min-h-screen overflow-x-clip antialiased" style={{ background: bg, color: fg, fontFamily: "Inter, ui-sans-serif, system-ui", ["--bg" as string]: bg, ["--fg" as string]: fg, ["--mut" as string]: light ? "#5d574f" : "rgba(255,255,255,.66)", ["--card" as string]: light ? "#ffffff" : "rgba(255,255,255,.04)", ["--line" as string]: light ? "rgba(27,25,22,.1)" : "rgba(255,255,255,.1)" }}>
       <link rel="stylesheet" href={PFONTS} precedence="default" />
       <style>{`
+        html,body{background:${bg}!important;background-image:none!important}
+        .pm-menu>summary::-webkit-details-marker{display:none}
         .pm ::selection{background:${P};color:#fff}
         .pm .mut{color:var(--mut)}
         @keyframes pmMarq{to{transform:translateX(-50%)}}
@@ -548,17 +556,27 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
         @media (prefers-reduced-motion: reduce){.pm *{animation:none!important}.pm-slide:first-child{opacity:1}}
       `}</style>
 
-      {/* topo */}
-      <header className="sticky top-0 z-40 border-b border-[var(--line)] backdrop-blur-md" style={{ background: `${bg}e0` }}>
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-5 py-3.5">
-          {s.logoUrl ? <img src={s.logoUrl} alt={s.name} className="h-11 w-auto max-w-[160px] object-contain" /> : (
-            <span className="flex h-10 w-10 items-center justify-center rounded-full border text-sm font-black" style={{ borderColor: HL, color: HL, fontFamily: display }}>{k.initials}</span>
+      {/* topo: respeita o entalhe/relógio do iPhone, fundo sólido (nítido, sem desfoque) e menu próprio no celular */}
+      <header className="sticky top-0 z-40 border-b border-[var(--line)]" style={{ background: bg, paddingTop: "env(safe-area-inset-top)" }}>
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-5 sm:py-3.5">
+          {s.logoUrl ? <img src={s.logoUrl} alt={s.name} className="h-10 w-auto max-w-[120px] shrink-0 object-contain sm:h-11 sm:max-w-[160px]" /> : (
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-sm font-black" style={{ borderColor: HL, color: HL, fontFamily: display }}>{k.initials}</span>
           )}
-          <b className={`text-lg leading-none ${upper ? "uppercase tracking-wide" : ""}`} style={{ fontFamily: display }}>{s.name}</b>
+          <b className={`min-w-0 truncate text-base leading-tight sm:text-lg ${upper ? "uppercase tracking-wide" : ""}`} style={{ fontFamily: display }}>{s.name}</b>
           <nav className="ml-auto hidden items-center gap-7 text-[12px] font-semibold uppercase tracking-widest lg:flex">
-            {[["#servicos", kind === "food" ? "Cardápio" : "Serviços"], ["#sobre", "Sobre"], ["#pedido", kind === "food" ? "Pedido" : "Agendar"], ["#contato", "Contato"]].map(([h, t]) => <a key={h} href={h} className="mut transition hover:opacity-100" style={{ color: "var(--mut)" }}>{t}</a>)}
+            {navLinks.map(([h, t]) => <a key={h} href={h} className="mut transition hover:opacity-100" style={{ color: "var(--mut)" }}>{t}</a>)}
           </nav>
           {wa && <a href={wa} className="pm-shine ml-auto hidden rounded-full px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg sm:inline-block lg:ml-6" style={{ background: P }}>{ctaLabel} →</a>}
+          {wa && <a href={wa} aria-label={ctaLabel} className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white shadow-lg sm:hidden" style={{ background: P }}><WaIcon className="h-5 w-5" /></a>}
+          <details className="pm-menu relative shrink-0 lg:hidden">
+            <summary aria-label="Menu" className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full border border-[var(--line)]">
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+            </summary>
+            <div className="absolute right-0 top-12 w-56 overflow-hidden rounded-2xl border border-[var(--line)] p-2 shadow-2xl" style={{ background: light ? "#fff" : bg }}>
+              {navLinks.map(([h, t]) => <a key={h} href={h} className="block rounded-xl px-4 py-3 text-sm font-semibold uppercase tracking-wider hover:bg-[var(--card)]">{t}</a>)}
+              {wa && <a href={wa} className="mt-1 flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white" style={{ background: P }}><WaIcon className="h-4 w-4" /> {ctaLabel}</a>}
+            </div>
+          </details>
         </div>
       </header>
 
@@ -574,7 +592,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
           { kicker: s.name, title: kind === "food" ? "Bateu a vontade? Peça agora." : "Agende o seu horário hoje.", text: kind === "food" ? "Pedido rápido pelo WhatsApp: retire ou receba em casa." : "Atendimento rápido pelo WhatsApp, sem aplicativo." },
         ]}
         cta={wa} ctaLabel={ctaLabel} color={P} accent={HL} font={display} upper={upper}
-        hero={undefined} orbit={[]} round={kind === "food"}
+        hero={svc.length ? svcImg(svc[0].name, 0) : img(0)} orbit={svc.slice(1, 7).map((x, i) => svcImg(x.name, i + 1))} round={kind === "food"}
       />
 
       {/* faixa de confiança */}
@@ -618,9 +636,9 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
             {svc.map((x, i) => (
               <div key={x.name} className={`pm-rv ${svc.length % 3 === 2 && svc.length > 2 && i === 0 ? "lg:col-span-2" : ""} ${svc.length % 2 === 1 && svc.length > 1 && i === svc.length - 1 ? "sm:col-span-2 lg:col-span-1" : ""}`} style={{ animationDelay: `${(i % 3) * 0.08}s` }}><article className={`pm-card pm-tilt group h-full overflow-hidden ${card}`} data-tilt="9">
                 <div className="relative">
-                  {i % 2 === 0 && mv(i + 1) ? (
+                  {i % 2 === 0 && mv(1 + i) ? (
                     <div className={`relative w-full overflow-hidden ${svc.length === 2 || svc.length === 4 ? "aspect-[16/9]" : "aspect-[4/3]"}`} style={{ background: P }}>
-                      <VideoTile sources={mv(i + 1)!.sources} poster={mv(i + 1)!.poster} fallback={svcImg(x.name, i)} className="h-full w-full scale-105 transition duration-700 group-hover:scale-110" />
+                      <VideoTile sources={mv(1 + i)!.sources} poster={mv(1 + i)!.poster} fallback={svcImg(x.name, i)} className="h-full w-full scale-105 transition duration-700 group-hover:scale-110" />
                     </div>
                   ) : <Photo src={svcImg(x.name, i)} k={k} className={`pm-zoom w-full ${svc.length === 2 || svc.length === 4 ? "aspect-[16/9]" : "aspect-[4/3]"}`} />}
                   {i === 0 && <span className="absolute left-4 top-4 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white" style={{ background: P }}>{kind === "food" ? "Mais pedido" : "Mais procurado"}</span>}
@@ -640,7 +658,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
       </section>
 
       {/* galeria 3D */}
-      {images.length >= 4 && <RingGallery pics={[...images, ...images].slice(0, 8)} videos={media.slice(4, 7)} light={light} display={display} upper={upper} HL={HL} kicker={kicker("Galeria")} />}
+      {images.length >= 4 && <RingGallery pics={[...images.slice(6), ...images].slice(0, 8)} videos={media.slice(3 + svc.length, 6 + svc.length)} light={light} display={display} upper={upper} HL={HL} kicker={kicker("Galeria")} />}
 
       {/* faixa animada */}
       {tape.length > 0 && (
@@ -661,7 +679,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
               <p className="mt-4 max-w-md text-white/70">{kind === "food" ? "Escolha, mande a mensagem e pronto: retire no balcão ou receba em casa." : "Atendimento rápido pelo WhatsApp, sem aplicativo e sem complicação."}</p>
               {wa && <a href={wa} className={`${btn} mt-8`} style={{ background: P }}><WaIcon className="h-5 w-5" /> {ctaLabel}</a>}
             </div>
-            <div className="relative min-h-[260px]">{mv(3) ? <VideoTile sources={mv(3)!.sources} poster={mv(3)!.poster} fallback={img(4)} className="absolute inset-0 h-full w-full" /> : <Photo src={img(4)} k={k} className="pm-kb absolute inset-0" />}<div className="absolute inset-0 bg-gradient-to-r from-black via-black/30 to-transparent md:from-black" /></div>
+            <div className="relative min-h-[260px]">{mv(2 + svc.length) ? <VideoTile sources={mv(2 + svc.length)!.sources} poster={mv(2 + svc.length)!.poster} fallback={img(4)} className="absolute inset-0 h-full w-full" /> : <Photo src={img(4)} k={k} className="pm-kb absolute inset-0" />}<div className="absolute inset-0 bg-gradient-to-r from-black via-black/30 to-transparent md:from-black" /></div>
           </div>
         </div>
       </section>
@@ -671,7 +689,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
         <SectionBg src={img(3)} light={light} P={P} A={A} side="left" />
         <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 md:grid-cols-2">
           <div className="pm-rv relative pb-10 pr-10">
-            {mv(2) ? <div className="aspect-[4/5] w-full overflow-hidden rounded-[2rem] shadow-2xl" style={{ background: P }}><VideoTile sources={mv(2)!.sources} poster={mv(2)!.poster} fallback={img(5)} className="h-full w-full" /></div> : <Photo src={img(5)} k={k} className="pm-kb aspect-[4/5] w-full rounded-[2rem] shadow-2xl" />}
+            {mv(1 + svc.length) ? <div className="aspect-[4/5] w-full overflow-hidden rounded-[2rem] shadow-2xl" style={{ background: P }}><VideoTile sources={mv(1 + svc.length)!.sources} poster={mv(1 + svc.length)!.poster} fallback={img(5)} className="h-full w-full" /></div> : <Photo src={img(5)} k={k} className="pm-kb aspect-[4/5] w-full rounded-[2rem] shadow-2xl" />}
             <div className="absolute bottom-0 right-0 w-[46%]" data-depth="-0.5"><Photo src={img(6)} k={k} className="pm-float aspect-square w-full rounded-[1.5rem] border-8 border-[var(--bg)] shadow-2xl" /></div>
           </div>
           <div className="pm-rv">
@@ -702,7 +720,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
         <div className="mx-auto max-w-7xl px-5">
           <div className="pm-rv">{kicker(uploaded.length >= 3 ? "Por dentro" : "Inspiração")}<H2 a="Um pouco do nosso" b="dia a dia" /></div>
           <div className="mt-10 grid auto-rows-[150px] grid-cols-2 gap-3 md:auto-rows-[210px] md:grid-cols-4">
-            {[0, 1, 2, 3, 4].map((i) => <Photo key={i} src={img(i + 2)} k={k} className={`pm-rv pm-kb rounded-2xl ${i === 0 ? "col-span-2 row-span-2" : ""}`} />)}
+            {[0, 1, 2, 3, 4].map((i) => <Photo key={i} src={img(i + 7)} k={k} className={`pm-rv pm-kb rounded-2xl ${i === 0 ? "col-span-2 row-span-2" : ""}`} />)}
           </div>
         </div>
       </section>
@@ -834,7 +852,8 @@ function BioPage({ s, k }: { s: Site; k: Ctx }) {
     <div className="relative min-h-screen overflow-hidden text-white antialiased" style={{ background: S }}>
       {images[0] && <div className="absolute inset-0 scale-110 bg-cover bg-center opacity-40 blur-2xl" style={{ backgroundImage: `url("${images[0]}")` }} />}
       <div className="absolute inset-0" style={{ background: `radial-gradient(600px 400px at 50% -10%, ${P}88, transparent 70%), linear-gradient(180deg, transparent, ${S} 70%)` }} />
-      <main className="relative mx-auto flex max-w-md flex-col items-center px-5 pb-16 pt-12">
+      <style>{`html,body{background:${S}!important;background-image:none!important}`}</style>
+      <main className="relative mx-auto flex max-w-md flex-col items-center px-5 pb-16 pt-12" style={{ paddingTop: "calc(3rem + env(safe-area-inset-top))" }}>
         <div className="relative">
           <div className="absolute -inset-1.5 rounded-full opacity-80 blur-md" style={{ background: `conic-gradient(${P}, ${A}, ${P})` }} />
           {s.logoUrl ? <img src={s.logoUrl} alt={s.name} className="relative h-28 w-28 rounded-full border-4 object-cover" style={{ borderColor: S }} />
@@ -886,7 +905,8 @@ function SalesPage({ s, k }: { s: Site; k: Ctx }) {
   );
   return (
     <div className="min-h-screen bg-white pb-24 text-slate-800 antialiased md:pb-0">
-      <div className="py-2.5 text-center text-xs font-bold uppercase tracking-[.2em] text-white" style={{ background: P }}>🔥 Oferta especial por tempo limitado</div>
+      <style>{`html,body{background:${P}!important;background-image:none!important}`}</style>
+      <div className="py-2.5 text-center text-xs font-bold uppercase tracking-[.2em] text-white" style={{ background: P, paddingTop: "calc(.625rem + env(safe-area-inset-top))" }}>🔥 Oferta especial por tempo limitado</div>
       <section className="relative overflow-hidden text-white" style={{ background: `radial-gradient(800px 500px at 80% 0%, ${P}55, transparent 60%), ${S}` }}>
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-20 md:grid-cols-[1.1fr_1fr] md:py-28">
           <div>
@@ -965,10 +985,18 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
   // Sempre o checkout próprio: o cliente escolhe Pix Automático ou cartão e a cobrança é gerada na hora (nunca fatura antiga/cancelada)
   const activate = `/pagar/s/${s.id}`;
   if (gate.mode === "expired") return <PreviewExpired name={s.name} pay={activate} />;
-  const k = ctx(s);
+  const seed = seedOf(s.id);
+  const nicheId = nicheOf(s.niche, s.category).id;
+  const full = s.format !== "bio" && s.format !== "vendas";
+  // Fotos e vídeos do ramo escolhidos para ESTE site (busca/página/ordem variam por site)
+  const [live, vids] = await Promise.all([
+    nichePhotosLive(s.organizationId, nicheId, 14, seed),
+    full ? nicheVideos(s.organizationId, nicheId, 8, seed) : Promise.resolve([] as StockVideo[]),
+  ]);
+  const k = ctx(s, live);
   // Layout Premium (escuro e editorial) é o padrão; sites já ativos ficam no clássico, a não ser que escolham o premium
   const layout = String((s.content as { layout?: string } | null)?.layout ?? "");
   const premium = layout === "premium" || (layout !== "classico" && !["active", "overdue"].includes(s.status));
-  const page = s.format === "bio" ? <BioPage s={s} k={k} /> : s.format === "vendas" ? <SalesPage s={s} k={k} /> : premium ? <PremiumSite s={s} k={k} vids={await nicheVideos(s.organizationId, k.niche.id)} /> : <FullSite s={s} k={k} />;
+  const page = s.format === "bio" ? <BioPage s={s} k={k} /> : s.format === "vendas" ? <SalesPage s={s} k={k} /> : premium ? <PremiumSite s={s} k={k} vids={vids} /> : <FullSite s={s} k={k} />;
   return gate.mode === "preview" ? <>{page}<PreviewBar left={gate.left} pay={activate} /></> : page;
 }
