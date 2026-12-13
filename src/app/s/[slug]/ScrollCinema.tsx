@@ -2,12 +2,13 @@
 // Abertura cinematográfica "3D" (jogo de imagens): ao rolar, a câmera avança dentro das fotos (zoom e movimento),
 // uma foto se funde na outra e frases grandes aparecem e somem. Com vídeo .mp4, o vídeo avança junto com a rolagem.
 import { useEffect, useRef, useState } from "react";
+import { Cutouts } from "./Cutouts";
 
 type Line = { kicker?: string; title: string; text?: string };
 
-export function ScrollCinema({ images, lines, video, videoSources, cta, ctaLabel, color, accent, font, upper, hero, orbit = [], round }: {
+export function ScrollCinema({ images, lines, video, videoSources, cta, ctaLabel, color, accent, font, upper, hero, orbit = [], round, cutouts = [] }: {
   images: string[]; lines: Line[]; video?: string; videoSources?: string[]; cta?: string | null; ctaLabel: string; color: string; accent: string; font: string; upper?: boolean;
-  hero?: string; orbit?: string[]; round?: boolean; // objeto principal flutuando em 3D + "ingredientes" que se espalham ao rolar
+  hero?: string; orbit?: string[]; round?: boolean; cutouts?: string[]; // objeto principal flutuando em 3D + "ingredientes" que se espalham ao rolar
 }) {
   const obj = useRef<HTMLDivElement>(null);
   const orb = useRef<(HTMLDivElement | null)[]>([]);
@@ -115,6 +116,7 @@ export function ScrollCinema({ images, lines, video, videoSources, cta, ctaLabel
         ))}
         <div className="pointer-events-none absolute inset-0" style={{ background: hero ? `radial-gradient(ellipse at 70% 50%, ${color}40, transparent 60%), linear-gradient(90deg, rgba(0,0,0,.88) 0%, rgba(0,0,0,.7) 50%, rgba(0,0,0,.55) 100%)` : "linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.35) 45%, rgba(0,0,0,.05) 100%), linear-gradient(0deg, rgba(0,0,0,.65) 0%, transparent 45%)" }} />
         <canvas ref={dust} className="pointer-events-none absolute inset-0 h-full w-full" />
+        <Cutouts pics={cutouts} />
         {hero && (
           <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+5.5rem)] flex justify-center md:inset-y-0 md:left-auto md:right-[6%] md:top-0 md:w-[46%] md:items-center" style={{ perspective: "1200px" }}>
             <div className="relative" style={{ transformStyle: "preserve-3d" }}>

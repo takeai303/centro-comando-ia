@@ -40,3 +40,16 @@ export function libraryVideos(nicheId: string, prefer: "light" | "hd" = "light",
     return { sources: [...new Set(sources)], poster: `https://images.pexels.com/videos/${id}/pictures/preview-0.jpg` };
   });
 }
+
+// Fotos do produto em FUNDO PRETO (Pexels, grátis): no topo o preto some e fica só o produto flutuando
+const CUT: Record<string, number[]> = {
+  churrascaria: [40646215, 28902905],
+  hamburgueria: [17518459, 18713426, 21820165, 19247581],
+  lanchonete: [18713425, 12034622, 18713429],
+  pizzaria: [2762938],
+  japones: [13790212, 36292343, 8672034],
+};
+export function cutoutPhotos(nicheId: string): string[] {
+  const ids = CUT[nicheId] ?? (nicheId === "restaurante" ? CUT.churrascaria : []);
+  return ids.map((id) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=900`);
+}

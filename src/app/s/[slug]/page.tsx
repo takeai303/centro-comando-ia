@@ -12,7 +12,7 @@ import { Reveal } from "./Reveal";
 import { Motion3D } from "./Motion3D";
 import { ScrollCinema } from "./ScrollCinema";
 import { nicheVideos, nichePhotosLive, seedOf, type StockVideo } from "@/lib/stock-video";
-import { libraryVideos, type VideoSrc } from "@/lib/video-library";
+import { libraryVideos, cutoutPhotos, type VideoSrc } from "@/lib/video-library";
 import { VideoTile } from "./VideoTile";
 import { PhotoFix } from "./PhotoFix";
 import { SESSION_COOKIE, verifySession } from "@/lib/jwt";
@@ -603,7 +603,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
           { kicker: s.name, title: kind === "food" ? "Bateu a vontade? Peça agora." : "Agende o seu horário hoje.", text: kind === "food" ? "Pedido rápido pelo WhatsApp: retire ou receba em casa." : "Atendimento rápido pelo WhatsApp, sem aplicativo." },
         ]}
         cta={wa} ctaLabel={ctaLabel} color={P} accent={HL} font={display} upper={upper}
-        hero={svc.length ? svcImg(svc[0].name, 0) : img(0)} orbit={svc.slice(1, 7).map((x, i) => svcImg(x.name, i + 1))} round={kind === "food"}
+        hero={undefined} orbit={[]} round={kind === "food"} cutouts={cutoutPhotos(k.niche.id)}
       />
 
       {/* faixa de confiança */}
