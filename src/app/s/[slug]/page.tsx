@@ -840,11 +840,16 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
 
       {wa && (
         <>
-          <div className="fixed bottom-6 right-5 z-50 hidden flex-col items-end gap-2 lg:flex">
-            <div className="pm-bubble hidden max-w-[220px] rounded-2xl rounded-br-sm bg-white px-4 py-2.5 text-sm font-medium text-slate-800 shadow-2xl sm:block">Olá! 👋 {kind === "food" ? "Bateu a fome? Peça por aqui." : "Quer agendar? Chama a gente!"}</div>
-            <a href={wa} aria-label="Falar no WhatsApp" className="pm-nudge relative flex items-center gap-2 rounded-full bg-[#25D366] p-3 text-white shadow-[0_12px_40px_rgba(37,211,102,.6)] md:pr-5">
-              <span className="absolute inset-0 animate-ping rounded-full bg-[#25D366] opacity-25" />
-              <WaIcon className="relative h-8 w-8" /><span className="relative hidden text-sm font-bold md:inline">Fale conosco</span>
+          {/* WhatsApp flutuante (computador e celular): bolinha verde brilhante com selo de mensagem e balão */}
+          <div className="fixed bottom-[calc(5.6rem+env(safe-area-inset-bottom))] right-4 z-50 flex flex-col items-end gap-2 lg:bottom-6 lg:right-6">
+            <div className="pm-bubble hidden max-w-[230px] rounded-2xl rounded-br-sm bg-white px-4 py-2.5 text-sm font-medium text-slate-800 shadow-2xl sm:block">Olá! 👋 {kind === "food" ? "Bateu a fome? Peça por aqui." : "Quer agendar? Chama a gente!"}</div>
+            <a href={wa} aria-label="Falar no WhatsApp" className="pm-nudge group relative flex items-center gap-2 rounded-full p-[3px] text-white shadow-[0_14px_44px_rgba(37,211,102,.65)] transition hover:scale-105" style={{ background: "linear-gradient(135deg,#5cf08f,#128c4b)" }}>
+              <span className="absolute -inset-1.5 animate-ping rounded-full bg-[#25D366] opacity-25" />
+              <span className="relative flex h-14 items-center gap-2 rounded-full px-3.5 lg:h-16 lg:pr-6" style={{ background: "radial-gradient(circle at 30% 25%,#4ee887,#25D366 55%,#169c50)" }}>
+                <WaIcon className="h-8 w-8 drop-shadow lg:h-9 lg:w-9" />
+                <span className="hidden text-sm font-extrabold tracking-wide lg:inline">Fale conosco</span>
+              </span>
+              <span className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-red-500 text-[10px] font-black">1</span>
             </a>
           </div>
           <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-[var(--line)] px-3 pt-3 lg:hidden" style={{ background: bg, paddingBottom: "calc(.75rem + env(safe-area-inset-bottom))" }}>

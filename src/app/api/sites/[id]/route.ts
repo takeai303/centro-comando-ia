@@ -23,7 +23,7 @@ export const PATCH = api(async (req, ctx) => {
   if (Array.isArray(b.hours)) data.hours = (b.hours as unknown[]).map(String).filter(Boolean).slice(0, 7);
   if (Array.isArray(b.images)) data.images = (b.images as unknown[]).map(String).filter(Boolean).slice(0, 12);
   if (data.format !== undefined && !["site", "bio", "vendas"].includes(String(data.format))) delete data.format;
-  // Trocou o formato e não mandou preço: aplica a mensalidade do formato (Página de Vendas R$ 47,00 · Link na Bio R$ 29,90)
+  // Trocou o formato e não mandou preço: aplica a mensalidade do formato (Página de Vendas R$ 47,00 · Link na Bio R$ 27,00)
   if (typeof data.format === "string" && b.price === undefined) {
     const cur = await prisma.siteClient.findUnique({ where: { id }, select: { format: true, price: true } });
     if (cur && cur.format !== data.format) data.price = formatMonthly(data.format as string, isLightFormat(cur.format) ? Number((await getConfig()).SITE_MONTHLY_PRICE || 79.9) || 79.9 : cur.price);
