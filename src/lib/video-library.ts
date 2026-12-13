@@ -49,7 +49,9 @@ const CUT: Record<string, number[]> = {
   pizzaria: [2762938],
   japones: [13790212, 36292343, 8672034],
 };
-export function cutoutPhotos(nicheId: string): string[] {
-  const ids = CUT[nicheId] ?? (nicheId === "restaurante" ? CUT.churrascaria : []);
+export function cutoutPhotos(nicheId: string, seed = 0): string[] {
+  const base = CUT[nicheId] ?? (nicheId === "restaurante" ? CUT.churrascaria : []);
+  const k = base.length ? seed % base.length : 0;
+  const ids = [...base.slice(k), ...base.slice(0, k)]; // cada site começa por um produto diferente
   return ids.map((id) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=900`);
 }

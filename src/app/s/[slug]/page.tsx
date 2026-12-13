@@ -473,7 +473,9 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
   const pool = images.length ? images : [""];
   const img = (i: number) => pool[i % pool.length];
   // Foto do produto/serviço: a que combina com o nome (ex.: calabresa, barba, clareamento); senão, as fotos do site em sequência
-  const svcImg = (name: string, i: number) => serviceStock(k.niche.id, name) ?? img(i + 1);
+  // Com fotos próprias/da busca do site, cada cartão pega uma foto diferente (não repete a do topo nem a de outros sites)
+  const varied = images.length >= 10;
+  const svcImg = (name: string, i: number) => (varied ? img(3 + i) : serviceStock(k.niche.id, name) ?? img(3 + i));
   const svc = c.services.slice(0, 6);
   // Vídeos em movimento do ramo: da chave Pexels (se houver) + biblioteca pronta; misturados com as fotos
   // Cada vídeo aparece uma vez só: o 1º vai no topo, os outros nos cartões/banner/galeria; acabou, entram fotos
@@ -481,6 +483,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
   const media: VideoSrc[] = [...vids.map((v) => ({ sources: [v.sd, v.hd], poster: v.poster })), ...lib];
   const heroSrc = vids[0] ? [vids[0].hd, vids[0].sd] : libraryVideos(k.niche.id, "hd", k.seed)[0]?.sources ?? [];
   const mv = (i: number) => media[i] ?? null;
+  const gal = [...new Set([...images.slice(11), ...images.slice(3)])].slice(0, 8);
   const tape = [...svc.map((x) => x.name), ...c.highlights].filter(Boolean);
   const wa = k.wa(kind === "food" ? `Olá, ${s.name}! Quero fazer um pedido.` : `Olá, ${s.name}! Vi o site e quero agendar um horário.`);
   const ctaLabel = kind === "food" ? "Pedir no WhatsApp" : c.cta || "Agendar no WhatsApp";
@@ -603,7 +606,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
           { kicker: s.name, title: kind === "food" ? "Bateu a vontade? Peça agora." : "Agende o seu horário hoje.", text: kind === "food" ? "Pedido rápido pelo WhatsApp: retire ou receba em casa." : "Atendimento rápido pelo WhatsApp, sem aplicativo." },
         ]}
         cta={wa} ctaLabel={ctaLabel} color={P} accent={HL} font={display} upper={upper}
-        hero={undefined} orbit={[]} round={kind === "food"} cutouts={cutoutPhotos(k.niche.id)}
+        hero={undefined} orbit={[]} round={kind === "food"} cutouts={cutoutPhotos(k.niche.id, k.seed)}
       />
 
       {/* faixa de confiança */}
@@ -669,7 +672,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
       </section>
 
       {/* galeria 3D */}
-      {images.length >= 4 && <RingGallery pics={[...images.slice(6), ...images].slice(0, 8)} videos={media.slice(3 + svc.length, 6 + svc.length)} light={light} display={display} upper={upper} HL={HL} kicker={kicker("Galeria")} />}
+      {gal.length >= 5 && <RingGallery pics={gal} videos={media.slice(3 + svc.length, 6 + svc.length)} light={light} display={display} upper={upper} HL={HL} kicker={kicker("Galeria")} />}
 
       {/* faixa animada */}
       {tape.length > 0 && (
@@ -690,7 +693,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
               <p className="mt-4 max-w-md text-white/70">{kind === "food" ? "Escolha, mande a mensagem e pronto: retire no balcão ou receba em casa." : "Atendimento rápido pelo WhatsApp, sem aplicativo e sem complicação."}</p>
               {wa && <a href={wa} className={`${btn} mt-8`} style={{ background: P }}><WaIcon className="h-5 w-5" /> {ctaLabel}</a>}
             </div>
-            <div className="relative min-h-[260px]">{mv(2 + svc.length) ? <VideoTile sources={mv(2 + svc.length)!.sources} poster={mv(2 + svc.length)!.poster} fallback={img(4)} className="absolute inset-0 h-full w-full" /> : <Photo src={img(4)} k={k} className="pm-kb absolute inset-0" />}<div className="absolute inset-0 bg-gradient-to-r from-black via-black/30 to-transparent md:from-black" /></div>
+            <div className="relative min-h-[260px]">{mv(2 + svc.length) ? <VideoTile sources={mv(2 + svc.length)!.sources} poster={mv(2 + svc.length)!.poster} fallback={img(9)} className="absolute inset-0 h-full w-full" /> : <Photo src={img(9)} k={k} className="pm-kb absolute inset-0" />}<div className="absolute inset-0 bg-gradient-to-r from-black via-black/30 to-transparent md:from-black" /></div>
           </div>
         </div>
       </section>
@@ -700,7 +703,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
         <SectionBg src={img(3)} light={light} P={P} A={A} side="left" />
         <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 md:grid-cols-2">
           <div className="pm-rv relative pb-10 pr-10">
-            {mv(1 + svc.length) ? <div className="aspect-[4/5] w-full overflow-hidden rounded-[2rem] shadow-2xl" style={{ background: P }}><VideoTile sources={mv(1 + svc.length)!.sources} poster={mv(1 + svc.length)!.poster} fallback={img(5)} className="h-full w-full" /></div> : <Photo src={img(5)} k={k} className="pm-kb aspect-[4/5] w-full rounded-[2rem] shadow-2xl" />}
+            {mv(1 + svc.length) ? <div className="aspect-[4/5] w-full overflow-hidden rounded-[2rem] shadow-2xl" style={{ background: P }}><VideoTile sources={mv(1 + svc.length)!.sources} poster={mv(1 + svc.length)!.poster} fallback={img(10)} className="h-full w-full" /></div> : <Photo src={img(10)} k={k} className="pm-kb aspect-[4/5] w-full rounded-[2rem] shadow-2xl" />}
             <div className="absolute bottom-0 right-0 w-[46%]" data-depth="-0.5"><Photo src={img(6)} k={k} className="pm-float aspect-square w-full rounded-[1.5rem] border-8 border-[var(--bg)] shadow-2xl" /></div>
           </div>
           <div className="pm-rv">
