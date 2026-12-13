@@ -283,7 +283,7 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
 
   useEffect(() => {
     try { const v = localStorage.getItem("alfred-trat"); if (v === "patrao" || v === "patroa") setTrat(v); } catch { /* */ }
-    const fit = () => setHoloSize(window.innerWidth < 640 ? 64 : 132);
+    const fit = () => setHoloSize(window.innerWidth < 640 ? 42 : 132);
     fit(); window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
   }, []);
@@ -504,8 +504,8 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
     <>
       {node}
       {/* Alfred: holograma flutuante, sem fundo e sem moldura. Toque nele para falar por voz. */}
-      <div className="pointer-events-none fixed bottom-1 right-1 z-[56] flex items-end gap-1 md:bottom-2 md:right-3">
-        <div className="pointer-events-auto mb-12 flex max-w-[min(78vw,320px)] flex-col items-end gap-2 md:mb-16">
+      <div className="pointer-events-none fixed bottom-[max(0.25rem,env(safe-area-inset-bottom))] right-1 z-[56] flex items-end gap-1 md:bottom-2 md:right-3">
+        <div className="pointer-events-auto mb-10 flex max-w-[min(78vw,320px)] flex-col items-end gap-2 md:mb-16">
           {prefsOpen && prefs && (
             <div className="glass-strong w-[min(86vw,320px)] space-y-2 rounded-2xl p-3 text-sm shadow-2xl">
               <div className="flex items-center justify-between gap-2">

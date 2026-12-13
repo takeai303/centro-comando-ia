@@ -222,32 +222,33 @@ export function MobileNav({ app }: { app: AppContext }) {
   }
   return (
     <>
-      <div className="sticky top-0 z-40 flex items-center gap-3 border-b border-line bg-panel/95 px-3 py-2 backdrop-blur md:hidden">
-        <button onClick={() => setOpen(true)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-line" aria-label="Abrir menu"><Menu className="h-5 w-5" /></button>
-        <div className="min-w-0 flex-1 [&_img]:max-h-8"><SidebarBrand app={app} /></div>
+      <div className="sticky top-0 z-40 flex items-center gap-3 border-b border-line bg-panel px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:hidden">
+        <button onClick={() => setOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line" aria-label="Abrir menu"><Menu className="h-5 w-5" /></button>
+        <div className="flex min-w-0 flex-1 items-center overflow-hidden [&_img]:max-h-8 [&_img]:w-auto"><SidebarBrand app={app} /></div>
       </div>
       {open && (
-        <div className="fixed inset-0 z-[70] bg-black/50 md:hidden" onClick={() => setOpen(false)}>
-          <div className="sidebar-premium flex h-full w-72 max-w-[85vw] flex-col shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <SidebarBrand app={app} />
-              <button onClick={() => setOpen(false)} className="text-muted"><X className="h-5 w-5" /></button>
-            </div>
-            <div className="flex gap-2 border-b border-line px-3 py-2.5">
+        <div className="fixed inset-0 z-[70] bg-black/60 md:hidden" onClick={() => setOpen(false)}>
+          {/* Menu inteiro rola junto: logo, canais, telas e rodapé — nada fica escondido */}
+          <div className="sidebar-premium h-full w-80 max-w-[88vw] overflow-y-auto overscroll-contain pb-[max(1rem,env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-2 border-b border-line px-3 py-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden [&_img]:max-h-9 [&_img]:w-auto">
+                <SidebarBrand app={app} />
+              </div>
               {CHANNELS.filter((c) => app.modules.includes(c.module as AppContext["modules"][number])).map(({ href, label, Logo }) => (
-                <Link key={href} href={href} title={label} className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10"><Logo className="h-7 w-7" /></Link>
+                <Link key={href} href={href} title={label} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10"><Logo className="h-6 w-6" /></Link>
               ))}
+              <button onClick={() => setOpen(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted" aria-label="Fechar"><X className="h-5 w-5" /></button>
             </div>
-            <nav className="flex-1 space-y-0.5 overflow-y-auto p-2.5">
+            <nav className="space-y-0.5 p-2.5">
               <NavList app={app} path={path} size={28} />
               <LockedLinks app={app} />
             </nav>
             <div className="border-t border-line p-3">
               <div className="mb-2 px-2 text-xs"><div className="font-medium">{app.name}</div><div className="truncate text-muted">{app.email}</div></div>
               <ThemeToggle className="w-full" />
-        <BlackThemeToggle className="w-full" />
-        <PurpleThemeToggle className="w-full" />
-        <SidebarStyleToggle className="w-full" />
+              <BlackThemeToggle className="w-full" />
+              <PurpleThemeToggle className="w-full" />
+              <SidebarStyleToggle className="w-full" />
               <button onClick={logout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:text-bad"><LogOut className="h-4 w-4" /> Sair</button>
             </div>
           </div>
