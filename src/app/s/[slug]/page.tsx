@@ -14,6 +14,7 @@ import { ScrollCinema } from "./ScrollCinema";
 import { nicheVideos, nichePhotosLive, seedOf, type StockVideo } from "@/lib/stock-video";
 import { libraryVideos, type VideoSrc } from "@/lib/video-library";
 import { VideoTile } from "./VideoTile";
+import { PhotoFix } from "./PhotoFix";
 import { SESSION_COOKIE, verifySession } from "@/lib/jwt";
 
 // Prévia de site ainda não pago: fica aberta por 1 minuto a partir da primeira visita do cliente.
@@ -41,7 +42,7 @@ async function previewGate(s: { id: string; status: string; content: unknown }) 
 function PreviewBar({ left, pay }: { left: number; pay: string | null }) {
   return (
     <>
-      <div className="fixed inset-x-0 top-0 z-[100] flex flex-wrap items-center justify-center gap-3 bg-black/90 px-4 py-2.5 text-center text-sm font-semibold text-white shadow-lg">
+      <div className="relative z-[100] flex flex-wrap items-center justify-center gap-3 bg-black px-4 pb-2.5 text-center text-sm font-semibold text-white" style={{ paddingTop: "calc(.625rem + env(safe-area-inset-top))" }}>
         <span>👀 Prévia do seu site: disponível por <b id="pv-left">{left}</b>s</span>
         {pay && <a href={pay} className="rounded-full bg-[#22c55e] px-4 py-1 text-xs font-black uppercase tracking-wide text-black">Ativar agora</a>}
       </div>
@@ -86,6 +87,19 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
+// Cor da barra do navegador/relógio no celular = cor do topo do site (nada de faixa roxa do painel)
+export async function generateViewport({ params }: { params: Promise<{ slug: string }> }) {
+  const s = await load((await params).slug).catch(() => null);
+  const base = { width: "device-width", initialScale: 1, viewportFit: "cover" as const };
+  if (!s) return { ...base, themeColor: "#0b0b0b" };
+  const c = contentOf(s);
+  const niche = nicheOf(s.niche, s.category).id;
+  const layout = String((s.content as { layout?: string } | null)?.layout ?? "");
+  const premium = layout === "premium" || (layout !== "classico" && !["active", "overdue"].includes(s.status));
+  const themeColor = s.format === "bio" ? c.palette.secondary : s.format === "vendas" ? c.palette.primary : premium ? (LIGHT.has(niche) ? "#f6f2ec" : c.palette.secondary) : "#fafafa";
+  return { ...base, themeColor };
+}
+
 function Stars({ value = 5, size = "h-4 w-4" }: { value?: number; size?: string }) {
   return (
     <span className="inline-flex gap-0.5" aria-label={`${value} estrelas`}>
@@ -122,7 +136,7 @@ function Photo({ src, k, className = "", emoji = false }: { src?: string; k: Ctx
   return (
     <div className={`${/\b(absolute|fixed)\b/.test(className) ? "" : "relative "}overflow-hidden ${className}`} style={{ background: `linear-gradient(135deg, ${k.P}, ${k.S})` }}>
       {emoji && <span className="absolute inset-0 flex items-center justify-center text-8xl opacity-80">{k.niche.emoji}</span>}
-      {src && <div className="pm-ph3 absolute -inset-[7%]"><div className="h-full w-full bg-cover bg-center will-change-transform" style={{ backgroundImage: `url("${src}")` }} /></div>}
+      {src && <div className="pm-ph3 absolute -inset-[7%]"><div data-src={src} className="h-full w-full bg-cover bg-center will-change-transform" style={{ backgroundImage: `url("${src}")` }} /></div>}
     </div>
   );
 }
@@ -207,9 +221,9 @@ function FullSite({ s, k }: { s: Site; k: Ctx }) {
   return (
     <div className="min-h-screen bg-white text-[#3c4257] antialiased" style={{ fontFamily: "Poppins, ui-sans-serif, system-ui" }}>
       <link rel="stylesheet" href={FONT} precedence="default" />
-      <style>{`html,body{background:#fafafa!important;background-image:none!important}`}</style>
+      <style>{`html,body{background:#fafafa!important;background-image:none!important}.pm-top2{padding-top:env(safe-area-inset-top)}.pv-on .pm-top2{padding-top:0}`}</style>
       {/* topo (respeita o entalhe/relógio do iPhone) */}
-      <header className="sticky top-0 z-40 border-b border-slate-100 bg-[#fafafa]" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+      <header className="pm-top2 relative z-40 border-b border-slate-100 bg-[#fafafa] lg:sticky lg:top-0">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-5 sm:py-4">
           {s.logoUrl ? <img src={s.logoUrl} alt={s.name} className="h-12 w-auto max-w-[180px] object-contain" /> : (
             <>
@@ -431,7 +445,7 @@ function RingGallery({ pics, light, display, upper, HL, kicker, videos = [] }: {
         <div className="pm-ring3d absolute left-1/2 top-1/2 h-[220px] w-[160px] sm:h-[280px] sm:w-[210px]" style={{ transformStyle: "preserve-3d", marginLeft: -105, marginTop: -140 }}>
           {pics.map((src, i) => (
             <div key={i} className="absolute inset-0 overflow-hidden rounded-3xl shadow-[0_30px_60px_-20px_rgba(0,0,0,.7)]" style={{ transform: `rotateY(${(360 / n) * i}deg) translateZ(${r}px)`, backfaceVisibility: "hidden", background: light ? "#ddd" : "#111" }}>
-              {i % 3 === 1 && videos[Math.floor(i / 3)] ? <VideoTile sources={videos[Math.floor(i / 3)].sources} poster={videos[Math.floor(i / 3)].poster} fallback={src} className="h-full w-full" /> : <div className="h-full w-full bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />}
+              {i % 3 === 1 && videos[Math.floor(i / 3)] ? <VideoTile sources={videos[Math.floor(i / 3)].sources} poster={videos[Math.floor(i / 3)].poster} fallback={src} className="h-full w-full" /> : <div data-src={src} className="h-full w-full bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />}
               <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
             </div>
           ))}
@@ -504,6 +518,12 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
       <link rel="stylesheet" href={PFONTS} precedence="default" />
       <style>{`
         html,body{background:${bg}!important;background-image:none!important}
+        .pm-top{padding-top:env(safe-area-inset-top);background:linear-gradient(180deg,rgba(0,0,0,.7),rgba(0,0,0,.35) 70%,transparent)}
+        @media (min-width:1024px){.pm-top{background:var(--bg)}}
+        .pv-on .pm-top{padding-top:0}
+        .pm{position:relative}
+        .pm{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+        @media (min-width:1024px){.pm{padding-bottom:0}}
         .pm-menu>summary::-webkit-details-marker{display:none}
         .pm ::selection{background:${P};color:#fff}
         .pm .mut{color:var(--mut)}
@@ -556,27 +576,18 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
         @media (prefers-reduced-motion: reduce){.pm *{animation:none!important}.pm-slide:first-child{opacity:1}}
       `}</style>
 
-      {/* topo: respeita o entalhe/relógio do iPhone, fundo sólido (nítido, sem desfoque) e menu próprio no celular */}
-      <header className="sticky top-0 z-40 border-b border-[var(--line)]" style={{ background: bg, paddingTop: "env(safe-area-inset-top)" }}>
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-5 sm:py-3.5">
-          {s.logoUrl ? <img src={s.logoUrl} alt={s.name} className="h-10 w-auto max-w-[120px] shrink-0 object-contain sm:h-11 sm:max-w-[160px]" /> : (
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-sm font-black" style={{ borderColor: HL, color: HL, fontFamily: display }}>{k.initials}</span>
+      {/* topo: no celular ele NÃO fica preso no alto (a barra do relógio do iPhone borra tudo o que passa por baixo);
+          ele começa abaixo do relógio, nítido, e o menu fica na barra de baixo, no alcance do polegar */}
+      <header className="pm-top absolute inset-x-0 top-0 z-40 text-white lg:sticky lg:border-b lg:border-[var(--line)] lg:text-[var(--fg)]">
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-5 pb-3 pt-3 lg:py-3.5">
+          {s.logoUrl ? <img src={s.logoUrl} alt={s.name} className="h-12 w-auto max-w-[150px] shrink-0 object-contain lg:h-11 lg:max-w-[160px]" /> : (
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 bg-black/30 text-sm font-black lg:bg-transparent" style={{ borderColor: HL, color: HL, fontFamily: display }}>{k.initials}</span>
           )}
-          <b className={`min-w-0 truncate text-base leading-tight sm:text-lg ${upper ? "uppercase tracking-wide" : ""}`} style={{ fontFamily: display }}>{s.name}</b>
+          <b className={`min-w-0 truncate text-lg leading-tight [text-shadow:0_1px_8px_rgba(0,0,0,.55)] lg:[text-shadow:none] ${upper ? "uppercase tracking-wide" : ""}`} style={{ fontFamily: display }}>{s.name}</b>
           <nav className="ml-auto hidden items-center gap-7 text-[12px] font-semibold uppercase tracking-widest lg:flex">
             {navLinks.map(([h, t]) => <a key={h} href={h} className="mut transition hover:opacity-100" style={{ color: "var(--mut)" }}>{t}</a>)}
           </nav>
-          {wa && <a href={wa} className="pm-shine ml-auto hidden rounded-full px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg sm:inline-block lg:ml-6" style={{ background: P }}>{ctaLabel} →</a>}
-          {wa && <a href={wa} aria-label={ctaLabel} className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white shadow-lg sm:hidden" style={{ background: P }}><WaIcon className="h-5 w-5" /></a>}
-          <details className="pm-menu relative shrink-0 lg:hidden">
-            <summary aria-label="Menu" className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full border border-[var(--line)]">
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-            </summary>
-            <div className="absolute right-0 top-12 w-56 overflow-hidden rounded-2xl border border-[var(--line)] p-2 shadow-2xl" style={{ background: light ? "#fff" : bg }}>
-              {navLinks.map(([h, t]) => <a key={h} href={h} className="block rounded-xl px-4 py-3 text-sm font-semibold uppercase tracking-wider hover:bg-[var(--card)]">{t}</a>)}
-              {wa && <a href={wa} className="mt-1 flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white" style={{ background: P }}><WaIcon className="h-4 w-4" /> {ctaLabel}</a>}
-            </div>
-          </details>
+          {wa && <a href={wa} className="pm-shine ml-auto hidden rounded-full px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg lg:ml-6 lg:inline-block" style={{ background: P }}>{ctaLabel} →</a>}
         </div>
       </header>
 
@@ -597,10 +608,10 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
 
       {/* faixa de confiança */}
       <section className="relative z-10 border-y border-[var(--line)]" style={{ background: light ? "#fff" : "rgba(255,255,255,.03)" }}>
-        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-6 px-5 py-8 md:grid-cols-4">
+        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-4 gap-y-6 px-5 py-8 md:grid-cols-4">
           {TRUST[kind].map(([t, d, icon], i) => (
             <div key={t} className="pm-rv flex items-center gap-3" style={{ animationDelay: `${i * 0.08}s` }}>
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border" style={{ borderColor: `${HL}66`, color: HL }}><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg></span>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border sm:h-12 sm:w-12" style={{ borderColor: `${HL}66`, color: HL }}><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg></span>
               <span><b className="block text-sm">{t}</b><span className="text-xs mut">{d}</span></span>
             </div>
           ))}
@@ -826,21 +837,30 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
 
       {wa && (
         <>
-          <div className="fixed bottom-24 right-5 z-50 flex flex-col items-end gap-2 md:bottom-6">
+          <div className="fixed bottom-6 right-5 z-50 hidden flex-col items-end gap-2 lg:flex">
             <div className="pm-bubble hidden max-w-[220px] rounded-2xl rounded-br-sm bg-white px-4 py-2.5 text-sm font-medium text-slate-800 shadow-2xl sm:block">Olá! 👋 {kind === "food" ? "Bateu a fome? Peça por aqui." : "Quer agendar? Chama a gente!"}</div>
             <a href={wa} aria-label="Falar no WhatsApp" className="pm-nudge relative flex items-center gap-2 rounded-full bg-[#25D366] p-3 text-white shadow-[0_12px_40px_rgba(37,211,102,.6)] md:pr-5">
               <span className="absolute inset-0 animate-ping rounded-full bg-[#25D366] opacity-25" />
               <WaIcon className="relative h-8 w-8" /><span className="relative hidden text-sm font-bold md:inline">Fale conosco</span>
             </a>
           </div>
-          <div className="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-[var(--line)] p-3 backdrop-blur-md md:hidden" style={{ background: `${bg}ee` }}>
-            <a href="#pedido" className="flex-1 rounded-full border border-[var(--line)] py-3 text-center text-xs font-bold uppercase tracking-wider">{kind === "food" ? "Montar pedido" : "Agendar"}</a>
-            <a href={wa} className="pm-shine flex flex-[1.3] items-center justify-center gap-2 rounded-full py-3 text-xs font-bold uppercase tracking-wider text-white" style={{ background: P }}><WaIcon className="h-4 w-4" /> {kind === "food" ? "Pedir agora" : "Chamar no WhatsApp"}</a>
+          <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-[var(--line)] px-3 pt-3 lg:hidden" style={{ background: bg, paddingBottom: "calc(.75rem + env(safe-area-inset-bottom))" }}>
+            <details className="pm-menu relative shrink-0">
+              <summary aria-label="Menu" className="flex h-12 w-12 cursor-pointer list-none items-center justify-center rounded-full border border-[var(--line)]" style={{ background: "var(--card)" }}>
+                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+              </summary>
+              <div className="absolute bottom-16 left-0 w-60 overflow-hidden rounded-2xl border border-[var(--line)] p-2 shadow-2xl" style={{ background: light ? "#fff" : bg }}>
+                {navLinks.map(([h, t]) => <a key={h} href={h} className="block rounded-xl px-4 py-3.5 text-sm font-semibold uppercase tracking-wider active:bg-[var(--card)]">{t}</a>)}
+              </div>
+            </details>
+            <a href="#pedido" className="flex h-12 flex-1 items-center justify-center rounded-full border border-[var(--line)] text-xs font-bold uppercase tracking-wider">{kind === "food" ? "Montar pedido" : "Agendar"}</a>
+            <a href={wa} className="pm-shine flex h-12 flex-[1.3] items-center justify-center gap-2 rounded-full text-xs font-bold uppercase tracking-wider text-white" style={{ background: P }}><WaIcon className="h-4 w-4" /> {kind === "food" ? "Pedir agora" : "WhatsApp"}</a>
           </div>
         </>
       )}
       <Reveal />
       <Motion3D />
+      <PhotoFix />
     </div>
   );
 }
@@ -998,5 +1018,5 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
   const layout = String((s.content as { layout?: string } | null)?.layout ?? "");
   const premium = layout === "premium" || (layout !== "classico" && !["active", "overdue"].includes(s.status));
   const page = s.format === "bio" ? <BioPage s={s} k={k} /> : s.format === "vendas" ? <SalesPage s={s} k={k} /> : premium ? <PremiumSite s={s} k={k} vids={vids} /> : <FullSite s={s} k={k} />;
-  return gate.mode === "preview" ? <>{page}<PreviewBar left={gate.left} pay={activate} /></> : page;
+  return gate.mode === "preview" ? <div className="pv-on"><PreviewBar left={gate.left} pay={activate} />{page}</div> : page;
 }

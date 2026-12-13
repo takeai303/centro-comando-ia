@@ -110,7 +110,7 @@ export function ScrollCinema({ images, lines, video, videoSources, cta, ctaLabel
           </div>
         ) : frames.map((src, i) => (
           <div key={i} ref={(e) => { imgs.current[i] = e; }} className="absolute inset-0 will-change-transform" style={{ opacity: i === 0 ? 1 : 0, background: `linear-gradient(135deg, ${color}, #000)` }}>
-            {src && <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />}
+            {src && <div data-src={src} className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />}
           </div>
         ))}
         <div className="pointer-events-none absolute inset-0" style={{ background: hero ? `radial-gradient(ellipse at 70% 50%, ${color}40, transparent 60%), linear-gradient(90deg, rgba(0,0,0,.88) 0%, rgba(0,0,0,.7) 50%, rgba(0,0,0,.55) 100%)` : "linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.35) 45%, rgba(0,0,0,.05) 100%), linear-gradient(0deg, rgba(0,0,0,.65) 0%, transparent 45%)" }} />
@@ -120,7 +120,7 @@ export function ScrollCinema({ images, lines, video, videoSources, cta, ctaLabel
             <div className="relative" style={{ transformStyle: "preserve-3d" }}>
               {orbit.slice(0, 6).map((src, i) => (
                 <div key={i} ref={(e) => { orb.current[i] = e; }} className="absolute left-1/2 top-1/2 -ml-6 -mt-6 h-12 w-12 overflow-hidden rounded-full border-2 border-white/20 sm:-ml-8 sm:-mt-8 sm:h-16 sm:w-16 shadow-[0_15px_30px_rgba(0,0,0,.6)] md:-ml-11 md:-mt-11 md:h-22 md:w-22" style={{ opacity: 0.4, background: color }}>
-                  {src && <div className="h-full w-full bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />}
+                  {src && <div data-src={src} className="h-full w-full bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />}
                 </div>
               ))}
               <div ref={obj} className={`relative h-[min(52vw,230px)] w-[min(52vw,230px)] sm:h-[min(62vw,300px)] sm:w-[min(62vw,300px)] md:h-[min(34vw,460px)] md:w-[min(34vw,460px)] ${round ? "rounded-full" : "rounded-[2.5rem]"}`} style={{ transformStyle: "preserve-3d", boxShadow: `0 60px 80px -30px rgba(0,0,0,.85), 0 0 80px ${accent}33` }}>
@@ -134,18 +134,18 @@ export function ScrollCinema({ images, lines, video, videoSources, cta, ctaLabel
           </div>
         )}
         {lines.map((l, i) => (
-          <div key={i} ref={(e) => { txts.current[i] = e; }} className="absolute inset-x-0 bottom-[19%] mx-auto w-full max-w-7xl px-6 text-white md:bottom-auto md:top-1/2 md:-translate-y-1/2" style={{ opacity: i === 0 ? 1 : 0 }}>
+          <div key={i} ref={(e) => { txts.current[i] = e; }} className="absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+12.5rem)] mx-auto w-full max-w-7xl px-6 text-white md:bottom-auto md:top-1/2 md:-translate-y-1/2" style={{ opacity: i === 0 ? 1 : 0 }}>
             {l.kicker && <p className="mb-4 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.3em]" style={{ color: accent }}><span className="h-px w-8" style={{ background: accent }} />{l.kicker}</p>}
             <h2 className={`max-w-3xl ${hero ? "text-[2.2rem]" : "text-[2.6rem]"} leading-[1.02] sm:text-6xl md:text-[5.4rem] ${upper ? "uppercase tracking-tight" : "font-black tracking-tight"}`} style={{ fontFamily: font, textShadow: "0 10px 40px rgba(0,0,0,.45)" }}>{l.title}</h2>
             {l.text && <p className="mt-5 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">{l.text}</p>}
           </div>
         ))}
         {cta && (
-          <div className="absolute inset-x-0 bottom-8 mx-auto flex w-full max-w-7xl items-center gap-4 px-6">
+          <div className="absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+6rem)] mx-auto flex w-full max-w-7xl items-center gap-4 px-6 lg:bottom-28">
             <a href={cta} className="pm-shine inline-flex items-center gap-2 rounded-full px-7 py-4 text-sm font-bold uppercase tracking-wider text-white shadow-2xl transition hover:-translate-y-0.5" style={{ background: color }}>{ctaLabel} →</a>
           </div>
         )}
-        <div ref={hint} className="pointer-events-none absolute bottom-24 right-6 flex flex-col items-center gap-2 text-[10px] font-bold uppercase tracking-[.3em] text-white/70 md:bottom-10">
+        <div ref={hint} className="pointer-events-none absolute bottom-24 left-1/2 hidden -translate-x-1/2 flex-col items-center md:flex gap-2 text-[10px] font-bold uppercase tracking-[.3em] text-white/70 md:bottom-32">
           Role para explorar
           <span className="flex h-9 w-5 justify-center rounded-full border border-white/50 pt-1.5"><span className="h-2 w-1 animate-bounce rounded-full bg-white/80" /></span>
         </div>
