@@ -320,7 +320,7 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
 
   useEffect(() => {
     try { const v = localStorage.getItem("alfred-trat"); if (v === "patrao" || v === "patroa") setTrat(v); } catch { /* */ }
-    const fit = () => setHoloSize(window.innerWidth < 640 ? 42 : 132);
+    const fit = () => setHoloSize(window.innerWidth < 768 ? 34 : 132);
     fit(); window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
   }, []);
@@ -547,8 +547,8 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
     <>
       {node}
       {/* Alfred: holograma flutuante, sem fundo e sem moldura. Toque nele para falar por voz. */}
-      <div className="pointer-events-none fixed bottom-[max(0.25rem,env(safe-area-inset-bottom))] right-1 z-[56] flex items-end gap-1 md:bottom-2 md:right-3">
-        <div className="pointer-events-auto mb-10 flex max-w-[min(78vw,320px)] flex-col items-end gap-2 md:mb-16">
+      <div className="pointer-events-none fixed right-1 top-[calc(env(safe-area-inset-top)+2px)] z-[56] flex flex-col-reverse items-end gap-1 md:bottom-2 md:right-3 md:top-auto md:flex-row md:items-end">
+        <div className="pointer-events-auto flex max-w-[min(86vw,320px)] flex-col items-end gap-2 md:mb-16">
           {prefsOpen && prefs && (
             <div className="glass-strong w-[min(86vw,320px)] space-y-2 rounded-2xl p-3 text-sm shadow-2xl">
               <div className="flex items-center justify-between gap-2">
@@ -575,7 +575,7 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
             </div>
           )}
           {bubble && (
-            <div className="alfred-bubble rounded-2xl rounded-br-sm px-3.5 py-2.5 text-sm shadow-2xl">
+            <div className="alfred-bubble rounded-2xl rounded-tr-sm md:rounded-tr-2xl md:rounded-br-sm px-3.5 py-2.5 text-sm shadow-2xl">
               <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold text-emerald-300">
                 <span className={cn("h-1.5 w-1.5 rounded-full", state === "hearing" ? "animate-pulse bg-emerald-400" : active ? "bg-emerald-300" : "bg-emerald-500/60")} />
                 Alfred{active ? ` · ${hint.toLowerCase()}` : ""}

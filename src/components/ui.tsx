@@ -171,7 +171,7 @@ export function useToast() {
     return () => clearTimeout(t);
   }, [msg]);
   const node = msg ? (
-    <div className={cn("fixed right-4 top-4 z-[80] max-w-md rounded-xl border px-4 py-3 text-sm shadow-xl backdrop-blur", msg.tone === "ok" ? "border-ok/40 bg-panel/95 text-ok" : "border-bad/40 bg-panel/95 text-bad")}>{msg.text}</div>
+    <div className={cn("fixed right-4 top-[calc(env(safe-area-inset-top)+1rem)] z-[80] max-w-[calc(100vw-2rem)] md:max-w-md rounded-xl border px-4 py-3 text-sm shadow-xl backdrop-blur", msg.tone === "ok" ? "border-ok/40 bg-panel/95 text-ok" : "border-bad/40 bg-panel/95 text-bad")}>{msg.text}</div>
   ) : null;
   const toast = useCallback((text: string, tone: "ok" | "bad" = "ok") => setMsg({ text, tone }), []);
   return { toast, node };

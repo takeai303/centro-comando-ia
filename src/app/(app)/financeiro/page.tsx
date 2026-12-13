@@ -489,10 +489,10 @@ export default function Page() {
       {node}
       <PageHeader title="Financeiro · Asaas" subtitle="Saldo, receitas, cobranças, assinaturas, links, notas fiscais, extrato e transferências."
         actions={<><EyeToggle /><SalesSoundControls /><Button variant="ghost" onClick={summary.reload}><RefreshCw className="h-4 w-4" /></Button></>} />
-      <div className="-mx-1 mb-4 flex gap-1 overflow-x-auto px-1 pb-1">
+      <div className="mb-4 grid grid-cols-4 gap-1.5 md:-mx-1 md:flex md:gap-1 md:overflow-x-auto md:px-1 md:pb-1">
         {TABS.map(({ id, label, icon: Icon }) => (
-          <button key={id} onClick={() => setTab(id)} className={cn("flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", tab === id ? "border-accent/40 bg-accent/10 text-accent" : "border-line text-muted hover:text-ink")}>
-            <Icon className="h-4 w-4" /> {label}
+          <button key={id} onClick={() => setTab(id)} className={cn("flex min-w-0 shrink-0 flex-col items-center gap-1 rounded-lg border px-1 py-2 text-[10.5px] leading-tight md:flex-row md:gap-1.5 md:px-3 md:py-1.5 md:text-sm", tab === id ? "border-accent/40 bg-accent/10 text-accent" : "border-line text-muted hover:text-ink")}>
+            <Icon className="h-4 w-4 shrink-0" /> <span className="max-w-full truncate">{label}</span>
           </button>
         ))}
       </div>

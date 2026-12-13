@@ -139,7 +139,7 @@ export function PaymentSound() {
         </div>
       )}
       {!!sales.length && (
-        <div className="pointer-events-none fixed left-1/2 top-4 z-[90] flex w-[min(92vw,420px)] -translate-x-1/2 flex-col gap-2">
+        <div className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[90] flex w-[min(92vw,420px)] -translate-x-1/2 flex-col gap-2">
           {sales.map((s) => (
             <div key={s.id} className="pointer-events-auto flex items-center gap-3 rounded-2xl border border-emerald-300/60 bg-gradient-to-r from-emerald-500 to-green-400 px-4 py-3 text-white shadow-[0_12px_40px_rgba(16,185,129,0.45)]" style={{ animation: "sale-pop .45s cubic-bezier(.2,1.4,.4,1)" }}>
               <BadgeDollarSign className="h-7 w-7 shrink-0" />
