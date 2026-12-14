@@ -787,7 +787,8 @@ model IgPost {
   organizationId String
   reelId         String?
   title          String    @default("")
-  videoUrl       String
+  videoUrl       String // link do vídeo (Reel) ou da imagem (post)
+  mediaType      String    @default("REELS") // REELS | IMAGE
   caption        String    @default("")
   scheduledAt    DateTime  @default(now())
   status         String    @default("pending") // pending | processing | published | error | canceled

@@ -43,12 +43,14 @@ export async function stepPost(id: string): Promise<any> {
   try {
     let container = p.containerId;
     if (!container) {
-      const c = await ig(`${uid}/media`, "POST", { media_type: "REELS", video_url: absUrl(p.videoUrl), caption: p.caption.slice(0, 2200), share_to_feed: "true" });
+      const c = p.mediaType === "IMAGE"
+        ? await ig(`${uid}/media`, "POST", { image_url: absUrl(p.videoUrl), caption: p.caption.slice(0, 2200) })
+        : await ig(`${uid}/media`, "POST", { media_type: "REELS", video_url: absUrl(p.videoUrl), caption: p.caption.slice(0, 2200), share_to_feed: "true" });
       container = String(c.id);
       await prisma.igPost.update({ where: { id }, data: { containerId: container, status: "processing", error: "" } });
     }
     const st = await ig(container, "GET", { fields: "status_code,status" });
-    if (st.status_code === "ERROR" || st.status_code === "EXPIRED") throw new Error(`O Instagram recusou o vídeo (${st.status || st.status_code}). Confira se é vertical, MP4 e entre 3 s e 15 min.`);
+    if (st.status_code === "ERROR" || st.status_code === "EXPIRED") throw new Error(p.mediaType === "IMAGE" ? `O Instagram recusou a imagem (${st.status || st.status_code}).` : `O Instagram recusou o vídeo (${st.status || st.status_code}). Confira se é vertical, MP4 e entre 3 s e 15 min.`);
     if (st.status_code !== "FINISHED") return prisma.igPost.findUnique({ where: { id } });
     const pub = await ig(`${uid}/media_publish`, "POST", { creation_id: container });
     const media = await ig(String(pub.id), "GET", { fields: "permalink" }).catch(() => ({}));
@@ -59,16 +61,22 @@ export async function stepPost(id: string): Promise<any> {
 }
 
 // Cria a postagem. Sem data = publica agora (espera até ~50 s pelo processamento; se demorar, o cron termina).
-export async function createIgPost(o: { reelId?: string; videoUrl?: string; title?: string; caption: string; at?: Date | null; by?: string }) {
-  let videoUrl = o.videoUrl ?? "", title = o.title ?? "";
+export async function createIgPost(o: { reelId?: string; imageId?: string; videoUrl?: string; title?: string; caption: string; at?: Date | null; by?: string }) {
+  let videoUrl = o.videoUrl ?? "", title = o.title ?? "", mediaType = "REELS";
+  if (o.imageId) {
+    const img = await prisma.storedImage.findFirst({ where: { id: o.imageId }, select: { id: true, prompt: true } });
+    if (!img) throw new Error("Imagem não encontrada.");
+    videoUrl = `/api/public/ig-image/${img.id}`; mediaType = "IMAGE"; title = title || "Criativo da Social Media";
+  }
   if (o.reelId) {
     const r = await prisma.reel.findFirst({ where: { id: o.reelId } });
     if (!r) throw new Error("Reel não encontrado na biblioteca.");
     videoUrl = r.videoUrl; title = r.title;
   }
   if (!videoUrl) throw new Error("O Reel ainda não tem vídeo.");
+  if (!o.caption?.trim()) throw new Error("Escreva a legenda do post.");
   const now = !o.at || o.at.getTime() <= Date.now() + 60_000;
-  const post = await prisma.igPost.create({ data: { organizationId: currentOrgId(), reelId: o.reelId ?? null, title, videoUrl, caption: o.caption, scheduledAt: o.at ?? new Date(), by: o.by ?? "painel" } });
+  const post = await prisma.igPost.create({ data: { organizationId: currentOrgId(), reelId: o.reelId ?? null, title, videoUrl, mediaType, caption: o.caption, scheduledAt: o.at ?? new Date(), by: o.by ?? "painel" } });
   if (!now) return post;
   let cur: any = post;
   const started = Date.now();
@@ -86,4 +94,11 @@ export async function runIgPosts() {
   let done = 0;
   for (const p of due) { const r: any = await withOrg(p.organizationId, () => stepPost(p.id)).catch(() => null); if (r?.status === "published") done++; }
   return { checked: due.length, published: done };
+}
+
+// Legenda pronta para o Instagram (gancho, texto curto, CTA e hashtags) escrita pela Bia, a Social Media IA
+export async function suggestCaption(brief: string) {
+  const { specialistReply } = await import("./specialists");
+  const t = await specialistReply("socialmedia", [{ role: "user", text: `Escreva SOMENTE a legenda de um post no Instagram para este criativo: "${brief.slice(0, 1200)}". Formato: 1 linha de gancho com 1 emoji, 2 a 3 frases curtas com o benefício, uma linha com a chamada para ação (ex.: "👉 Chama no WhatsApp" ou "👉 Link na bio") e, na última linha, de 8 a 12 hashtags relevantes do nicho e da cidade, se houver. Não escreva nada além da legenda.` }]);
+  return t.replace(/^LEGENDA:?\s*/i, "").trim();
 }

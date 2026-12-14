@@ -2,13 +2,14 @@
 import { AgentFace } from "@/components/AgentFace";
 // Time de Especialistas IA: escolha o especialista e converse. Social Media também gera as imagens dos criativos.
 import { useEffect, useRef, useState } from "react";
-import { Send, ImageIcon, Copy, Check, Trash2, Download } from "lucide-react";
+import { Send, ImageIcon, Copy, Check, Trash2, Download, Instagram } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { IgPostModal } from "@/components/IgPostModal";
 import { apiFetch, Button, Card, ErrorBox, Loading, Textarea } from "@/components/ui";
 import { cn } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @next/next/no-img-element */
-type Msg = { role: "user" | "assistant"; text: string; image?: string };
+type Msg = { role: "user" | "assistant"; text: string; image?: string; imageId?: string; brief?: string };
 
 export default function Especialistas() {
   const [list, setList] = useState<any[] | null>(null);
@@ -18,9 +19,12 @@ export default function Especialistas() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [copied, setCopied] = useState(-1);
+  const [okMsg, alertOk] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<"chat" | "claude">("chat");
   const [jobs, setJobs] = useState<any[]>([]);
+  const [igItem, setIgItem] = useState<{ imageId: string; image: string; brief: string } | null>(null);
+  const toast = (t: string, tone?: "ok" | "bad") => { if (tone === "bad") setErr(t); else { setErr(""); alertOk(t); } };
 
   useEffect(() => {
     apiFetch<{ specialists: any[] }>("/api/specialists/chat").then((r) => setList(r.specialists)).catch((e) => setErr(e.message));
@@ -48,7 +52,7 @@ export default function Especialistas() {
     const brief = text.trim() || [...msgs].reverse().find((m) => m.role === "user")?.text || "";
     if (!brief) { setErr("Descreva o criativo na caixa de texto e clique em Gerar imagem."); return; }
     setErr(""); setBusy(true); push({ role: "user", text: `🎨 Gerar imagem: ${brief}` }); setText("");
-    try { push({ role: "assistant", text: "Aqui está o criativo:", image: (await apiFetch<{ image: string }>("/api/specialists/image", { method: "POST", json: { brief } })).image }); }
+    try { const r = await apiFetch<{ image: string; imageId: string | null }>("/api/specialists/image", { method: "POST", json: { brief } }); push({ role: "assistant", text: "Aqui está o criativo:", image: r.image, imageId: r.imageId ?? undefined, brief }); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
 
@@ -56,6 +60,8 @@ export default function Especialistas() {
     <div className="space-y-4">
       <PageHeader title="Time de Especialistas IA" subtitle="Copywriter, gestor de tráfego, web designer, social media, consultora de vendas (SPIN e Storytelling), estrategista digital, consultor jurídico e contábil trabalhando para a sua empresa." />
       {err && <ErrorBox error={err} />}
+      {okMsg && <div className="rounded-xl border border-ok/40 bg-ok/10 px-3 py-2 text-sm text-ok">{okMsg}</div>}
+      <IgPostModal item={igItem} onClose={() => setIgItem(null)} toast={toast} />
       {!list ? <Loading /> : (
         <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
           <div className="space-y-2">
@@ -78,7 +84,7 @@ export default function Especialistas() {
                   <div key={j.id} className="rounded-2xl border border-line p-3 text-sm">
                     <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-muted"><b className="text-accent">Pedido pelo {j.by}</b> · feito por {sp?.person} ({sp?.name}) · {new Date(j.createdAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</div>
                     <p className="rounded-xl bg-accent/10 px-3 py-2">{j.request}</p>
-                    {j.imageId ? <div className="mt-2"><img src={`/api/images/${j.imageId}`} alt="Criativo" className="max-h-80 rounded-xl" /><a href={`/api/images/${j.imageId}`} download="criativo-scala-ai.png" className="mt-1 inline-flex items-center gap-1 text-xs text-accent"><Download className="h-3 w-3" /> Baixar imagem</a></div>
+                    {j.imageId ? <div className="mt-2"><img src={`/api/images/${j.imageId}`} alt="Criativo" className="max-h-80 rounded-xl" /><div className="mt-1 flex flex-wrap items-center gap-3"><a href={`/api/images/${j.imageId}`} download="criativo-scala-ai.png" className="inline-flex items-center gap-1 text-xs text-accent"><Download className="h-3 w-3" /> Baixar imagem</a><button onClick={() => setIgItem({ imageId: j.imageId, image: `/api/images/${j.imageId}`, brief: j.request })} className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-fuchsia-500 to-orange-400 px-2.5 py-1 text-xs font-bold text-white"><Instagram className="h-3.5 w-3.5" /> Postar no Instagram</button></div></div>
                       : <div className="group relative mt-2 whitespace-pre-wrap rounded-xl bg-panel-2 px-3 py-2">{j.reply}<button onClick={() => navigator.clipboard.writeText(j.reply)} className="absolute right-1 top-1 hidden rounded-full border border-line bg-panel p-1 group-hover:block" title="Copiar"><Copy className="h-3 w-3" /></button></div>}
                   </div>
                 ))}
@@ -97,7 +103,7 @@ export default function Especialistas() {
                   <div key={i} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
                     <div className={cn("group relative max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm", m.role === "user" ? "rounded-br-sm bg-accent/20" : "rounded-bl-sm bg-panel-2")}>
                       {m.text}
-                      {m.image && <div className="mt-2"><img src={m.image} alt="Criativo" className="max-h-80 rounded-xl" /><a href={m.image} download="criativo-scala-ai.png" className="mt-1 inline-flex items-center gap-1 text-xs text-accent"><Download className="h-3 w-3" /> Baixar imagem</a></div>}
+                      {m.image && <div className="mt-2"><img src={m.image} alt="Criativo" className="max-h-80 rounded-xl" /><div className="mt-1 flex flex-wrap items-center gap-3"><a href={m.image} download="criativo-scala-ai.png" className="inline-flex items-center gap-1 text-xs text-accent"><Download className="h-3 w-3" /> Baixar imagem</a>{m.imageId && <button onClick={() => setIgItem({ imageId: m.imageId!, image: m.image!, brief: m.brief || "" })} className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-fuchsia-500 to-orange-400 px-2.5 py-1 text-xs font-bold text-white"><Instagram className="h-3.5 w-3.5" /> Postar no Instagram</button>}</div></div>}
                       {m.role === "assistant" && !m.image && (
                         <button onClick={() => { navigator.clipboard.writeText(m.text); setCopied(i); setTimeout(() => setCopied(-1), 1200); }} className="absolute -right-2 -top-2 hidden rounded-full border border-line bg-panel p-1 group-hover:block" title="Copiar">{copied === i ? <Check className="h-3 w-3 text-ok" /> : <Copy className="h-3 w-3" />}</button>
                       )}

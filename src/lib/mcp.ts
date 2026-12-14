@@ -207,7 +207,7 @@ function extraTools(): Tool[] {
           reply = await specialistReply(sp.id, [{ role: "user", text: pedido }], extra);
         }
         await prisma.specialistJob.create({ data: { organizationId: (await import("./context")).currentOrgId(), specialist: sp.id, request: pedido, reply, imageId } });
-        const out: any = { quem_fez: quem, onde_ver: `Painel → Escritório Virtual → Especialistas IA → ${sp.name} → aba "Feito pelo Claude"`, link: `${appUrl()}/especialistas?e=${sp.id}`, resposta: reply };
+        const out: any = { ...(imageId ? { imagem_id: imageId, para_postar: "use instagram_postar_imagem com este imagem_id e uma legenda com CTA e hashtags" } : {}), quem_fez: quem, onde_ver: `Painel → Escritório Virtual → Especialistas IA → ${sp.name} → aba "Feito pelo Claude"`, link: `${appUrl()}/especialistas?e=${sp.id}`, resposta: reply };
         if (image) out.__image = image;
         return out;
       },
@@ -254,6 +254,19 @@ function extraTools(): Tool[] {
         const p: any = await createIgPost({ reelId: id, caption: String(a.legenda), at, by: "Claude" });
         if (p?.status === "error") throw new Error(p.error);
         return { status: p.status === "published" ? "publicado" : p.status === "pending" ? `agendado para ${new Date(p.scheduledAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : "enviado: o Instagram está processando, sai em alguns minutos", link: p.permalink || undefined, postagem_id: p.id };
+      },
+    },
+    {
+      name: "instagram_postar_imagem", module: "marketing",
+      description: "Posta no Instagram (post de imagem no feed) um criativo gerado pela Social Media (imagem_id que veio de especialista_pedir). Escreva a legenda com gancho, benefício, CTA e 8 a 12 hashtags, mostre ao usuário e só publique depois que ele confirmar. Pode agendar.",
+      inputSchema: S({ imagem_id: str("imagem_id retornado por especialista_pedir"), legenda: str("legenda completa com CTA e hashtags"), quando: str("opcional: data e hora ISO (ex.: 2026-12-15T19:00:00-03:00). Vazio = agora") }, ["imagem_id", "legenda"]),
+      run: async (a) => {
+        const { createIgPost } = await import("./ig-publish");
+        const at = a.quando ? new Date(String(a.quando)) : null;
+        if (at && Number.isNaN(at.getTime())) throw new Error("Data inválida.");
+        const p: any = await createIgPost({ imageId: String(a.imagem_id), caption: String(a.legenda), at, by: "Claude" });
+        if (p?.status === "error") throw new Error(p.error);
+        return { status: p.status === "published" ? "publicado" : p.status === "pending" ? `agendado para ${new Date(p.scheduledAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : "enviado: o Instagram está processando", link: p.permalink || undefined, postagem_id: p.id };
       },
     },
     {
@@ -318,6 +331,7 @@ const WHERE: Record<string, [string, string]> = {
   treinar_ia: ["Treinamento da IA", "Painel → Escritório Virtual → Treinamento da IA"],
   reels_listar: ["Reels & Instagram do painel", "Painel → Marketing & Prospecção → Reels & Instagram"],
   instagram_postar_reel: ["Reels & Instagram do painel", "Painel → Marketing & Prospecção → Reels & Instagram → Postagens (e no seu Instagram)"],
+  instagram_postar_imagem: ["Bia · Social Media + Instagram do painel", "Painel → Marketing & Prospecção → Reels & Instagram → Postagens (e no seu Instagram)"],
   instagram_cancelar_agendamento: ["Reels & Instagram do painel", "Painel → Marketing & Prospecção → Reels & Instagram → Postagens"],
   crm_contatos: ["CRM do painel", "Painel → Atendimento → CRM Kanban"],
   whatsapp_enviar: ["WhatsApp conectado no painel", "Painel → Atendimento → Todas as conversas"],
@@ -330,7 +344,7 @@ const WHERE: Record<string, [string, string]> = {
   criar_funil: ["Funis de Vendas do painel", "Painel → Marketing & Prospecção → Funis de Vendas"],
 };
 
-const INSTRUCTIONS = "Você trabalha DENTRO do painel Scala AI do usuário: faça tudo que ele pedir usando as ferramentas do painel, em vez de fazer só na conversa. Para textos, criativos, banners, imagens, planos e análises, use especialista_pedir com o especialista certo (imagens: socialmedia com gerar_imagem=true). Ao terminar, diga SEMPRE quem do painel fez (campo quem_fez) e onde ver no painel (campo onde_ver). Conector do painel Scala AI. Você opera o painel do usuário: tráfego pago na Meta (status, métricas, análise, listar, criar campanhas com criativos, publicar, pausar, excluir, orçamento), disparos de WhatsApp e e-mail, sites, funis, copy, CRM, Reels e postagem/agendamento no Instagram, estoque da vitrine e treinamento das IAs de atendimento/prospecção. Antes de gastar dinheiro (ativar campanha, mudar orçamento) ou enviar mensagens, confirme com o usuário. Campanhas novas nascem pausadas.";
+const INSTRUCTIONS = "Você trabalha DENTRO do painel Scala AI do usuário: faça tudo que ele pedir usando as ferramentas do painel, em vez de fazer só na conversa. Para textos, criativos, banners, imagens, planos e análises, use especialista_pedir com o especialista certo (imagens: socialmedia com gerar_imagem=true). Para criar e postar um criativo: especialista_pedir (socialmedia, gerar_imagem=true) e depois instagram_postar_imagem com a legenda (CTA + hashtags) que você escreveu, após o usuário confirmar. Ao terminar, diga SEMPRE quem do painel fez (campo quem_fez) e onde ver no painel (campo onde_ver). Conector do painel Scala AI. Você opera o painel do usuário: tráfego pago na Meta (status, métricas, análise, listar, criar campanhas com criativos, publicar, pausar, excluir, orçamento), disparos de WhatsApp e e-mail, sites, funis, copy, CRM, Reels e postagem/agendamento no Instagram, estoque da vitrine e treinamento das IAs de atendimento/prospecção. Antes de gastar dinheiro (ativar campanha, mudar orçamento) ou enviar mensagens, confirme com o usuário. Campanhas novas nascem pausadas.";
 
 type Rpc = { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: any };
 
