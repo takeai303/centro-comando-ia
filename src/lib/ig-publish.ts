@@ -62,6 +62,7 @@ export async function stepPost(id: string): Promise<any> {
 
 // Cria a postagem. Sem data = publica agora (espera até ~50 s pelo processamento; se demorar, o cron termina).
 export async function createIgPost(o: { reelId?: string; imageId?: string; videoUrl?: string; title?: string; caption: string; at?: Date | null; by?: string }) {
+  await (await import("./beta")).assertNotBeta();
   let videoUrl = o.videoUrl ?? "", title = o.title ?? "", mediaType = "REELS";
   if (o.imageId) {
     const img = await prisma.storedImage.findFirst({ where: { id: o.imageId }, select: { id: true, prompt: true } });

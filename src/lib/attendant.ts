@@ -203,7 +203,7 @@ async function handleInboundCore(msg: Inbound, agent: Awaited<ReturnType<typeof 
   const firstName = (contact.name || "").split(" ")[0];
 
   // Matriz (Scala AI): as IAs Receptiva e Ativa sabem tudo sobre o painel, os planos e todos os produtos
-  const scala = organizationId === "org_matriz" ? await (await import("./scala-knowledge")).scalaKnowledge(cfg as unknown as Record<string, string>, contact.name).catch(() => "") : "";
+  const scala = organizationId === "org_matriz" ? `${await (await import("./scala-knowledge")).scalaKnowledge(cfg as unknown as Record<string, string>, contact.name).catch(() => "")}${(await (await import("./beta")).metaApproved()) ? "" : `\n\n${(await import("./beta")).BETA_AI_NOTE}`}` : "";
   const system = `${cfg.AGENT_PROMPT || DEFAULT_PROMPT}
 
 ${scala}

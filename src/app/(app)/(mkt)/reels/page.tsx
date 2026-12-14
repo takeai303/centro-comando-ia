@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { CalendarClock, CheckCircle2, Clapperboard, ExternalLink, Send, Trash2, Upload, XCircle } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { BetaNotice, useMetaBeta } from "@/components/BetaNotice";
 import { apiFetch, Badge, Button, Card, Input, Label, Loading, Modal, Textarea, useApi, useToast } from "@/components/ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -21,6 +22,7 @@ export default function ReelsPage() {
   const [up, setUp] = useState({ title: "", caption: "" });
   const file = useRef<HTMLInputElement>(null);
   const ig = data?.ig;
+  const beta = useMetaBeta();
 
   async function upload(f: File) {
     if (!up.title.trim()) { toast("Dê um nome ao Reel antes de escolher o vídeo.", "bad"); return; }
@@ -46,6 +48,7 @@ export default function ReelsPage() {
     <div className="space-y-4">
       {node}
       <PageHeader title="Reels & Instagram" subtitle="Guarde seus vídeos e poste ou agende no Instagram conectado. Também dá para pedir pelo Claude: “posta o Reel X agora”." />
+      <BetaNotice beta={beta} what="Postar e agendar no Instagram pelo painel" />
       {loading && !data ? <Loading /> : (<>
         <Card>
           <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -70,7 +73,7 @@ export default function ReelsPage() {
                   <div className="space-y-2 p-2.5">
                     <b className="block truncate text-sm">{r.title}</b>
                     <div className="flex gap-1">
-                      <Button size="sm" className="flex-1" disabled={!r.videoUrl} onClick={() => { setPost(r); setCap(r.caption || ""); setAt(""); }}><Send className="h-3.5 w-3.5" /> Postar</Button>
+                      <Button size="sm" className="flex-1" disabled={!r.videoUrl || beta.meta} title={beta.meta ? beta.label : undefined} onClick={() => { setPost(r); setCap(r.caption || ""); setAt(""); }}><Send className="h-3.5 w-3.5" /> {beta.meta ? "Beta" : "Postar"}</Button>
                       <Button size="sm" variant="ghost" title="Excluir" onClick={async () => { if (!confirm(`Excluir o Reel "${r.title}" da biblioteca?`)) return; await apiFetch(`/api/reels/${r.id}`, { method: "DELETE" }).catch((e) => toast(e.message, "bad")); reload(); }}><Trash2 className="h-3.5 w-3.5" /></Button>
                     </div>
                   </div>

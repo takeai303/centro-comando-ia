@@ -254,6 +254,7 @@ SETTINGS.push(
   { key: "GROUP_KEYWORD", label: "Palavra-chave nos grupos", group: "groupsChat", placeholder: "@assistente", help: "A IA responde no grupo quando for mencionada (@número) ou quando a mensagem tiver esta palavra." },
 
   // App do Instagram (Super Admin)
+  { key: "META_APP_APPROVED", label: "A Meta aprovou o app (libera para os clientes: postar no Instagram e criar campanhas)", group: "instagram_app", type: "switch", default: "", help: "Deixe desligado até a Análise do App da Meta ser aprovada. Desligado: essas funções aparecem como Beta · em liberação para os clientes (para você continuam funcionando)." },
   { key: "INSTAGRAM_APP_ID", label: "Instagram App ID", group: "instagram_app", help: "Meta for Developers → seu app → Instagram → Configuração da API com login do Instagram.", hidden: true },
   { key: "INSTAGRAM_APP_SECRET", label: "Instagram App Secret", group: "instagram_app", type: "password", hidden: true },
   { key: "IG_LOGIN_MODE", label: "Modo de conexão do Instagram", group: "internal", hidden: true },

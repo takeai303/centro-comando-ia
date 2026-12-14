@@ -162,6 +162,7 @@ async function uploadAdVideo(act: string, token: string, url: string, name: stri
 }
 
 export async function createCampaign(plan0: AdPlan, req?: Request) {
+  await (await import("./beta")).assertNotBeta();
   const plan = sanitize(plan0);
   if (!plan.anuncios.length) throw new Error("O plano não tem anúncios.");
   const cfg = await getConfig();

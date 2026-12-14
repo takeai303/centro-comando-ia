@@ -257,7 +257,8 @@ export async function askSecretary(app: AppContext, question: string, history: {
   const ctx = await internalContext(app, cfg);
   const nameSrc = who.userName || app.name;
   const t: Tratamento = who.tratamento === "patroa" || who.tratamento === "patrao" ? who.tratamento : guessTratamento(nameSrc);
-  const sys = instructions(ctx, tratamentoWord(t), firstName(nameSrc));
+  const betaMod = await import("./beta");
+  const sys = `${instructions(ctx, tratamentoWord(t), firstName(nameSrc))}${(await betaMod.metaBetaFor(app.orgId)) ? `\n\n${betaMod.BETA_AI_NOTE}` : ""}`;
   let nav: string | undefined;
   const turns = [...history.slice(-10), { role: "user" as const, text: question }];
 

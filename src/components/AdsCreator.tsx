@@ -1,6 +1,7 @@
 "use client";
 // Gestor de Tráfego IA: comando → plano da campanha (editável) → cria na Meta PAUSADA → "Pode publicar".
 import { useEffect, useRef, useState } from "react";
+import { BetaNotice, useMetaBeta } from "./BetaNotice";
 import { Rocket, Sparkles, Send, PauseCircle, PlayCircle, ExternalLink, Trash2, ImagePlus, Wand2, Video, Loader2 } from "lucide-react";
 import { apiFetch, Badge, Button, Card, ErrorBox, Input, Label, Select, Textarea } from "@/components/ui";
 import { brl } from "@/lib/format";
@@ -60,6 +61,7 @@ export function AdsCreator({ accountName }: { accountName?: string }) {
   }
   // Vídeo do anúncio: enviar um vídeo próprio (em partes) ou usar um Reel da biblioteca
   const [reels, setReels] = useState<{ id: string; title: string; videoUrl: string }[]>([]);
+  const beta = useMetaBeta();
   useEffect(() => { apiFetch<{ reels: any[] }>("/api/meta-ads/video").then((r) => setReels(r.reels)).catch(() => {}); }, []);
   async function uploadVideo(i: number, f?: File) {
     if (!f) return;
@@ -151,7 +153,8 @@ export function AdsCreator({ accountName }: { accountName?: string }) {
           {plan.observacoes && <p className="whitespace-pre-line rounded-xl bg-panel-2 p-3 text-xs"><b>Dicas do gestor: </b>{plan.observacoes}</p>}
           {err && <div ref={msgRef} className="rounded-xl ring-2 ring-bad/40"><ErrorBox error={`Não criou: ${err}`} /></div>}
           <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={create} loading={busy === "create"}><Send className="h-4 w-4" /> {busy === "create" ? "Criando na Meta (gerando as imagens)..." : "Criar na Meta (pausada)"}</Button>
+            <BetaNotice beta={beta} what="Criar campanhas na Meta pelo painel" />
+            <Button onClick={create} loading={busy === "create"} disabled={beta.meta}><Send className="h-4 w-4" /> {beta.meta ? "Beta · em liberação pela Meta" : busy === "create" ? "Criando na Meta (gerando as imagens)..." : "Criar na Meta (pausada)"}</Button>
             <Button variant="ghost" onClick={() => setPlan(null)}>Descartar</Button>
             <span className="text-[11px] text-muted">Leva de 1 a 3 minutos. Nada roda e nada é cobrado até você publicar.</span>
           </div>

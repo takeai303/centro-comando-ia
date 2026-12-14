@@ -358,7 +358,11 @@ export async function handleRpc(orgId: string, msg: Rpc): Promise<object | null>
   if (msg.id === undefined || msg.id === null) return null; // notificação
   switch (msg.method) {
     case "initialize":
-      return ok({ protocolVersion: msg.params?.protocolVersion || "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "scala-ai", title: "Scala AI", version: "1.0.0" }, instructions: INSTRUCTIONS });
+      {
+        const b = await import("./beta");
+        const beta = await withOrg(orgId, () => b.metaBetaFor(orgId)).catch(() => false);
+        return ok({ protocolVersion: msg.params?.protocolVersion || "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "scala-ai", title: "Scala AI", version: "1.0.0" }, instructions: beta ? `${INSTRUCTIONS} ${b.BETA_AI_NOTE} Se o usuário pedir para postar no Instagram ou criar campanha, explique isso e ofereça preparar o conteúdo (texto, criativo, legenda) para ele postar ou subir manualmente.` : INSTRUCTIONS });
+      }
     case "ping": return ok({});
     case "tools/list": {
       const tools = await withOrg(orgId, async () => toolsFor(await orgContext(orgId)));
