@@ -4,7 +4,7 @@ import { metaCreds, metaRedirect, metaGraph, metaUserToken } from "./meta-ads";
 import { getConfig, saveSettings } from "./settings";
 
 const VERSION = process.env.META_GRAPH_VERSION || "v27.0";
-export const META_PAGES_SCOPES = ["pages_show_list", "pages_messaging", "pages_manage_metadata", "pages_read_engagement", "instagram_basic", "instagram_manage_messages", "business_management"];
+export const META_PAGES_SCOPES = ["pages_show_list", "pages_messaging", "pages_manage_metadata", "pages_read_engagement", "instagram_basic", "instagram_manage_messages", "instagram_content_publish", "business_management"];
 
 export function metaPagesAuthUrl(req: Request, state: string) {
   const { appId } = metaCreds();

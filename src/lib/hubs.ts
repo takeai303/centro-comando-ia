@@ -15,6 +15,7 @@ export const HUBS: Record<HubId, { title: string; home: string; items: HubItem[]
       { href: "/prospeccao?captar=file", label: "Importar Leads", icon: "upload", module: "prospeccao", desc: "Planilha ou números colados" },
       { href: "/trafego", label: "Tráfego Pago", icon: "ads", module: "trafego", desc: "Anúncios na Meta" },
       { href: "/espiao", label: "Espião de Anúncios", icon: "spy", module: "trafego", desc: "Anúncios dos concorrentes" },
+      { href: "/reels", label: "Reels & Instagram", icon: "film", module: "marketing", desc: "Biblioteca de Reels e postagem no Instagram" },
       { href: "/funis", label: "Funis de Vendas", icon: "funnel", module: "funis", desc: "Páginas e checkout com recuperação" },
       { href: "/sites", label: "Criação de Sites", icon: "globe", module: "sites", desc: "Sites 3D e clientes de sites" },
     ],

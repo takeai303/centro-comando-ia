@@ -5,7 +5,7 @@ import { currentOrgId } from "./context";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const IG = "https://graph.instagram.com/v23.0";
-export const IG_SCOPES = "instagram_business_basic,instagram_business_manage_messages,instagram_business_manage_comments";
+export const IG_SCOPES = "instagram_business_basic,instagram_business_manage_messages,instagram_business_manage_comments,instagram_business_content_publish";
 
 export async function igAppCreds() {
   const m = await getMasterConfig();

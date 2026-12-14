@@ -231,6 +231,43 @@ function extraTools(): Tool[] {
       },
     },
     {
+      name: "reels_listar", module: "marketing",
+      description: "Lista os Reels guardados na biblioteca do painel (id, nome, legenda sugerida) e as últimas postagens no Instagram com status e link.",
+      inputSchema: S({}),
+      run: async () => {
+        const { igPublishStatus } = await import("./ig-publish");
+        const [reels, posts, ig] = await Promise.all([prisma.reel.findMany({ orderBy: { createdAt: "desc" } }), prisma.igPost.findMany({ orderBy: { createdAt: "desc" }, take: 15 }), igPublishStatus()]);
+        return { instagram: ig, reels: reels.map((r) => ({ id: r.id, nome: r.title, legenda_sugerida: r.caption, pronto: Boolean(r.videoUrl) })), postagens: posts.map((p) => ({ id: p.id, reel: p.title, status: p.status, agendado_para: p.scheduledAt, publicado_em: p.publishedAt, link: p.permalink, erro: p.error || undefined })) };
+      },
+    },
+    {
+      name: "instagram_postar_reel", module: "marketing",
+      description: "Publica um Reel da biblioteca no Instagram conectado ao painel, agora ou agendado. Antes de publicar, mostre a legenda ao usuário e confirme. Use reels_listar para achar o reel_id (ou passe o nome).",
+      inputSchema: S({ reel_id: str("id do Reel (ou use nome)"), nome: str("nome do Reel, se não tiver o id"), legenda: str("legenda completa com CTA e hashtags"), quando: str("opcional: data e hora ISO (ex.: 2026-12-15T19:00:00-03:00). Vazio = agora") }, ["legenda"]),
+      run: async (a) => {
+        const { createIgPost } = await import("./ig-publish");
+        let id = a.reel_id ? String(a.reel_id) : "";
+        if (!id && a.nome) { const r = await prisma.reel.findFirst({ where: { title: { contains: String(a.nome), mode: "insensitive" } }, orderBy: { createdAt: "desc" } }); id = r?.id ?? ""; }
+        if (!id) throw new Error("Reel não encontrado. Use reels_listar para ver os nomes.");
+        const at = a.quando ? new Date(String(a.quando)) : null;
+        if (at && Number.isNaN(at.getTime())) throw new Error("Data inválida.");
+        const p: any = await createIgPost({ reelId: id, caption: String(a.legenda), at, by: "Claude" });
+        if (p?.status === "error") throw new Error(p.error);
+        return { status: p.status === "published" ? "publicado" : p.status === "pending" ? `agendado para ${new Date(p.scheduledAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : "enviado: o Instagram está processando, sai em alguns minutos", link: p.permalink || undefined, postagem_id: p.id };
+      },
+    },
+    {
+      name: "instagram_cancelar_agendamento", module: "marketing",
+      description: "Cancela uma postagem agendada no Instagram que ainda não saiu (use reels_listar para ver o id).",
+      inputSchema: S({ postagem_id: str("id da postagem") }, ["postagem_id"]),
+      run: async (a) => {
+        const p = await prisma.igPost.findUnique({ where: { id: String(a.postagem_id) } });
+        if (!p || p.status !== "pending") throw new Error("Só dá para cancelar postagens agendadas que ainda não saíram.");
+        await prisma.igPost.update({ where: { id: p.id }, data: { status: "canceled" } });
+        return { ok: true };
+      },
+    },
+    {
       name: "crm_contatos", module: "crm",
       description: "Lista contatos do CRM do painel (nome, WhatsApp, e-mail, etapa, etiquetas, origem). Filtre por busca, etiqueta ou etapa.",
       inputSchema: S({ busca: str("nome, telefone ou e-mail (opcional)"), etiqueta: str("opcional"), etapa: str("opcional"), limite: { type: "number", description: "padrão 50, máximo 500" } }),
@@ -279,6 +316,9 @@ const WHERE: Record<string, [string, string]> = {
   estoque_ver: ["Vitrine do painel", "Painel → Vendas & Produtos → Vitrine de Produtos"],
   estoque_movimentar: ["Vitrine do painel", "Painel → Vendas & Produtos → Vitrine de Produtos → estoque do produto (histórico)"],
   treinar_ia: ["Treinamento da IA", "Painel → Escritório Virtual → Treinamento da IA"],
+  reels_listar: ["Reels & Instagram do painel", "Painel → Marketing & Prospecção → Reels & Instagram"],
+  instagram_postar_reel: ["Reels & Instagram do painel", "Painel → Marketing & Prospecção → Reels & Instagram → Postagens (e no seu Instagram)"],
+  instagram_cancelar_agendamento: ["Reels & Instagram do painel", "Painel → Marketing & Prospecção → Reels & Instagram → Postagens"],
   crm_contatos: ["CRM do painel", "Painel → Atendimento → CRM Kanban"],
   whatsapp_enviar: ["WhatsApp conectado no painel", "Painel → Atendimento → Todas as conversas"],
   criar_site: ["Web Designer IA do painel", "Painel → Marketing & Prospecção → Criação de Sites"],
@@ -290,7 +330,7 @@ const WHERE: Record<string, [string, string]> = {
   criar_funil: ["Funis de Vendas do painel", "Painel → Marketing & Prospecção → Funis de Vendas"],
 };
 
-const INSTRUCTIONS = "Você trabalha DENTRO do painel Scala AI do usuário: faça tudo que ele pedir usando as ferramentas do painel, em vez de fazer só na conversa. Para textos, criativos, banners, imagens, planos e análises, use especialista_pedir com o especialista certo (imagens: socialmedia com gerar_imagem=true). Ao terminar, diga SEMPRE quem do painel fez (campo quem_fez) e onde ver no painel (campo onde_ver). Conector do painel Scala AI. Você opera o painel do usuário: tráfego pago na Meta (status, métricas, análise, listar, criar campanhas com criativos, publicar, pausar, excluir, orçamento), disparos de WhatsApp e e-mail, sites, funis, copy, CRM, estoque da vitrine e treinamento das IAs de atendimento/prospecção. Antes de gastar dinheiro (ativar campanha, mudar orçamento) ou enviar mensagens, confirme com o usuário. Campanhas novas nascem pausadas.";
+const INSTRUCTIONS = "Você trabalha DENTRO do painel Scala AI do usuário: faça tudo que ele pedir usando as ferramentas do painel, em vez de fazer só na conversa. Para textos, criativos, banners, imagens, planos e análises, use especialista_pedir com o especialista certo (imagens: socialmedia com gerar_imagem=true). Ao terminar, diga SEMPRE quem do painel fez (campo quem_fez) e onde ver no painel (campo onde_ver). Conector do painel Scala AI. Você opera o painel do usuário: tráfego pago na Meta (status, métricas, análise, listar, criar campanhas com criativos, publicar, pausar, excluir, orçamento), disparos de WhatsApp e e-mail, sites, funis, copy, CRM, Reels e postagem/agendamento no Instagram, estoque da vitrine e treinamento das IAs de atendimento/prospecção. Antes de gastar dinheiro (ativar campanha, mudar orçamento) ou enviar mensagens, confirme com o usuário. Campanhas novas nascem pausadas.";
 
 type Rpc = { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: any };
 

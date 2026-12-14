@@ -767,3 +767,38 @@ model SpecialistJob {
 
   @@index([organizationId, specialist])
 }
+
+// Biblioteca de Reels (vídeos prontos para postar)
+model Reel {
+  id             String   @id @default(cuid())
+  organizationId String
+  title          String
+  caption        String   @default("")
+  videoUrl       String   @default("")
+  mediaId        String?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId])
+}
+
+// Postagens no Instagram (agora ou agendadas), feitas pelo painel ou pelo Claude
+model IgPost {
+  id             String    @id @default(cuid())
+  organizationId String
+  reelId         String?
+  title          String    @default("")
+  videoUrl       String
+  caption        String    @default("")
+  scheduledAt    DateTime  @default(now())
+  status         String    @default("pending") // pending | processing | published | error | canceled
+  containerId    String?
+  igMediaId      String?
+  permalink      String    @default("")
+  error          String    @default("")
+  by             String    @default("painel")
+  publishedAt    DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([organizationId, status, scheduledAt])
+}
+

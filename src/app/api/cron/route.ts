@@ -23,7 +23,7 @@ export async function POST(req: Request) {
     console.log("[whatsapp] webhooks reapontados", r);
     return NextResponse.json(r);
   }
-  if (new URL(req.url).searchParams.get("job") === "broadcast") return NextResponse.json({ ...(await runBroadcasts()), email: await runEmailCampaigns().catch((e) => ({ error: (e as Error).message })) });
+  if (new URL(req.url).searchParams.get("job") === "broadcast") return NextResponse.json({ ...(await runBroadcasts()), email: await runEmailCampaigns().catch((e) => ({ error: (e as Error).message })), instagram: await (await import("@/lib/ig-publish")).runIgPosts().catch((e) => ({ error: (e as Error).message })) });
   return NextResponse.json({
     ...(await runCron()),
     broadcast: await runBroadcasts().catch((e) => ({ error: (e as Error).message })),
@@ -34,6 +34,7 @@ export async function POST(req: Request) {
     funnel: await runFunnels().catch((e) => ({ error: (e as Error).message })),
     // Comissões: Pix automático para vendedores que ativaram (1 saque a cada 30 dias)
     siteVideos: await (await import("@/lib/site-video")).runSiteVideos().catch((e) => ({ error: (e as Error).message })),
+    instagram: await (await import("@/lib/ig-publish")).runIgPosts().catch((e) => ({ error: (e as Error).message })),
     payouts: await (await import("@/lib/payouts")).runAutoPayouts().catch((e) => ({ error: (e as Error).message })),
   });
 }
