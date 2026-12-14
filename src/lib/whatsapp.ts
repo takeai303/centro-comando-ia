@@ -156,13 +156,19 @@ async function postWithDelay(path: string, body: Record<string, unknown>) {
   }
 }
 
+// Conversa que entrou pela API Oficial: responde pela API Oficial
+const isCloud = () => currentConnection()?.instance === "__cloud__";
+export const CLOUD_CONN = { id: "cloud", instance: "__cloud__" };
+
 export async function sendText(to: string, text: string): Promise<string | undefined> {
+  if (isCloud()) return (await import("./wa-cloud")).cloudSendText(to, text);
   const instance = await instanceOrThrow();
   const { data } = await postWithDelay(`/message/sendText/${instance}`, { number: to, text });
   return data?.key?.id;
 }
 
 export async function sendAudio(to: string, mp3Base64: string): Promise<string | undefined> {
+  if (isCloud()) return (await import("./wa-cloud")).cloudSendAudio(to, mp3Base64);
   const instance = await instanceOrThrow();
   const { data } = await postWithDelay(`/message/sendWhatsAppAudio/${instance}`, { number: to, audio: mp3Base64 });
   return data?.key?.id;

@@ -1,4 +1,5 @@
 "use client";
+import { WaOfficialPicker, type OfficialPick } from "@/components/WaOfficialPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Upload, Search, Building2, Download, Play, Pause, Trash2, Megaphone, Sparkles, Users, ClipboardPaste, RotateCcw, MapPin, ShieldCheck, AudioLines, MessageCircle, MessageSquareText, CheckCircle2, XCircle, Clock, Loader2, Plus, CalendarClock, Globe } from "lucide-react";
@@ -264,7 +265,8 @@ function CampaignBuilder({ leads, crm, onCreated, toast, channelHint }: { leads:
   const [variants, setVariants] = useState<string[]>(["Olá {nome}! Tudo bem? ", "", ""]);
   const [genBusy, setGenBusy] = useState(false);
   const [quantity, setQuantity] = useState(0);
-  const [channel, setChannel] = useState<"whatsapp" | "sms">("whatsapp");
+  const [channel, setChannel] = useState<"whatsapp" | "sms" | "wa_oficial">("whatsapp");
+  const [official, setOfficial] = useState<OfficialPick>(null);
   const hasSms = useHasModule()("sms");
   // Menu lateral: "Disparo SMS" / "Disparo WhatsApp" abrem já no canal certo
   useEffect(() => { if (channelHint === "sms" && hasSms) setChannel("sms"); else if (channelHint === "whatsapp") setChannel("whatsapp"); }, [channelHint, hasSms]);
@@ -324,7 +326,9 @@ function CampaignBuilder({ leads, crm, onCreated, toast, channelHint }: { leads:
     setBusy(true);
     try {
       const recipients = chosen.map((c) => ({ name: c.name || c.company || "", company: c.company || c.extra?.empresa || "", phone: c.phone, vars: { ...(c.city ? { cidade: c.city } : {}), ...(c.extra ?? {}) } }));
-      const c = await apiFetch<any>("/api/broadcast", { method: "POST", json: { channel, name, message: useVariants ? "" : message, variants: useVariants ? variants : [], useAi, audioText: audio && channel === "whatsapp" ? audioText : "", minDelay, maxDelay, quantity, recipients } });
+      const c = await apiFetch<any>("/api/broadcast", { method: "POST", json: channel === "wa_oficial"
+        ? { channel, name, message: official?.body ?? "", templateName: official?.name, templateLang: official?.lang, minDelay: 3, maxDelay: 8, quantity, recipients }
+        : { channel, name, message: useVariants ? "" : message, variants: useVariants ? variants : [], useAi, audioText: audio && channel === "whatsapp" ? audioText : "", minDelay, maxDelay, quantity, recipients } });
       if (start && schedOn) {
         if (!schedAt) throw new Error("Escolha o dia e a hora do agendamento.");
         await apiFetch(`/api/broadcast/${c.id}`, { method: "POST", json: { action: "schedule", at: localInputToIso(schedAt) } });
@@ -338,10 +342,11 @@ function CampaignBuilder({ leads, crm, onCreated, toast, channelHint }: { leads:
     <Card title="Novo disparo em massa" icon={<Megaphone className="h-4 w-4" />}>
       <div className="mb-4 flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-muted">Canal</span>
-        {([["whatsapp", "WhatsApp", MessageCircle], ["sms", "Enviar SMS", MessageSquareText]] as const).map(([k, l, I]) => (
+        {([["whatsapp", "WhatsApp", MessageCircle], ["wa_oficial", "WhatsApp API Oficial", ShieldCheck], ["sms", "Enviar SMS", MessageSquareText]] as const).map(([k, l, I]) => (
           <button key={k} onClick={() => { if (k === "sms" && !hasSms) { window.location.href = "/assinatura?recurso=sms"; return; } setChannel(k); }} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", channel === k ? "border-accent/40 bg-accent/15 font-medium text-accent" : "border-line text-muted hover:text-ink")}><I className="h-4 w-4" />{l}{k === "sms" && !hasSms ? " 🔒" : ""}</button>
         ))}
-        {channel !== "whatsapp" && <span className="text-[11px] text-muted">SMS Brasil pela Comtele · o texto final vai por SMS</span>}
+        {channel === "sms" && <span className="text-[11px] text-muted">SMS Brasil pela Comtele · o texto final vai por SMS</span>}
+        {channel === "wa_oficial" && <span className="text-[11px] text-muted">Pela API Oficial da Meta, com modelo aprovado · sem risco de bloqueio do número por disparo</span>}
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
         <div>
@@ -382,6 +387,7 @@ function CampaignBuilder({ leads, crm, onCreated, toast, channelHint }: { leads:
         </div>
         <div className="space-y-3">
           <div><Label>Nome da campanha</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Promoção de dezembro" /></div>
+          {channel === "wa_oficial" ? <WaOfficialPicker value={official} onChange={setOfficial} toast={toast} /> : <>
           <div className="rounded-xl border border-accent-2/30 bg-accent-2/5 p-3">
             <Label>✨ Gerador automático de mensagens com IA</Label>
             <div className="flex gap-2">
@@ -398,20 +404,21 @@ function CampaignBuilder({ leads, crm, onCreated, toast, channelHint }: { leads:
             <label className="flex items-center gap-2 text-sm"><Switch checked={audio} onChange={setAudio} /><AudioLines className="h-4 w-4 text-accent-2" /> Enviar também um áudio com voz ElevenLabs</label>
             {audio && <Textarea className="mt-2" rows={3} value={audioText} onChange={(e) => setAudioText(e.target.value)} placeholder="Texto que será falado no áudio (pode usar {nome})" />}
           </div>}
-          <div className="grid grid-cols-3 gap-2">
+          </>}
+          {channel !== "wa_oficial" && <div className="grid grid-cols-3 gap-2">
             <div><Label>Qtd. de disparos</Label><Input type="number" min={1} max={sel.size || undefined} value={quantity} onChange={(e) => setQuantity(Math.max(0, Number(e.target.value)))} /></div>
             <div><Label>Intervalo mínimo (s)</Label><Input type="number" min={10} value={minDelay} onChange={(e) => setMinDelay(Number(e.target.value))} /></div>
             <div><Label>Intervalo máximo (s)</Label><Input type="number" min={10} value={maxDelay} onChange={(e) => setMaxDelay(Number(e.target.value))} /></div>
-          </div>
+          </div>}
           <p className="text-[11px] text-muted">Intervalo aleatório entre cada envio. A fila continua rodando no servidor mesmo com o painel fechado (verificação a cada minuto).</p>
           <SchedulePicker enabled={schedOn} onEnabled={setSchedOn} value={schedAt} onChange={setSchedAt} label={channel === "sms" ? "Agendar o envio dos SMS (dia, data e hora)" : "Agendar o disparo (dia, data e hora)"} />
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => create(true)} loading={busy} disabled={!chosen.length || (!message.trim() && !useVariants && !audioText.trim())}>{schedOn ? <CalendarClock className="h-4 w-4" /> : <Play className="h-4 w-4" />} {schedOn ? "Agendar" : channel === "sms" ? "Iniciar SMS" : "Iniciar disparo"} ({chosen.length})</Button>
+            <Button onClick={() => create(true)} loading={busy} disabled={!chosen.length || (channel === "wa_oficial" ? !official : !message.trim() && !useVariants && !audioText.trim())}>{schedOn ? <CalendarClock className="h-4 w-4" /> : <Play className="h-4 w-4" />} {schedOn ? "Agendar" : channel === "sms" ? "Iniciar SMS" : "Iniciar disparo"} ({chosen.length})</Button>
             <Button variant="ghost" onClick={() => create(false)} loading={busy} disabled={!chosen.length}>Salvar sem iniciar</Button>
           </div>
         </div>
       </div>
-      <div className="mt-4 rounded-2xl border border-accent/30 bg-accent/5 p-3">
+      {channel !== "wa_oficial" && <div className="mt-4 rounded-2xl border border-accent/30 bg-accent/5 p-3">
         <div className="mb-2 flex flex-wrap items-center gap-1.5">
           <b className="mr-1 text-sm">Mensagens (até 3, alternadas a cada contato)</b>
           <span className="text-[11px] text-muted">Clique numa variável para inserir onde está o cursor:</span>
@@ -426,8 +433,8 @@ function CampaignBuilder({ leads, crm, onCreated, toast, channelHint }: { leads:
             </div>
           ))}
         </div>
-      </div>
-      {chosen.length > 0 && (useVariants || message.trim()) && (
+      </div>}
+      {channel !== "wa_oficial" && chosen.length > 0 && (useVariants || message.trim()) && (
         <div className="mt-4">
           <Label>Prévia ({Math.min(6, chosen.length)} de {chosen.length} disparos){useAi ? " — o ChatGPT ainda reescreve cada uma antes de enviar" : ""}</Label>
           <div className="overflow-x-auto rounded-xl border border-line">

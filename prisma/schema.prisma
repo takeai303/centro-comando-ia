@@ -428,7 +428,9 @@ model BroadcastCampaign {
   audioText      String          @default("")
   audioBase64    String?
   variants       Json            @default("[]")
-  channel        String          @default("whatsapp") // whatsapp | sms | call
+  channel        String          @default("whatsapp") // whatsapp | sms | call | wa_oficial (API Oficial da Meta)
+  templateName   String          @default("") // modelo aprovado da API Oficial
+  templateLang   String          @default("pt_BR")
   minDelay       Int             @default(35)
   maxDelay       Int             @default(90)
   status         String          @default("draft")
@@ -441,6 +443,7 @@ model BroadcastCampaign {
 
 model BroadcastItem {
   id             String            @id @default(cuid())
+  externalId     String?
   organizationId String
   organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   campaignId     String

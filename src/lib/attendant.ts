@@ -17,7 +17,7 @@ import { runToolAgent, slotLines, MEET_TOOL_RULE, DATE_RULE, INSTAGRAM_RULE } fr
 import { dataCompleta } from "./format";
 import { sendManyChat } from "./manychat";
 import { sendMessenger } from "./facebook";
-import { sendText, sendAudio, sendMedia, markAsRead, currentConnection, withConnection, connCtx } from "./whatsapp";
+import { sendText, sendAudio, sendMedia, markAsRead, currentConnection, withConnection, connCtx, CLOUD_CONN } from "./whatsapp";
 import { sendDirect, sendDirectAttachment } from "./meta";
 import { speechForReply } from "./tts";
 
@@ -428,6 +428,7 @@ export async function deliver(
   // Responde pelo mesmo número (conexão) por onde o cliente entrou
   if (channel === "whatsapp" && !currentConnection()) {
     const ct = await prisma.contact.findUnique({ where: { id: contactId }, select: { waConnection: true } }).catch(() => null);
+    if (ct?.waConnection === "cloud") return withConnection(CLOUD_CONN, () => deliver(channel, to, contactId, text, opts));
     const conn = ct?.waConnection ? await loadConnection(ct.waConnection) : null;
     if (conn) return withConnection(connCtx(conn), () => deliver(channel, to, contactId, text, opts));
   }

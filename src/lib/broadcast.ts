@@ -73,22 +73,24 @@ export async function varyMessage(text: string, previous?: string) {
   return out || text;
 }
 
-export type CampaignInput = { channel?: "whatsapp" | "sms"; name?: string; message: string; variants?: string[]; useAi?: boolean; audioText?: string; minDelay?: number; maxDelay?: number; quantity?: number; recipients: { name?: string; phone: string; company?: string; vars?: Record<string, string> }[] };
+export type CampaignInput = { channel?: "whatsapp" | "sms" | "wa_oficial"; templateName?: string; templateLang?: string; name?: string; message: string; variants?: string[]; useAi?: boolean; audioText?: string; minDelay?: number; maxDelay?: number; quantity?: number; recipients: { name?: string; phone: string; company?: string; vars?: Record<string, string> }[] };
 
 export async function createCampaign(b: CampaignInput) {
   const organizationId = currentOrgId();
   const variants = (b.variants ?? []).map((v) => String(v ?? "").trim()).filter(Boolean).slice(0, 3);
-  if (!b.message?.trim() && !variants.length && !b.audioText?.trim()) throw new Error("Escreva a mensagem base, gere as variações com IA ou o texto do áudio.");
+  const oficial = b.channel === "wa_oficial";
+  if (oficial && !b.templateName?.trim()) throw new Error("Escolha o modelo aprovado da API Oficial.");
+  if (!oficial && !b.message?.trim() && !variants.length && !b.audioText?.trim()) throw new Error("Escreva a mensagem base, gere as variações com IA ou o texto do áudio.");
   const seen = new Set<string>();
   let recipients = (b.recipients ?? []).map((r) => ({ name: String(r.name ?? "").slice(0, 120), company: String(r.company ?? "").slice(0, 120), vars: r.vars ?? {}, phone: normalizePhone(r.phone) })).filter((r) => r.phone && !seen.has(r.phone) && seen.add(r.phone)) as { name: string; company: string; phone: string; vars: Record<string, string> }[];
   const qty = Math.round(Number(b.quantity ?? 0));
   if (qty > 0) recipients = recipients.slice(0, qty); // quantidade de disparos desejada
   if (!recipients.length) throw new Error("Selecione pelo menos um contato com telefone válido.");
   if (recipients.length > 5000) throw new Error("Máximo de 5.000 contatos por campanha.");
-  const minDelay = Math.max(10, Math.round(Number(b.minDelay ?? 35)));
+  const minDelay = oficial ? Math.max(2, Math.round(Number(b.minDelay ?? 3))) : Math.max(10, Math.round(Number(b.minDelay ?? 35))); // API Oficial não precisa de intervalo longo
   const maxDelay = Math.max(minDelay, Math.round(Number(b.maxDelay ?? 90)));
   const c = await prisma.broadcastCampaign.create({
-    data: { organizationId, name: b.name?.trim() || `Campanha ${new Date().toLocaleDateString("pt-BR")}`, message: b.message ?? "", variants, channel: b.channel === "sms" ? "sms" : "whatsapp", useAi: b.useAi !== false, audioText: b.audioText ?? "", minDelay, maxDelay },
+    data: { organizationId, name: b.name?.trim() || `Campanha ${new Date().toLocaleDateString("pt-BR")}`, message: b.message ?? "", variants, channel: b.channel === "sms" ? "sms" : oficial ? "wa_oficial" : "whatsapp", templateName: oficial ? b.templateName!.trim() : "", templateLang: b.templateLang || "pt_BR", useAi: oficial ? false : b.useAi !== false, audioText: b.audioText ?? "", minDelay, maxDelay },
   });
   await prisma.broadcastItem.createMany({ data: recipients.map((r, i) => ({ organizationId, campaignId: c.id, position: i, name: r.name, company: r.company, vars: r.vars, phone: r.phone })) });
   return c;
@@ -118,6 +120,15 @@ export async function tickCampaign(campaignId: string) {
     return { sent: false, reason: "done" };
   }
   try {
+    // API Oficial: envia o modelo aprovado com o primeiro nome no {{1}}
+    if (c.channel === "wa_oficial") {
+      const { cloudSendTemplate } = await import("./wa-cloud");
+      const first = (item.name || "").trim().split(/\s+/)[0] || "tudo bem";
+      // o corpo do modelo fica salvo em "message": se tiver {{1}}, vai o primeiro nome
+      const id = await cloudSendTemplate(item.phone, c.templateName, c.templateLang || "pt_BR", c.message.includes("{{1}}") ? [first] : []);
+      await prisma.broadcastItem.update({ where: { id: item.id }, data: { status: "SENT", text: (c.message || `Modelo ${c.templateName}`).replace("{{1}}", first), sentAt: new Date(), error: null, externalId: id ?? null } });
+      return { sent: true, itemId: item.id };
+    }
     let text = "";
     const variants = Array.isArray(c.variants) ? (c.variants as string[]).filter(Boolean) : [];
     const template = variants.length ? variants[item.position % variants.length] : c.message; // rodízio das 3 variações
