@@ -224,7 +224,11 @@ export function MobileNav({ app }: { app: AppContext }) {
     <>
       <div className="sticky top-0 z-40 flex items-center gap-3 border-b border-line bg-panel pl-3 pr-16 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:hidden">
         <button onClick={() => setOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line" aria-label="Abrir menu"><Menu className="h-5 w-5" /></button>
-        <div className="flex min-w-0 flex-1 items-center overflow-hidden [&_img]:max-h-8 [&_img]:w-auto"><SidebarBrand app={app} /></div>
+        <div className="flex min-w-0 flex-1 items-center overflow-hidden">
+          {app.isMasterOrg
+            ? <span className="bg-gradient-to-r from-sky-400 to-emerald-400 bg-clip-text text-xl font-black tracking-tight text-transparent">Scala AI</span>
+            : <div className="[&_img]:max-h-9 [&_img]:w-auto"><SidebarBrand app={app} /></div>}
+        </div>
       </div>
       {open && (
         <div className="fixed inset-0 z-[70] bg-black/60 md:hidden" onClick={() => setOpen(false)}>

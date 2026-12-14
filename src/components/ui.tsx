@@ -42,20 +42,33 @@ export function Card({ title, icon, actions, children, className }: { title?: Re
   return (
     <section className={cn("rounded-xl border border-line bg-panel/80 backdrop-blur shadow-[0_0_0_1px_rgba(34,229,143,0.02)]", className)}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-3 py-3 md:px-4">
           <h2 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-ink">
             {icon && <span className="text-accent">{icon}</span>}
             {title}
           </h2>
-          <div className="flex items-center gap-2">{actions}</div>
+          {actions && <div className="flex flex-wrap items-center gap-1.5 md:gap-2">{actions}</div>}
         </header>
       )}
-      <div className="p-4">{children}</div>
+      <div className="p-3 md:p-4">{children}</div>
     </section>
   );
 }
 
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger" | "success"; loading?: boolean; size?: "sm" | "md" };
+function hasText(n: React.ReactNode): boolean {
+  if (n == null || typeof n === "boolean") return false;
+  if (typeof n === "string") return n.trim().length > 0;
+  if (typeof n === "number") return true;
+  if (Array.isArray(n)) return n.some(hasText);
+  if (typeof n === "object" && "props" in n) return hasText((n.props as { children?: React.ReactNode }).children);
+  return false;
+}
+// "Copiar link de pagamento" -> "Copiar link"; textos curtos ficam iguais
+function shortLabel(t: string) {
+  const w = t.replace(/\(.*?\)/g, "").trim().split(/\s+/);
+  return w.length > 3 ? w.slice(0, 2).join(" ") : w.join(" ");
+}
 export function Button({ variant = "primary", loading, size = "md", className, children, disabled, ...rest }: BtnProps) {
   const v = {
     primary: "btn-primary bg-accent/15 text-accent border-accent/40 hover:bg-accent/25",
@@ -63,14 +76,17 @@ export function Button({ variant = "primary", loading, size = "md", className, c
     danger: "bg-bad/10 text-bad border-bad/40 hover:bg-bad/20",
     success: "bg-ok/15 text-ok border-ok/40 hover:bg-ok/25",
   }[variant];
+  // No celular, botão só com ícone ganha o nome escrito ao lado (vem do title/aria-label), para saber o que apertar
+  const label = !hasText(children) ? (rest.title ?? rest["aria-label"]) : undefined;
   return (
     <button
       {...rest}
       disabled={disabled || loading}
-      className={cn("inline-flex items-center justify-center gap-2 rounded-lg border font-medium transition disabled:cursor-not-allowed disabled:opacity-50", size === "sm" ? "px-2.5 py-1 text-xs" : "px-3.5 py-2 text-sm", v, className)}
+      className={cn("inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border font-medium transition disabled:cursor-not-allowed disabled:opacity-50 max-md:min-h-9", size === "sm" ? "px-2.5 py-1 text-xs" : "px-3.5 py-2 text-sm", v, className)}
     >
       {loading && <Loader2 className="h-4 w-4 animate-spin" />}
       {children}
+      {label && <span className="max-w-[9rem] truncate md:hidden">{shortLabel(String(label))}</span>}
     </button>
   );
 }

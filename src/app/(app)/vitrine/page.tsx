@@ -107,16 +107,18 @@ export default function Page() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {list.map((p) => (
-            <div key={p.id} className={cn("group overflow-hidden rounded-2xl border border-line bg-panel shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl", !p.active && "opacity-60")}>
+            <div key={p.id} className="group overflow-hidden rounded-2xl border border-line bg-panel shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl">
               <div className={cn("relative aspect-square", p.imageUrl ? "bg-[#0b1a2e]" : "bg-gradient-to-br from-emerald-400 via-green-500 to-lime-400")}>
                 {p.imageUrl ? <img src={p.imageUrl} alt={p.name} loading="lazy" className="h-full w-full object-contain" /> : <div className="flex h-full items-center justify-center"><ShoppingBag className="h-16 w-16 text-white drop-shadow-lg" /></div>}
-                <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-sm font-extrabold text-green-700 shadow">{p.meetingOnly || !(p.price > 0) ? "Sob consulta" : `${brl(p.price)}${p.billing === "monthly" ? "/mês" : ""}`}</span>
                 {p.featured && <span className="absolute bottom-3 left-3 rounded-full bg-[#f5b301] px-3 py-1 text-xs font-black text-[#1f1300] shadow">⭐ Produto principal</span>}
-                {!p.active && <span className="absolute right-3 top-3"><Badge tone="warn">inativo</Badge></span>}
                 {!!p.media?.length && <span className="absolute bottom-3 right-3 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">{p.media.filter((m) => m.kind === "image").length} 📷 · {p.media.filter((m) => m.kind === "video").length} 🎬</span>}
               </div>
               <div className="p-4">
-                <b className="block truncate text-base">{p.name}</b>
+                <div className="flex items-start justify-between gap-2">
+                  <b className="min-w-0 truncate text-base">{p.name}</b>
+                  {!p.active && <Badge tone="warn">inativo</Badge>}
+                </div>
+                <div className="mt-0.5 text-lg font-extrabold text-accent">{p.meetingOnly || !(p.price > 0) ? "Sob consulta" : `${brl(p.price)}${p.billing === "monthly" ? "/mês" : ""}`}</div>
                 <p className="mt-1 line-clamp-2 min-h-[2.5rem] text-sm text-muted">{p.description || "Sem descrição"}</p>
                 {(p.bumpProductId || p.bump2ProductId || p.upsellProductId || p.downsellProductId || p.meetingOnly) && (
                   <div className="mt-2 flex flex-wrap gap-1 text-[10.5px]">
@@ -139,10 +141,10 @@ export default function Page() {
                 )}
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   <Button size="sm" onClick={() => setSendTo(p)}><Send className="h-3.5 w-3.5" /> Enviar</Button>
-                  {p.paymentLink && <Button size="sm" variant="ghost" title="Copiar link de pagamento" onClick={() => { navigator.clipboard.writeText(abs(p.paymentLink)); toast("Link de pagamento copiado."); }}><Copy className="h-3.5 w-3.5" /></Button>}
-                  <Button size="sm" variant="ghost" onClick={() => regen(p)} loading={busy === p.id} title="Gerar link Asaas"><RefreshCw className="h-3.5 w-3.5" /></Button>
-                  <Button size="sm" variant="ghost" onClick={() => { setPending([]); setForm({ ...p, price: String(p.price), description: p.description ?? "", imageUrl: p.imageUrl ?? "", paymentLink: p.paymentLink ?? "", keywords: p.keywords ?? "", accessUrl: p.accessUrl ?? "", salesUrl: p.salesUrl ?? "", upsellProductId: p.upsellProductId ?? "", upsellDays: p.upsellDays ?? 3, media: p.media ?? [] }); }}><Pencil className="h-3.5 w-3.5" /></Button>
-                  <Button size="sm" variant="ghost" onClick={() => remove(p)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                  {p.paymentLink && <Button size="sm" variant="ghost" title="Copiar link de pagamento" onClick={() => { navigator.clipboard.writeText(abs(p.paymentLink)); toast("Link de pagamento copiado."); }}><Copy className="h-3.5 w-3.5" /> Copiar</Button>}
+                  <Button size="sm" variant="ghost" onClick={() => regen(p)} loading={busy === p.id} title="Gerar link Asaas"><RefreshCw className="h-3.5 w-3.5" /> Novo link</Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setPending([]); setForm({ ...p, price: String(p.price), description: p.description ?? "", imageUrl: p.imageUrl ?? "", paymentLink: p.paymentLink ?? "", keywords: p.keywords ?? "", accessUrl: p.accessUrl ?? "", salesUrl: p.salesUrl ?? "", upsellProductId: p.upsellProductId ?? "", upsellDays: p.upsellDays ?? 3, media: p.media ?? [] }); }}><Pencil className="h-3.5 w-3.5" /> Editar</Button>
+                  <Button size="sm" variant="ghost" onClick={() => remove(p)} className="text-bad"><Trash2 className="h-3.5 w-3.5" /> Excluir</Button>
                 </div>
               </div>
             </div>

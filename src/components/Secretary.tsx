@@ -547,7 +547,7 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
     <>
       {node}
       {/* Alfred: holograma flutuante, sem fundo e sem moldura. Toque nele para falar por voz. */}
-      <div className="pointer-events-none fixed right-1 top-[calc(env(safe-area-inset-top)+2px)] z-[56] flex flex-col-reverse items-end gap-1 md:bottom-2 md:right-3 md:top-auto md:flex-row md:items-end">
+      <div className="pointer-events-none fixed right-1 top-[calc(env(safe-area-inset-top)+2px)] z-[45] flex flex-col-reverse items-end gap-1 md:bottom-2 md:right-3 md:top-auto md:flex-row md:items-end">
         <div className="pointer-events-auto flex max-w-[min(86vw,320px)] flex-col items-end gap-2 md:mb-16">
           {prefsOpen && prefs && (
             <div className="glass-strong w-[min(86vw,320px)] space-y-2 rounded-2xl p-3 text-sm shadow-2xl">

@@ -531,7 +531,7 @@ section.rounded-xl { border-radius: 1rem; }
 /* ===== Celular: nada pode alargar a página (senão o navegador "afasta" e o painel fica minúsculo) ===== */
 html, body { max-width: 100%; overflow-x: clip; }
 @supports not (overflow-x: clip) { html, body { overflow-x: hidden; } }
-body { overflow-wrap: anywhere; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overflow-wrap: break-word; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 img, video, canvas, svg { max-width: 100%; }
 pre, code { white-space: pre-wrap; word-break: break-word; }
 table { max-width: 100%; }
@@ -540,6 +540,6 @@ table { max-width: 100%; }
   .cc-value { font-size: 20px; }
 }
 @media (max-width: 640px) {
-  .kpi-vivid .text-3xl, .kpi-vivid .text-4xl { font-size: clamp(1.15rem, 6vw, 1.75rem); line-height: 1.15; }
-  .kpi-vivid { min-width: 0; }
+  .kpi-vivid .text-3xl, .kpi-vivid .text-4xl { font-size: clamp(1.05rem, 5.2vw, 1.6rem); line-height: 1.15; white-space: nowrap; letter-spacing: -0.02em; }
+  .kpi-vivid { min-width: 0; padding: 14px 14px; }
 }
