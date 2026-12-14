@@ -3,6 +3,7 @@
 // Os botões levam ao checkout próprio (/pagar/p/...), que mostra o bump; depois do pagamento vêm upsell e downsell.
 import { useEffect, useRef, useState } from "react";
 import { Check, CreditCard, Plus, Minus } from "lucide-react";
+import { GoogleReviews } from "@/components/GoogleReviews";
 
 /* eslint-disable @next/next/no-img-element */
 const ONLINE = "prod_ba_online";
@@ -572,6 +573,8 @@ export default function Mentoria() {
         </div>
         <p className="mx-auto mt-6 max-w-2xl text-center text-[13px] leading-6 text-[#8d949b]">Assim que o pagamento é confirmado, você recebe a confirmação por WhatsApp e e-mail e a nossa equipe te chama para agendar o dia e o horário. Bebidas alcoólicas apenas para maiores de 18 anos; beba com moderação. Os resultados dependem da sua aplicação da técnica e não há garantia de ganhos.</p>
       </section>
+
+      <GoogleReviews dark title="Quem já trabalhou com a gente recomenda" />
 
       {/* FAQ */}
       <section className="reveal px-5 py-20">

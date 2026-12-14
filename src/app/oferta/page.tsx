@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { PLANS, type PlanPrices } from "@/lib/modules";
 import { PlanChannels } from "@/components/BrandLogos";
+import { GoogleReviews } from "@/components/GoogleReviews";
 import { PLAN_SAVINGS, savingTotal, money0 } from "@/lib/plan-savings";
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @next/next/no-img-element */
@@ -582,6 +583,9 @@ function Offer() {
               </div>
             </section>
           )}
+
+          {/* Depoimentos reais do Google */}
+          <GoogleReviews />
 
           {/* Garantia */}
           <section className="py-10">

@@ -1,4 +1,5 @@
 "use client";
+import { GoogleReviews } from "@/components/GoogleReviews";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -93,6 +94,7 @@ function Plans() {
         </div>
         <p className="mt-6 text-center text-xs text-muted">Já é cliente? <Link href="/login" className="text-accent underline">Entrar</Link> · Conexões extras de WhatsApp podem ser contratadas dentro do painel.</p>
       </div>
+      <GoogleReviews />
     </main>
   );
 }
