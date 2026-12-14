@@ -33,6 +33,7 @@ const TUTS: Tut[] = [
       "Em **Name**, escreva **Scala AI**. Deixe **Project: Default project** e **Permissions: All**. Clique em **Create secret key**.",
       "A chave começa com **sk-**. Clique em **Copy**. Atenção: ela só aparece uma vez. Se perder, é só criar outra.",
       "Volte aqui no painel: clique no botão **Colar no painel** abaixo, cole no campo **OpenAI API Key** e clique em **Salvar**.",
+      "Para a IA **gerar imagens** (banners, criativos, fotos dos sites): na OpenAI clique na **engrenagem** → **Configurações da organização** → **Geral**. Em **Verifications**, clique em **Start** na linha **Individual** e envie a foto do RG ou da CNH e uma selfie. Quando aparecer **Verified**, as imagens passam a funcionar (pode levar alguns minutos).",
     ],
     paste: { label: "Colar no painel (Configurações → IA)", href: "/configuracoes#ai" },
     tip: "Coloque um limite de gasto em Settings → Limits para nunca ter surpresa na fatura.",
