@@ -157,6 +157,41 @@ function extraTools(): Tool[] {
       },
     },
     {
+      name: "especialista_pedir", module: "especialistas",
+      description: "Pede um trabalho a um Especialista IA do painel (Escritório Virtual → Especialistas IA): copywriter (Lucas), trafego (Rafael, lê a conta de anúncios), webdesigner (Camila), socialmedia (Bia, também GERA IMAGENS de criativos/banners/posts com gerar_imagem=true), juridico, contabil, vendas (Juliana, SPIN/storytelling), estrategista (Thiago). Use SEMPRE esta ferramenta quando o usuário pedir algo que um especialista faz (texto, criativo, banner, imagem, plano, análise). O resultado fica salvo no painel. Na resposta ao usuário diga QUEM fez e ONDE ver (campos quem_fez e onde_ver).",
+      inputSchema: S({
+        especialista: { type: "string", enum: ["copywriter", "trafego", "webdesigner", "socialmedia", "juridico", "contabil", "vendas", "estrategista"] },
+        pedido: str("o pedido completo, com todos os detalhes do usuário (para imagem: tema, textos que devem aparecer, cores, formato)"),
+        gerar_imagem: { type: "boolean", description: "true para gerar a imagem (banner, post, criativo). Só com socialmedia." },
+      }, ["especialista", "pedido"]),
+      run: async (a) => {
+        const { SPECIALISTS, specialistReply, specialistImage } = await import("./specialists");
+        const sp = SPECIALISTS.find((x) => x.id === a.especialista);
+        if (!sp) throw new Error("Especialista não encontrado.");
+        const pedido = String(a.pedido ?? "").trim().slice(0, 4000);
+        if (!pedido) throw new Error("Descreva o pedido.");
+        const quem = `${sp.person} · ${sp.name}`;
+        let reply = "", imageId: string | null = null, image: { data: string; mimeType: string } | null = null;
+        if (a.gerar_imagem) {
+          const url = await specialistImage(pedido);
+          const m = /^data:([^;]+);base64,(.+)$/.exec(url);
+          if (!m) throw new Error("A imagem não veio.");
+          const st = await prisma.storedImage.create({ data: { organizationId: (await import("./context")).currentOrgId(), data: m[2], mimeType: m[1], prompt: `especialista:${sp.id}:${pedido}`.slice(0, 900) } });
+          imageId = st.id; image = { data: m[2], mimeType: m[1] }; reply = "Criativo gerado.";
+        } else {
+          let extra = "";
+          if (sp.id === "trafego" && (await getConfig()).META_ADS_ACCOUNT_ID) {
+            try { const c: any = await metaCampaigns("max"); extra = `Conta: ${c.accountName}. Totais: ${JSON.stringify(c.totals)}. Campanhas: ${JSON.stringify(c.campaigns.slice(0, 20))}`; } catch { /* sem dados */ }
+          }
+          reply = await specialistReply(sp.id, [{ role: "user", text: pedido }], extra);
+        }
+        await prisma.specialistJob.create({ data: { organizationId: (await import("./context")).currentOrgId(), specialist: sp.id, request: pedido, reply, imageId } });
+        const out: any = { quem_fez: quem, onde_ver: `Painel → Escritório Virtual → Especialistas IA → ${sp.name} → aba "Feito pelo Claude"`, link: `${appUrl()}/especialistas?e=${sp.id}`, resposta: reply };
+        if (image) out.__image = image;
+        return out;
+      },
+    },
+    {
       name: "treinar_ia",
       description: "Treina a IA que atende o WhatsApp/Instagram da empresa no painel. Passe as informações da empresa (o painel gera o prompt profissional) OU passe prompt_pronto se você mesmo escreveu o prompt. Com aplicar=true o prompt já passa a valer; senão só devolve para o usuário revisar. Pergunte ao usuário se é atendimento, prospecção ativa ou os dois.",
       inputSchema: S({
@@ -209,7 +244,30 @@ function toolsFor(app: AppContext): Tool[] {
   return [...extra, ...fromAlfred];
 }
 
-const INSTRUCTIONS = "Conector do painel Scala AI. Você opera o painel do usuário: tráfego pago na Meta (status, métricas, análise, criar campanhas com criativos, publicar, pausar, orçamento), disparos de WhatsApp e e-mail, sites, funis, copy, CRM, estoque da vitrine e treinamento das IAs de atendimento/prospecção. Antes de gastar dinheiro (ativar campanha, mudar orçamento) ou enviar mensagens, confirme com o usuário. Campanhas novas nascem pausadas.";
+// Quem do painel executa cada ferramenta e onde o resultado aparece
+const WHERE: Record<string, [string, string]> = {
+  trafego_status: ["Gestor de tráfego do painel", "Painel → Marketing & Prospecção → Tráfego Pago"],
+  trafego_metricas: ["Gestor de tráfego do painel", "Painel → Marketing & Prospecção → Tráfego Pago"],
+  trafego_dados_completos: ["Gestor de tráfego do painel", "Painel → Marketing & Prospecção → Tráfego Pago"],
+  trafego_analise_painel: ["Gestor de tráfego IA do painel", "Painel → Marketing & Prospecção → Tráfego Pago → Análise da IA"],
+  trafego_criar_campanha: ["Gestor de tráfego do painel", "Painel → Marketing & Prospecção → Tráfego Pago → Campanhas criadas"],
+  trafego_publicar: ["Gestor de tráfego do painel", "Painel → Marketing & Prospecção → Tráfego Pago"],
+  trafego_orcamento: ["Gestor de tráfego do painel", "Painel → Marketing & Prospecção → Tráfego Pago"],
+  estoque_ver: ["Vitrine do painel", "Painel → Vendas & Produtos → Vitrine de Produtos"],
+  estoque_movimentar: ["Vitrine do painel", "Painel → Vendas & Produtos → Vitrine de Produtos → estoque do produto (histórico)"],
+  treinar_ia: ["Treinamento da IA", "Painel → Escritório Virtual → Treinamento da IA"],
+  crm_contatos: ["CRM do painel", "Painel → Atendimento → CRM Kanban"],
+  whatsapp_enviar: ["WhatsApp conectado no painel", "Painel → Atendimento → Todas as conversas"],
+  criar_site: ["Web Designer IA do painel", "Painel → Marketing & Prospecção → Criação de Sites"],
+  oferecer_site_whatsapp: ["SDR de sites do painel", "Painel → Marketing & Prospecção → Criação de Sites"],
+  criar_copy: ["Copywriter IA do painel", "Painel → resultado na conversa (copiar e colar)"],
+  criar_anuncio: ["Gestor de tráfego IA do painel", "Painel → Marketing & Prospecção → Tráfego Pago"],
+  disparo_whatsapp: ["Disparo WhatsApp do painel", "Painel → Marketing & Prospecção → Disparo WhatsApp → campanhas"],
+  email_marketing: ["E-mail Marketing do painel", "Painel → Marketing & Prospecção → E-mail Marketing"],
+  criar_funil: ["Funis de Vendas do painel", "Painel → Marketing & Prospecção → Funis de Vendas"],
+};
+
+const INSTRUCTIONS = "Você trabalha DENTRO do painel Scala AI do usuário: faça tudo que ele pedir usando as ferramentas do painel, em vez de fazer só na conversa. Para textos, criativos, banners, imagens, planos e análises, use especialista_pedir com o especialista certo (imagens: socialmedia com gerar_imagem=true). Ao terminar, diga SEMPRE quem do painel fez (campo quem_fez) e onde ver no painel (campo onde_ver). Conector do painel Scala AI. Você opera o painel do usuário: tráfego pago na Meta (status, métricas, análise, criar campanhas com criativos, publicar, pausar, orçamento), disparos de WhatsApp e e-mail, sites, funis, copy, CRM, estoque da vitrine e treinamento das IAs de atendimento/prospecção. Antes de gastar dinheiro (ativar campanha, mudar orçamento) ou enviar mensagens, confirme com o usuário. Campanhas novas nascem pausadas.";
 
 type Rpc = { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: any };
 
@@ -231,9 +289,15 @@ export async function handleRpc(orgId: string, msg: Rpc): Promise<object | null>
         const tool = toolsFor(await orgContext(orgId)).find((t) => t.name === name);
         if (!tool) return err(-32602, `Ferramenta desconhecida: ${name}`);
         try {
-          const out = await tool.run(msg.params?.arguments ?? {});
-          await logActivity("claude", `Claude executou ${name}`).catch(() => {});
-          return ok({ content: [{ type: "text", text: JSON.stringify(out, null, 1).slice(0, 90000) }] });
+          const out: any = await tool.run(msg.params?.arguments ?? {});
+          const img = out && typeof out === "object" ? out.__image : null;
+          if (img) delete out.__image;
+          const where = WHERE[name];
+          const full = out && typeof out === "object" && !Array.isArray(out) && where && !out.onde_ver ? { ...out, quem_fez: where[0], onde_ver: where[1] } : out;
+          await logActivity("claude", `Claude executou ${name}${full?.quem_fez ? ` (${full.quem_fez})` : ""}`).catch(() => {});
+          const content: any[] = [{ type: "text", text: JSON.stringify(full, null, 1).slice(0, 90000) }];
+          if (img && img.data.length < 4_500_000) content.push({ type: "image", data: img.data, mimeType: img.mimeType });
+          return ok({ content });
         } catch (e) {
           const m = e instanceof Error ? e.message : String(e);
           await logActivity("claude", `Claude: erro em ${name}: ${m}`, "warn").catch(() => {});

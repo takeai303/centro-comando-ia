@@ -752,3 +752,17 @@ model Funnel {
 
   @@index([organizationId], map: "Funnel_org_idx")
 }
+
+// Pedidos feitos aos Especialistas IA pelo Claude (conector MCP): ficam visíveis no painel
+model SpecialistJob {
+  id             String   @id @default(cuid())
+  organizationId String
+  specialist     String
+  request        String
+  reply          String   @default("")
+  imageId        String?
+  by             String   @default("Claude")
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, specialist])
+}

@@ -19,11 +19,17 @@ export default function Especialistas() {
   const [err, setErr] = useState("");
   const [copied, setCopied] = useState(-1);
   const end = useRef<HTMLDivElement>(null);
+  const [tab, setTab] = useState<"chat" | "claude">("chat");
+  const [jobs, setJobs] = useState<any[]>([]);
 
   useEffect(() => {
     apiFetch<{ specialists: any[] }>("/api/specialists/chat").then((r) => setList(r.specialists)).catch((e) => setErr(e.message));
     try { setChats(JSON.parse(localStorage.getItem("scala_specialists") || "{}")); } catch { /* sem armazenamento */ }
+    const e = new URLSearchParams(window.location.search).get("e");
+    if (e) { setSel(e); setTab("claude"); }
   }, []);
+  // Pedidos que o Claude fez a este especialista
+  useEffect(() => { apiFetch<any[]>(`/api/specialists/jobs?id=${sel}`).then(setJobs).catch(() => setJobs([])); }, [sel, tab]);
   useEffect(() => { try { localStorage.setItem("scala_specialists", JSON.stringify(Object.fromEntries(Object.entries(chats).map(([k, v]) => [k, v.map((m) => ({ ...m, image: undefined })).slice(-30)])))); } catch { /* cheio */ } }, [chats]);
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [chats, sel, busy]);
 
@@ -60,7 +66,24 @@ export default function Especialistas() {
               </button>
             ))}
           </div>
-          <Card title={sp ? `${sp.person} · ${sp.name}` : ""} actions={msgs.length ? <Button variant="ghost" size="sm" onClick={() => setChats((c) => ({ ...c, [sel]: [] }))}><Trash2 className="h-3.5 w-3.5" /> Nova conversa</Button> : null}>
+          <Card title={sp ? `${sp.person} · ${sp.name}` : ""} actions={
+            <div className="flex flex-wrap items-center gap-1">
+              <button onClick={() => setTab("chat")} className={cn("rounded-lg border px-2.5 py-1 text-xs font-semibold", tab === "chat" ? "border-accent bg-accent text-white" : "border-line")}>Conversa</button>
+              <button onClick={() => setTab("claude")} className={cn("rounded-lg border px-2.5 py-1 text-xs font-semibold", tab === "claude" ? "border-accent bg-accent text-white" : "border-line")}>Feito pelo Claude{jobs.length ? ` (${jobs.length})` : ""}</button>
+              {tab === "chat" && msgs.length > 0 && <Button variant="ghost" size="sm" onClick={() => setChats((c) => ({ ...c, [sel]: [] }))}><Trash2 className="h-3.5 w-3.5" /> Nova conversa</Button>}
+            </div>}>
+            {tab === "claude" ? (
+              <div className="h-[62vh] space-y-3 overflow-y-auto pr-1">
+                {!jobs.length ? <p className="rounded-2xl bg-panel-2 p-4 text-sm text-muted">Nada ainda. Quando você pedir pelo Claude (conector Scala AI) algo para {sp?.person ?? "este especialista"}, o pedido e o resultado aparecem aqui.</p> : jobs.map((j) => (
+                  <div key={j.id} className="rounded-2xl border border-line p-3 text-sm">
+                    <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-muted"><b className="text-accent">Pedido pelo {j.by}</b> · feito por {sp?.person} ({sp?.name}) · {new Date(j.createdAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</div>
+                    <p className="rounded-xl bg-accent/10 px-3 py-2">{j.request}</p>
+                    {j.imageId ? <div className="mt-2"><img src={`/api/images/${j.imageId}`} alt="Criativo" className="max-h-80 rounded-xl" /><a href={`/api/images/${j.imageId}`} download="criativo-scala-ai.png" className="mt-1 inline-flex items-center gap-1 text-xs text-accent"><Download className="h-3 w-3" /> Baixar imagem</a></div>
+                      : <div className="group relative mt-2 whitespace-pre-wrap rounded-xl bg-panel-2 px-3 py-2">{j.reply}<button onClick={() => navigator.clipboard.writeText(j.reply)} className="absolute right-1 top-1 hidden rounded-full border border-line bg-panel p-1 group-hover:block" title="Copiar"><Copy className="h-3 w-3" /></button></div>}
+                  </div>
+                ))}
+              </div>
+            ) : (
             <div className="flex h-[62vh] flex-col">
               <div className="flex-1 space-y-3 overflow-y-auto pr-1">
                 {!msgs.length && sp && (
@@ -90,6 +113,7 @@ export default function Especialistas() {
                 <Button onClick={() => send()} loading={busy}><Send className="h-4 w-4" /></Button>
               </div>
             </div>
+            )}
           </Card>
         </div>
       )}
