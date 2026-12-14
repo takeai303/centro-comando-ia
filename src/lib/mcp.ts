@@ -131,7 +131,7 @@ function extraTools(): Tool[] {
     },
     {
       name: "estoque_ver", module: "vitrine",
-      description: "Mostra o estoque dos produtos da vitrine com controle de estoque (quantidade, mínimo, esgotados e baixos) e a lista de produtos com id.",
+      description: "Mostra o estoque dos produtos FÍSICOS da vitrine (digitais/SaaS/serviços são ilimitados) (quantidade, mínimo, esgotados e baixos) e a lista de produtos com id.",
       inputSchema: S({}),
       run: async () => {
         const { stockOverview } = await import("./stock");
@@ -141,11 +141,16 @@ function extraTools(): Tool[] {
     },
     {
       name: "estoque_movimentar", module: "vitrine",
-      description: "Registra entrada de mercadoria, saída manual ou contagem (define o número exato) de um produto. Liga o controle de estoque do produto se estiver desligado.",
-      inputSchema: S({ produto_id: str("id do produto (use estoque_ver)"), acao: { type: "string", enum: ["entrada", "saida", "contagem"] }, quantidade: { type: "number" }, observacao: str("opcional") }, ["produto_id", "acao", "quantidade"]),
+      description: "Registra entrada de mercadoria, saída manual ou contagem (define o número exato) de um produto FÍSICO. Produtos digitais, SaaS, sites, cursos e mentorias são ilimitados e não têm estoque.",
+      inputSchema: S({ produto_id: str("id do produto (use estoque_ver)"), acao: { type: "string", enum: ["entrada", "saida", "contagem"] }, quantidade: { type: "number" }, observacao: str("opcional"), produto_fisico: { type: "boolean", description: "true só se o usuário confirmou que é produto físico e quer ligar o estoque" } }, ["produto_id", "acao", "quantidade"]),
       run: async (a) => {
         const { moveStock, setStock } = await import("./stock");
-        await prisma.product.update({ where: { id: String(a.produto_id) }, data: { trackStock: true } });
+        const prod = await prisma.product.findFirst({ where: { id: String(a.produto_id) } });
+        if (!prod) throw new Error("Produto não encontrado.");
+        if (!prod.trackStock) {
+          if (!a.produto_fisico) throw new Error(`"${prod.name}" está cadastrado como digital/serviço (ilimitado, sem estoque). Só controle estoque se for produto físico: confirme com o usuário e chame de novo com produto_fisico=true.`);
+          await prisma.product.update({ where: { id: prod.id }, data: { trackStock: true } });
+        }
         const q = Math.round(Number(a.quantidade) || 0);
         const stock = a.acao === "contagem" ? await setStock(a.produto_id, Math.max(0, q), a.observacao) : await moveStock(a.produto_id, a.acao === "saida" ? -Math.abs(q) : Math.abs(q), a.acao === "saida" ? "ajuste" : "entrada", a.observacao ?? "");
         return { ok: true, estoque_atual: stock };

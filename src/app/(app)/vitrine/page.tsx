@@ -101,8 +101,8 @@ export default function Page() {
       </div>
 
       {list.some((p) => p.trackStock) && (
-        <Card className="mb-4" title="📦 Controle de estoque automático">
-          <p className="mb-2 text-sm text-muted">Cada venda paga baixa o estoque sozinha. Quando chega no mínimo você recebe um alerta; esgotado, a IA e o checkout param de vender até você repor.</p>
+        <Card className="mb-4" title="📦 Estoque dos produtos físicos">
+          <p className="mb-2 text-sm text-muted">Só para produtos físicos (digitais, SaaS, sites e mentorias são ilimitados). Cada venda paga baixa o estoque sozinha. Quando chega no mínimo você recebe um alerta; esgotado, a IA e o checkout param de vender até você repor.</p>
           <div className="flex flex-wrap gap-2">
             {list.filter((p) => p.trackStock).sort((a, b) => (a.stock ?? 0) - (b.stock ?? 0)).map((p) => {
               const st = (p.stock ?? 0) <= 0 ? "bad" : (p.stock ?? 0) <= (p.stockMin ?? 3) ? "warn" : "ok";
@@ -223,7 +223,12 @@ export default function Page() {
             <div className="flex items-center gap-2 text-sm"><Switch checked={Boolean(form.featured)} onChange={(x) => setForm({ ...form, featured: x })} /> ⭐ Produto principal da vitrine</div>
             <div className="flex items-center gap-2 text-sm"><Switch checked={form.active} onChange={(x) => setForm({ ...form, active: x })} /> Ativo (a IA pode oferecer)</div>
             <div className="rounded-xl border border-line p-3">
-              <div className="flex items-center gap-2 text-sm"><Switch checked={Boolean(form.trackStock)} onChange={(x) => setForm({ ...form, trackStock: x })} /> 📦 Controle de estoque automático</div>
+              <Label>Tipo de produto</Label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {([[false, "💻 Digital, serviço ou assinatura", "SaaS, software, site, mentoria, curso: ilimitado, sem estoque"], [true, "📦 Produto físico", "tem quantidade: estoque automático baixa a cada venda"]] as const).map(([fis, l, d]) => (
+                  <button key={l} type="button" onClick={() => setForm({ ...form, trackStock: fis })} className={cn("rounded-xl border p-2 text-left text-sm transition", Boolean(form.trackStock) === fis ? "border-accent bg-accent/10" : "border-line hover:border-accent/50")}><b className="block">{l}</b><span className="text-xs text-muted">{d}</span></button>
+                ))}
+              </div>
               {form.trackStock && <div className="mt-2 grid grid-cols-2 gap-2">
                 <div><Label hint="cada venda paga tira 1">Quantidade em estoque</Label><Input type="number" min={0} value={form.stock ?? 0} onChange={(e) => setForm({ ...form, stock: Number(e.target.value) })} /></div>
                 <div><Label hint="avisa quando chegar aqui">Estoque mínimo</Label><Input type="number" min={0} value={form.stockMin ?? 3} onChange={(e) => setForm({ ...form, stockMin: Number(e.target.value) })} /></div>
