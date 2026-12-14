@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Scala AI · Centro de Comando",
   description: "Atendimento com IA, CRM, agenda e finanças para empresas",
-  appleWebApp: { capable: true, title: "Scala AI", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Scala AI", statusBarStyle: "black" },
   icons: { apple: "/icon.png" },
 };
 export const viewport = { themeColor: "#141414", width: "device-width", initialScale: 1, viewportFit: "cover" as const, interactiveWidget: "resizes-content" as const };

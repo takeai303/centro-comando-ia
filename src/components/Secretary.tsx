@@ -387,7 +387,15 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
     setTurns((t) => [...t, { role: "user", text: q }]);
     setState("thinking");
     try {
-      const r = await apiFetch<{ answer: string; web: boolean; actions: string[]; nav?: string }>("/api/secretary/ask", { method: "POST", json: { question: q, history, userName, tratamento: tratRef.current } });
+      // Mesmo pedido com o mesmo código: se a internet do celular cair, repete até 2x sem executar a ordem duas vezes
+      const rid = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+      const send = () => apiFetch<{ answer: string; web: boolean; actions: string[]; nav?: string }>("/api/secretary/ask", { method: "POST", json: { question: q, history, userName, tratamento: tratRef.current, rid } });
+      const net = (e: unknown) => /load failed|failed to fetch|networkerror|network|aborted|502|503|504/i.test((e as Error)?.message ?? "");
+      let r: Awaited<ReturnType<typeof send>> | undefined;
+      for (let i = 0; i < 3 && !r; i++) {
+        try { r = await send(); } catch (e) { if (!net(e) || i === 2) throw net(e) ? new Error("A conexão caiu antes da resposta chegar. Confira sua internet e mande de novo; se eu já tiver feito, não repito.") : e; await new Promise((ok) => setTimeout(ok, 2500)); }
+      }
+      if (!r) throw new Error("Sem resposta.");
       setTurns((t) => [...t, { role: "assistant", text: r.answer, web: r.web, actions: r.actions }]);
       if (r.actions?.length) toast(`✅ Alfred: ${r.answer.slice(0, 140)}`);
       if (r.nav) router.push(r.nav);

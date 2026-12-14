@@ -7,7 +7,7 @@ export type OfficeMember = { id: string; name: string; sector: "diretoria" | "co
 
 const T = 32; // tamanho do tile
 const P = 3; // tamanho do "pixel" dos personagens
-const COLS = 46;
+const COLS = 64;
 const ROWS = 30;
 export const MAP_W = COLS * T;
 export const MAP_H = ROWS * T;
@@ -201,6 +201,65 @@ export function drawCompanySign(map: HTMLCanvasElement, logo: HTMLImageElement |
 
 function cabinet(c: Ctx, x: number, y: number) { px(c, x, y, 40, 40, "#c9ccd6"); px(c, x, y + 20, 40, 2, "#9aa0b4"); px(c, x + 16, y + 8, 8, 2, "#6b6f84"); px(c, x + 16, y + 28, 8, 2, "#6b6f84"); }
 
+
+// ---------- sala de jogos, sala do CEO e jardim ----------
+function poolTable(c: Ctx, x: number, y: number) {
+  c.fillStyle = "rgba(0,0,0,.18)"; c.fillRect(x + 6, y + 70, 124, 8);
+  px(c, x, y, 136, 72, "#5b3a1e"); px(c, x + 2, y + 2, 132, 4, "#7a4f2a");
+  px(c, x + 8, y + 8, 120, 56, "#1f8f4e"); px(c, x + 8, y + 8, 120, 3, "#27a85d");
+  for (const [hx, hy] of [[8, 8], [64, 6], [120, 8], [8, 58], [64, 60], [120, 58]]) { c.fillStyle = "#111"; c.beginPath(); c.arc(x + hx + 3, y + hy + 3, 4, 0, Math.PI * 2); c.fill(); }
+  const balls = ["#facc15", "#ef4444", "#3b82f6", "#a855f7", "#f97316", "#111827", "#22c55e"];
+  balls.forEach((b, i) => { c.fillStyle = b; c.beginPath(); c.arc(x + 86 + (i % 3) * 7, y + 28 + Math.floor(i / 3) * 7 + (i % 3) * 3, 3.2, 0, Math.PI * 2); c.fill(); });
+  c.fillStyle = "#fff"; c.beginPath(); c.arc(x + 40, y + 36, 3.4, 0, Math.PI * 2); c.fill();
+  px(c, x + 12, y + 44, 40, 2, "#d9b38c"); px(c, x + 12, y + 44, 8, 2, "#f5f5f5");
+  for (const lx of [x + 4, x + 124]) { px(c, lx, y + 72, 8, 6, "#3f2814"); }
+}
+function tvGame(c: Ctx, x: number, y: number) {
+  px(c, x, y + 30, 96, 18, "#3a2a1f"); px(c, x, y + 30, 96, 3, "#5a4030");
+  px(c, x + 4, y - 14, 88, 46, "#111827"); px(c, x + 7, y - 11, 82, 38, "#1d4ed8");
+  px(c, x + 10, y - 8, 76, 18, "#60a5fa"); px(c, x + 14, y + 12, 12, 8, "#22c55e"); px(c, x + 60, y + 8, 14, 12, "#ef4444"); px(c, x + 36, y + 16, 24, 4, "#fde047");
+  px(c, x + 10, y + 36, 20, 8, "#e5e7eb"); px(c, x + 66, y + 36, 14, 9, "#111827"); px(c, x + 68, y + 38, 3, 3, "#22d3ee");
+}
+function gamerChair(c: Ctx, x: number, y: number, color: string) { px(c, x + 4, y, 16, 12, shade(color, -15)); px(c, x + 6, y + 2, 12, 3, "#111"); px(c, x + 2, y + 12, 20, 12, color); px(c, x, y + 14, 3, 8, "#111"); px(c, x + 21, y + 14, 3, 8, "#111"); px(c, x + 10, y + 24, 4, 4, "#222"); }
+function vending(c: Ctx, x: number, y: number) {
+  px(c, x, y, 40, 60, "#dc2626"); px(c, x + 4, y + 4, 24, 44, "#1f2937");
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) px(c, x + 6 + k * 7, y + 6 + r * 10, 5, 7, ["#60a5fa", "#fbbf24", "#34d399", "#f472b6"][(r + k) % 4]);
+  px(c, x + 30, y + 10, 6, 12, "#111827"); px(c, x + 31, y + 12, 4, 2, "#22c55e"); px(c, x + 6, y + 50, 20, 6, "#111827");
+}
+function dartboard(c: Ctx, x: number, y: number) { for (const [r, col] of [[12, "#111"], [9, "#ef4444"], [6, "#f5f5dc"], [3, "#16a34a"], [1.5, "#ef4444"]] as [number, string][]) { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); } }
+function ceoDesk(c: Ctx, x: number, y: number) {
+  c.fillStyle = "rgba(0,0,0,.18)"; c.fillRect(x + 4, y + 44, 150, 8);
+  px(c, x, y, 156, 40, "#5c3a21"); px(c, x, y, 156, 5, "#7b5232"); px(c, x, y + 40, 156, 6, "#40281a");
+  px(c, x + 116, y + 40, 40, 34, "#5c3a21"); px(c, x + 116, y + 74, 40, 5, "#40281a"); // retorno em L
+  // monitor grande (all-in-one) + segundo monitor
+  px(c, x + 50, y - 26, 54, 32, "#d1d5db"); px(c, x + 53, y - 23, 48, 24, "#0ea5e9"); px(c, x + 56, y - 20, 18, 3, "#e0f2fe"); px(c, x + 56, y - 14, 30, 2, "#bae6fd"); px(c, x + 56, y - 10, 24, 2, "#bae6fd"); px(c, x + 74, y + 6, 6, 6, "#9ca3af");
+  px(c, x + 108, y - 18, 34, 22, "#1f2937"); px(c, x + 110, y - 16, 30, 17, "#22c55e"); px(c, x + 112, y - 6, 4, 6, "#bbf7d0"); px(c, x + 118, y - 10, 4, 10, "#bbf7d0"); px(c, x + 124, y - 13, 4, 13, "#bbf7d0");
+  px(c, x + 58, y + 14, 36, 8, "#e5e7eb"); px(c, x + 98, y + 15, 8, 6, "#e5e7eb");
+  px(c, x + 12, y + 8, 26, 18, "#9ca3af"); px(c, x + 14, y + 10, 22, 13, "#334155"); // notebook
+  px(c, x + 128, y + 50, 14, 10, "#fef3c7"); px(c, x + 130, y + 46, 10, 5, "#92400e"); // café
+  px(c, x + 8, y - 10, 10, 12, "#a16207"); px(c, x + 5, y - 20, 16, 12, "#16a34a"); // planta na mesa
+}
+function leatherChair(c: Ctx, x: number, y: number) { px(c, x + 2, y, 28, 18, "#1c1917"); px(c, x + 4, y + 2, 24, 4, "#44403c"); px(c, x, y + 18, 32, 16, "#292524"); px(c, x - 3, y + 20, 5, 12, "#1c1917"); px(c, x + 30, y + 20, 5, 12, "#1c1917"); px(c, x + 13, y + 34, 6, 6, "#57534e"); }
+function safeBox(c: Ctx, x: number, y: number) { px(c, x, y, 30, 32, "#4b5563"); px(c, x + 3, y + 3, 24, 26, "#6b7280"); c.fillStyle = "#d1d5db"; c.beginPath(); c.arc(x + 15, y + 16, 5, 0, Math.PI * 2); c.fill(); }
+function award(c: Ctx, x: number, y: number) { px(c, x, y, 44, 30, "#1f2937"); px(c, x + 3, y + 3, 38, 24, "#fbbf24"); px(c, x + 10, y + 8, 24, 3, "#92400e"); px(c, x + 14, y + 14, 16, 8, "#fde68a"); }
+function flowerBed(c: Ctx, x: number, y: number, w: number) {
+  px(c, x, y, w, 22, "#8b5a2b"); px(c, x + 2, y + 2, w - 4, 16, "#4d7c0f");
+  const cols = ["#f43f5e", "#facc15", "#a855f7", "#fb923c", "#f472b6", "#ffffff"];
+  for (let i = 0; i < w / 7; i++) { px(c, x + 4 + i * 7, y + 4 + (i % 2) * 6, 4, 4, cols[i % cols.length]); px(c, x + 5 + i * 7, y + 9 + (i % 2) * 4, 2, 3, "#166534"); }
+}
+function fountain(c: Ctx, x: number, y: number) {
+  c.fillStyle = "rgba(0,0,0,.15)"; c.beginPath(); c.ellipse(x, y + 28, 46, 12, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#cbd5e1"; c.beginPath(); c.ellipse(x, y + 18, 44, 20, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#38bdf8"; c.beginPath(); c.ellipse(x, y + 16, 36, 15, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#bae6fd"; c.beginPath(); c.ellipse(x - 10, y + 12, 10, 4, 0, 0, Math.PI * 2); c.fill();
+  px(c, x - 5, y - 18, 10, 32, "#94a3b8"); c.fillStyle = "#e2e8f0"; c.beginPath(); c.ellipse(x, y - 18, 16, 6, 0, 0, Math.PI * 2); c.fill();
+  px(c, x - 1, y - 34, 2, 16, "#7dd3fc"); px(c, x - 8, y - 26, 2, 8, "#7dd3fc"); px(c, x + 6, y - 26, 2, 8, "#7dd3fc");
+}
+function bench(c: Ctx, x: number, y: number) { px(c, x, y, 64, 8, "#a16207"); px(c, x, y + 10, 64, 6, "#854d0e"); px(c, x + 4, y + 16, 4, 8, "#374151"); px(c, x + 56, y + 16, 4, 8, "#374151"); }
+function bush(c: Ctx, x: number, y: number) { c.fillStyle = "#15803d"; c.beginPath(); c.arc(x, y, 14, 0, Math.PI * 2); c.fill(); c.fillStyle = "#22c55e"; c.beginPath(); c.arc(x - 5, y - 5, 8, 0, Math.PI * 2); c.fill(); px(c, x + 2, y - 4, 3, 3, "#f472b6"); px(c, x - 6, y + 3, 3, 3, "#facc15"); }
+function streetLamp(c: Ctx, x: number, y: number) { px(c, x, y, 4, 50, "#1f2937"); px(c, x - 6, y - 8, 16, 10, "#111827"); px(c, x - 4, y - 6, 12, 6, "#fde68a"); }
+function path(c: Ctx, x: number, y: number, w: number, h: number) { px(c, x, y, w, h, "#e7dcc8"); for (let i = 0; i < w; i += 16) for (let j = 0; j < h; j += 16) px(c, x + i + ((j / 16) % 2) * 8, y + j, 14, 14, "#efe6d6"); }
+
 // ---------- planta do escritório ----------
 type Rect = [number, number, number, number]; // x, y, w, h em tiles
 export const AREAS = {
@@ -211,6 +270,9 @@ export const AREAS = {
   lounge: { r: [34, 6, 11, 9] as Rect, label: "Lounge" },
   lazer: { r: [17, 18, 15, 9] as Rect, label: "Área de Descanso" },
   contabilidade: { r: [34, 17, 11, 10] as Rect, label: "Contabilidade" },
+  jogos: { r: [47, 1, 11, 13] as Rect, label: "Sala de Jogos" },
+  ceo: { r: [47, 16, 11, 12] as Rect, label: "Sala do CEO" },
+  jardim: { r: [58, 1, 6, 28] as Rect, label: "Jardim" },
 };
 
 // Mesas (lugar onde cada membro senta) por setor
@@ -228,7 +290,7 @@ export function buildMap(): { canvas: HTMLCanvasElement; blocked: boolean[][] } 
   const blocked: boolean[][] = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
   const block = (x: number, y: number, w: number, h: number) => { for (let j = Math.floor(y); j < Math.ceil(y + h); j++) for (let i = Math.floor(x); i < Math.ceil(x + w); i++) if (blocked[j]) blocked[j][i] = true; };
 
-  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) (x < 4 || y === 0 ? grass : wood)(c, x, y);
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) (x < 4 || x >= 58 || y === 0 ? grass : wood)(c, x, y);
   // pisos das salas
   const fill = (r: Rect, f: (c: Ctx, x: number, y: number) => void) => { for (let y = r[1]; y < r[1] + r[3]; y++) for (let x = r[0]; x < r[0] + r[2]; x++) f(c, x, y); };
   fill(AREAS.diretoria.r, (c, x, y) => carpet(c, x, y, "#8e93d9", "#9ca1e3"));
@@ -238,10 +300,16 @@ export function buildMap(): { canvas: HTMLCanvasElement; blocked: boolean[][] } 
   fill(AREAS.lounge.r, (c, x, y) => tiles(c, x, y, "#f4f6fd", "#e3e8f8"));
   fill(AREAS.lazer.r, (c, x, y) => stripes(c, x, y, "#8e93d9", "#9ca1e3"));
   fill(AREAS.contabilidade.r, (c, x, y) => carpet(c, x, y, "#a9adb6", "#9ea2ac"));
+  fill(AREAS.jogos.r, (c, x, y) => carpet(c, x, y, "#3f3a6b", "#4a447c"));
+  fill(AREAS.ceo.r, (c, x, y) => carpet(c, x, y, "#7a5c45", "#86664d"));
 
   // paredes externas e internas
-  wallTop(c, 4 * T, 0, (COLS - 4) * T); windowOn(c, 6 * T, 0, 6 * T); windowOn(c, 24 * T, 0, 5 * T); windowOn(c, 38 * T, 0, 6 * T);
-  block(4, 0, COLS - 4, 1);
+  wallTop(c, 4 * T, 0, 54 * T); windowOn(c, 49 * T, 0, 7 * T); windowOn(c, 6 * T, 0, 6 * T); windowOn(c, 24 * T, 0, 5 * T); windowOn(c, 38 * T, 0, 6 * T);
+  block(4, 0, 54, 1);
+  // ala direita: parede com portas para a Sala de Jogos e a Sala do CEO, e saída para o jardim
+  for (const [y, h] of [[1, 4], [8, 9], [20, 9]]) { wallSide(c, 46.6 * T, y * T, h * T); block(46.6, y, 0.3, h); }
+  wallTop(c, 47 * T, 14.4 * T, 11 * T); block(47, 14.4, 11, 1);
+  for (const [y, h] of [[1, 10], [14, 4], [21, 9]]) { wallSide(c, 58 * T, y * T, h * T); block(58, y, 0.3, h); }
   wallSide(c, 4 * T - 4, 0, MAP_H); block(3.9, 0, 0.3, ROWS);
   // lado esquerdo (salas fechadas) com portas
   wallTop(c, 5 * T, 10 * T, 10 * T); block(5, 10, 10, 1);
@@ -307,6 +375,36 @@ export function buildMap(): { canvas: HTMLCanvasElement; blocked: boolean[][] } 
     desk(c, (35.6 + i * 4.2) * T, 23.6 * T, 80, i + 3); block(35.6 + i * 4.2, 23.4, 2.5, 1.1);
   }
   cabinet(c, 43.2 * T, 17.4 * T); block(43.2, 17.4, 1.3, 1.3); plant(c, 43.4 * T, 25 * T, true);
+
+  // Sala de Jogos: sinuca, fliperamas, videogame, máquina de lanches, bebedouro e dardos
+  poolTable(c, 48.5 * T, 2.4 * T); block(48.5, 2.4, 4.3, 2.4);
+  arcade(c, 54.2 * T, 1.4 * T); arcade(c, 55.6 * T, 1.4 * T); arcade(c, 57 * T - 6, 1.4 * T); block(54.2, 1.4, 3.6, 1.6);
+  tvGame(c, 48.2 * T, 9.6 * T); block(48.2, 9.2, 3, 1.4);
+  rug(c, 48 * T, 11.2 * T, 4 * T, 2.4 * T); gamerChair(c, 48.6 * T, 11.6 * T, "#ef4444"); gamerChair(c, 50.4 * T, 11.6 * T, "#3b82f6");
+  beanbag(c, 53.6 * T, 12.3 * T, "#f97316"); beanbag(c, 55.2 * T, 12.6 * T, "#22c55e");
+  vending(c, 56 * T, 7.6 * T); block(56, 7.6, 1.3, 1.9); cooler(c, 54.4 * T, 8.2 * T); block(54.4, 8.2, 0.8, 1.3);
+  dartboard(c, 53 * T, 6.4 * T); plant(c, 47.2 * T, 6.4 * T, true);
+
+  // Sala do CEO: mesa em L com computador, poltrona de couro, sofá, cofre, quadro de prêmios, bebedouro e aquário
+  ceoDesk(c, 49 * T, 19.4 * T); block(49, 19.2, 4.9, 1.5); block(52.6, 20.6, 1.3, 1.1);
+  leatherChair(c, 51 * T, 21.2 * T); seatChair(c, 50 * T, 17.6 * T, "#a16207"); seatChair(c, 52 * T, 17.6 * T, "#a16207");
+  award(c, 50 * T, 15.6 * T); painting(c, 54.6 * T, 15.7 * T); bookshelf(c, 55.6 * T, 17.2 * T, 2.2 * T); block(55.6, 17.2, 2.2, 1.7);
+  sofa(c, 48.2 * T, 25.4 * T, 4 * T, "#44403c"); block(48.2, 25.4, 4, 0.9); roundTable(c, 50.2 * T, 24.2 * T, 18, "#d6b48a");
+  safeBox(c, 56.6 * T, 22.4 * T); block(56.6, 22.4, 1, 1); cooler(c, 56.6 * T, 25.2 * T); block(56.6, 25.2, 0.8, 1.3);
+  aquarium(c, 53.4 * T, 26 * T); block(53.4, 26, 2.4, 1.3); plant(c, 47.2 * T, 16.6 * T, true); lamp(c, 47.4 * T, 22.6 * T);
+
+  // Jardim: caminho, fonte, bancos, canteiros de flores, arbustos, postes e árvores
+  path(c, 59.6 * T, 0, 1.6 * T, MAP_H);
+  fountain(c, 61 * T, 13.4 * T); block(59.6, 12.2, 2.8, 2.2);
+  flowerBed(c, 58.4 * T, 4.4 * T, 1.2 * T); flowerBed(c, 62.2 * T, 4.4 * T, 1.6 * T); flowerBed(c, 62.2 * T, 20 * T, 1.6 * T); flowerBed(c, 58.4 * T, 24 * T, 1.2 * T);
+  bench(c, 62 * T, 9 * T); bench(c, 62 * T, 17 * T); bench(c, 58.3 * T, 18.4 * T - 4);
+  [[62.6, 2], [58.8, 8], [63, 23.4], [58.9, 27.6], [62.8, 27.8]].forEach(([x, y]) => bush(c, x * T, y * T));
+  streetLamp(c, 61.8 * T, 5.4 * T); streetLamp(c, 61.8 * T, 22.4 * T);
+  tree(c, 60.6 * T, -0.6 * T); tree(c, 60.4 * T, 24.8 * T, true);
+  block(58.3, 0, 5.7, 1);
+
+  // mais bebedouros de água mineral nos corredores
+  cooler(c, 16.2 * T, 16.4 * T); block(16.2, 16.4, 0.8, 1.3); cooler(c, 32.6 * T, 26.6 * T); block(32.6, 26.6, 0.8, 1.3);
 
   // cadeiras vazias das mesas
   for (const list of Object.values(SEATS)) for (const s of list) chair(c, s.x * T - 12, s.y * T - 10);

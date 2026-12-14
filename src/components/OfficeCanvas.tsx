@@ -55,6 +55,11 @@ export function OfficeCanvas({ members, me, logoUrl, orgName }: { members: Offic
   useEffect(() => { membersRef.current = members; }, [members]);
   useEffect(() => { meRef.current = me; }, [me]);
   useEffect(() => { zoomRef.current = zoom; }, [zoom]);
+  // Abre o mapa inteiro na largura da tela (celular e computador), sem precisar tirar zoom
+  useEffect(() => {
+    const w = boxRef.current?.clientWidth ?? 0;
+    if (w) setZoom(Math.max(0.15, Math.min(1, +((w - 8) / MAP_W).toFixed(3))));
+  }, []);
 
   const seatOf = (m: OfficeMember, list: OfficeMember[]) => {
     const same = list.filter((x) => x.sector === m.sector).sort((a, b) => a.name.localeCompare(b.name));
@@ -145,6 +150,9 @@ export function OfficeCanvas({ members, me, logoUrl, orgName }: { members: Offic
       drawAreaLabel(c, AREAS.diretoria.label, (AREAS.diretoria.r[0] + 5) * TILE, 5.4 * TILE);
       drawAreaLabel(c, AREAS.reuniao.label, (AREAS.reuniao.r[0] + 5) * TILE, 17.8 * TILE);
       drawAreaLabel(c, AREAS.copa.label, (AREAS.copa.r[0] + 5) * TILE, 23 * TILE);
+      drawAreaLabel(c, AREAS.jogos.label, 52.5 * TILE, 7.2 * TILE);
+      drawAreaLabel(c, AREAS.ceo.label, 52.5 * TILE, 23.6 * TILE);
+      drawAreaLabel(c, AREAS.jardim.label, 61 * TILE, 16.4 * TILE);
       if (s.marker) {
         const k = (t % 40) / 40;
         c.strokeStyle = `rgba(34,197,94,${1 - k})`; c.lineWidth = 2;
@@ -193,11 +201,11 @@ export function OfficeCanvas({ members, me, logoUrl, orgName }: { members: Offic
 
   return (
     <div className="relative">
-      <div ref={boxRef} className="h-[640px] overflow-auto rounded-2xl border-4 border-slate-800 bg-[#cfe8cf] shadow-2xl">
-        <canvas ref={cvRef} width={MAP_W} height={MAP_H} onClick={click} style={{ width: MAP_W * zoom, height: MAP_H * zoom, imageRendering: "pixelated", cursor: "pointer" }} />
+      <div ref={boxRef} className="overflow-auto rounded-2xl border-4 border-slate-800 bg-[#cfe8cf] shadow-2xl" style={{ height: Math.min(640, Math.ceil(MAP_H * zoom) + 8) }}>
+        <canvas ref={cvRef} width={MAP_W} height={MAP_H} onClick={click} style={{ width: MAP_W * zoom, height: MAP_H * zoom, maxWidth: "none", imageRendering: "pixelated", cursor: "pointer" }} />
       </div>
       <div className="absolute right-3 top-3 flex flex-col gap-1">
-        {[[ZoomIn, () => setZoom((z) => Math.min(1.4, +(z + 0.1).toFixed(1)))], [ZoomOut, () => setZoom((z) => Math.max(0.5, +(z - 0.1).toFixed(1)))], [Crosshair, center]].map(([I, fn], i) => {
+        {[[ZoomIn, () => setZoom((z) => Math.min(1.4, +(z + 0.1).toFixed(2)))], [ZoomOut, () => setZoom((z) => Math.max(0.15, +(z - 0.1).toFixed(2)))], [Crosshair, center]].map(([I, fn], i) => {
           const Icon = I as React.ElementType;
           return <button key={i} onClick={fn as () => void} className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900/85 text-white shadow-lg hover:bg-slate-900"><Icon className="h-4 w-4" /></button>;
         })}
