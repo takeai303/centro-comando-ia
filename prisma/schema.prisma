@@ -530,9 +530,27 @@ model Product {
   unlockKey         String    @default("") // o que a compra libera: prompts_premium | site_order
   featured          Boolean   @default(false) // produto principal da vitrine
   thanksUrl         String    @default("") // página de obrigado do funil (depois da compra)
+  trackStock        Boolean   @default(false) // controle de estoque automático ligado
+  stock             Int       @default(0) // quantidade disponível
+  stockMin          Int       @default(3) // avisa quando chegar nesse número
   createdAt      DateTime     @default(now())
 
   @@index([organizationId])
+}
+
+// Histórico do estoque: entradas, vendas (baixa automática) e ajustes
+model StockMove {
+  id             String   @id @default(cuid())
+  organizationId String
+  productId      String
+  delta          Int
+  balance        Int
+  reason         String   @default("") // venda | entrada | ajuste | estorno
+  note           String   @default("")
+  ref            String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, productId])
 }
 
 model AiAgent {

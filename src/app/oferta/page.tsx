@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   Lock, Check, Bot, CalendarDays, Wallet, Users, Building, Megaphone, Radar, HeartHandshake, MapPin, Coffee,
   Clock, TrendingDown, Sparkles, ChevronDown, Zap, QrCode, CreditCard, Rocket, Play, Quote, X, MessagesSquare, Target, Globe, Search,
+  Package,
 } from "lucide-react";
 import { PLANS, type PlanPrices } from "@/lib/modules";
 import { PlanChannels } from "@/components/BrandLogos";
@@ -122,15 +123,17 @@ const AREAS = [
   { icon: Bot, t: "Vendas automatizadas", d: "Vendedores de IA receptivos e ativos, com conversa humanizada, por texto e por áudio.", items: ["Atendem em segundos, 24h por dia, 7 dias por semana", "Vários vendedores de IA, um para cada número ou produto", "Mostram o produto, quebram objeções e enviam o link de pagamento"] },
   { icon: MessagesSquare, t: "Todos os canais em um lugar", d: "WhatsApp, Instagram Direct e Messenger com a mesma IA atendendo.", items: ["Facebook e Instagram conectados em 1 clique, sem copiar token", "Todas as conversas em cards, com etiquetas e etapa do funil", "Você vê na hora quem está atendendo: a IA ou alguém da equipe"] },
   { icon: Radar, t: "Prospecção ativa de clientes", d: "A plataforma vai atrás do cliente, em vez de esperar ele chamar.", items: ["Extensão grátis do Google Maps: captura telefone, fotos e endereço das empresas", "Busca por CNAE com o nome do dono e dos sócios para abordar certo", "Importação da sua lista e SDR de IA que aborda, qualifica e faz follow-up"] },
-  { icon: Target, t: "Tráfego pago com IA", d: "Conecte a conta de anúncios da Meta e tenha um gestor de tráfego analisando tudo.", items: ["Todas as campanhas desde o início: CPA, CPC, CTR, ROAS e frequência", "A IA diz o que escalar, otimizar ou pausar em cada campanha", "Relatório completo em PDF, pronto para enviar"] },
+  { icon: Target, t: "Tráfego pago com IA", d: "Conecte a conta de anúncios da Meta e tenha um gestor de tráfego analisando tudo.", items: ["Todas as campanhas desde o início: CPA, CPC, CTR, ROAS e frequência", "A IA diz o que escalar, otimizar ou pausar em cada campanha", "Cria campanhas com criativos e público, prontas para publicar", "Relatório completo em PDF, pronto para enviar"] },
   { icon: Search, t: "Espião de anúncios", d: "Veja o que os concorrentes e grandes anunciantes estão escalando.", items: ["Anúncios do Facebook, Instagram, Google e TikTok", "Selo de anúncio vencedor: 30+ dias no ar e muitas variações", "A IA explica a estratégia e cria uma versão original para você"] },
   { icon: Users, t: "Time de especialistas IA", d: "Os profissionais que você teria que contratar, trabalhando para você.", items: ["Copywriter, gestor de tráfego, web designer e social media", "Consultor jurídico e consultor contábil", "Criativos com imagem gerados na hora, prontos para postar"] },
-  { icon: Globe, t: "Sites prontos para vender", d: "Crie sites premium para os seus clientes e cobre todo mês.", items: ["Site completo, Página de Vendas ou Link na Bio do Instagram", "Prévia automática com as fotos do Google de cada empresa", "Link de pagamento e mensalidade cobrados sozinhos"] },
+  { icon: Globe, t: "Sites prontos para vender", d: "Crie sites premium para os seus clientes e cobre todo mês.", items: ["Site completo, Página de Vendas ou Link na Bio do Instagram", "Vídeo do ramo em todos os sites (pizza, barbearia, clínica…)", "Prévia automática com as fotos do Google de cada empresa", "Link de pagamento e mensalidade cobrados sozinhos"] },
   { icon: CalendarDays, t: "Agendamentos automáticos", d: "Reuniões e horários marcados sem troca de mensagens.", items: ["Oferece horários livres da sua agenda", "Envia o link da reunião por e-mail e WhatsApp", "Lembretes automáticos"] },
-  { icon: Megaphone, t: "Marketing em todos os canais", d: "Divulgue serviços e produtos para a sua base com hora marcada.", items: ["Disparos no WhatsApp, por SMS e por e-mail", "Agendamento de campanhas por dia e hora", "Relatório de aberturas, cliques e conversões"] },
+  { icon: Megaphone, t: "Marketing em todos os canais", d: "Divulgue serviços e produtos para a sua base com hora marcada.", items: ["Disparos no WhatsApp, por SMS e por e-mail", "API Oficial do WhatsApp (Meta) com modelos aprovados", "Funis de vendas com recuperação de checkout no WhatsApp e e-mail", "Agendamento de campanhas por dia e hora", "Relatório de aberturas, cliques e conversões"] },
   { icon: HeartHandshake, t: "Acompanhamento de clientes", d: "Ninguém mais fica esquecido no meio do caminho.", items: ["CRM em funil com cada conversa organizada", "Follow-up automático de quem sumiu", "Histórico completo de cada cliente"] },
   { icon: Wallet, t: "Gestão financeira completa", d: "O dinheiro do negócio na palma da mão.", items: ["Gráfico de faturamento por mês, por ano e de todo o período", "Cobrança automática por Pix e cartão", "Relatório para o contador e emissão de nota fiscal"] },
-  { icon: Building, t: "Gestão de time", d: "Sua equipe conectada, de onde estiver.", items: ["Escritório virtual com chat da equipe", "Vendedores com comissão automática", "Acompanhamento de quem está online e vendendo"] },
+  { icon: Building, t: "Gestão de time", d: "Sua equipe conectada, de onde estiver.", items: ["Escritório virtual visto de cima, com a sua logo e o time de IA", "Link de reunião no Google Meet ou Teams para todos", "Escritório virtual com chat da equipe", "Vendedores com comissão automática", "Acompanhamento de quem está online e vendendo"] },
+  { icon: Package, t: "Vitrine com controle de estoque", d: "Seus produtos vendidos pela IA, com o estoque se controlando sozinho.", items: ["Cada venda paga baixa o estoque automaticamente", "Alerta de estoque baixo e histórico de entradas e saídas", "Esgotado: a IA e o checkout param de vender até você repor"] },
+  { icon: Bot, t: "Comande tudo pelo Claude", d: "Conecte o painel ao Claude e peça em português.", items: ["“Sobe uma campanha de R$ 30 por dia” e ela é criada", "Treina a IA de atendimento, dá entrada no estoque, dispara mensagens", "Tudo registrado no painel, com confirmação antes de gastar"] },
   { icon: Sparkles, t: "Inteligência para decidir", d: "Pergunte e a IA responde com os dados do seu negócio.", items: ["Assistente por voz que executa comandos", "Métricas e Centro de Comando", "Aviso de cada venda no celular, com som de caixa registradora"] },
 ];
 
@@ -421,8 +424,8 @@ function Offer() {
                 </ul>
               </div>
               <div>
-                <Vsl url="/videos/celular-tablet-scala-ai.mp4" poster="/videos/celular-tablet-poster.jpg" onEnd={noop} />
-                <p className="mt-3 text-center text-sm text-slate-400">Em 1 minuto: o painel funcionando no celular e no tablet.</p>
+                <Vsl url="/videos/celular-tablet-scala-ai.mp4?v=3" poster="/videos/celular-tablet-poster.jpg?v=3" onEnd={noop} />
+                <p className="mt-3 text-center text-sm text-slate-400">Tour completo no celular: todas as funções, tela por tela.</p>
               </div>
             </div>
           </section>
@@ -578,7 +581,7 @@ function Offer() {
               <div className="mx-auto max-w-5xl px-4 text-center">
                 <p className="text-sm font-bold uppercase tracking-widest text-[#0e8fa8]">Sem mistério</p>
                 <h2 className="mt-2 text-2xl font-black md:text-4xl">Veja o painel <span className={TEXT_GRAD}>por dentro</span></h2>
-                <p className="mx-auto mt-3 max-w-2xl text-slate-600">Cada função na tela de verdade: atendimento em todos os canais, IA, prospecção, tráfego pago, sites, disparos, vitrine, financeiro e equipe.</p>
+                <p className="mx-auto mt-3 max-w-2xl text-slate-600">Cada função na tela de verdade: atendimento em todos os canais, IA, prospecção, tráfego pago, API Oficial do WhatsApp, funis, sites com vídeo, vitrine com controle de estoque, escritório virtual, financeiro, equipe e o comando pelo Claude.</p>
                 <div className="mt-8"><Vsl url={info.tour.url} poster={info.tour.poster} onEnd={noop} /></div>
               </div>
             </section>

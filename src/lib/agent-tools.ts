@@ -73,6 +73,7 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
       run: async (a) => {
         const p = products.find((x) => x.id === a.produto_id);
         if (!p) return { sucesso: false, erro: "produto não encontrado" };
+        if (p.trackStock && p.stock <= 0) return { sucesso: false, erro: "produto ESGOTADO no momento: não venda. Avise o cliente com gentileza, ofereça outro produto parecido ou anote o interesse para avisar quando chegar." };
         // Matriz: a plataforma Scala AI é oferecida pelo site oficial com o vídeo, nunca pelo preço solto
         if (currentOrgId() === "org_matriz" && (p.id === "prod_scala_ai" || /^scala ai\b/i.test(p.name))) {
           return { sucesso: true, nao_enviar_produto: true, site_oficial: absUrl("/oferta"), observacao: "NÃO mande preço nem link de pagamento da plataforma. Mande o site oficial com o vídeo (site_oficial) com a mensagem do roteiro: vídeo de 8 minutinhos e, ao terminar, abrem todos os planos e benefícios para ele escolher a melhor opção. Se ele pedir o preço, diga que os planos começam a partir de R$ 397/mês e mande o mesmo site, explicando que depois dos 8 minutos do vídeo aparecem todos os benefícios de cada plano para ele entender e escolher." };

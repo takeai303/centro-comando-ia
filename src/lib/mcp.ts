@@ -130,6 +130,46 @@ function extraTools(): Tool[] {
       },
     },
     {
+      name: "estoque_ver", module: "vitrine",
+      description: "Mostra o estoque dos produtos da vitrine com controle de estoque (quantidade, mínimo, esgotados e baixos) e a lista de produtos com id.",
+      inputSchema: S({}),
+      run: async () => {
+        const { stockOverview } = await import("./stock");
+        const all = await prisma.product.findMany({ select: { id: true, name: true, price: true, active: true, trackStock: true, stock: true }, orderBy: { position: "asc" } });
+        return { ...(await stockOverview()), todos_os_produtos: all };
+      },
+    },
+    {
+      name: "estoque_movimentar", module: "vitrine",
+      description: "Registra entrada de mercadoria, saída manual ou contagem (define o número exato) de um produto. Liga o controle de estoque do produto se estiver desligado.",
+      inputSchema: S({ produto_id: str("id do produto (use estoque_ver)"), acao: { type: "string", enum: ["entrada", "saida", "contagem"] }, quantidade: { type: "number" }, observacao: str("opcional") }, ["produto_id", "acao", "quantidade"]),
+      run: async (a) => {
+        const { moveStock, setStock } = await import("./stock");
+        await prisma.product.update({ where: { id: String(a.produto_id) }, data: { trackStock: true } });
+        const q = Math.round(Number(a.quantidade) || 0);
+        const stock = a.acao === "contagem" ? await setStock(a.produto_id, Math.max(0, q), a.observacao) : await moveStock(a.produto_id, a.acao === "saida" ? -Math.abs(q) : Math.abs(q), a.acao === "saida" ? "ajuste" : "entrada", a.observacao ?? "");
+        return { ok: true, estoque_atual: stock };
+      },
+    },
+    {
+      name: "treinar_ia",
+      description: "Treina a IA que atende o WhatsApp/Instagram da empresa no painel. Passe as informações da empresa (o painel gera o prompt profissional) OU passe prompt_pronto se você mesmo escreveu o prompt. Com aplicar=true o prompt já passa a valer; senão só devolve para o usuário revisar. Pergunte ao usuário se é atendimento, prospecção ativa ou os dois.",
+      inputSchema: S({
+        empresa: str("nome da empresa"), ramo: str("ramo"), oferta: str("produtos/serviços com preços"), diferenciais: str("opcional"), publico: str("opcional"), operacao: str("endereço, horários, entrega e pagamento (opcional)"),
+        modo: { type: "string", enum: ["atendimento", "prospeccao", "ambos"] },
+        tarefas: { type: "array", items: { type: "string", enum: ["duvidas", "agendar", "vender", "qualificar", "orcamento", "pedidos", "recuperar", "posvenda", "humano"] } },
+        tom: str("tom de voz (opcional)"), nomeIa: str("nome da assistente (opcional)"), regras: str("regras extras (opcional)"),
+        prompt_pronto: str("prompt completo já escrito por você (opcional; se vier, ignora os outros campos)"),
+        aplicar: { type: "boolean", description: "true = salvar como prompt da IA de atendimento agora" },
+      }),
+      run: async (a) => {
+        const { generateBusinessPrompt } = await import("./prompt-builder");
+        const prompt = a.prompt_pronto?.trim() ? String(a.prompt_pronto) : await generateBusinessPrompt({ ...a, modo: a.modo ?? "atendimento", empresa: a.empresa ?? "", oferta: a.oferta ?? "" });
+        if (a.aplicar) await saveSettings({ AGENT_PROMPT: prompt, ...(a.nomeIa ? { AGENT_NAME: a.nomeIa } : {}) });
+        return { ok: true, aplicado: Boolean(a.aplicar), prompt, onde_ver: `${appUrl()}/treinamento` };
+      },
+    },
+    {
       name: "crm_contatos", module: "crm",
       description: "Lista contatos do CRM do painel (nome, WhatsApp, e-mail, etapa, etiquetas, origem). Filtre por busca, etiqueta ou etapa.",
       inputSchema: S({ busca: str("nome, telefone ou e-mail (opcional)"), etiqueta: str("opcional"), etapa: str("opcional"), limite: { type: "number", description: "padrão 50, máximo 500" } }),
@@ -164,7 +204,7 @@ function toolsFor(app: AppContext): Tool[] {
   return [...extra, ...fromAlfred];
 }
 
-const INSTRUCTIONS = "Conector do painel Scala AI. Você opera o painel do usuário: tráfego pago na Meta (status, métricas, análise, criar campanhas com criativos, publicar, pausar, orçamento), disparos de WhatsApp e e-mail, sites, funis, copy e CRM. Antes de gastar dinheiro (ativar campanha, mudar orçamento) ou enviar mensagens, confirme com o usuário. Campanhas novas nascem pausadas.";
+const INSTRUCTIONS = "Conector do painel Scala AI. Você opera o painel do usuário: tráfego pago na Meta (status, métricas, análise, criar campanhas com criativos, publicar, pausar, orçamento), disparos de WhatsApp e e-mail, sites, funis, copy, CRM, estoque da vitrine e treinamento das IAs de atendimento/prospecção. Antes de gastar dinheiro (ativar campanha, mudar orçamento) ou enviar mensagens, confirme com o usuário. Campanhas novas nascem pausadas.";
 
 type Rpc = { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: any };
 

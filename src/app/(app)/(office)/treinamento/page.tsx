@@ -4,6 +4,7 @@ import {
   BrainCircuit, Save, Wand2, SlidersHorizontal, Clock, BellRing, Filter, Repeat, AudioLines, Image as ImageIcon, Users, CalendarClock,
   Plus, Trash2, Upload, Link2, X, Play, Power,
 } from "lucide-react";
+import { PromptWizard } from "@/components/PromptWizard";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Empty, ErrorBox, Input, Label, Loading, Modal, Section, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { useHasModule } from "@/components/SessionProvider";
@@ -312,6 +313,8 @@ export default function Page() {
         <div className="space-y-4">
           <Section title="Instruções do atendimento (prompt)" icon={<BrainCircuit className="h-4 w-4" />} defaultOpen
             badge={<button type="button" onClick={(e) => { e.stopPropagation(); if (!f.AGENT_PROMPT || confirm("Substituir pelo modelo?")) set("AGENT_PROMPT", TEMPLATE); }} className="ml-2 inline-flex items-center gap-1 rounded-md border border-line px-2 py-0.5 text-[11px] font-normal text-muted hover:text-ink"><Wand2 className="h-3 w-3" /> usar modelo</button>}>
+            <PromptWizard initial={{ empresa: f.BUSINESS_NAME, nomeIa: f.AGENT_NAME }} onUse={(p) => set("AGENT_PROMPT", p)} toast={toast} />
+            <div className="mt-3"><Label>Prompt atual (você pode editar à mão)</Label></div>
             <Textarea rows={18} value={f.AGENT_PROMPT} onChange={(e) => set("AGENT_PROMPT", e.target.value)} placeholder={TEMPLATE} className="font-mono text-[13px] leading-relaxed" />
             <p className="mt-2 text-xs text-muted">Horários, especialidades, valores, convênios e tom de voz. A IA só agenda nos horários livres do Google Calendar conectado.</p>
           </Section>

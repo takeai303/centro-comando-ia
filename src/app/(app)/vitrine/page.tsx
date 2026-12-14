@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Plus, Pencil, Trash2, Copy, Send, RefreshCw, ShoppingBag, Bot, Link2, ImagePlus } from "lucide-react";
+import { StockModal } from "@/components/StockModal";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionTabs } from "@/components/SectionTabs";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
@@ -9,9 +10,9 @@ import { brl, cn, dateTimeBR } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Media = { id: string; kind: string; mime: string; name: string; url: string };
-type P = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; paymentLink: string | null; billing: string; active: boolean; keywords?: string; accessUrl?: string; salesUrl?: string; upsellProductId?: string; upsellDays?: number; bumpProductId?: string; bump2ProductId?: string; downsellProductId?: string; meetingOnly?: boolean; featured?: boolean; media?: Media[] };
+type P = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; paymentLink: string | null; billing: string; active: boolean; keywords?: string; accessUrl?: string; salesUrl?: string; upsellProductId?: string; upsellDays?: number; bumpProductId?: string; bump2ProductId?: string; downsellProductId?: string; meetingOnly?: boolean; featured?: boolean; trackStock?: boolean; stock?: number; stockMin?: number; media?: Media[] };
 const abs = (u?: string | null) => (u && u.startsWith("/") && typeof window !== "undefined" ? window.location.origin + u : u ?? "");
-const EMPTY = { name: "", description: "", price: "", imageUrl: "", paymentLink: "", billing: "single", active: true, keywords: "", accessUrl: "", salesUrl: "", upsellProductId: "", upsellDays: 3, bumpProductId: "", bump2ProductId: "", downsellProductId: "", meetingOnly: false, featured: false, media: [] as Media[] };
+const EMPTY = { name: "", description: "", price: "", imageUrl: "", paymentLink: "", billing: "single", active: true, keywords: "", accessUrl: "", salesUrl: "", upsellProductId: "", upsellDays: 3, bumpProductId: "", bump2ProductId: "", downsellProductId: "", meetingOnly: false, featured: false, trackStock: false, stock: 0, stockMin: 3, media: [] as Media[] };
 const CHUNK = 2 * 1024 * 1024;
 
 const readPart = (b: Blob) => new Promise<string>((ok, err) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] ?? ""); r.onerror = err; r.readAsDataURL(b); });
@@ -43,6 +44,7 @@ export default function Page() {
   const { data, loading, error } = useApi<P[]>(`/api/products?v=${v}`);
   const [form, setForm] = useState<any>(null);
   const [sendTo, setSendTo] = useState<P | null>(null);
+  const [stockOf, setStockOf] = useState<P | null>(null);
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState("");
   const [pending, setPending] = useState<File[]>([]);
@@ -98,6 +100,18 @@ export default function Page() {
         <div className="kpi-vivid kpi-orange"><div className="text-sm font-medium opacity-90">Ticket médio</div><div className="mt-1 text-3xl font-extrabold">{brl(list.length ? list.reduce((t, p) => t + p.price, 0) / list.length : 0)}</div><div className="text-xs font-semibold opacity-90">dos produtos cadastrados</div></div>
       </div>
 
+      {list.some((p) => p.trackStock) && (
+        <Card className="mb-4" title="📦 Controle de estoque automático">
+          <p className="mb-2 text-sm text-muted">Cada venda paga baixa o estoque sozinha. Quando chega no mínimo você recebe um alerta; esgotado, a IA e o checkout param de vender até você repor.</p>
+          <div className="flex flex-wrap gap-2">
+            {list.filter((p) => p.trackStock).sort((a, b) => (a.stock ?? 0) - (b.stock ?? 0)).map((p) => {
+              const st = (p.stock ?? 0) <= 0 ? "bad" : (p.stock ?? 0) <= (p.stockMin ?? 3) ? "warn" : "ok";
+              return <button key={p.id} onClick={() => setStockOf(p)} className={cn("rounded-xl border px-3 py-2 text-left text-sm transition hover:-translate-y-0.5", st === "bad" ? "border-bad/50 bg-bad/10" : st === "warn" ? "border-warn/50 bg-warn/10" : "border-line bg-panel")}><b className="block max-w-[180px] truncate">{p.name}</b><span className={st === "bad" ? "text-bad" : st === "warn" ? "text-warn" : "text-ok"}>{st === "bad" ? "Esgotado" : `${p.stock} un.${st === "warn" ? " · baixo" : ""}`}</span></button>;
+            })}
+          </div>
+        </Card>
+      )}
+
       <Card className="mb-4">
         <div className="flex items-center gap-3 text-sm"><IconTile icon={Bot} color="green" /><div><b>Como a IA usa a vitrine</b><p className="text-muted">Ex.: o cliente escreve “quero o kit X” ou “quanto custa?” → a IA encontra o produto e envia a foto com descrição, preço e o link de pagamento. Produtos inativos não são oferecidos.</p></div></div>
       </Card>
@@ -118,6 +132,7 @@ export default function Page() {
                   <b className="min-w-0 truncate text-base">{p.name}</b>
                   {!p.active && <Badge tone="warn">inativo</Badge>}
                 </div>
+                {p.trackStock && <button onClick={() => setStockOf(p)} className="mt-1 text-xs font-semibold">{(p.stock ?? 0) <= 0 ? <span className="text-bad">📦 Esgotado · repor</span> : (p.stock ?? 0) <= (p.stockMin ?? 3) ? <span className="text-warn">📦 Estoque baixo: {p.stock} un.</span> : <span className="text-ok">📦 {p.stock} em estoque</span>}</button>}
                 <div className="mt-0.5 text-lg font-extrabold text-accent">{p.meetingOnly || !(p.price > 0) ? "Sob consulta" : `${brl(p.price)}${p.billing === "monthly" ? "/mês" : ""}`}</div>
                 <p className="mt-1 line-clamp-2 min-h-[2.5rem] text-sm text-muted">{p.description || "Sem descrição"}</p>
                 {(p.bumpProductId || p.bump2ProductId || p.upsellProductId || p.downsellProductId || p.meetingOnly) && (
@@ -207,11 +222,19 @@ export default function Page() {
             <div className="flex items-center gap-2 text-sm"><Switch checked={Boolean(form.meetingOnly)} onChange={(x) => setForm({ ...form, meetingOnly: x })} /> Sob consulta: a IA agenda reunião (sem link de pagamento)</div>
             <div className="flex items-center gap-2 text-sm"><Switch checked={Boolean(form.featured)} onChange={(x) => setForm({ ...form, featured: x })} /> ⭐ Produto principal da vitrine</div>
             <div className="flex items-center gap-2 text-sm"><Switch checked={form.active} onChange={(x) => setForm({ ...form, active: x })} /> Ativo (a IA pode oferecer)</div>
+            <div className="rounded-xl border border-line p-3">
+              <div className="flex items-center gap-2 text-sm"><Switch checked={Boolean(form.trackStock)} onChange={(x) => setForm({ ...form, trackStock: x })} /> 📦 Controle de estoque automático</div>
+              {form.trackStock && <div className="mt-2 grid grid-cols-2 gap-2">
+                <div><Label hint="cada venda paga tira 1">Quantidade em estoque</Label><Input type="number" min={0} value={form.stock ?? 0} onChange={(e) => setForm({ ...form, stock: Number(e.target.value) })} /></div>
+                <div><Label hint="avisa quando chegar aqui">Estoque mínimo</Label><Input type="number" min={0} value={form.stockMin ?? 3} onChange={(e) => setForm({ ...form, stockMin: Number(e.target.value) })} /></div>
+              </div>}
+            </div>
             <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setForm(null)}>Cancelar</Button>{pct && <span className="self-center text-xs text-accent">{pct}</span>}<Button onClick={save} loading={busy === "save"} disabled={!form.name.trim()}>Salvar</Button></div>
           </div>
         )}
       </Modal>
 
+      <StockModal product={stockOf} onClose={() => setStockOf(null)} onSaved={reload} toast={toast} />
       <Modal open={!!sendTo} onClose={() => setSendTo(null)} title={`Enviar “${sendTo?.name ?? ""}” no WhatsApp`}>
         <div className="space-y-3">
           <div><Label>Número do cliente (com DDD)</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="11 99999-9999" /></div>

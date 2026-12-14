@@ -191,6 +191,21 @@ function ytEmbed(u?: string) {
   const m = String(u ?? "").match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);
   return m ? `https://www.youtube.com/embed/${m[1]}` : "";
 }
+// Vídeo do tema do site (todos os formatos): vídeo próprio > vídeo do ramo (Pexels) > biblioteca pronta do ramo
+function themeVideo(s: Site, k: Ctx, vids: StockVideo[] = []): VideoSrc | null {
+  const own = (s.content as { heroVideo?: string; videoFile?: string } | null);
+  if (own?.heroVideo || own?.videoFile) return { sources: [own.heroVideo || own.videoFile || ""], poster: k.images[0] ?? "" };
+  if (vids[0]) return { sources: [vids[0].hd, vids[0].sd], poster: vids[0].poster };
+  return libraryVideos(k.niche.id, "light", k.seed)[0] ?? null;
+}
+function ThemeVideo({ v, className = "", fallback }: { v: VideoSrc; className?: string; fallback?: string }) {
+  return (
+    <video autoPlay muted loop playsInline preload="metadata" poster={v.poster || fallback} className={`object-cover ${className}`}>
+      {v.sources.filter(Boolean).map((src) => <source key={src} src={src} type="video/mp4" />)}
+    </video>
+  );
+}
+
 function VideoBlock({ s, dark = false }: { s: Site; dark?: boolean }) {
   const c = (s.content ?? {}) as { videoUrl?: string; videoFile?: string };
   const src = ytEmbed(c.videoUrl);
@@ -209,8 +224,9 @@ function VideoBlock({ s, dark = false }: { s: Site; dark?: boolean }) {
   );
 }
 
-function FullSite({ s, k }: { s: Site; k: Ctx }) {
+function FullSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[] }) {
   const { c, P, S, images } = k;
+  const tv = themeVideo(s, k, vids);
   const words = c.headline.split(" ");
   const cut = Math.max(1, Math.min(3, Math.ceil(words.length / 3)));
   const [h1a, h1b] = [words.slice(0, cut).join(" "), words.slice(cut).join(" ")];
@@ -252,7 +268,8 @@ function FullSite({ s, k }: { s: Site; k: Ctx }) {
         </div>
         <div className="relative">
           <div className="absolute -right-4 -top-4 h-2/3 w-2/3 rounded-[2.5rem] opacity-20" style={{ background: P }} />
-          <Photo src={images[0]} k={k} emoji={!images[0]} className="relative aspect-[5/4] w-full rounded-[2rem] shadow-[0_30px_60px_-20px_rgba(15,23,42,.35)]" />
+          {tv ? <ThemeVideo v={tv} fallback={images[0]} className="relative aspect-[5/4] w-full rounded-[2rem] bg-slate-200 shadow-[0_30px_60px_-20px_rgba(15,23,42,.35)]" />
+            : <Photo src={images[0]} k={k} emoji={!images[0]} className="relative aspect-[5/4] w-full rounded-[2rem] shadow-[0_30px_60px_-20px_rgba(15,23,42,.35)]" />}
         </div>
       </section>
 
@@ -873,12 +890,14 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
   );
 }
 
-function BioPage({ s, k }: { s: Site; k: Ctx }) {
+function BioPage({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[] }) {
   const { c, P, S, A, images } = k;
+  const tv = themeVideo(s, k, vids);
   const btn = "flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-4 text-[15px] font-bold shadow-lg transition hover:-translate-y-0.5 active:scale-[.99]";
   return (
     <div className="relative min-h-screen overflow-hidden text-white antialiased" style={{ background: S }}>
-      {images[0] && <div className="absolute inset-0 scale-110 bg-cover bg-center opacity-40 blur-2xl" style={{ backgroundImage: `url("${images[0]}")` }} />}
+      {tv ? <ThemeVideo v={tv} fallback={images[0]} className="absolute inset-0 h-full w-full opacity-45" />
+        : images[0] && <div className="absolute inset-0 scale-110 bg-cover bg-center opacity-40 blur-2xl" style={{ backgroundImage: `url("${images[0]}")` }} />}
       <div className="absolute inset-0" style={{ background: `radial-gradient(600px 400px at 50% -10%, ${P}88, transparent 70%), linear-gradient(180deg, transparent, ${S} 70%)` }} />
       <style>{`html,body{background:${S}!important;background-image:none!important}`}</style>
       <main className="relative mx-auto flex max-w-md flex-col items-center px-5 pb-16 pt-12" style={{ paddingTop: "calc(3rem + env(safe-area-inset-top))" }}>
@@ -924,8 +943,9 @@ function BioPage({ s, k }: { s: Site; k: Ctx }) {
 }
 
 // ============================ PÁGINA DE VENDAS ============================
-function SalesPage({ s, k }: { s: Site; k: Ctx }) {
+function SalesPage({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[] }) {
   const { c, P, S, A, images } = k;
+  const tv = themeVideo(s, k, vids);
   const o = c.offer;
   const buy = k.pay || k.wa(`Olá ${s.name}! Quero aproveitar: ${o.title}`) || "#";
   const Cta = ({ big }: { big?: boolean }) => (
@@ -950,7 +970,7 @@ function SalesPage({ s, k }: { s: Site; k: Ctx }) {
           </div>
           <div className="relative">
             <div className="absolute -inset-6 rounded-[2.5rem] opacity-40 blur-3xl" style={{ background: P }} />
-            <Photo src={images[0]} k={k} emoji className="aspect-square w-full rounded-[2rem] shadow-2xl" />
+            {tv ? <ThemeVideo v={tv} fallback={images[0]} className="relative aspect-square w-full rounded-[2rem] bg-black shadow-2xl" /> : <Photo src={images[0]} k={k} emoji className="aspect-square w-full rounded-[2rem] shadow-2xl" />}
           </div>
         </div>
       </section>
@@ -1019,12 +1039,12 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
   // Fotos e vídeos do ramo escolhidos para ESTE site (busca/página/ordem variam por site)
   const [live, vids] = await Promise.all([
     nichePhotosLive(s.organizationId, nicheId, 14, seed),
-    full ? nicheVideos(s.organizationId, nicheId, 8, seed) : Promise.resolve([] as StockVideo[]),
+    nicheVideos(s.organizationId, nicheId, full ? 8 : 2, seed, s.category || s.niche),
   ]);
   const k = ctx(s, live);
   // Layout Premium (escuro e editorial) é o padrão; sites já ativos ficam no clássico, a não ser que escolham o premium
   const layout = String((s.content as { layout?: string } | null)?.layout ?? "");
   const premium = layout === "premium" || (layout !== "classico" && !["active", "overdue"].includes(s.status));
-  const page = s.format === "bio" ? <BioPage s={s} k={k} /> : s.format === "vendas" ? <SalesPage s={s} k={k} /> : premium ? <PremiumSite s={s} k={k} vids={vids} /> : <FullSite s={s} k={k} />;
+  const page = s.format === "bio" ? <BioPage s={s} k={k} vids={vids} /> : s.format === "vendas" ? <SalesPage s={s} k={k} vids={vids} /> : premium ? <PremiumSite s={s} k={k} vids={vids} /> : <FullSite s={s} k={k} vids={vids} />;
   return gate.mode === "preview" ? <div className="pv-on"><PreviewBar left={gate.left} pay={activate} />{page}</div> : page;
 }

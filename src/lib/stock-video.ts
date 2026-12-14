@@ -76,14 +76,16 @@ async function key(orgId: string) {
 
 const queries = (nicheId: string) => QUERY[nicheId] ?? QUERY.outro;
 
-export async function nicheVideos(orgId: string, nicheId: string, n = 8, seed = 0): Promise<StockVideo[]> {
+export async function nicheVideos(orgId: string, nicheId: string, n = 8, seed = 0, hint = ""): Promise<StockVideo[]> {
   const k = await key(orgId);
   if (!k) return [];
   const qs = queries(nicheId);
-  const q = qs[seed % qs.length];
+  // Ramo "outro" (farmácia, ótica, papelaria…): busca pelo próprio ramo do cliente, em português
+  const own = nicheId === "outro" && hint.trim() ? hint.trim().toLowerCase() : "";
+  const q = own || qs[seed % qs.length];
   const page = 1 + (Math.floor(seed / qs.length) % 3);
   try {
-    const r = await fetch(`https://api.pexels.com/videos/search?query=${encodeURIComponent(q)}&per_page=30&page=${page}&orientation=landscape`, {
+    const r = await fetch(`https://api.pexels.com/videos/search?query=${encodeURIComponent(q)}&per_page=30&page=${own ? 1 : page}&orientation=landscape${own ? "&locale=pt-BR" : ""}`, {
       headers: { Authorization: k }, cache: "force-cache", next: { revalidate: 86400 }, signal: AbortSignal.timeout(8000),
     });
     if (!r.ok) return [];

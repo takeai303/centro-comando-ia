@@ -77,6 +77,7 @@ export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { nic
       placeId: p.placeId || null, color: vr.palette.primary, price: Number(cfg.SITE_MONTHLY_PRICE || 79.9) || 79.9,
     },
   });
+  void import("./site-video").then((m) => m.ensureThemeVideo(site.id)).catch((e) => console.error("[site-video]", e?.message));
   return { site, created: true };
 }
 
@@ -143,6 +144,7 @@ export async function createSiteManual(d: ManualSiteInput) {
       price: formatMonthly(format, Number(cfg.SITE_MONTHLY_PRICE || 79.9) || 79.9),
     },
   });
+  void import("./site-video").then((m) => m.ensureThemeVideo(site.id)).catch((e) => console.error("[site-video]", e?.message));
   return { ...site, ai: gen.ai };
 }
 

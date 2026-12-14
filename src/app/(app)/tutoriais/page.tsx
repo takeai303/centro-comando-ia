@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Circle, ExternalLink, KeyRound, ChevronDown, ChevronUp, ShieldCheck, Lightbulb } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { FeatureTutorials } from "@/components/FeatureTutorials";
 import { Badge, Card, useApi } from "@/components/ui";
 import { cn } from "@/lib/format";
 
@@ -152,7 +153,8 @@ export default function Tutoriais() {
   const done = s ? TUTS.filter((t) => s[t.id]).length : 0;
   return (
     <div>
-      <PageHeader title="Tutoriais & Minhas Chaves" subtitle="Vídeo e passo a passo, clique por clique, para conectar tudo sozinho em poucos minutos." />
+      <PageHeader title="Tutoriais & Minhas Chaves" subtitle="Tour em vídeo de todas as funções, passo a passo de cada uma e das chaves, clique por clique." />
+      <FeatureTutorials />
 
       <Card className="mb-5" title="🔑 Minhas chaves e conexões" icon={<KeyRound className="h-4 w-4" />} actions={s ? <Badge tone={done === TUTS.length ? "ok" : "accent"}>{done} de {TUTS.length} prontas</Badge> : null}>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

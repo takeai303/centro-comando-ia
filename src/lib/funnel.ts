@@ -50,10 +50,11 @@ export async function buyProduct(d: BuyInput): Promise<{ id: string; invoiceUrl:
   const p = await prisma.product.findFirst({ where: { id: d.productId, active: true } });
   if (!p) throw new Error("Produto não encontrado ou inativo.");
   if (!(p.price > 0) || p.meetingOnly) throw new Error("Este produto é sob consulta: fale com a gente pelo WhatsApp para marcarmos uma conversa.");
+  if (p.trackStock && p.stock <= 0) throw new Error("Produto esgotado no momento. Fale com a gente pelo WhatsApp para saber quando chega.");
   // Order bumps escolhidos no checkout (até 2). O 1º avulso entra na mesma cobrança; os demais viram pedidos separados.
   const allowed = [p.bumpProductId, (p as unknown as { bump2ProductId?: string }).bump2ProductId ?? ""].filter(Boolean);
   const wanted = (d.bumps?.length ? d.bumps.filter((x) => allowed.includes(x)) : d.bump && p.bumpProductId ? [p.bumpProductId] : []).slice(0, 2);
-  const bumpList = wanted.length ? (await prisma.product.findMany({ where: { id: { in: wanted }, active: true, price: { gt: 0 }, meetingOnly: false } })).sort((a, b) => wanted.indexOf(a.id) - wanted.indexOf(b.id)) : [];
+  const bumpList = wanted.length ? (await prisma.product.findMany({ where: { id: { in: wanted }, active: true, price: { gt: 0 }, meetingOnly: false } })).filter((x) => !(x.trackStock && x.stock <= 0)).sort((a, b) => wanted.indexOf(a.id) - wanted.indexOf(b.id)) : [];
   const cycle = p.billing === "monthly" ? "MONTHLY" : "";
   const bumpP = bumpList.find((x) => !cycle && x.billing !== "monthly") ?? bumpList[0] ?? null;
   const joinBump = Boolean(bumpP && !cycle && bumpP.billing !== "monthly");
@@ -152,6 +153,8 @@ export async function onProductOrderPaid(orderId: string, paymentId: string, sub
   if (!p) return "";
   const bump = o.bumpProductId ? await prisma.product.findUnique({ where: { id: o.bumpProductId } }) : null;
   const items = [p, ...(bump ? [bump] : [])];
+  // Estoque automático: baixa 1 unidade de cada item pago (uma vez só por pedido)
+  for (const it of items) if (it.trackStock) await (await import("./stock")).moveStock(it.id, -1, "venda", o.name, o.id).catch(() => {});
   await checkoutToCrm({ name: o.name, phone: o.phone, email: o.email, product: p.name, value: o.value }, true).catch(() => {});
   const cfg = await getConfig();
   const company = cfg.BUSINESS_NAME || "nossa equipe";

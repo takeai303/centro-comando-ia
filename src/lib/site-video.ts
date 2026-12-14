@@ -35,7 +35,7 @@ const SCENES: Record<string, string> = {
 
 function prompt(site: { name: string; niche: string; category: string }, extra = "") {
   const niche = nicheOf(site.niche, site.category);
-  const scene = SCENES[niche.id] ?? `cinematic slow motion product shot for a ${niche.label} business, elegant camera movement`;
+  const scene = SCENES[niche.id] ?? `cinematic slow motion scene that clearly shows a ${niche.id === "outro" && site.category ? site.category : niche.label} business (its products, environment and service), elegant camera movement`;
   return `Ultra-realistic cinematic commercial video, ${scene}. Dark premium background, dramatic studio lighting, shallow depth of field, slow smooth camera movement, 4K food/advertising look. No text, no logos, no people's faces in close-up. ${extra}`.trim();
 }
 
@@ -97,4 +97,32 @@ export async function removeSiteVideo(siteId: string) {
   const c = (site.content ?? {}) as Record<string, unknown>;
   await prisma.siteClient.update({ where: { id: siteId }, data: { content: { ...c, heroVideo: "", videoJob: null } as never } });
   return { status: "none" };
+}
+
+// Todo site precisa ter vídeo do tema: se o ramo não tem vídeo pronto na biblioteca nem chave Pexels,
+// gera o vídeo com IA na criação (roda em segundo plano; o cron baixa quando ficar pronto).
+export async function ensureThemeVideo(siteId: string) {
+  const { libraryVideos } = await import("./video-library");
+  const { getMasterConfig } = await import("./settings");
+  const site = await prisma.siteClient.findFirst({ where: { id: siteId, organizationId: currentOrgId() } });
+  if (!site) return "skip";
+  const c = (site.content ?? {}) as any;
+  if (c.heroVideo || c.videoFile || c.videoJob) return "has";
+  if (libraryVideos(nicheOf(site.niche, site.category).id).length) return "library";
+  const cfg = await getConfig();
+  if (cfg.PEXELS_API_KEY || (await getMasterConfig().catch(() => ({} as any))).PEXELS_API_KEY) return "pexels";
+  await startSiteVideo(siteId);
+  return "ai";
+}
+
+// Cron: baixa os vídeos de IA que ficaram prontos
+export async function runSiteVideos() {
+  const { withSystem, withOrg } = await import("./context");
+  const rows = await withSystem(() => prisma.$queryRaw<{ id: string; organizationId: string }[]>`SELECT id, "organizationId" FROM "SiteClient" WHERE content->'videoJob'->>'id' IS NOT NULL LIMIT 10`);
+  let done = 0;
+  for (const r of rows) {
+    const st: any = await withOrg(r.organizationId, () => siteVideoStatus(r.id)).catch(() => null);
+    if (st?.status === "ready" || st?.url) done++;
+  }
+  return { pending: rows.length, done };
 }

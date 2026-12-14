@@ -38,7 +38,7 @@ export async function resolveCheckout(kind: string, id: string, opts?: { hideSit
       const o = await prisma.organization.findUnique({ where: { id: p.organizationId }, select: { name: true, logo: true } });
       // Até 2 order bumps; "?de=site" (cliente que já comprou o site) esconde o bump de site
       const ids = [p.bumpProductId, (p as unknown as { bump2ProductId?: string }).bump2ProductId ?? ""].filter(Boolean);
-      const found = ids.length ? await prisma.product.findMany({ where: { id: { in: ids }, active: true, price: { gt: 0 }, meetingOnly: false } }) : [];
+      const found = (ids.length ? await prisma.product.findMany({ where: { id: { in: ids }, active: true, price: { gt: 0 }, meetingOnly: false } }) : []).filter((x) => !(x.trackStock && x.stock <= 0));
       const bumps = ids.map((bid) => found.find((x) => x.id === bid)).filter((b): b is NonNullable<typeof b> => Boolean(b) && !(opts?.hideSite && b!.unlockKey.startsWith("site_order")))
         .map((b) => ({ id: b.id, name: b.name, description: b.description, price: b.price, image: b.imageUrl, separate: p.billing === "monthly" || b.billing === "monthly", billing: b.billing }));
       const bump = bumps[0] ?? null;
