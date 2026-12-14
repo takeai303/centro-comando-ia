@@ -282,16 +282,29 @@ export const SEATS: Record<OfficeMember["sector"], { x: number; y: number }[]> =
   contabilidade: [0, 1].flatMap((i) => [{ x: 36.3 + i * 4.2, y: 21.0 }, { x: 36.3 + i * 4.2, y: 25.6 }]),
 };
 
-export function buildMap(): { canvas: HTMLCanvasElement; blocked: boolean[][] } {
+// ---------- montagem do mapa (planta + objetos em 3D isométrico) ----------
+export type IsoBox = { x: number; y: number; w: number; d: number; z: number }; // tiles, altura em px
+export type IsoBill = { cv: HTMLCanvasElement; ax: number; ay: number }; // sprite em pé, base em px do mapa
+export type Built = { canvas: HTMLCanvasElement; blocked: boolean[][]; boxes: IsoBox[]; bills: IsoBill[]; windows: [number, number][] };
+
+export function buildMap(): Built {
   const cv = document.createElement("canvas");
   cv.width = MAP_W; cv.height = MAP_H;
   const c = cv.getContext("2d")!;
   c.imageSmoothingEnabled = false;
   const blocked: boolean[][] = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+  const boxes: IsoBox[] = [], bills: IsoBill[] = [], windows: [number, number][] = [];
   const block = (x: number, y: number, w: number, h: number) => { for (let j = Math.floor(y); j < Math.ceil(y + h); j++) for (let i = Math.floor(x); i < Math.ceil(x + w); i++) if (blocked[j]) blocked[j][i] = true; };
+  const B = (x: number, y: number, w: number, h: number, z = 16) => { block(x, y, w, h); boxes.push({ x, y, w, d: h, z }); }; // móvel em 3D
+  // objeto em pé (planta, árvore, estante, máquina…): desenhado numa folha própria e colocado de pé no mapa
+  const bill = (fn: (c: Ctx, x: number, y: number) => void, x: number, y: number, w: number, h: number, ox = 0, oy = 0, coll?: [number, number, number, number]) => {
+    const o = document.createElement("canvas"); o.width = Math.ceil(w); o.height = Math.ceil(h);
+    const oc = o.getContext("2d")!; oc.imageSmoothingEnabled = false; fn(oc, ox, oy);
+    bills.push({ cv: o, ax: x - ox + w / 2, ay: y - oy + h });
+    if (coll) block(...coll);
+  };
 
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) (x < 4 || x >= 58 || y === 0 ? grass : wood)(c, x, y);
-  // pisos das salas
   const fill = (r: Rect, f: (c: Ctx, x: number, y: number) => void) => { for (let y = r[1]; y < r[1] + r[3]; y++) for (let x = r[0]; x < r[0] + r[2]; x++) f(c, x, y); };
   fill(AREAS.diretoria.r, (c, x, y) => carpet(c, x, y, "#8e93d9", "#9ca1e3"));
   fill(AREAS.reuniao.r, (c, x, y) => tiles(c, x, y, "#eef0f8", "#e1e4f2"));
@@ -302,115 +315,206 @@ export function buildMap(): { canvas: HTMLCanvasElement; blocked: boolean[][] } 
   fill(AREAS.contabilidade.r, (c, x, y) => carpet(c, x, y, "#a9adb6", "#9ea2ac"));
   fill(AREAS.jogos.r, (c, x, y) => carpet(c, x, y, "#3f3a6b", "#4a447c"));
   fill(AREAS.ceo.r, (c, x, y) => carpet(c, x, y, "#7a5c45", "#86664d"));
+  path(c, 59.6 * T, 0, 1.6 * T, MAP_H);
 
-  // paredes externas e internas
-  wallTop(c, 4 * T, 0, 54 * T); windowOn(c, 49 * T, 0, 7 * T); windowOn(c, 6 * T, 0, 6 * T); windowOn(c, 24 * T, 0, 5 * T); windowOn(c, 38 * T, 0, 6 * T);
-  block(4, 0, 54, 1);
-  // ala direita: parede com portas para a Sala de Jogos e a Sala do CEO, e saída para o jardim
-  for (const [y, h] of [[1, 4], [8, 9], [20, 9]]) { wallSide(c, 46.6 * T, y * T, h * T); block(46.6, y, 0.3, h); }
-  wallTop(c, 47 * T, 14.4 * T, 11 * T); block(47, 14.4, 11, 1);
-  for (const [y, h] of [[1, 10], [14, 4], [21, 9]]) { wallSide(c, 58 * T, y * T, h * T); block(58, y, 0.3, h); }
-  wallSide(c, 4 * T - 4, 0, MAP_H); block(3.9, 0, 0.3, ROWS);
-  // lado esquerdo (salas fechadas) com portas
-  wallTop(c, 5 * T, 10 * T, 10 * T); block(5, 10, 10, 1);
-  wallTop(c, 5 * T, 19 * T, 10 * T); block(5, 19, 10, 1);
-  for (const [y, h] of [[1, 3], [6, 9], [16, 9], [27, 2]]) { wallSide(c, 15 * T, y * T, h * T); block(15, y, 0.3, h); }
+  // paredes (em 3D, baixas para ver dentro das salas)
+  const W = 40;
+  wallTop(c, 4 * T, 0, 54 * T); B(4, 0, 54, 0.6, W);
+  windows.push([6, 12], [29.5, 36], [38, 44], [49, 56]);
+  wallSide(c, 4 * T - 4, 0, MAP_H); B(3.8, 0, 0.3, ROWS, W);
+  wallTop(c, 5 * T, 10 * T, 10 * T); B(5, 10, 10, 0.4, W);
+  wallTop(c, 5 * T, 19 * T, 10 * T); B(5, 19, 10, 0.4, W);
+  for (const [y, h] of [[1, 3], [6, 9], [16, 9], [27, 2]]) { wallSide(c, 15 * T, y * T, h * T); B(15, y, 0.3, h, W); }
+  for (const [y, h] of [[1, 4], [8, 9], [20, 9]]) { wallSide(c, 46.6 * T, y * T, h * T); B(46.6, y, 0.3, h, W); }
+  wallTop(c, 47 * T, 14.4 * T, 11 * T); B(47, 14.4, 11, 0.4, W);
+  for (const [y, h] of [[1, 10], [14, 4], [21, 9]]) { wallSide(c, 58 * T, y * T, h * T); B(58, y, 0.3, h, W); }
 
-  // árvores no jardim
-  [[-0.6, 1, false], [-0.4, 6, true], [-0.8, 11, false], [-0.4, 16, false], [-0.6, 21, true], [-0.3, 25, false]].forEach(([x, y, pine]) => tree(c, (x as number) * T, (y as number) * T, pine as boolean));
+  // jardim esquerdo
+  [[-0.6, 1, false], [-0.4, 6, true], [-0.8, 11, false], [-0.4, 16, false], [-0.6, 21, true], [-0.3, 25, false]].forEach(([x, y, pine]) => bill((c, a, b) => tree(c, a, b, pine as boolean), (x as number) * T, (y as number) * T, 80, 96));
 
-  // Diretoria: mesa de reunião executiva + mesas dos diretores
-  bigTable(c, 7 * T, 2 * T, 6 * T, 2 * T); block(7, 2, 6, 2.2);
-  for (let i = 0; i < 4; i++) { seatChair(c, (7.3 + i * 1.5) * T, 4.4 * T); }
-  for (let i = 0; i < 3; i++) { desk(c, (6.6 + i * 2.6) * T, 6.3 * T, 52, i + 1); block(6.6 + i * 2.6, 6.2, 1.6, 1); }
-  plant(c, 5.2 * T, 1.2 * T, true); plant(c, 13.6 * T, 1.2 * T); lamp(c, 14.2 * T, 5 * T);
+  // Diretoria
+  bigTable(c, 7 * T, 2 * T, 6 * T, 2 * T); B(7, 2, 6, 2.2, 18);
+  for (let i = 0; i < 4; i++) seatChair(c, (7.3 + i * 1.5) * T, 4.4 * T);
+  for (let i = 0; i < 3; i++) { desk(c, (6.6 + i * 2.6) * T, 6.3 * T, 52, i + 1); B(6.6 + i * 2.6, 6.2, 1.6, 1, 16); }
+  bill((c, a, b) => plant(c, a, b, true), 5.2 * T, 1.2 * T, 33, 42); bill((c, a, b) => plant(c, a, b), 13.6 * T, 1.2 * T, 22, 28); bill(lamp, 14.2 * T, 5 * T, 16, 30);
 
   // Sala de reunião
-  roundTable(c, 10 * T, 14.5 * T, 40, "#cfd3e6"); block(8.8, 13.6, 2.4, 1.6);
+  roundTable(c, 10 * T, 14.5 * T, 40, "#cfd3e6"); B(8.8, 13.6, 2.4, 1.6, 16);
   [[7.6, 13.8], [11.8, 13.8], [9.4, 12.3], [9.4, 16.2]].forEach(([x, y]) => seatChair(c, x * T, y * T, "#e2b07a"));
-  plant(c, 5.3 * T, 11.3 * T); painting(c, 12 * T, 11.2 * T);
+  bill((c, a, b) => plant(c, a, b), 5.3 * T, 11.3 * T, 22, 28);
 
   // Copa & biblioteca
-  bookshelf(c, 5.4 * T, 20.3 * T, 4 * T); block(5.4, 20.3, 4, 1.7);
-  counter(c, 10.2 * T, 20.6 * T, 4.4 * T); block(10.2, 20.4, 4.4, 1.2);
-  roundTable(c, 9.8 * T, 25 * T, 24, "#d9dce6"); block(9.2, 24.6, 1.2, 0.8);
+  bill((c, a, b) => bookshelf(c, a, b, 4 * T), 5.4 * T, 20.3 * T, 4 * T, 52, 0, 0, [5.4, 20.3, 4, 1.7]);
+  counter(c, 10.2 * T, 20.6 * T, 4.4 * T); B(10.2, 20.4, 4.4, 1.2, 20);
+  roundTable(c, 9.8 * T, 25 * T, 24, "#d9dce6"); B(9.2, 24.6, 1.2, 0.8, 14);
   [[8, 24.4], [11, 24.4], [9.3, 26.4]].forEach(([x, y]) => seatChair(c, x * T, y * T, "#3b82f6"));
-  fridge(c, 5.5 * T, 26 * T); block(5.5, 26, 1, 1.8); cooler(c, 13.8 * T, 26.4 * T); block(13.8, 26.4, 0.8, 1.3);
+  bill(fridge, 5.5 * T, 26 * T, 30, 54, 0, 0, [5.5, 26, 1, 1.8]); bill(cooler, 13.8 * T, 26.4 * T, 22, 40, 0, 0, [13.8, 26.4, 0.8, 1.3]);
 
-  // corredor superior (aquário, arte, café)
-  aquarium(c, 17.4 * T, 1.4 * T); block(17.4, 1.4, 2.4, 1.3);
-  // Recepção: balcão sob o letreiro da empresa (o letreiro é desenhado depois, com a logo)
-  receptionDesk(c, 21.6 * T, 3.1 * T, 4 * T); block(21.6, 3, 4, 1.1);
-  plant(c, 20.3 * T, 2.6 * T, true); plant(c, 26.2 * T, 2.6 * T, true); block(20.4, 3, 0.8, 0.8); block(26.3, 3, 0.8, 0.8);
-  counter(c, 29 * T, 1.6 * T, 4.6 * T); block(29, 1.4, 4.6, 1.2);
-  plant(c, 35 * T, 1.4 * T, true); plant(c, 43.6 * T, 1.4 * T, true); cooler(c, 40 * T, 1.6 * T); block(40, 1.6, 0.8, 1.3);
+  // corredor superior e recepção
+  aquarium(c, 17.4 * T, 1.4 * T); B(17.4, 1.4, 2.4, 1.3, 22);
+  receptionDesk(c, 21.6 * T, 3.1 * T, 4 * T); B(21.6, 3, 4, 1.1, 20);
+  bill((c, a, b) => plant(c, a, b, true), 20.3 * T, 2.6 * T, 33, 42, 0, 0, [20.4, 3, 0.8, 0.8]); bill((c, a, b) => plant(c, a, b, true), 26.2 * T, 2.6 * T, 33, 42, 0, 0, [26.3, 3, 0.8, 0.8]);
+  counter(c, 29 * T, 1.6 * T, 4.6 * T); B(29, 1.4, 4.6, 1.2, 20);
+  bill((c, a, b) => plant(c, a, b, true), 35 * T, 1.4 * T, 33, 42); bill((c, a, b) => plant(c, a, b, true), 43.6 * T, 1.4 * T, 33, 42); bill(cooler, 40 * T, 1.6 * T, 22, 40, 0, 0, [40, 1.6, 0.8, 1.3]);
 
-  // Time Comercial: 2 fileiras de mesas
+  // Time Comercial
   for (let i = 0; i < 4; i++) {
-    desk(c, (18.6 + i * 3.2) * T, 7.2 * T, 80, i); block(18.6 + i * 3.2, 7, 2.5, 1.1);
-    desk(c, (18.6 + i * 3.2) * T, 12.5 * T, 80, i + 2); block(18.6 + i * 3.2, 12.3, 2.5, 1.1);
+    desk(c, (18.6 + i * 3.2) * T, 7.2 * T, 80, i); B(18.6 + i * 3.2, 7, 2.5, 1.1, 16);
+    desk(c, (18.6 + i * 3.2) * T, 12.5 * T, 80, i + 2); B(18.6 + i * 3.2, 12.3, 2.5, 1.1, 16);
   }
-  plant(c, 17.2 * T, 6.2 * T); plant(c, 30.6 * T, 6.2 * T); plant(c, 30.6 * T, 14.6 * T);
+  bill((c, a, b) => plant(c, a, b), 17.2 * T, 6.2 * T, 22, 28); bill((c, a, b) => plant(c, a, b), 30.6 * T, 6.2 * T, 22, 28); bill((c, a, b) => plant(c, a, b), 30.6 * T, 14.6 * T, 22, 28);
 
   // Lounge
-  bookshelf(c, 34.4 * T, 6.3 * T, 2.4 * T); bookshelf(c, 42.3 * T, 6.3 * T, 2.4 * T); block(34.4, 6.3, 2.4, 1.7); block(42.3, 6.3, 2.4, 1.7);
-  sofa(c, 37.4 * T, 8 * T, 4.4 * T); block(37.4, 8, 4.4, 0.9);
-  roundTable(c, 39.6 * T, 10.8 * T, 30); block(38.8, 10.3, 1.8, 1);
-  sofa(c, 37.4 * T, 13 * T, 4.4 * T); block(37.4, 13, 4.4, 0.9);
+  bill((c, a, b) => bookshelf(c, a, b, 2.4 * T), 34.4 * T, 6.3 * T, 2.4 * T, 52, 0, 0, [34.4, 6.3, 2.4, 1.7]); bill((c, a, b) => bookshelf(c, a, b, 2.4 * T), 42.3 * T, 6.3 * T, 2.4 * T, 52, 0, 0, [42.3, 6.3, 2.4, 1.7]);
+  sofa(c, 37.4 * T, 8 * T, 4.4 * T); B(37.4, 8, 4.4, 0.9, 14);
+  roundTable(c, 39.6 * T, 10.8 * T, 30); B(38.8, 10.3, 1.8, 1, 12);
+  sofa(c, 37.4 * T, 13 * T, 4.4 * T); B(37.4, 13, 4.4, 0.9, 14);
   beanbag(c, 35.5 * T, 10.6 * T, "#3b82f6"); beanbag(c, 43.6 * T, 10 * T, "#a855f7"); beanbag(c, 43.4 * T, 12.4 * T, "#3b82f6"); beanbag(c, 35.6 * T, 12.6 * T, "#ec4899");
-  plant(c, 34.4 * T, 13.4 * T, true);
+  bill((c, a, b) => plant(c, a, b, true), 34.4 * T, 13.4 * T, 33, 42);
 
-  // Área de descanso: ping-pong, sofás, fliperama
-  pingpong(c, 18 * T, 21.6 * T); block(18, 21.6, 2.2, 2.1);
+  // Área de descanso
+  pingpong(c, 18 * T, 21.6 * T); B(18, 21.6, 2.2, 2.1, 16);
   rug(c, 23 * T, 20.6 * T, 6 * T, 4 * T);
-  sofa(c, 24 * T, 19.2 * T, 3.4 * T, "#f2c08a"); block(24, 19.2, 3.4, 0.9);
-  sofa(c, 24.6 * T, 24.6 * T, 3.6 * T, "#f2c08a"); block(24.6, 24.6, 3.6, 0.9);
+  sofa(c, 24 * T, 19.2 * T, 3.4 * T, "#f2c08a"); B(24, 19.2, 3.4, 0.9, 14);
+  sofa(c, 24.6 * T, 24.6 * T, 3.6 * T, "#f2c08a"); B(24.6, 24.6, 3.6, 0.9, 14);
   seatChair(c, 22.6 * T, 22 * T, "#f97316"); seatChair(c, 28.6 * T, 22 * T, "#f97316");
-  lamp(c, 22.6 * T, 19.2 * T); arcade(c, 30.2 * T, 19 * T); block(30.2, 19, 1.1, 1.6);
-  plant(c, 17.4 * T, 18.4 * T, true); plant(c, 30.4 * T, 24.8 * T); plant(c, 21.4 * T, 25.2 * T);
+  bill(lamp, 22.6 * T, 19.2 * T, 16, 30); bill(arcade, 30.2 * T, 19 * T, 34, 50, 0, 0, [30.2, 19, 1.1, 1.6]);
+  bill((c, a, b) => plant(c, a, b, true), 17.4 * T, 18.4 * T, 33, 42); bill((c, a, b) => plant(c, a, b), 30.4 * T, 24.8 * T, 22, 28); bill((c, a, b) => plant(c, a, b), 21.4 * T, 25.2 * T, 22, 28);
 
   // Contabilidade
   for (let i = 0; i < 2; i++) {
-    desk(c, (35.6 + i * 4.2) * T, 19 * T, 80, i + 1); block(35.6 + i * 4.2, 18.8, 2.5, 1.1);
-    desk(c, (35.6 + i * 4.2) * T, 23.6 * T, 80, i + 3); block(35.6 + i * 4.2, 23.4, 2.5, 1.1);
+    desk(c, (35.6 + i * 4.2) * T, 19 * T, 80, i + 1); B(35.6 + i * 4.2, 18.8, 2.5, 1.1, 16);
+    desk(c, (35.6 + i * 4.2) * T, 23.6 * T, 80, i + 3); B(35.6 + i * 4.2, 23.4, 2.5, 1.1, 16);
   }
-  cabinet(c, 43.2 * T, 17.4 * T); block(43.2, 17.4, 1.3, 1.3); plant(c, 43.4 * T, 25 * T, true);
+  bill(cabinet, 43.2 * T, 17.4 * T, 40, 40, 0, 0, [43.2, 17.4, 1.3, 1.3]); bill((c, a, b) => plant(c, a, b, true), 43.4 * T, 25 * T, 33, 42);
 
-  // Sala de Jogos: sinuca, fliperamas, videogame, máquina de lanches, bebedouro e dardos
-  poolTable(c, 48.5 * T, 2.4 * T); block(48.5, 2.4, 4.3, 2.4);
-  arcade(c, 54.2 * T, 1.4 * T); arcade(c, 55.6 * T, 1.4 * T); arcade(c, 57 * T - 6, 1.4 * T); block(54.2, 1.4, 3.6, 1.6);
-  tvGame(c, 48.2 * T, 9.6 * T); block(48.2, 9.2, 3, 1.4);
-  rug(c, 48 * T, 11.2 * T, 4 * T, 2.4 * T); gamerChair(c, 48.6 * T, 11.6 * T, "#ef4444"); gamerChair(c, 50.4 * T, 11.6 * T, "#3b82f6");
+  // Sala de Jogos
+  poolTable(c, 48.5 * T, 2.4 * T); B(48.5, 2.4, 4.3, 2.4, 22);
+  for (const ax of [54.2, 55.6, 57]) bill(arcade, ax * T - (ax === 57 ? 6 : 0), 1.4 * T, 34, 50);
+  block(54.2, 1.4, 3.6, 1.6);
+  tvGame(c, 48.2 * T, 9.6 * T); B(48.2, 9.6, 3, 0.8, 30);
+  rug(c, 48 * T, 11.2 * T, 4 * T, 2.4 * T);
+  bill((c, a, b) => gamerChair(c, a, b, "#ef4444"), 48.6 * T, 11.6 * T, 24, 28); bill((c, a, b) => gamerChair(c, a, b, "#3b82f6"), 50.4 * T, 11.6 * T, 24, 28);
   beanbag(c, 53.6 * T, 12.3 * T, "#f97316"); beanbag(c, 55.2 * T, 12.6 * T, "#22c55e");
-  vending(c, 56 * T, 7.6 * T); block(56, 7.6, 1.3, 1.9); cooler(c, 54.4 * T, 8.2 * T); block(54.4, 8.2, 0.8, 1.3);
-  dartboard(c, 53 * T, 6.4 * T); plant(c, 47.2 * T, 6.4 * T, true);
+  bill(vending, 56 * T, 7.6 * T, 40, 60, 0, 0, [56, 7.6, 1.3, 1.9]); bill(cooler, 54.4 * T, 8.2 * T, 22, 40, 0, 0, [54.4, 8.2, 0.8, 1.3]);
+  bill((c, a, b) => plant(c, a, b, true), 47.2 * T, 6.4 * T, 33, 42);
 
-  // Sala do CEO: mesa em L com computador, poltrona de couro, sofá, cofre, quadro de prêmios, bebedouro e aquário
-  ceoDesk(c, 49 * T, 19.4 * T); block(49, 19.2, 4.9, 1.5); block(52.6, 20.6, 1.3, 1.1);
-  leatherChair(c, 51 * T, 21.2 * T); seatChair(c, 50 * T, 17.6 * T, "#a16207"); seatChair(c, 52 * T, 17.6 * T, "#a16207");
-  award(c, 50 * T, 15.6 * T); painting(c, 54.6 * T, 15.7 * T); bookshelf(c, 55.6 * T, 17.2 * T, 2.2 * T); block(55.6, 17.2, 2.2, 1.7);
-  sofa(c, 48.2 * T, 25.4 * T, 4 * T, "#44403c"); block(48.2, 25.4, 4, 0.9); roundTable(c, 50.2 * T, 24.2 * T, 18, "#d6b48a");
-  safeBox(c, 56.6 * T, 22.4 * T); block(56.6, 22.4, 1, 1); cooler(c, 56.6 * T, 25.2 * T); block(56.6, 25.2, 0.8, 1.3);
-  aquarium(c, 53.4 * T, 26 * T); block(53.4, 26, 2.4, 1.3); plant(c, 47.2 * T, 16.6 * T, true); lamp(c, 47.4 * T, 22.6 * T);
+  // Sala do CEO
+  ceoDesk(c, 49 * T, 19.4 * T); B(49, 19.2, 4.9, 1.5, 20); B(52.6, 20.6, 1.3, 1.1, 20);
+  bill(leatherChair, 51 * T, 21.2 * T, 36, 42, 3, 0); seatChair(c, 50 * T, 17.6 * T, "#a16207"); seatChair(c, 52 * T, 17.6 * T, "#a16207");
+  bill((c, a, b) => bookshelf(c, a, b, 2.2 * T), 55.6 * T, 17.2 * T, 2.2 * T, 52, 0, 0, [55.6, 17.2, 2.2, 1.7]);
+  sofa(c, 48.2 * T, 25.4 * T, 4 * T, "#44403c"); B(48.2, 25.4, 4, 0.9, 14); roundTable(c, 50.2 * T, 24.2 * T, 18, "#d6b48a");
+  bill(safeBox, 56.6 * T, 22.4 * T, 30, 32, 0, 0, [56.6, 22.4, 1, 1]); bill(cooler, 56.6 * T, 25.2 * T, 22, 40, 0, 0, [56.6, 25.2, 0.8, 1.3]);
+  aquarium(c, 53.4 * T, 26 * T); B(53.4, 26, 2.4, 1.3, 22); bill((c, a, b) => plant(c, a, b, true), 47.2 * T, 16.6 * T, 33, 42); bill(lamp, 47.4 * T, 22.6 * T, 16, 30);
 
-  // Jardim: caminho, fonte, bancos, canteiros de flores, arbustos, postes e árvores
-  path(c, 59.6 * T, 0, 1.6 * T, MAP_H);
-  fountain(c, 61 * T, 13.4 * T); block(59.6, 12.2, 2.8, 2.2);
+  // Jardim direito
+  bill(fountain, 61 * T, 13.4 * T, 96, 76, 48, 36, [59.6, 12.2, 2.8, 2.2]);
   flowerBed(c, 58.4 * T, 4.4 * T, 1.2 * T); flowerBed(c, 62.2 * T, 4.4 * T, 1.6 * T); flowerBed(c, 62.2 * T, 20 * T, 1.6 * T); flowerBed(c, 58.4 * T, 24 * T, 1.2 * T);
-  bench(c, 62 * T, 9 * T); bench(c, 62 * T, 17 * T); bench(c, 58.3 * T, 18.4 * T - 4);
-  [[62.6, 2], [58.8, 8], [63, 23.4], [58.9, 27.6], [62.8, 27.8]].forEach(([x, y]) => bush(c, x * T, y * T));
-  streetLamp(c, 61.8 * T, 5.4 * T); streetLamp(c, 61.8 * T, 22.4 * T);
-  tree(c, 60.6 * T, -0.6 * T); tree(c, 60.4 * T, 24.8 * T, true);
+  bill(bench, 62 * T, 9 * T, 64, 24); bill(bench, 62 * T, 17 * T, 64, 24); bill(bench, 58.3 * T, 18.4 * T - 4, 64, 24);
+  [[62.6, 2], [58.8, 8], [63, 23.4], [58.9, 27.6], [62.8, 27.8]].forEach(([x, y]) => bill(bush, x * T, y * T, 32, 32, 16, 18));
+  bill(streetLamp, 61.8 * T, 5.4 * T, 18, 60, 7, 9); bill(streetLamp, 61.8 * T, 22.4 * T, 18, 60, 7, 9);
+  bill((c, a, b) => tree(c, a, b), 60.6 * T, -0.6 * T, 80, 96); bill((c, a, b) => tree(c, a, b, true), 60.4 * T, 24.8 * T, 80, 96);
   block(58.3, 0, 5.7, 1);
 
-  // mais bebedouros de água mineral nos corredores
-  cooler(c, 16.2 * T, 16.4 * T); block(16.2, 16.4, 0.8, 1.3); cooler(c, 32.6 * T, 26.6 * T); block(32.6, 26.6, 0.8, 1.3);
+  // bebedouros nos corredores
+  bill(cooler, 16.2 * T, 16.4 * T, 22, 40, 0, 0, [16.2, 16.4, 0.8, 1.3]); bill(cooler, 32.6 * T, 26.6 * T, 22, 40, 0, 0, [32.6, 26.6, 0.8, 1.3]);
 
-  // cadeiras vazias das mesas
+  // cadeiras das mesas
   for (const list of Object.values(SEATS)) for (const s of list) chair(c, s.x * T - 12, s.y * T - 10);
 
-  return { canvas: cv, blocked };
+  return { canvas: cv, blocked, boxes, bills, windows };
 }
+
+// ---------- projeção isométrica ----------
+export const ISO_K = 0.72;
+const ISO_TOP = 150;
+export const ISO_W = Math.ceil((MAP_W + MAP_H) * ISO_K) + 40;
+export const ISO_H = Math.ceil(((MAP_W + MAP_H) * ISO_K) / 2) + ISO_TOP + 40;
+const OX = MAP_H * ISO_K + 20, OY = ISO_TOP;
+export const iso = (x: number, y: number, z = 0) => ({ x: (x - y) * ISO_K + OX, y: (x + y) * ISO_K * 0.5 + OY - z * ISO_K });
+export const unIso = (sx: number, sy: number) => { const a = (sx - OX) / ISO_K, b = ((sy - OY) / ISO_K) * 2; return { x: (a + b) / 2, y: (b - a) / 2 }; };
+
+const avgColor = (src: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => {
+  const d = src.getImageData(Math.max(0, Math.floor(x)), Math.max(0, Math.floor(y)), Math.max(1, Math.floor(w)), Math.max(1, Math.floor(h))).data;
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < d.length; i += 16) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+  return [r / n, g / n, b / n];
+};
+const rgb = (c: number[], f: number) => `rgb(${Math.round(c[0] * f)},${Math.round(c[1] * f)},${Math.round(c[2] * f)})`;
+
+// Desenha a cena isométrica: piso, móveis em 3D (tampo com o desenho do móvel) e objetos em pé, do fundo para a frente
+export function renderIso(m: Built, sign: HTMLCanvasElement | null): HTMLCanvasElement {
+  const out = document.createElement("canvas");
+  out.width = ISO_W; out.height = ISO_H;
+  const o = out.getContext("2d")!;
+  o.imageSmoothingEnabled = false;
+  const src = m.canvas.getContext("2d")!;
+  // céu/fundo
+  const g = o.createLinearGradient(0, 0, 0, ISO_H); g.addColorStop(0, "#bfe3f5"); g.addColorStop(1, "#e7f4ec");
+  o.fillStyle = g; o.fillRect(0, 0, ISO_W, ISO_H);
+  // base (espessura do terreno)
+  const L = iso(0, MAP_H), F = iso(MAP_W, MAP_H), R = iso(MAP_W, 0);
+  o.fillStyle = "#7c5a3a"; o.beginPath(); o.moveTo(L.x, L.y); o.lineTo(F.x, F.y); o.lineTo(F.x, F.y + 22); o.lineTo(L.x, L.y + 22); o.fill();
+  o.fillStyle = "#64472d"; o.beginPath(); o.moveTo(F.x, F.y); o.lineTo(R.x, R.y); o.lineTo(R.x, R.y + 22); o.lineTo(F.x, F.y + 22); o.fill();
+  // piso
+  o.save(); o.setTransform(ISO_K, ISO_K / 2, -ISO_K, ISO_K / 2, OX, OY); o.drawImage(m.canvas, 0, 0); o.restore();
+  // sombra suave sob cada móvel
+  type Item = { key: number; draw: () => void };
+  const items: Item[] = [];
+  for (const b of m.boxes) {
+    // divide em células de no máximo 1 tile para a ordem de desenho ficar certa
+    for (let j = b.y; j < b.y + b.d - 1e-6; j = Math.min(b.y + b.d, Math.floor(j) + 1)) {
+      const j2 = Math.min(b.y + b.d, Math.floor(j) + 1);
+      for (let i = b.x; i < b.x + b.w - 1e-6; i = Math.min(b.x + b.w, Math.floor(i) + 1)) {
+        const i2 = Math.min(b.x + b.w, Math.floor(i) + 1);
+        const x0 = i * T, y0 = j * T, x1 = i2 * T, y1 = j2 * T, z = b.z;
+        const col = avgColor(src, x0, y0, x1 - x0, y1 - y0);
+        items.push({
+          key: (x0 + x1) / 2 + (y0 + y1) / 2 + z * 0.01,
+          draw: () => {
+            const p = (x: number, y: number, zz: number) => iso(x, y, zz);
+            // face sul (+y)
+            let a = p(x0, y1, 0), bq = p(x1, y1, 0), c2 = p(x1, y1, z), d = p(x0, y1, z);
+            o.fillStyle = rgb(col, 0.78); o.beginPath(); o.moveTo(a.x, a.y); o.lineTo(bq.x, bq.y); o.lineTo(c2.x, c2.y); o.lineTo(d.x, d.y); o.fill();
+            // face leste (+x)
+            a = p(x1, y0, 0); bq = p(x1, y1, 0); c2 = p(x1, y1, z); d = p(x1, y0, z);
+            o.fillStyle = rgb(col, 0.62); o.beginPath(); o.moveTo(a.x, a.y); o.lineTo(bq.x, bq.y); o.lineTo(c2.x, c2.y); o.lineTo(d.x, d.y); o.fill();
+            // tampo com o desenho do móvel
+            o.save(); o.setTransform(ISO_K, ISO_K / 2, -ISO_K, ISO_K / 2, OX, OY - z * ISO_K);
+            o.drawImage(m.canvas, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0); o.restore();
+          },
+        });
+      }
+    }
+  }
+  // janelas e letreiro na parede do fundo (desenhados logo depois do trecho de parede onde ficam)
+  const onWall = (fn: () => void) => { o.save(); o.setTransform(ISO_K, ISO_K / 2, 0, ISO_K, OX - 0.6 * T * ISO_K, OY + 0.6 * T * ISO_K * 0.5 - 40 * ISO_K); fn(); o.restore(); };
+  for (const [wa, wb] of m.windows) items.push({ key: wb * T + 0.6 * T + 1, draw: () => onWall(() => { for (let x = wa * T + 6; x < wb * T - 20; x += 34) { o.fillStyle = "#3a3f63"; o.fillRect(x, 6, 28, 26); o.fillStyle = "#9fe6f2"; o.fillRect(x + 3, 9, 22, 20); o.fillStyle = "#dff9fc"; o.fillRect(x + 4, 10, 8, 4); } }) });
+  if (sign) items.push({ key: 28 * T + 0.6 * T + 2, draw: () => onWall(() => { const h = Math.round((7 * T) / (sign.width / sign.height)); o.fillStyle = "rgba(0,0,0,.25)"; o.fillRect(20.4 * T + 4, -52 + 4, 7 * T, h); o.drawImage(sign, 20.4 * T, -52, 7 * T, h); }) });
+  for (const b of m.bills) {
+    items.push({
+      key: b.ax + b.ay + 4,
+      draw: () => {
+        const p = iso(b.ax, b.ay);
+        const s = ISO_K * 1.15, w = b.cv.width * s, h = b.cv.height * s;
+        o.drawImage(b.cv, Math.round(p.x - w / 2), Math.round(p.y - h), Math.round(w), Math.round(h));
+      },
+    });
+  }
+  items.sort((a, b) => a.key - b.key);
+  for (const it of items) it.draw();
+  return out;
+}
+
+// Letreiro com logo e nome da empresa (para a parede do fundo)
+export function makeCompanySign(logo: HTMLImageElement | null, name: string) {
+  const cv = document.createElement("canvas"); cv.width = MAP_W; cv.height = 3 * T;
+  drawCompanySign(cv, logo, name);
+  const out = document.createElement("canvas"); out.width = 7 * T; out.height = Math.round(2.45 * T);
+  out.getContext("2d")!.drawImage(cv, 20.4 * T, 0.15 * T, 7 * T, 2.45 * T, 0, 0, 7 * T, 2.45 * T);
+  return out;
+}
+
 
 // ---------- avatares ----------
 const hash = (s: string) => [...s].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);

@@ -2,7 +2,7 @@
 // Mapa interativo do Escritório Virtual: anda com setas/WASD ou clique; posição sincronizada com a equipe
 import { useEffect, useRef, useState } from "react";
 import { ZoomIn, ZoomOut, Crosshair } from "lucide-react";
-import { buildMap, drawAvatar, drawTag, drawBubble, drawAreaLabel, drawCompanySign, AREAS, SEATS, MAP_W, MAP_H, TILE, GRID, type OfficeMember } from "./OfficeMap";
+import { buildMap, renderIso, makeCompanySign, iso, unIso, ISO_W, ISO_H, drawAvatar, drawTag, drawBubble, drawAreaLabel, AREAS, SEATS, TILE, GRID, type OfficeMember, type Built } from "./OfficeMap";
 
 // Caminho pelo mapa desviando de paredes e móveis (A* em grade, 8 direções)
 function findPath(blocked: boolean[][], from: [number, number], to: [number, number]): [number, number][] | null {
@@ -51,14 +51,14 @@ export function OfficeCanvas({ members, me, logoUrl, orgName }: { members: Offic
   const meRef = useRef(me);
   const [zoom, setZoom] = useState(1);
   const zoomRef = useRef(zoom);
-  const st = useRef<{ map?: { canvas: HTMLCanvasElement; blocked: boolean[][] }; pos: Record<string, { x: number; y: number; walk: number }>; mine?: { x: number; y: number }; keys: Set<string>; target?: { x: number; y: number }; path?: { x: number; y: number }[]; marker?: { x: number; y: number }; lastSent: number; dirty: boolean; centered: boolean }>({ pos: {}, keys: new Set(), lastSent: 0, dirty: false, centered: false });
+  const st = useRef<{ map?: Built; scene?: HTMLCanvasElement; pos: Record<string, { x: number; y: number; walk: number }>; mine?: { x: number; y: number }; keys: Set<string>; target?: { x: number; y: number }; path?: { x: number; y: number }[]; marker?: { x: number; y: number }; lastSent: number; dirty: boolean; centered: boolean }>({ pos: {}, keys: new Set(), lastSent: 0, dirty: false, centered: false });
   useEffect(() => { membersRef.current = members; }, [members]);
   useEffect(() => { meRef.current = me; }, [me]);
   useEffect(() => { zoomRef.current = zoom; }, [zoom]);
   // Abre o mapa inteiro na largura da tela (celular e computador), sem precisar tirar zoom
   useEffect(() => {
     const w = boxRef.current?.clientWidth ?? 0;
-    if (w) setZoom(Math.max(0.15, Math.min(1, +((w - 8) / MAP_W).toFixed(3))));
+    if (w) setZoom(Math.max(0.15, Math.min(1, +((w - 8) / ISO_W).toFixed(3))));
   }, []);
 
   const seatOf = (m: OfficeMember, list: OfficeMember[]) => {
@@ -74,15 +74,16 @@ export function OfficeCanvas({ members, me, logoUrl, orgName }: { members: Offic
     const box = boxRef.current, m = st.current.mine;
     if (!box || !m) return;
     const z = zoomRef.current;
-    box.scrollTo({ left: m.x * z - box.clientWidth / 2, top: m.y * z - box.clientHeight / 2, behavior: "smooth" });
+    const q = iso(m.x, m.y);
+    box.scrollTo({ left: q.x * z - box.clientWidth / 2, top: q.y * z - box.clientHeight / 2, behavior: "smooth" });
   };
 
   useEffect(() => {
     const s = st.current;
     s.map = buildMap();
-    // letreiro com a logo e o nome da empresa
-    drawCompanySign(s.map.canvas, null, orgName);
-    if (logoUrl) { const img = new Image(); img.onload = () => drawCompanySign(s.map!.canvas, img, orgName); img.src = logoUrl; }
+    // cena 3D isométrica com o letreiro (logo e nome da empresa) na parede do fundo
+    s.scene = renderIso(s.map, makeCompanySign(null, orgName));
+    if (logoUrl) { const img = new Image(); img.onload = () => { s.scene = renderIso(s.map!, makeCompanySign(img, orgName)); }; img.src = logoUrl; }
     const cv = cvRef.current!;
     const c = cv.getContext("2d")!;
     c.imageSmoothingEnabled = false;
@@ -145,19 +146,14 @@ export function OfficeCanvas({ members, me, logoUrl, orgName }: { members: Offic
         }
       }
       // desenho
-      c.drawImage(s.map!.canvas, 0, 0);
-      for (const a of Object.values(AREAS)) if (["comercial", "contabilidade", "lounge", "lazer"].some((k) => AREAS[k as keyof typeof AREAS] === a)) drawAreaLabel(c, a.label, (a.r[0] + a.r[2] / 2) * TILE, (a.r[1] - 0.45) * TILE + (a === AREAS.lazer ? 0 : 0));
-      drawAreaLabel(c, AREAS.diretoria.label, (AREAS.diretoria.r[0] + 5) * TILE, 5.4 * TILE);
-      drawAreaLabel(c, AREAS.reuniao.label, (AREAS.reuniao.r[0] + 5) * TILE, 17.8 * TILE);
-      drawAreaLabel(c, AREAS.copa.label, (AREAS.copa.r[0] + 5) * TILE, 23 * TILE);
-      drawAreaLabel(c, AREAS.jogos.label, 52.5 * TILE, 7.2 * TILE);
-      drawAreaLabel(c, AREAS.ceo.label, 52.5 * TILE, 23.6 * TILE);
-      drawAreaLabel(c, AREAS.jardim.label, 61 * TILE, 16.4 * TILE);
+      c.drawImage(s.scene!, 0, 0);
+      const lbl = (text: string, x: number, y: number) => { const q = iso(x * TILE, y * TILE); drawAreaLabel(c, text, q.x, q.y); };
+      for (const a of Object.values(AREAS)) lbl(a.label, a.r[0] + a.r[2] / 2, a.r[1] + a.r[3] / 2);
       if (s.marker) {
-        const k = (t % 40) / 40;
+        const k = (t % 40) / 40, q = iso(s.marker.x, s.marker.y);
         c.strokeStyle = `rgba(34,197,94,${1 - k})`; c.lineWidth = 2;
-        c.beginPath(); c.ellipse(s.marker.x, s.marker.y, 6 + k * 10, 3 + k * 5, 0, 0, Math.PI * 2); c.stroke();
-        c.fillStyle = "rgba(34,197,94,.85)"; c.beginPath(); c.ellipse(s.marker.x, s.marker.y, 4, 2, 0, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.ellipse(q.x, q.y, 6 + k * 10, 3 + k * 5, 0, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = "rgba(34,197,94,.85)"; c.beginPath(); c.ellipse(q.x, q.y, 4, 2, 0, 0, Math.PI * 2); c.fill();
       }
       const people: { m: OfficeMember; x: number; y: number; walk: number; mine: boolean }[] = [];
       for (const m of list) {
@@ -168,13 +164,13 @@ export function OfficeCanvas({ members, me, logoUrl, orgName }: { members: Offic
         if (d > 1.5) { const sp = Math.min(2.4, d); p.x += (vx / d) * sp; p.y += (vy / d) * sp; p.walk += 0.25; } else p.walk = 0;
         people.push({ m, x: p.x, y: p.y, walk: p.walk, mine: false });
       }
-      people.sort((a, b) => a.y - b.y);
-      for (const p of people) drawAvatar(c, p.m.name, p.x, p.y, { faded: p.m.status === "offline", step: p.walk || undefined });
+      people.sort((a, b) => a.x + a.y - (b.x + b.y));
+      for (const p of people) { const q = iso(p.x, p.y); drawAvatar(c, p.m.name, q.x, q.y, { faded: p.m.status === "offline", step: p.walk || undefined }); }
       for (const p of people) {
-        const top = p.y - 50;
-        if (p.mine) drawTag(c, p.x, top, `Você · ${shortName(p.m.name)}`, DOT[p.m.status === "offline" ? "online" : p.m.status]);
-        else drawTag(c, p.x, top, shortName(p.m.name), DOT[p.m.status], p.m.status === "atendimento" ? "🎧" : undefined);
-        if (p.m.talking && p.m.status !== "offline") drawBubble(c, p.x + 30, top - 30);
+        const q = iso(p.x, p.y), top = q.y - 50;
+        if (p.mine) drawTag(c, q.x, top, `Você · ${shortName(p.m.name)}`, DOT[p.m.status === "offline" ? "online" : p.m.status]);
+        else drawTag(c, q.x, top, shortName(p.m.name), DOT[p.m.status], p.m.status === "atendimento" ? "🎧" : undefined);
+        if (p.m.talking && p.m.status !== "offline") drawBubble(c, q.x + 30, top - 30);
       }
       raf = requestAnimationFrame(loop);
     };
@@ -188,8 +184,9 @@ export function OfficeCanvas({ members, me, logoUrl, orgName }: { members: Offic
     const s = st.current;
     if (!s.mine || !s.map) return;
     const r = e.currentTarget.getBoundingClientRect();
-    const z = r.width / MAP_W;
-    const tx = (e.clientX - r.left) / z, ty = (e.clientY - r.top) / z;
+    const z = r.width / ISO_W;
+    const w = unIso((e.clientX - r.left) / z, (e.clientY - r.top) / z);
+    const tx = w.x, ty = w.y;
     const path = findPath(s.map.blocked, [Math.floor(s.mine.x / TILE), Math.floor(s.mine.y / TILE)], [Math.floor(tx / TILE), Math.floor(ty / TILE)]);
     if (!path) return;
     const pts = path.map(([x, y]) => ({ x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 + 8 }));
@@ -201,8 +198,8 @@ export function OfficeCanvas({ members, me, logoUrl, orgName }: { members: Offic
 
   return (
     <div className="relative">
-      <div ref={boxRef} className="overflow-auto rounded-2xl border-4 border-slate-800 bg-[#cfe8cf] shadow-2xl" style={{ height: Math.min(640, Math.ceil(MAP_H * zoom) + 8) }}>
-        <canvas ref={cvRef} width={MAP_W} height={MAP_H} onClick={click} style={{ width: MAP_W * zoom, height: MAP_H * zoom, maxWidth: "none", imageRendering: "pixelated", cursor: "pointer" }} />
+      <div ref={boxRef} className="overflow-auto rounded-2xl border-4 border-slate-800 bg-[#cfe8cf] shadow-2xl" style={{ height: Math.min(680, Math.ceil(ISO_H * zoom) + 8) }}>
+        <canvas ref={cvRef} width={ISO_W} height={ISO_H} onClick={click} style={{ width: ISO_W * zoom, height: ISO_H * zoom, maxWidth: "none", imageRendering: "pixelated", cursor: "pointer" }} />
       </div>
       <div className="absolute right-3 top-3 flex flex-col gap-1">
         {[[ZoomIn, () => setZoom((z) => Math.min(1.4, +(z + 0.1).toFixed(2)))], [ZoomOut, () => setZoom((z) => Math.max(0.15, +(z - 0.1).toFixed(2)))], [Crosshair, center]].map(([I, fn], i) => {
