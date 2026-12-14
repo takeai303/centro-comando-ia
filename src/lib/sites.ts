@@ -296,7 +296,7 @@ async function activeAgentName() {
   return ((ag?.name ?? cfg.AGENT_NAME ?? "") as string).split(/[–-]/)[0].trim();
 }
 
-export async function dispatchSites(o: { batch?: string; siteIds?: string[]; minDelay?: number; maxDelay?: number; resend?: boolean; funnel?: "site" | "plataforma" }) {
+export async function dispatchSites(o: { batch?: string; siteIds?: string[]; minDelay?: number; maxDelay?: number; resend?: boolean; funnel?: "site" | "plataforma"; now?: boolean }) {
   const organizationId = currentOrgId();
   const where = o.siteIds?.length ? { organizationId, id: { in: o.siteIds } } : { organizationId, batch: o.batch ?? "" };
   const all = await prisma.siteClient.findMany({ where, orderBy: { score: "desc" } });
@@ -323,5 +323,12 @@ export async function dispatchSites(o: { batch?: string; siteIds?: string[]; min
     await markContacted(s.id).catch(() => null);
   }
   await logActivity("sites", `🚀 Disparo estratégico da remessa "${o.batch || "seleção"}": ${list.length} empresas (pergunta pelo dono antes de oferecer o site)`);
+  // Envio individual (Alfred / botão do editor): manda a 1ª mensagem NA HORA, sem esperar a fila; erro do WhatsApp volta para quem pediu
+  if (o.now) {
+    const { tickCampaign } = await import("./broadcast");
+    const r = (await tickCampaign(camp.id)) as { sent?: boolean; error?: string; reason?: string };
+    if (!r.sent) throw new Error(`O WhatsApp não enviou: ${r.error ?? r.reason ?? "motivo desconhecido"}. Confira se o WhatsApp do painel está conectado.`);
+    return { campaignId: camp.id, total: list.length, enviadoAgora: true };
+  }
   return { campaignId: camp.id, total: list.length };
 }

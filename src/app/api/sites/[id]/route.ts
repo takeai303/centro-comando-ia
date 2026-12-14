@@ -75,7 +75,7 @@ export const POST = api(async (req, ctx) => {
     if (w.length === 10 || w.length === 11) w = `55${w}`;
     if (w.length < 12) throw new Error("Informe o WhatsApp com DDD (ex.: 71 99999-9999).");
     if (w !== site.whatsapp) await prisma.siteClient.update({ where: { id }, data: { whatsapp: w } });
-    if (b.mode === "ai") return dispatchSites({ siteIds: [id], funnel: "site", minDelay: 1, maxDelay: 5, resend: true });
+    if (b.mode === "ai") return dispatchSites({ siteIds: [id], funnel: "site", minDelay: 1, maxDelay: 5, resend: true, now: true });
     return sendPreview(id);
   }
   if (b.action === "ai_photo") return generateSitePhoto(id, b.prompt ?? "");

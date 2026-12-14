@@ -51,12 +51,21 @@ export function alfredTools(app: AppContext): AlfredTool[] {
     },
     {
       name: "criar_site", module: "sites",
-      description: "Cria um site com IA (Site Completo, Link na Bio ou Página de Vendas) e devolve o link da prévia.",
-      parameters: S({ empresa: str("nome da empresa"), ramo: str("segmento, ex.: barbearia, odontologia, pizzaria"), cidade: str("cidade"), whatsapp: str("WhatsApp com DDD (opcional)"), formato: { type: "string", enum: ["site", "bio", "vendas"] }, informacoes: str("serviços, diferenciais, preços (opcional)") }, ["empresa", "ramo"]),
+      description: "Cria um site com IA (Site Completo, Link na Bio ou Página de Vendas) e devolve o link da prévia. Se o usuário pediu para ENVIAR para um WhatsApp, passe enviar_para com o número: o SDR manda na hora.",
+      parameters: S({ empresa: str("nome da empresa"), ramo: str("segmento, ex.: barbearia, odontologia, pizzaria"), cidade: str("cidade"), whatsapp: str("WhatsApp com DDD (opcional)"), formato: { type: "string", enum: ["site", "bio", "vendas"] }, informacoes: str("serviços, diferenciais, preços (opcional)"), enviar_para: str("WhatsApp com DDD para onde ENVIAR agora (só se o usuário pediu para enviar)"), abordagem: { type: "string", enum: ["ia", "previa"] } }, ["empresa", "ramo"]),
       run: async (a: any) => {
         const s = await createSiteManual({ name: a.empresa, niche: a.ramo, category: a.ramo, city: a.cidade ?? "", phone: a.whatsapp ?? "", format: a.formato ?? "site", info: a.informacoes ?? "", useAi: true });
-        await done(`site da ${s.name} criado`);
-        return { ok: true, link: siteUrl(s.slug), mensalidade: s.price };
+        let enviado = false;
+        if (a.enviar_para) {
+          const phone = phoneBR(a.enviar_para);
+          if (phone.length < 12) throw new Error(`Site criado (${siteUrl(s.slug)}), mas o WhatsApp para envio é inválido: informe com DDD.`);
+          await prisma.siteClient.update({ where: { id: s.id }, data: { whatsapp: phone } });
+          if (a.abordagem === "previa") { const { sendPreview } = await import("./sites"); await sendPreview(s.id); }
+          else await dispatchSites({ siteIds: [s.id], funnel: "site", minDelay: 1, maxDelay: 5, resend: true, now: true });
+          enviado = true;
+        }
+        await done(enviado ? `site da ${s.name} criado e enviado` : `site da ${s.name} criado`);
+        return { ok: true, link: siteUrl(s.slug), mensalidade: s.price, enviado_whatsapp: enviado };
       },
     },
     {
@@ -72,7 +81,7 @@ export function alfredTools(app: AppContext): AlfredTool[] {
         const previa = siteUrl(r.site.slug);
         await importLeads([{ name: a.contato ?? "", phone, company: a.empresa, city: a.cidade ?? "", extra: { empresa: a.empresa, link_site: previa } }], "individual").catch(() => null);
         if (a.abordagem === "previa") { const { sendPreview } = await import("./sites"); await sendPreview(r.site.id); }
-        else await dispatchSites({ siteIds: [r.site.id], funnel: "site", minDelay: 1, maxDelay: 5, resend: true });
+        else await dispatchSites({ siteIds: [r.site.id], funnel: "site", minDelay: 1, maxDelay: 5, resend: true, now: true });
         await done(`site oferecido para ${a.empresa}`);
         return { ok: true, previa, enviado: true };
       },
@@ -103,8 +112,12 @@ export function alfredTools(app: AppContext): AlfredTool[] {
         if (!list.length) throw new Error("Nenhum contato com WhatsApp nesse filtro.");
         const c = await createBroadcast({ name: `Alfred · ${new Date().toLocaleDateString("pt-BR")}`, message: a.mensagem, useAi: true, recipients: list.map((x) => ({ name: x.name, phone: x.phone })) });
         await prisma.broadcastCampaign.update({ where: { id: c.id }, data: { status: "running", nextSendAt: new Date() } });
+        // 1ª mensagem sai na hora (confirma que o WhatsApp está enviando); o resto segue a fila com intervalo
+        const { tickCampaign } = await import("./broadcast");
+        const r = (await tickCampaign(c.id)) as { sent?: boolean; error?: string; reason?: string };
+        if (!r.sent) throw new Error(`O disparo foi criado, mas o WhatsApp não enviou: ${r.error ?? r.reason ?? "motivo desconhecido"}. Confira se o WhatsApp do painel está conectado.`);
         await done(`disparo iniciado para ${list.length} contatos`);
-        return { ok: true, contatos: list.length };
+        return { ok: true, contatos: list.length, primeira_mensagem_enviada: true };
       },
     },
     {

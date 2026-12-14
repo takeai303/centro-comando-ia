@@ -79,6 +79,8 @@ function instructions(ctx: unknown, trat: string, nome: string) {
 - Chame o usuário SEMPRE de "${trat}"${nome ? ` (o nome é ${nome}; use "${trat} ${nome}" de vez em quando)` : ""}. Nunca use outro tratamento.
 - Respostas curtas (1 a 3 frases), sem markdown, sem listas, sem links, sem citar fontes entre colchetes.
 - Você EXECUTA qualquer comando do painel com as ferramentas: criar sites, oferecer site para um WhatsApp, escrever copy, criar anúncios na Meta (ficam pausados para revisão), disparo em massa no WhatsApp, e-mail marketing, funis de vendas, agenda, e-mails, WhatsApp, leads, links de pagamento, financeiro e abrir telas. Quando o ${trat} mandar fazer algo, FAÇA na hora com a ferramenta e depois AVISE em uma frase o que foi feito (ex.: "Feito, ${trat}. O site da Pizzaria Bella já está pronto.").
+- NUNCA diga que fez, criou, enviou ou disparou algo sem ter chamado a ferramenta e recebido ok. Se a ferramenta devolver "erro", diga o erro com sinceridade em uma frase e o que fazer (ex.: conectar o WhatsApp do painel).
+- "Crie um site e mande/envie para o número X": use criar_site com enviar_para = X (o SDR manda a abordagem na hora). "Ofereça site para X": use oferecer_site_whatsapp. Em comando de voz, o número pode vir por extenso ou com espaços: junte os dígitos.
 - Se faltar um dado essencial, pergunte só o que falta, em uma frase.
 - Se o pedido for uma tela, abra com abrir_tela.
 - Ao falar datas, diga por extenso (dia da semana, dia, mês e horário). Datas para ferramentas no formato AAAA-MM-DDTHH:MM (hora local, fuso ${"${fuso}"}).
@@ -248,6 +250,8 @@ function buildTools(app: AppContext, cfg: Record<string, string>): Tool[] {
 
 export type SecretaryResult = { answer: string; provider: string; web: boolean; actions: string[]; nav?: string };
 
+const CLAIM = /\b(enviei|enviado|enviada|mandei|disparei|disparado|criei|criado|criada|agendei|publiquei|feito|pronto|já (está|foi|mandei|enviei))\b/i;
+const COMMAND = /\b(cri[ae]|crie|fa[çz]a|envi[ae]|mand[ae]|dispar[ae]|agend[ae]|abr[ae]|ofere[çc]a|gere|publique|site|anúncio|anuncio|copy|funil|e-?mail)\b/i;
 export async function askSecretary(app: AppContext, question: string, history: { role: "user" | "assistant"; text: string }[], who: { userName?: string; tratamento?: string } = {}): Promise<SecretaryResult> {
   const cfg = await getConfig();
   const ctx = await internalContext(app, cfg);
@@ -267,11 +271,12 @@ export async function askSecretary(app: AppContext, question: string, history: {
     let web = false;
     let input: any[] = turns.map((t) => ({ role: t.role, content: t.text }));
     let previous: string | undefined;
+    let forced = false;
     for (let step = 0; step < 8; step++) {
       const res = await fetch("https://api.openai.com/v1/responses", {
         method: "POST",
         headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: cfg.OPENAI_TEXT_MODEL || "gpt-4o", instructions: sys, input, tools: toolDefs, ...(previous ? { previous_response_id: previous } : {}) }),
+        body: JSON.stringify({ model: cfg.OPENAI_TEXT_MODEL || "gpt-4o", instructions: sys, input, tools: toolDefs, ...(forced && !actions.length ? { tool_choice: "required" } : {}), ...(previous ? { previous_response_id: previous } : {}) }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(`OpenAI: ${data.error?.message ?? res.statusText}`);
@@ -280,6 +285,13 @@ export async function askSecretary(app: AppContext, question: string, history: {
       const calls = output.filter((o) => o.type === "function_call");
       if (!calls.length) {
         const text = output.filter((o) => o.type === "message").flatMap((o) => o.content ?? []).map((c: any) => c.text ?? "").join("").trim();
+        // Disse que fez/enviou sem ter executado nenhuma ferramenta: obriga a executar de verdade (1 nova tentativa)
+        if (!actions.length && !forced && CLAIM.test(text) && COMMAND.test(question)) {
+          forced = true;
+          previous = data.id;
+          input = [{ role: "user", content: "Você ainda NÃO executou nada. Execute agora a ação pedida chamando a ferramenta certa (ex.: criar_site com enviar_para, oferecer_site_whatsapp, disparo_whatsapp). Não responda sem executar." }];
+          continue;
+        }
         return { answer: cleanAnswer(text) || "Pronto.", provider: "openai", web, actions, nav };
       }
       previous = data.id;
@@ -306,7 +318,7 @@ export async function askSecretary(app: AppContext, question: string, history: {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "x-goog-api-key": cfg.GEMINI_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: turns.map((t) => ({ role: t.role === "assistant" ? "model" : "user", parts: [{ text: t.text }] })), tools: [{ google_search: {} }] }),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: `${sys}\n- AGORA você NÃO consegue executar ações, só responder. Se pedirem para criar, enviar ou disparar algo, NÃO diga que fez: avise que para executar comandos é preciso a chave da OpenAI ativa em Configurações de IA.` }] }, contents: turns.map((t) => ({ role: t.role === "assistant" ? "model" : "user", parts: [{ text: t.text }] })), tools: [{ google_search: {} }] }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(`Gemini: ${data.error?.message ?? res.statusText}`);
