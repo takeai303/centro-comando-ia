@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Copy, Download, Plug, Search, Unplug } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { ClaudeConnector } from "@/components/ClaudeConnector";
 import { apiFetch, Badge, Button, Card, ErrorBox, Input, Label, Loading, Modal, useApi, useToast } from "@/components/ui";
 import { cn, dateTimeBR } from "@/lib/format";
 
@@ -78,6 +79,8 @@ export default function IntegracoesPage() {
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar integração…" className="pl-9" />
       </div>
+
+      <ClaudeConnector toast={toast} />
 
       <Card title="Plataformas de venda" icon={<Plug className="h-4 w-4" />}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
