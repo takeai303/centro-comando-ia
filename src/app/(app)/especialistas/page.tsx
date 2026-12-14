@@ -1,4 +1,5 @@
 "use client";
+import { AgentFace } from "@/components/AgentFace";
 // Time de Especialistas IA: escolha o especialista e converse. Social Media também gera as imagens dos criativos.
 import { useEffect, useRef, useState } from "react";
 import { Send, ImageIcon, Copy, Check, Trash2, Download } from "lucide-react";
@@ -47,19 +48,19 @@ export default function Especialistas() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Time de Especialistas IA" subtitle="Copywriter, gestor de tráfego, web designer, social media, consultor jurídico e contábil trabalhando para a sua empresa. Os vendedores que atendem no WhatsApp ficam em Agentes de IA." />
+      <PageHeader title="Time de Especialistas IA" subtitle="Copywriter, gestor de tráfego, web designer, social media, consultora de vendas (SPIN e Storytelling), estrategista digital, consultor jurídico e contábil trabalhando para a sua empresa." />
       {err && <ErrorBox error={err} />}
       {!list ? <Loading /> : (
         <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
           <div className="space-y-2">
             {list.map((s) => (
               <button key={s.id} onClick={() => setSel(s.id)} className={cn("flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition", sel === s.id ? "border-accent bg-accent/10 shadow" : "border-line bg-panel hover:border-accent/40")}>
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl" style={{ background: `${s.color}22` }}>{s.emoji}</span>
+                <AgentFace name={s.person} avatarUrl={`face:${s.face}`} size={46} badge={false} />
                 <span className="min-w-0"><b className="block text-sm">{s.name}</b><span className="text-xs text-muted">{s.role}</span></span>
               </button>
             ))}
           </div>
-          <Card title={sp ? `${sp.emoji} ${sp.name}` : ""} actions={msgs.length ? <Button variant="ghost" size="sm" onClick={() => setChats((c) => ({ ...c, [sel]: [] }))}><Trash2 className="h-3.5 w-3.5" /> Nova conversa</Button> : null}>
+          <Card title={sp ? `${sp.person} · ${sp.name}` : ""} actions={msgs.length ? <Button variant="ghost" size="sm" onClick={() => setChats((c) => ({ ...c, [sel]: [] }))}><Trash2 className="h-3.5 w-3.5" /> Nova conversa</Button> : null}>
             <div className="flex h-[62vh] flex-col">
               <div className="flex-1 space-y-3 overflow-y-auto pr-1">
                 {!msgs.length && sp && (

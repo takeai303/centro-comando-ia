@@ -20,8 +20,23 @@ function PayoutCard({ q, toast }: { q: string | null; toast: Toast }) {
   const v = f ?? { pixKey: data.pixKey ?? "", pixKeyType: data.pixKeyType ?? "", autoPix: !!data.autoPix };
   const save = async (next = v) => { setBusy("save"); try { await apiFetch(url, { method: "POST", json: next }); toast("Dados de recebimento salvos."); setF(null); reload(); } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); } };
   const withdraw = async () => { setBusy("pix"); try { const r = await apiFetch<any>(url, { method: "POST", json: { action: "withdraw" } }); toast(`Pix de ${brl(r.amount)} enviado para a sua chave!`); reload(); } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); } };
+  const photo = (file?: File) => {
+    if (!file) return;
+    const img = new Image();
+    img.onload = async () => {
+      const c = document.createElement("canvas"); c.width = c.height = 256; const m = Math.min(img.width, img.height);
+      c.getContext("2d")!.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 256, 256);
+      try { await apiFetch(url, { method: "POST", json: { photoUrl: c.toDataURL("image/jpeg", 0.85) } }); toast("Foto salva! Ela aparece no Escritório Virtual."); reload(); } catch (e) { toast((e as Error).message, "bad"); }
+    };
+    img.src = URL.createObjectURL(file);
+  };
   return (
-    <Card title="Meu saldo de comissões" icon={<Wallet className="h-4 w-4" />}>
+    <Card title="Meu saldo de comissões" icon={<Wallet className="h-4 w-4" />} actions={
+      <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-accent">
+        {data.photoUrl ? <img src={data.photoUrl} alt="" className="h-8 w-8 rounded-full object-cover" /> : null}
+        {data.photoUrl ? "Trocar minha foto" : "Enviar minha foto"}
+        <input type="file" accept="image/*" className="hidden" onChange={(e) => photo(e.target.files?.[0])} />
+      </label>}>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <div className="rounded-xl bg-ok/10 p-3"><div className="text-xs text-muted">Disponível para saque</div><div className="text-xl font-extrabold text-ok">{brl(data.available)}</div></div>
         <div className="rounded-xl bg-warn/10 p-3"><div className="text-xs text-muted">A liberar</div><div className="text-xl font-extrabold">{brl(data.toRelease)}</div>{data.nextRelease && <div className="text-[11px] text-muted">próxima em {new Date(data.nextRelease).toLocaleDateString("pt-BR")}</div>}</div>
