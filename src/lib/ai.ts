@@ -92,23 +92,48 @@ export async function generateJSON<T>(o: Omit<TextOpts, "json">): Promise<T> {
 
 export type GeneratedImage = { base64: string; mimeType: string };
 
+// Modelos de imagem que a chave da OpenAI enxerga, do mais novo para o mais antigo
+// (a OpenAI troca os nomes com frequência: gpt-image-1 → 1.5 → 2.x…). Guarda por 1 hora.
+const imgModelCache = new Map<string, { at: number; list: string[] }>();
+export async function openaiImageModels(key: string, pref?: string) {
+  const k = key.slice(-12);
+  let list = imgModelCache.get(k)?.at && Date.now() - imgModelCache.get(k)!.at < 3600_000 ? imgModelCache.get(k)!.list : null;
+  if (!list) {
+    try {
+      const r = await fetch(`${process.env.DRB_TEST_OPENAI_URL || "https://api.openai.com"}/v1/models`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000) });
+      const d: any = await r.json().catch(() => ({})); // eslint-disable-line @typescript-eslint/no-explicit-any
+      const ids: string[] = (d.data ?? []).map((m: { id: string }) => m.id).filter((id: string) => /^(gpt-image|chatgpt-image|dall-e-3)/.test(id));
+      const ver = (id: string) => { const m = /(\d+(?:\.\d+)?)/.exec(id.replace(/^dall-e-3/, "dall-e-0")); return m ? parseFloat(m[1]) : 0; };
+      ids.sort((a, b) => ver(b) - ver(a) || Number(a.includes("mini")) - Number(b.includes("mini")) || a.length - b.length);
+      list = ids;
+      if (ids.length) imgModelCache.set(k, { at: Date.now(), list: ids });
+    } catch { list = []; }
+  }
+  return [...new Set([pref?.trim(), ...(list ?? []), "gpt-image-1.5", "gpt-image-1", "gpt-image-1-mini", "dall-e-3"].filter((x): x is string => !!x && !x.startsWith("dall-e-2")))].slice(0, 6);
+}
+
 async function openaiImage(cfg: Config, prompt: string): Promise<GeneratedImage> {
   if (!cfg.OPENAI_API_KEY) throw new Error("OpenAI: cadastre a OpenAI API Key em Configurações.");
-  const model = cfg.OPENAI_IMAGE_MODEL || "gpt-image-1";
-  // Se o modelo não estiver liberado na conta (gpt-image-1 exige organização verificada), tenta os outros
-  const tries = [model, "gpt-image-1-mini", "dall-e-3"].filter((m, i, a) => a.indexOf(m) === i);
+  // Modelo escolhido em Configurações (se houver) e depois os que a chave enxerga, do mais novo ao mais antigo
+  const pref = cfg.OPENAI_IMAGE_MODEL && cfg.OPENAI_IMAGE_MODEL !== "gpt-image-1" ? cfg.OPENAI_IMAGE_MODEL : "";
+  const tries = await openaiImageModels(cfg.OPENAI_API_KEY, pref);
   const errs: string[] = [];
   for (const m of tries) {
     try { return await openaiImageModel(cfg, prompt, m); } catch (e) {
       const msg = String((e as Error)?.message ?? e);
       errs.push(`${m}: ${msg.slice(0, 220)}`);
-      if (!/does not exist|not found|verified|403|404|access|permission|invalid model|deprecated/i.test(msg)) break;
+      if (!/does not exist|not found|verified|403|404|access|permission|invalid model|deprecated|not supported|unsupported|retired/i.test(msg)) break;
     }
   }
   throw new Error(errs.join(" · "));
 }
 
 async function openaiImageModel(cfg: Config, prompt: string, model: string): Promise<GeneratedImage> {
+  try { return await openaiImageModelRaw(cfg, prompt, model, true); }
+  catch (e) { if (/param|unknown|unrecognized|invalid value|quality/i.test(String((e as Error).message))) return openaiImageModelRaw(cfg, prompt, model, false); throw e; }
+}
+
+async function openaiImageModelRaw(cfg: Config, prompt: string, model: string, extras: boolean): Promise<GeneratedImage> {
   const data = await fetchJSON(
     "https://api.openai.com/v1/images/generations",
     {
@@ -119,7 +144,7 @@ async function openaiImageModel(cfg: Config, prompt: string, model: string): Pro
         prompt,
         size: "1024x1024",
         n: 1,
-        ...(model.startsWith("dall-e") ? {} : { quality: "medium" }),
+        ...(model.startsWith("dall-e") || !extras ? {} : { quality: "medium" }),
       }),
     },
     "OpenAI Imagem"

@@ -2,6 +2,7 @@
 // Funciona sem OpenAI (usa a biblioteca de nichos) e sem Google Places.
 import { prisma } from "./db";
 import { getConfig } from "./settings";
+import { openaiImageModels } from "./ai";
 import { currentOrgId } from "./context";
 import { NICHE_BY_ID, guessNiche, type Niche } from "./site-niches";
 
@@ -170,19 +171,24 @@ async function geminiPhoto(key: string, prompt: string, model: string, aspect = 
 }
 
 async function openaiPhoto(key: string, prompt: string, model: string, square = false) {
+  try { return await openaiPhotoRaw(key, prompt, model, square, true); }
+  catch (e) { if (/param|unknown|unrecognized|invalid value|quality|output_/i.test(String((e as Error).message))) return openaiPhotoRaw(key, prompt, model, square, false); throw e; }
+}
+
+async function openaiPhotoRaw(key: string, prompt: string, model: string, square: boolean, extras: boolean) {
   const res = await fetch(`${process.env.DRB_TEST_OPENAI_URL || "https://api.openai.com"}/v1/images/generations`, {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify(model.startsWith("dall-e")
       ? { model, prompt, n: 1, size: square ? "1024x1024" : "1792x1024", response_format: "b64_json" }
-      : { model, prompt, n: 1, size: square ? "1024x1024" : "1536x1024", quality: "low", output_format: "jpeg", output_compression: 82 }),
+      : extras ? { model, prompt, n: 1, size: square ? "1024x1024" : "1536x1024", quality: "low", output_format: "jpeg", output_compression: 82 } : { model, prompt, n: 1, size: square ? "1024x1024" : "1536x1024" }),
     signal: AbortSignal.timeout(22000),
   });
   const d: any = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(d.error?.message ?? res.statusText);
   const b64 = d.data?.[0]?.b64_json;
   if (!b64) throw new Error("sem imagem");
-  return { b64: b64 as string, mime: model.startsWith("dall-e") ? "image/png" : "image/jpeg" };
+  return { b64: b64 as string, mime: model.startsWith("dall-e") || !extras ? "image/png" : "image/jpeg" };
 }
 
 export async function generateSitePhoto(siteId: string, extra = "") {
@@ -200,7 +206,7 @@ export async function generateSitePhoto(siteId: string, extra = "") {
   if (cfg.OPENAI_API_KEY) {
     const k = cfg.OPENAI_API_KEY.trim();
     const pref = cfg.OPENAI_IMAGE_MODEL?.trim();
-    for (const m of [...new Set([pref, "gpt-image-1.5", "gpt-image-1", "gpt-image-1-mini", "dall-e-3"].filter((x) => x && !x.startsWith("dall-e-2")) as string[])]) tries.push([`OpenAI ${m}`, () => openaiPhoto(k, prompt, m)]);
+    for (const m of await openaiImageModels(k, pref && pref !== "gpt-image-1" ? pref : "")) tries.push([`OpenAI ${m}`, () => openaiPhoto(k, prompt, m)]);
   }
   const started = Date.now();
   const errors: string[] = [];
@@ -227,7 +233,7 @@ export async function generatePortrait(prompt: string) {
   if (cfg.OPENAI_API_KEY) {
     const k = cfg.OPENAI_API_KEY.trim();
     const pref = cfg.OPENAI_IMAGE_MODEL?.trim();
-    for (const m of [...new Set([pref, "gpt-image-1.5", "gpt-image-1", "gpt-image-1-mini", "dall-e-3"].filter((x) => x && !x.startsWith("dall-e-2")) as string[])]) tries.push([`OpenAI ${m}`, () => openaiPhoto(k, prompt, m, true)]);
+    for (const m of await openaiImageModels(k, pref && pref !== "gpt-image-1" ? pref : "")) tries.push([`OpenAI ${m}`, () => openaiPhoto(k, prompt, m, true)]);
   }
   const started = Date.now();
   const errors: string[] = [];
