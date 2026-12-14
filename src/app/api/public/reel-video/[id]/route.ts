@@ -9,7 +9,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const { id } = await ctx.params;
   const r = await withSystem(async () => {
     const m = await prisma.productMedia.findUnique({ where: { id } });
-    if (!m || !m.ready || m.productId !== "__reel__") return null;
+    if (!m || !m.ready || !["__reel__", "__adv__"].includes(m.productId)) return null;
     const all = await prisma.mediaChunk.findMany({ where: { mediaId: id }, orderBy: { idx: "asc" }, select: { data: true } });
     return { mime: m.mime, buf: Buffer.concat(all.map((c) => Buffer.from(c.data, "base64"))) };
   });

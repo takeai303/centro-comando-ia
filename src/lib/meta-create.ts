@@ -16,7 +16,7 @@ export type AdPlan = {
   site?: string;
   orcamento_diario: number;
   publico: { cidades: string[]; estados: string[]; pais: string; raio_km: number; idade_min: number; idade_max: number; generos: "todos" | "mulheres" | "homens"; interesses: string[] };
-  anuncios: { nome: string; texto_principal: string; titulo: string; descricao: string; prompt_imagem: string; imagem?: string }[];
+  anuncios: { nome: string; texto_principal: string; titulo: string; descricao: string; prompt_imagem: string; imagem?: string; video_url?: string }[];
   observacoes?: string;
   pagina_id?: string;
 };
@@ -62,6 +62,8 @@ function sanitize(p: Partial<AdPlan>): AdPlan {
       titulo: String(a?.titulo || "").slice(0, 60), descricao: String(a?.descricao || "").slice(0, 60), prompt_imagem: String(a?.prompt_imagem || "").slice(0, 800),
       // imagem pronta (enviada pelo usuário ou gerada antes): data URL base64
       imagem: typeof a?.imagem === "string" && /^data:image\/(png|jpe?g|webp);base64,/.test(a.imagem) && a.imagem.length < 12_000_000 ? a.imagem : undefined,
+      // vídeo do anúncio: link público (enviado no painel, Reel da biblioteca ou link próprio)
+      video_url: typeof a?.video_url === "string" && /^(https?:\/\/|\/)/.test(a.video_url) ? a.video_url.slice(0, 600) : undefined,
     })).filter((a) => a.texto_principal),
     observacoes: p.observacoes ? String(p.observacoes).slice(0, 1500) : undefined,
     pagina_id: p.pagina_id ? String(p.pagina_id).replace(/\D/g, "") : undefined,
@@ -139,6 +141,26 @@ async function drafts(): Promise<Draft[]> {
 async function saveDrafts(list: Draft[]) { await saveSettings({ META_ADS_DRAFTS: JSON.stringify(list.slice(0, 100)) }); }
 export const listDrafts = drafts;
 
+// Sobe o vídeo do anúncio na conta de anúncios (a Meta baixa pelo link) e espera ficar pronto
+async function uploadAdVideo(act: string, token: string, url: string, name: string) {
+  const abs = url.startsWith("http") ? url : `${appUrl()}${url}`;
+  const up = await metaPost<{ id: string }>(`${act}/advideos`, { file_url: abs, name: name.slice(0, 80) }, token).catch((e) => { throw new Error(`a Meta recusou o vídeo (${e instanceof Error ? e.message : e})`); });
+  const t0 = Date.now();
+  while (Date.now() - t0 < 180_000) {
+    const v = await metaGraph<{ status?: { video_status?: string; processing_phase?: { status?: string } }; picture?: string }>(up.id, { fields: "status,picture" }, token).catch(() => null);
+    const st = v?.status?.video_status;
+    if (st === "error") throw new Error("a Meta não conseguiu processar o vídeo (use MP4, até 4 GB, de preferência vertical 9:16 ou quadrado)");
+    if (st === "ready") {
+      const th = await metaGraph<{ data: { uri: string; is_preferred: boolean }[] }>(`${up.id}/thumbnails`, {}, token).catch(() => ({ data: [] as { uri: string; is_preferred: boolean }[] }));
+      const thumb = th.data.find((x) => x.is_preferred)?.uri ?? th.data[0]?.uri ?? v?.picture ?? "";
+      if (!thumb) throw new Error("a Meta não gerou a capa do vídeo, tente de novo");
+      return { id: up.id, thumb };
+    }
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+  throw new Error("o vídeo demorou demais para processar na Meta. Tente um vídeo menor ou crie de novo em alguns minutos");
+}
+
 export async function createCampaign(plan0: AdPlan, req?: Request) {
   const plan = sanitize(plan0);
   if (!plan.anuncios.length) throw new Error("O plano não tem anúncios.");
@@ -152,9 +174,16 @@ export async function createCampaign(plan0: AdPlan, req?: Request) {
   if (wa && wa.length <= 11) wa = `55${wa}`;
   const site = plan.site || "";
 
-  // 0) Imagens primeiro: se alguma falhar, nada é criado na Meta
+  // 0) Vídeos e imagens primeiro: se algum falhar, nada é criado na Meta
   const hashes: { hash: string; url?: string }[] = [];
+  const videos: ({ id: string; thumb: string } | null)[] = [];
   for (const [i, a] of plan.anuncios.entries()) {
+    if (a.video_url) {
+      videos.push(await uploadAdVideo(act, token, a.video_url, a.nome).catch((e) => { throw new Error(`Anúncio ${i + 1}: ${e instanceof Error ? e.message : e}`); }));
+      hashes.push({ hash: "" });
+      continue;
+    }
+    videos.push(null);
     const data = a.imagem || (await adImage(a.prompt_imagem).catch((e) => { throw new Error(`Anúncio ${i + 1}: ${e instanceof Error ? e.message : e}`); }));
     const b64 = data.split(",")[1] ?? "";
     try {
@@ -207,9 +236,10 @@ export async function createCampaign(plan0: AdPlan, req?: Request) {
   const adIds: string[] = [];
   const link = plan.objetivo === "trafego" ? (plan.link || site || (wa ? `https://wa.me/${wa}` : "")) : (wa ? `https://wa.me/${wa}` : `https://www.facebook.com/${page.id}`);
   if (plan.objetivo === "trafego" && !link) throw new Error("Informe o link de destino (site ou WhatsApp) no plano.");
-  const firstPreview = hashes[0]?.url ?? "";
+  const firstPreview = hashes.find((h) => h.url)?.url ?? videos.find(Boolean)?.thumb ?? "";
   for (const [i, a] of plan.anuncios.entries()) {
     const image_hash = hashes[i].hash;
+    const vid = videos[i];
     const cta = plan.objetivo === "mensagens"
       ? (plan.destino_mensagens === "whatsapp" || !plan.destino_mensagens ? { type: "WHATSAPP_MESSAGE", value: { app_destination: "WHATSAPP" } } : { type: "MESSAGE_PAGE", value: { app_destination: plan.destino_mensagens === "instagram" ? "INSTAGRAM_DIRECT" : "MESSENGER" } })
       : plan.objetivo === "leads" ? { type: "SIGN_UP", value: { lead_gen_form_id: leadFormId } } : { type: "LEARN_MORE", value: { link } };
@@ -217,7 +247,9 @@ export async function createCampaign(plan0: AdPlan, req?: Request) {
       name: a.nome,
       object_story_spec: {
         page_id: page.id, ...(withIg && page.instagram_business_account ? { instagram_user_id: page.instagram_business_account.id } : {}),
-        link_data: { message: a.texto_principal, name: a.titulo, description: a.descricao, link: plan.objetivo === "leads" ? `https://www.facebook.com/${page.id}` : link, image_hash, call_to_action: cta },
+        ...(vid
+          ? { video_data: { video_id: vid.id, image_url: vid.thumb, title: a.titulo, message: a.texto_principal, link_description: a.descricao, call_to_action: cta } }
+          : { link_data: { message: a.texto_principal, name: a.titulo, description: a.descricao, link: plan.objetivo === "leads" ? `https://www.facebook.com/${page.id}` : link, image_hash, call_to_action: cta } }),
       },
     });
     // Se a conta do Instagram não estiver liberada para esta conta de anúncios, cria só com a Página

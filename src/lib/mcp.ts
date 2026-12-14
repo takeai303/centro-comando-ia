@@ -85,7 +85,7 @@ function extraTools(): Tool[] {
     },
     {
       name: "trafego_criar_campanha", module: "trafego",
-      description: "Cria uma campanha completa na Meta (campanha, conjunto com público e 1 a 3 anúncios com criativo) com o plano que VOCÊ escreveu. Ela é criada PAUSADA; depois de mostrar ao usuário, use trafego_publicar para ativar. Criativo: passe imagem_url (link público de uma imagem JPG/PNG) ou prompt_imagem para o painel gerar a imagem.",
+      description: "Cria uma campanha completa na Meta (campanha, conjunto com público e 1 a 3 anúncios com criativo) com o plano que VOCÊ escreveu. Ela é criada PAUSADA; depois de mostrar ao usuário, use trafego_publicar para ativar. Criativo de cada anúncio: vídeo (video_url público ou reel = nome de um Reel da biblioteca), imagem_url (JPG/PNG) ou prompt_imagem para o painel gerar a imagem.",
       inputSchema: S({
         nome_campanha: str("nome da campanha"),
         objetivo: { type: "string", enum: ["mensagens", "trafego", "leads"], description: "mensagens = conversas no WhatsApp/Direct/Messenger; trafego = cliques para site; leads = formulário" },
@@ -94,11 +94,15 @@ function extraTools(): Tool[] {
         link: str("link de destino (objetivo trafego)"),
         orcamento_diario: { type: "number", description: "em reais por dia" },
         publico: S({ cidades: { type: "array", items: { type: "string" } }, estados: { type: "array", items: { type: "string" } }, raio_km: { type: "number" }, idade_min: { type: "number" }, idade_max: { type: "number" }, generos: { type: "string", enum: ["todos", "mulheres", "homens"] }, interesses: { type: "array", items: { type: "string" }, description: "interesses em português que existam na Meta" } }),
-        anuncios: { type: "array", minItems: 1, maxItems: 3, items: S({ nome: str("nome do anúncio"), texto_principal: str("texto principal (até 400 caracteres)"), titulo: str("título (até 40)"), descricao: str("descrição (até 30)"), imagem_url: str("link público da imagem do criativo (opcional)"), prompt_imagem: str("descrição da foto para o painel gerar, sem texto na imagem (se não houver imagem_url)") }, ["texto_principal", "titulo"]) },
+        anuncios: { type: "array", minItems: 1, maxItems: 3, items: S({ nome: str("nome do anúncio"), texto_principal: str("texto principal (até 400 caracteres)"), titulo: str("título (até 40)"), descricao: str("descrição (até 30)"), imagem_url: str("link público da imagem do criativo (opcional)"), video_url: str("link público de um vídeo MP4 para o anúncio (opcional; vertical 9:16 ou quadrado)"), reel: str("nome de um Reel da biblioteca do painel para usar como vídeo (opcional)"), prompt_imagem: str("descrição da foto para o painel gerar, sem texto na imagem (se não houver imagem_url)") }, ["texto_principal", "titulo"]) },
       }, ["nome_campanha", "objetivo", "orcamento_diario", "anuncios"]),
       run: async (a) => {
         const anuncios = [];
-        for (const [i, x] of (a.anuncios ?? []).entries()) anuncios.push({ nome: x.nome || `Anúncio ${i + 1}`, texto_principal: x.texto_principal, titulo: x.titulo, descricao: x.descricao ?? "", prompt_imagem: x.prompt_imagem || a.nome_campanha, imagem: x.imagem_url ? await toDataUrl(x.imagem_url) : undefined });
+        for (const [i, x] of (a.anuncios ?? []).entries()) {
+          let video_url: string | undefined = x.video_url || undefined;
+          if (!video_url && x.reel) { const r = await prisma.reel.findFirst({ where: { title: { contains: String(x.reel), mode: "insensitive" }, videoUrl: { not: "" } } }); if (!r) throw new Error(`Reel "${x.reel}" não encontrado na biblioteca.`); video_url = r.videoUrl; }
+          anuncios.push({ nome: x.nome || `Anúncio ${i + 1}`, texto_principal: x.texto_principal, titulo: x.titulo, descricao: x.descricao ?? "", prompt_imagem: x.prompt_imagem || a.nome_campanha, video_url, imagem: !video_url && x.imagem_url ? await toDataUrl(x.imagem_url) : undefined });
+        }
         const p = a.publico ?? {};
         const plan: AdPlan = { nome_campanha: a.nome_campanha, objetivo: a.objetivo, destino_mensagens: a.destino_mensagens ?? (a.objetivo === "mensagens" ? "whatsapp" : undefined), link: a.link, whatsapp: a.whatsapp, site: a.link, orcamento_diario: Number(a.orcamento_diario) || 30, publico: { cidades: p.cidades ?? [], estados: p.estados ?? [], pais: "BR", raio_km: p.raio_km ?? 0, idade_min: p.idade_min ?? 18, idade_max: p.idade_max ?? 65, generos: p.generos ?? "todos", interesses: p.interesses ?? [] }, anuncios };
         const d = await createAdCampaign(plan);

@@ -1,7 +1,7 @@
 "use client";
 // Gestor de Tráfego IA: comando → plano da campanha (editável) → cria na Meta PAUSADA → "Pode publicar".
 import { useEffect, useRef, useState } from "react";
-import { Rocket, Sparkles, Send, PauseCircle, PlayCircle, ExternalLink, Trash2, ImagePlus, Wand2 } from "lucide-react";
+import { Rocket, Sparkles, Send, PauseCircle, PlayCircle, ExternalLink, Trash2, ImagePlus, Wand2, Video, Loader2 } from "lucide-react";
 import { apiFetch, Badge, Button, Card, ErrorBox, Input, Label, Select, Textarea } from "@/components/ui";
 import { brl } from "@/lib/format";
 
@@ -58,6 +58,25 @@ export function AdsCreator({ accountName }: { accountName?: string }) {
     try { const r = await apiFetch<{ image: string; note?: string }>("/api/meta-ads/create", { method: "POST", json: { action: "image", prompt: plan.anuncios[i].prompt_imagem } }); set(`anuncios.${i}.imagem`, r.image); if (r.note) setOk(r.note); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   }
+  // Vídeo do anúncio: enviar um vídeo próprio (em partes) ou usar um Reel da biblioteca
+  const [reels, setReels] = useState<{ id: string; title: string; videoUrl: string }[]>([]);
+  useEffect(() => { apiFetch<{ reels: any[] }>("/api/meta-ads/video").then((r) => setReels(r.reels)).catch(() => {}); }, []);
+  async function uploadVideo(i: number, f?: File) {
+    if (!f) return;
+    if (f.size > 100 * 1024 * 1024) { setErr("Vídeo muito grande (máximo 100 MB)."); return; }
+    setBusy(`vid${i}`); setErr("");
+    try {
+      const CH = 2 * 1024 * 1024; const parts = Math.max(1, Math.ceil(f.size / CH));
+      const { mid } = await apiFetch<{ mid: string }>("/api/meta-ads/video", { method: "POST", json: { name: f.name, mime: f.type || "video/mp4", size: f.size } });
+      for (let k = 0; k < parts; k++) {
+        const data = await new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = bad; r.readAsDataURL(f.slice(k * CH, (k + 1) * CH)); });
+        await apiFetch("/api/meta-ads/video", { method: "PUT", json: { mid, idx: k, data } });
+        setOk(`Enviando vídeo do anúncio ${i + 1}: ${Math.round(((k + 1) / parts) * 100)}%`);
+      }
+      const r = await apiFetch<{ url: string }>("/api/meta-ads/video", { method: "PATCH", json: { mid, chunks: parts } });
+      set(`anuncios.${i}.video_url`, r.url); set(`anuncios.${i}.imagem`, undefined); setOk(`Vídeo do anúncio ${i + 1} pronto.`);
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+  }
   function upload(i: number, f?: File) {
     if (!f) return;
     const img = new Image(); const url = URL.createObjectURL(f);
@@ -108,16 +127,19 @@ export function AdsCreator({ accountName }: { accountName?: string }) {
                   <div><Label>Descrição</Label><Input value={a.descricao} onChange={(e) => set(`anuncios.${i}.descricao`, e.target.value)} /></div>
                   <div className="flex items-end justify-end"><button onClick={() => setPlan((p: any) => ({ ...p, anuncios: p.anuncios.filter((_: any, j: number) => j !== i) }))} className="p-2 text-muted hover:text-bad" title="Remover anúncio"><Trash2 className="h-4 w-4" /></button></div>
                   <div className="md:col-span-3"><Label>Texto principal</Label><Textarea rows={3} value={a.texto_principal} onChange={(e) => set(`anuncios.${i}.texto_principal`, e.target.value)} /></div>
-                  <div className="md:col-span-3"><Label>Imagem do anúncio</Label>
+                  <div className="md:col-span-3"><Label>{a.video_url ? "Vídeo do anúncio" : "Imagem ou vídeo do anúncio"}</Label>
                     <div className="flex flex-wrap items-start gap-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {a.imagem ? <img src={a.imagem} alt="" className="h-24 w-24 rounded-xl border border-line object-cover" /> : <div className="flex h-24 w-24 items-center justify-center rounded-xl border border-dashed border-line text-center text-[10px] text-muted">a IA cria ao gerar</div>}
+                      {a.video_url ? <video src={`${a.video_url}#t=1`} muted playsInline className="h-24 w-24 rounded-xl border border-line bg-black object-cover" /> : a.imagem ? <img src={a.imagem} alt="" className="h-24 w-24 rounded-xl border border-line object-cover" /> : <div className="flex h-24 w-24 items-center justify-center rounded-xl border border-dashed border-line text-center text-[10px] text-muted">a IA cria ao gerar</div>}
                       <div className="min-w-0 flex-1 space-y-2">
                         <Input value={a.prompt_imagem} onChange={(e) => set(`anuncios.${i}.prompt_imagem`, e.target.value)} placeholder="Descreva a foto que a IA vai criar" />
                         <div className="flex flex-wrap gap-2">
                           <Button size="sm" variant="ghost" onClick={() => genImage(i)} loading={busy === `img${i}`}><Wand2 className="h-3.5 w-3.5" /> {a.imagem ? "Gerar outra" : "Gerar imagem agora"}</Button>
                           <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold hover:border-accent/50"><ImagePlus className="h-3.5 w-3.5" /> Enviar minha imagem<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => upload(i, e.target.files?.[0])} /></label>
                           {a.imagem && <button onClick={() => set(`anuncios.${i}.imagem`, undefined)} className="text-xs text-muted hover:text-bad">remover imagem</button>}
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold hover:border-accent/50">{busy === `vid${i}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Video className="h-3.5 w-3.5" />} Enviar meu vídeo<input type="file" accept="video/mp4,video/quicktime" className="hidden" disabled={busy === `vid${i}`} onChange={(e) => uploadVideo(i, e.target.files?.[0])} /></label>
+                          {reels.length > 0 && <select value="" onChange={(e) => { const r = reels.find((x) => x.id === e.target.value); if (r) { set(`anuncios.${i}.video_url`, r.videoUrl); set(`anuncios.${i}.imagem`, undefined); } }} className="rounded-lg border border-line bg-panel px-2 py-1.5 text-xs"><option value="">Usar um Reel da biblioteca…</option>{reels.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}</select>}
+                          {a.video_url && <button onClick={() => set(`anuncios.${i}.video_url`, undefined)} className="text-xs text-muted hover:text-bad">remover vídeo</button>}
                         </div>
                       </div>
                     </div>
