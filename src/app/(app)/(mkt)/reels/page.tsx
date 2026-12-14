@@ -66,7 +66,7 @@ export default function ReelsPage() {
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-5">
               {data.reels.map((r: any) => (
                 <div key={r.id} className="overflow-hidden rounded-2xl border border-line bg-panel">
-                  {r.videoUrl ? <video src={r.videoUrl} controls playsInline preload="metadata" className="aspect-[9/16] w-full bg-black object-cover" /> : <div className="flex aspect-[9/16] items-center justify-center bg-panel-2 text-xs text-muted">enviando…</div>}
+                  {r.videoUrl ? <video src={`${r.videoUrl}#t=1.2`} controls playsInline preload="metadata" className="aspect-[9/16] w-full bg-black object-cover" /> : <div className="flex aspect-[9/16] items-center justify-center bg-panel-2 text-xs text-muted">enviando…</div>}
                   <div className="space-y-2 p-2.5">
                     <b className="block truncate text-sm">{r.title}</b>
                     <div className="flex gap-1">
