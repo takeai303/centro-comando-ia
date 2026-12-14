@@ -8,7 +8,6 @@ import { useHasModule, useSession } from "./SessionProvider";
 const AREAS: Record<string, { href: string; label: string; module?: string; anyModule?: string[]; owner?: boolean }[]> = {
   vitrine: [
     { href: "/vitrine", label: "Produtos", module: "vitrine" },
-    { href: "/sites", label: "Clientes de Sites", module: "sites" },
   ],
   escritorio: [
     { href: "/escritorio", label: "Escritório Virtual", module: "escritorio" },

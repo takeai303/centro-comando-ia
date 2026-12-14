@@ -7,11 +7,12 @@ import { BadgeCheck, LayoutDashboard, Wallet, CalendarDays, Settings, LogOut, Au
 import { IconTile, CalendarTile } from "./IconTile";
 import { WhatsAppLogo, InstagramLogo, FacebookLogo } from "./BrandLogos";
 import { cn } from "@/lib/format";
+import { hubModules, hubRoutes } from "@/lib/hubs";
 import type { AppContext } from "@/lib/auth";
 import { SidebarBrand } from "./Brand";
 import { ThemeToggle, SidebarStyleToggle, BlackThemeToggle, PurpleThemeToggle } from "./ThemeToggle";
 
-type Item = { brand?: "calendar" | "asaas" | "whatsapp"; href: string; label: string; icon: React.ElementType; color?: string; module?: string; anyModule?: string[]; superAdmin?: boolean; contador?: boolean; ownerOnly?: boolean; vendedor?: boolean; vendedorOnly?: boolean; clientOnly?: boolean; group: string; sub?: boolean };
+type Item = { brand?: "calendar" | "asaas" | "whatsapp"; href: string; label: string; icon: React.ElementType; color?: string; module?: string; anyModule?: string[]; superAdmin?: boolean; contador?: boolean; ownerOnly?: boolean; vendedor?: boolean; vendedorOnly?: boolean; clientOnly?: boolean; group: string; sub?: boolean; match?: string[] };
 
 // Menu organizado por área. "sub" = item dentro do anterior (ex.: Clientes de Sites dentro da Vitrine)
 const NAV: Item[] = [
@@ -23,31 +24,13 @@ const NAV: Item[] = [
   { group: "Atendimento", href: "/agenda", label: "Google Agenda", icon: CalendarDays, brand: "calendar", color: "blue", module: "agenda" },
   { group: "Atendimento", href: "/metricas", label: "Métricas", icon: BarChart3, color: "red", anyModule: ["whatsapp", "instagram", "crm"] },
 
-  { group: "Inteligência Artificial", href: "/agentes", label: "Agentes de IA", icon: Bot, color: "indigo", module: "agentes" },
-  { group: "Inteligência Artificial", href: "/treinamento", label: "Treinamento da IA", icon: BrainCircuit, color: "indigo", anyModule: ["whatsapp", "instagram"] },
-  { group: "Inteligência Artificial", href: "/voz", label: "Voz & Áudio IA", icon: AudioLines, color: "purple", module: "voz" },
-  { group: "Inteligência Artificial", href: "/especialistas", label: "Time de Especialistas IA", icon: Users, color: "indigo", module: "especialistas" },
-
-  { group: "Marketing & Prospecção", href: "/prospeccao?canal=sms", label: "Disparo SMS", icon: MessageSquareText, color: "orange", module: "sms" },
-  { group: "Marketing & Prospecção", href: "/prospeccao?canal=whatsapp", label: "Disparo WhatsApp", icon: Megaphone, brand: "whatsapp", color: "green", module: "prospeccao" },
-  { group: "Marketing & Prospecção", href: "/prospeccao?captar=cnae", label: "Prospecção por CNAE", icon: Building2, color: "pink", module: "prospeccao" },
-  { group: "Marketing & Prospecção", href: "/prospeccao?captar=google", label: "Prospecção Google", icon: MapPin, color: "pink", module: "prospeccao" },
-  { group: "Marketing & Prospecção", href: "/email-marketing", label: "E-mail Marketing", icon: Send, color: "sky", module: "marketing" },
-  { group: "Marketing & Prospecção", href: "/trafego", label: "Tráfego Pago (Meta Ads)", icon: Megaphone, color: "sky", module: "trafego" },
-  { group: "Marketing & Prospecção", href: "/funis", label: "Funis de Vendas", icon: Workflow, color: "green", module: "funis" },
-  { group: "Marketing & Prospecção", href: "/sites", label: "Clientes de Sites", icon: Globe, color: "sky", module: "sites" },
-  { group: "Marketing & Prospecção", href: "/prospeccao?captar=file", label: "Importar Leads", icon: Upload, color: "pink", module: "prospeccao" },
-  { group: "Marketing & Prospecção", href: "/espiao", label: "Espião de Anúncios", icon: Search, color: "sky", module: "trafego" },
+  // Áreas com menu interno (tudo de marketing num lugar; empresa inteira dentro do escritório)
+  { group: "Áreas", href: "/marketing", label: "Marketing & Prospecção", icon: Megaphone, color: "pink", anyModule: hubModules("marketing"), match: hubRoutes("marketing") },
+  { group: "Áreas", href: "/escritorio", label: "Escritório Virtual", icon: Building, color: "teal", anyModule: hubModules("escritorio"), contador: true, vendedor: true, match: hubRoutes("escritorio") },
 
   { group: "Vendas & Produtos", href: "/vitrine", label: "Vitrine de Produtos", icon: Store, color: "orange", module: "vitrine" },
 
-  { group: "Finanças", href: "/financeiro", label: "Financeiro Asaas", icon: Wallet, brand: "asaas", color: "yellow", module: "financeiro", contador: true },
-  { group: "Finanças", href: "/contabil", label: "Relatório Contábil", icon: FileSpreadsheet, color: "lime", module: "contador", contador: true },
-  { group: "Finanças", href: "/assinatura", label: "Meu Plano & Upgrade", icon: BadgeCheck, color: "green", clientOnly: true },
-
-  { group: "Equipe", href: "/escritorio", label: "Escritório Virtual", icon: Building, color: "teal", module: "escritorio", contador: true, vendedor: true },
-  { group: "Equipe", href: "/equipe", label: "Equipe & Comissões", icon: UserCog, color: "cyan", anyModule: ["equipe", "contador"], ownerOnly: true, sub: true },
-
+  { group: "Sistema", href: "/assinatura", label: "Meu Plano & Upgrade", icon: BadgeCheck, color: "green", clientOnly: true },
   { group: "Sistema", href: "/integracoes", label: "Integrações", icon: Plug, color: "green" },
   { group: "Sistema", href: "/tutoriais", label: "Tutoriais & Chaves", icon: GraduationCap, color: "green" },
   { group: "Sistema", href: "/configuracoes", label: "Configurações", icon: Settings, color: "slate" },
@@ -103,8 +86,9 @@ function LockedLinks({ app }: { app: AppContext }) {
 }
 
 // Itens com "?" (ex.: /prospeccao?canal=sms) ficam ativos só com o mesmo parâmetro na URL
-function isActive(path: string, href: string, search = "") {
+function isActive(path: string, href: string, search = "", match?: string[]) {
   if (href === "/") return path === "/";
+  if (match) return match.some((m) => path === m || path.startsWith(m + "/"));
   const [base, q] = href.split("?");
   if (!q) return path.startsWith(base) && !(base === "/crm" && search.includes("view=conversas"));
   if (path !== base) return false;
@@ -127,7 +111,7 @@ function NavList({ app, path, size = 30 }: { app: AppContext; path: string; size
     <>
       {groups.map((g) => {
         const list = items.filter((i) => i.group === g);
-        const hasActive = list.some((i) => isActive(path, i.href, search));
+        const hasActive = list.some((i) => isActive(path, i.href, search, i.match));
         const isClosed = g && closed[g] && !hasActive;
         return (
           <div key={g || "top"} className={cn(g && "pt-2")}>
@@ -137,8 +121,8 @@ function NavList({ app, path, size = 30 }: { app: AppContext; path: string; size
                 <ChevronDown className={cn("h-3 w-3 transition", isClosed && "-rotate-90")} />
               </button>
             )}
-            {!isClosed && list.map(({ href, label, icon: Icon, color, superAdmin, sub, brand }) => {
-              const active = isActive(path, href, search);
+            {!isClosed && list.map(({ href, label, icon: Icon, color, superAdmin, sub, brand, match }) => {
+              const active = isActive(path, href, search, match);
               return (
                 <Link key={href} href={href} className={cn(
                   "nav-item flex items-center gap-3 rounded-xl px-2.5 py-1.5 text-[13px] transition",

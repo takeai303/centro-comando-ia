@@ -452,14 +452,14 @@ export function buildMap(themeId?: string | null): Built {
   return { canvas: cv, blocked, boxes, bills, windows };
 }
 
-// ---------- projeção isométrica ----------
-export const ISO_K = 0.72;
-const ISO_TOP = 150;
-export const ISO_W = Math.ceil((MAP_W + MAP_H) * ISO_K) + 40;
-export const ISO_H = Math.ceil(((MAP_W + MAP_H) * ISO_K) / 2) + ISO_TOP + 40;
-const OX = MAP_H * ISO_K + 20, OY = ISO_TOP;
-export const iso = (x: number, y: number, z = 0) => ({ x: (x - y) * ISO_K + OX, y: (x + y) * ISO_K * 0.5 + OY - z * ISO_K });
-export const unIso = (sx: number, sy: number) => { const a = (sx - OX) / ISO_K, b = ((sy - OY) / ISO_K) * 2; return { x: (a + b) / 2, y: (b - a) / 2 }; };
+// ---------- projeção vista de cima (câmera alta, levemente inclinada: dá para ver tudo e os móveis têm volume) ----------
+export const ISO_K = 0.62; // escala
+const TY = 0.84, TZ = 0.8, ISO_TOP = 70, PAD = 14;
+export const ISO_W = Math.ceil(MAP_W * ISO_K) + PAD * 2;
+export const ISO_H = Math.ceil(MAP_H * ISO_K * TY) + ISO_TOP + 30;
+const OX = PAD, OY = ISO_TOP;
+export const iso = (x: number, y: number, z = 0) => ({ x: x * ISO_K + OX, y: y * ISO_K * TY + OY - z * ISO_K * TZ });
+export const unIso = (sx: number, sy: number) => ({ x: (sx - OX) / ISO_K, y: (sy - OY) / (ISO_K * TY) });
 
 const avgColor = (src: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => {
   const d = src.getImageData(Math.max(0, Math.floor(x)), Math.max(0, Math.floor(y)), Math.max(1, Math.floor(w)), Math.max(1, Math.floor(h))).data;
@@ -480,11 +480,10 @@ export function renderIso(m: Built, sign: HTMLCanvasElement | null): HTMLCanvasE
   const g = o.createLinearGradient(0, 0, 0, ISO_H); g.addColorStop(0, TH.sky[0]); g.addColorStop(1, TH.sky[1]);
   o.fillStyle = g; o.fillRect(0, 0, ISO_W, ISO_H);
   // base (espessura do terreno)
-  const L = iso(0, MAP_H), F = iso(MAP_W, MAP_H), R = iso(MAP_W, 0);
-  o.fillStyle = "#7c5a3a"; o.beginPath(); o.moveTo(L.x, L.y); o.lineTo(F.x, F.y); o.lineTo(F.x, F.y + 22); o.lineTo(L.x, L.y + 22); o.fill();
-  o.fillStyle = "#64472d"; o.beginPath(); o.moveTo(F.x, F.y); o.lineTo(R.x, R.y); o.lineTo(R.x, R.y + 22); o.lineTo(F.x, F.y + 22); o.fill();
+  const L = iso(0, MAP_H), F = iso(MAP_W, MAP_H);
+  o.fillStyle = "#7c5a3a"; o.fillRect(L.x, L.y, F.x - L.x, 16); o.fillStyle = "rgba(0,0,0,.18)"; o.fillRect(L.x, L.y + 16, F.x - L.x, 6);
   // piso
-  o.save(); o.setTransform(ISO_K, ISO_K / 2, -ISO_K, ISO_K / 2, OX, OY); o.drawImage(m.canvas, 0, 0); o.restore();
+  o.save(); o.setTransform(ISO_K, 0, 0, ISO_K * TY, OX, OY); o.drawImage(m.canvas, 0, 0); o.restore();
   // sombra suave sob cada móvel
   type Item = { key: number; draw: () => void };
   const items: Item[] = [];
@@ -497,17 +496,17 @@ export function renderIso(m: Built, sign: HTMLCanvasElement | null): HTMLCanvasE
         const x0 = i * T, y0 = j * T, x1 = i2 * T, y1 = j2 * T, z = b.z;
         const col = avgColor(src, x0, y0, x1 - x0, y1 - y0);
         items.push({
-          key: (x0 + x1) / 2 + (y0 + y1) / 2 + z * 0.01,
+          key: y1 + x0 * 0.0001 + z * 0.00001,
           draw: () => {
-            const p = (x: number, y: number, zz: number) => iso(x, y, zz);
-            // face sul (+y)
-            let a = p(x0, y1, 0), bq = p(x1, y1, 0), c2 = p(x1, y1, z), d = p(x0, y1, z);
-            o.fillStyle = rgb(col, 0.78); o.beginPath(); o.moveTo(a.x, a.y); o.lineTo(bq.x, bq.y); o.lineTo(c2.x, c2.y); o.lineTo(d.x, d.y); o.fill();
-            // face leste (+x)
-            a = p(x1, y0, 0); bq = p(x1, y1, 0); c2 = p(x1, y1, z); d = p(x1, y0, z);
-            o.fillStyle = rgb(col, 0.62); o.beginPath(); o.moveTo(a.x, a.y); o.lineTo(bq.x, bq.y); o.lineTo(c2.x, c2.y); o.lineTo(d.x, d.y); o.fill();
+            // sombra no chão
+            const s0 = iso(x0, y1, 0), s1 = iso(x1, y1, 0);
+            o.fillStyle = "rgba(0,0,0,.16)"; o.fillRect(s0.x + 2, s0.y, s1.x - s0.x, 5 * ISO_K);
+            // frente do móvel (face virada para baixo da tela)
+            const top = iso(x0, y1, z), bot = iso(x1, y1, 0);
+            o.fillStyle = rgb(col, 0.72); o.fillRect(top.x, top.y, bot.x - top.x, bot.y - top.y);
+            o.fillStyle = "rgba(255,255,255,.12)"; o.fillRect(top.x, top.y, bot.x - top.x, 1.5);
             // tampo com o desenho do móvel
-            o.save(); o.setTransform(ISO_K, ISO_K / 2, -ISO_K, ISO_K / 2, OX, OY - z * ISO_K);
+            o.save(); o.setTransform(ISO_K, 0, 0, ISO_K * TY, OX, OY - z * ISO_K * TZ);
             o.drawImage(m.canvas, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0); o.restore();
           },
         });
@@ -515,15 +514,16 @@ export function renderIso(m: Built, sign: HTMLCanvasElement | null): HTMLCanvasE
     }
   }
   // janelas e letreiro na parede do fundo (desenhados logo depois do trecho de parede onde ficam)
-  const onWall = (fn: () => void) => { o.save(); o.setTransform(ISO_K, ISO_K / 2, 0, ISO_K, OX - 0.6 * T * ISO_K, OY + 0.6 * T * ISO_K * 0.5 - 40 * ISO_K); fn(); o.restore(); };
-  for (const [wa, wb] of m.windows) items.push({ key: wb * T + 0.6 * T + 1, draw: () => onWall(() => { for (let x = wa * T + 6; x < wb * T - 20; x += 34) { o.fillStyle = "#3a3f63"; o.fillRect(x, 6, 28, 26); o.fillStyle = "#9fe6f2"; o.fillRect(x + 3, 9, 22, 20); o.fillStyle = "#dff9fc"; o.fillRect(x + 4, 10, 8, 4); } }) });
-  if (sign) items.push({ key: 28 * T + 0.6 * T + 2, draw: () => onWall(() => { const h = Math.round((7 * T) / (sign.width / sign.height)); o.fillStyle = "rgba(0,0,0,.25)"; o.fillRect(20.4 * T + 4, -52 + 4, 7 * T, h); o.drawImage(sign, 20.4 * T, -52, 7 * T, h); }) });
+  const onWall = (fn: () => void) => { o.save(); o.setTransform(ISO_K, 0, 0, ISO_K * TZ, OX, OY + 0.6 * T * ISO_K * TY - 40 * ISO_K * TZ); fn(); o.restore(); };
+  for (const [wa, wb] of m.windows) items.push({ key: 0.6 * T + 0.5, draw: () => onWall(() => { for (let x = wa * T + 6; x < wb * T - 20; x += 34) { o.fillStyle = "#3a3f63"; o.fillRect(x, 6, 28, 26); o.fillStyle = "#9fe6f2"; o.fillRect(x + 3, 9, 22, 20); o.fillStyle = "#dff9fc"; o.fillRect(x + 4, 10, 8, 4); } }) });
+  if (sign) items.push({ key: 0.6 * T + 0.6, draw: () => onWall(() => { const h = Math.round((7 * T) / (sign.width / sign.height)); o.fillStyle = "rgba(0,0,0,.25)"; o.fillRect(20.4 * T + 4, -52 + 4, 7 * T, h); o.drawImage(sign, 20.4 * T, -52, 7 * T, h); }) });
   for (const b of m.bills) {
     items.push({
-      key: b.ax + b.ay + 4,
+      key: b.ay + 0.5,
       draw: () => {
         const p = iso(b.ax, b.ay);
-        const s = ISO_K * 1.15, w = b.cv.width * s, h = b.cv.height * s;
+        const s = ISO_K * 1.05, w = b.cv.width * s, h = b.cv.height * s;
+        o.fillStyle = "rgba(0,0,0,.15)"; o.beginPath(); o.ellipse(p.x, p.y, w * 0.32, 3.5, 0, 0, Math.PI * 2); o.fill();
         o.drawImage(b.cv, Math.round(p.x - w / 2), Math.round(p.y - h), Math.round(w), Math.round(h));
       },
     });

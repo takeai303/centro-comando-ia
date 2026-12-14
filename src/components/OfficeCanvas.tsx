@@ -42,6 +42,7 @@ function findPath(blocked: boolean[][], from: [number, number], to: [number, num
 
 // Nome completo (ou nome + sobrenome) no balão
 const shortName = (n: string) => { const p = n.trim().split(/\s+/); const s = p.length > 2 ? `${p[0]} ${p[p.length - 1]}` : n.trim(); return s.length > 22 ? s.slice(0, 21) + "…" : s; };
+const AV = 0.7; // tamanho dos bonecos na vista de cima
 const DOT = { online: "#22c55e", atendimento: "#eab308", offline: "#94a3b8" };
 
 export function OfficeCanvas({ members, me, logoUrl, orgName, theme }: { members: OfficeMember[]; me?: string; logoUrl?: string | null; orgName: string; theme?: string | null }) {
@@ -190,12 +191,13 @@ export function OfficeCanvas({ members, me, logoUrl, orgName, theme }: { members
       }
       people.sort((a, b) => a.x + a.y - (b.x + b.y));
       for (const p of people) {
-        const q = iso(p.x, p.y); drawAvatar(c, p.m.name, q.x, q.y, { faded: p.m.status === "offline", step: p.walk || undefined });
+        const q = iso(p.x, p.y);
+        c.save(); c.translate(q.x, q.y); c.scale(AV, AV); drawAvatar(c, p.m.name, 0, 0, { faded: p.m.status === "offline", step: p.walk || undefined }); c.restore();
         const ph = photoOf(p.m.photo);
-        if (ph) { c.save(); c.beginPath(); c.arc(q.x, q.y - 44, 13, 0, Math.PI * 2); c.closePath(); c.fillStyle = "#fff"; c.fill(); c.clip(); c.drawImage(ph, q.x - 13, q.y - 57, 26, 26); c.restore(); c.strokeStyle = "#fff"; c.lineWidth = 2; c.beginPath(); c.arc(q.x, q.y - 44, 13, 0, Math.PI * 2); c.stroke(); }
+        if (ph) { const hy = q.y - 44 * AV; c.save(); c.beginPath(); c.arc(q.x, hy, 11, 0, Math.PI * 2); c.closePath(); c.fillStyle = "#fff"; c.fill(); c.clip(); c.drawImage(ph, q.x - 11, hy - 11, 22, 22); c.restore(); c.strokeStyle = "#fff"; c.lineWidth = 2; c.beginPath(); c.arc(q.x, hy, 11, 0, Math.PI * 2); c.stroke(); }
       }
       for (const p of people) {
-        const q = iso(p.x, p.y), top = q.y - 50;
+        const q = iso(p.x, p.y), top = q.y - 52 * AV;
         if (p.mine) drawTag(c, q.x, top, `Você · ${shortName(p.m.name)}`, DOT[p.m.status === "offline" ? "online" : p.m.status]);
         else drawTag(c, q.x, top - (p.m.photo ? 12 : 0), shortName(p.m.name), p.m.ai ? "#a855f7" : DOT[p.m.status], p.m.ai ? "🤖" : p.m.status === "atendimento" ? "🎧" : undefined);
         if (p.m.talking && p.m.status !== "offline") drawBubble(c, q.x + 30, top - 30);
