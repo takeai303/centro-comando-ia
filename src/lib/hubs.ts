@@ -26,7 +26,6 @@ export const HUBS: Record<HubId, { title: string; home: string; items: HubItem[]
       { href: "/vendedor", label: "Meu Painel de Vendas", icon: "trophy", vendedorOnly: true },
       { href: "/agentes", label: "Time de Vendas IA", icon: "bot", module: "agentes", desc: "Agentes SDR, atendentes e RH" },
       { href: "/treinamento", label: "Treinamento da IA", icon: "brain", anyModule: ["whatsapp", "instagram"], desc: "O que a IA sabe e como fala" },
-      { href: "/voz", label: "Voz & Áudio IA", icon: "voice", module: "voz", desc: "Vozes e áudios da IA" },
       { href: "/especialistas", label: "Especialistas IA", icon: "experts", module: "especialistas", desc: "Copy, tráfego, vendas, estratégia…" },
       { href: "/equipe", label: "Equipe & Comissões", icon: "team", anyModule: ["equipe", "contador"], owner: true, desc: "Vendedores, links e comissões" },
       { href: "/financeiro", label: "Financeiro Asaas", icon: "wallet", module: "financeiro", contador: true, desc: "Cobranças, saldo e extrato" },
