@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Send, Building, Users, MessagesSquare, BellRing, Video, Palette } from "lucide-react";
 import { AgentFace } from "@/components/AgentFace";
@@ -32,7 +33,7 @@ function Sprite({ name, off }: { name: string; off?: boolean }) {
 
 export default function Page() {
   const session = useSession();
-  const [team, setTeam] = useState<{ me: string; members: Member[] } | null>(null);
+  const [team, setTeam] = useState<{ me: string; members: Member[]; live?: any[] } | null>(null);
   const [msgs, setMsgs] = useState<any[]>([]);
   const [text, setText] = useState("");
   const [myStatus, setMyStatus] = useState<"online" | "atendimento">("online");
@@ -110,6 +111,22 @@ export default function Page() {
         <div className="min-w-0 space-y-4">
           {cfg && <OfficeCanvas key={cfg.theme ?? "moderno"} theme={cfg.theme} members={team?.members ?? []} me={team?.me} orgName={session.orgName === "Matriz" && session.isMasterOrg ? "Scala AI" : session.orgName}
             logoUrl={session.isMasterOrg ? "/brand/scala-logo.png" : session.hasLogo ? `/api/org/logo/${session.orgId}?v=${session.logoVersion}` : null} />}
+          <Card title={`🔴 Atendimentos ao vivo (${team?.live?.length ?? 0})`}>
+            {!team?.live?.length ? <p className="text-sm text-muted">Ninguém em atendimento agora. Quando um cliente conversar, aparece aqui em tempo real quem está atendendo: IA ou vendedor.</p> : (
+              <div className="grid gap-2 md:grid-cols-2">
+                {team.live.map((l: any) => (
+                  <Link key={l.contactId} href={`/crm?view=conversas&c=${l.contactId}`} className="flex items-center gap-3 rounded-xl border border-line p-2.5 text-sm transition hover:border-accent/50">
+                    <span className="relative flex h-2.5 w-2.5 shrink-0"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-bad opacity-60" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-bad" /></span>
+                    <span className="min-w-0 flex-1">
+                      <b className="block truncate">{l.contact}</b>
+                      <span className="text-xs text-muted">{l.by === "ia" ? "🤖" : "🧑"} {l.who} · {l.by === "ia" ? "IA" : "Humano"} · {l.connLabel || l.channel}</span>
+                    </span>
+                    <span className="text-[11px] text-muted">{new Date(l.at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </Card>
           {isAdmin && (
             <Card title="Modelo do escritório" icon={<Palette className="h-4 w-4" />}>
               <div className="grid grid-cols-2 gap-2 md:grid-cols-5">

@@ -27,7 +27,7 @@ export const GET = api(async (req, ctx) => {
 }, { module: "crm" });
 
 // Atendente envia mensagem: a IA é pausada automaticamente para este contato
-export const POST = api(async (req, ctx) => {
+export const POST = api(async (req, ctx, app) => {
   const { id } = await ctx.params;
   const { text } = await body<{ text: string }>(req);
   if (!text?.trim()) throw new Error("Mensagem vazia.");
@@ -39,6 +39,6 @@ export const POST = api(async (req, ctx) => {
     const h = Number((await getConfig()).HUMAN_REACTIVATE_HOURS ?? 24);
     await prisma.contact.update({ where: { id }, data: { aiPaused: true, aiPausedUntil: h > 0 ? new Date(Date.now() + h * 3600_000) : null, stageId: (await stageFor("human")).id } });
   }
-  await deliver(c.channel as "whatsapp" | "instagram", to, c.id, text.trim(), { author: "human" });
+  await deliver(c.channel as "whatsapp" | "instagram", to, c.id, text.trim(), { author: "human", senderName: app.name });
   return { ok: true };
 }, { module: "crm" });

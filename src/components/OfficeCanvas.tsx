@@ -201,6 +201,8 @@ export function OfficeCanvas({ members, me, logoUrl, orgName, theme }: { members
         if (p.mine) drawTag(c, q.x, top, `Você · ${shortName(p.m.name)}`, DOT[p.m.status === "offline" ? "online" : p.m.status]);
         else drawTag(c, q.x, top - (p.m.photo ? 12 : 0), shortName(p.m.name), p.m.ai ? "#a855f7" : DOT[p.m.status], p.m.ai ? "🤖" : p.m.status === "atendimento" ? "🎧" : undefined);
         if (p.m.talking && p.m.status !== "offline") drawBubble(c, q.x + 30, top - 30);
+        // Ao vivo: com quem está falando agora
+        if (p.m.live?.length) drawTag(c, q.x, top - (p.m.photo ? 12 : 0) - 26, `AO VIVO · ${shortName(p.m.live[0].with)}${p.m.live.length > 1 ? ` +${p.m.live.length - 1}` : ""}`, "#ef4444", p.m.live[0].channel === "Instagram" ? "📸" : "💬");
       }
       raf = requestAnimationFrame(loop);
     };

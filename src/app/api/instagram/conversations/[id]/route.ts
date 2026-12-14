@@ -13,11 +13,11 @@ export const GET = api(async (_req, ctx) => {
 }, { module: "instagram" });
 
 // Responder pelo painel (registra no CRM como atendente humano)
-export const POST = api(async (req) => {
+export const POST = api(async (req, _ctx, app) => {
   const { userId, text } = await body<{ userId: string; text: string }>(req);
   if (!userId || !text?.trim()) throw new Error("Mensagem vazia.");
   await sendDirect(userId, text.trim());
   const c = await prisma.contact.findFirst({ where: { organizationId: currentOrgId(), channel: "instagram", externalId: userId } });
-  if (c) await addMessage(c.id, { direction: "out", author: "human", text: text.trim() });
+  if (c) await addMessage(c.id, { direction: "out", author: "human", text: text.trim(), senderName: app.name });
   return { ok: true };
 }, { module: "instagram" });

@@ -3,7 +3,7 @@
 // Setas/WASD ou clique para andar. Cada membro aparece na sua mesa; quem anda pelo mapa aparece onde está.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export type OfficeMember = { id: string; name: string; sector: "diretoria" | "comercial" | "contabilidade"; role: string; status: "online" | "atendimento" | "offline"; x?: number | null; y?: number | null; talking?: boolean; ai?: boolean; home?: string; photo?: string; face?: string };
+export type OfficeMember = { id: string; name: string; sector: "diretoria" | "comercial" | "contabilidade"; role: string; status: "online" | "atendimento" | "offline"; x?: number | null; y?: number | null; talking?: boolean; ai?: boolean; home?: string; photo?: string; face?: string; live?: { with: string; channel: string; by: "ia" | "humano" }[] };
 
 const T = 32; // tamanho do tile
 const P = 3; // tamanho do "pixel" dos personagens

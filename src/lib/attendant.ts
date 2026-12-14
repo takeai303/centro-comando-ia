@@ -423,7 +423,7 @@ export async function sendLibraryMedia(channel: Channel, to: string, contactId: 
 // A mensagem é gravada ANTES do envio para que o "eco" do WhatsApp não seja confundido com um atendente humano.
 export async function deliver(
   channel: Channel, to: string, contactId: string, text: string,
-  opts: { audio?: boolean; alsoText?: boolean; author?: "ai" | "human"; kind?: string } = {}
+  opts: { audio?: boolean; alsoText?: boolean; author?: "ai" | "human"; kind?: string; senderName?: string } = {}
 ): Promise<void> {
   // Responde pelo mesmo número (conexão) por onde o cliente entrou
   if (channel === "whatsapp" && !currentConnection()) {
@@ -434,7 +434,7 @@ export async function deliver(
   }
   const author = opts.author ?? "ai";
   const send = async (type: "text" | "audio", fn: () => Promise<string | undefined>) => {
-    const rec = await addMessage(contactId, { direction: "out", author, text, type, kind: opts.kind });
+    const rec = await addMessage(contactId, { direction: "out", author, text, type, kind: opts.kind, senderName: opts.senderName });
     try {
       const id = await fn();
       if (id) await prisma.chatMessage.update({ where: { id: rec.id }, data: { externalId: id } });

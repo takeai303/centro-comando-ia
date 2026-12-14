@@ -3,7 +3,7 @@ import { getConfig, type Config } from "./settings";
 
 export type Provider = "openai" | "gemini";
 
-type TextOpts = { system?: string; prompt: string; json?: boolean; provider?: Provider; temperature?: number };
+type TextOpts = { system?: string; prompt: string; json?: boolean; provider?: Provider; temperature?: number; pro?: boolean };
 
 async function fetchJSON(url: string, init: RequestInit, label: string) {
   const res = await fetch(url, init);
@@ -28,8 +28,39 @@ function businessContext(cfg: Config) {
   return parts.join("\n");
 }
 
+// Modelo de texto mais avançado que a chave da OpenAI enxerga (ex.: gpt-6.3…), para os Especialistas IA.
+// Ignora versões mini/nano/áudio/realtime/imagem/pesquisa. Guarda por 1 hora.
+const textModelCache = new Map<string, { at: number; id: string }>();
+export async function openaiBestTextModel(key: string): Promise<string> {
+  const k = key.slice(-12); const c = textModelCache.get(k);
+  if (c && Date.now() - c.at < 3600_000) return c.id;
+  let id = "";
+  try {
+    const r = await fetch(`${process.env.DRB_TEST_OPENAI_URL || "https://api.openai.com"}/v1/models`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000) });
+    const d: any = await r.json().catch(() => ({})); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const ids: string[] = (d.data ?? []).map((m: { id: string }) => m.id)
+      .filter((x: string) => /^gpt-\d/.test(x) && !/mini|nano|audio|realtime|image|search|transcribe|tts|codex|oss|instruct|pro\b|-pro|deep-research|embedding|moderation|\d{4}-\d{2}-\d{2}/.test(x));
+    const ver = (x: string) => parseFloat(/^gpt-(\d+(?:\.\d+)?)/.exec(x)?.[1] ?? "0");
+    ids.sort((a, b) => ver(b) - ver(a) || a.length - b.length);
+    id = ids[0] ?? "";
+  } catch { /* sem lista: usa o modelo padrão */ }
+  textModelCache.set(k, { at: Date.now(), id });
+  return id;
+}
+
 async function openaiText(cfg: Config, o: TextOpts) {
   if (!cfg.OPENAI_API_KEY) throw new Error("OpenAI: cadastre a OpenAI API Key em Configurações.");
+  // Especialistas: modelo escolhido em Configurações ou o mais avançado da conta; se falhar, volta ao modelo padrão
+  if (o.pro) {
+    const best = cfg.SPECIALIST_MODEL?.trim() || (await openaiBestTextModel(cfg.OPENAI_API_KEY));
+    if (best && best !== (cfg.OPENAI_TEXT_MODEL || "gpt-4o")) {
+      try { return await openaiChat(cfg, o, best, false); } catch (e) { console.warn("[ai] modelo avançado falhou, usando o padrão:", (e as Error).message.slice(0, 200)); }
+    }
+  }
+  return openaiChat(cfg, o, cfg.OPENAI_TEXT_MODEL || "gpt-4o", true);
+}
+
+async function openaiChat(cfg: Config, o: TextOpts, model: string, withTemp: boolean) {
   const messages = [] as { role: string; content: string }[];
   if (o.system) messages.push({ role: "system", content: o.system });
   messages.push({ role: "user", content: o.prompt });
@@ -39,9 +70,9 @@ async function openaiText(cfg: Config, o: TextOpts) {
       method: "POST",
       headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: cfg.OPENAI_TEXT_MODEL || "gpt-4o",
+        model,
         messages,
-        temperature: o.temperature ?? 0.7,
+        ...(withTemp ? { temperature: o.temperature ?? 0.7 } : {}),
         ...(o.json ? { response_format: { type: "json_object" } } : {}),
       }),
     },

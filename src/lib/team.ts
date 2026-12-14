@@ -23,7 +23,7 @@ export async function teamMembers() {
   const now = Date.now();
   const status = (u: { lastSeenAt: Date | null; presence: string }): MemberStatus =>
     u.lastSeenAt && now - u.lastSeenAt.getTime() < ONLINE_MS ? (u.presence === "atendimento" ? "atendimento" : "online") : "offline";
-  const members: { id: string; name: string; sector: "diretoria" | "comercial" | "contabilidade"; role: string; status: MemberStatus; lastSeenAt: Date | null; hasLogin: boolean; x?: number | null; y?: number | null; talking?: boolean; ai?: boolean; home?: string; photo?: string; face?: string }[] = [];
+  const members: { id: string; name: string; sector: "diretoria" | "comercial" | "contabilidade"; role: string; status: MemberStatus; lastSeenAt: Date | null; hasLogin: boolean; x?: number | null; y?: number | null; talking?: boolean; ai?: boolean; home?: string; photo?: string; face?: string; live?: { with: string; channel: string; by: "ia" | "humano" }[] }[] = [];
   const recent = await prisma.teamMessage.findMany({ where: { organizationId, createdAt: { gt: new Date(now - 25_000) } }, select: { userId: true } });
   for (const u of users) {
     const sector = u.role === "contador" ? "contabilidade" : u.role === "vendedor" ? "comercial" : "diretoria";
@@ -43,10 +43,55 @@ export async function teamMembers() {
   ]);
   const bot = (id: string, name: string, role: string, home: string, face = "", sector: "diretoria" | "comercial" | "contabilidade" = "comercial") =>
     members.push({ id, name, sector, role, status: "online", lastSeenAt: null, hasLogin: false, ai: true, home, face });
-  for (const a of agents) bot(`ai:${a.id}`, a.name.split(/\s[–-]\s/)[0], a.type === "rh" ? "Recrutadora IA" : a.type === "sdr" ? "Vendedor IA (SDR)" : "Atendente IA", a.type === "rh" ? "reuniao" : "comercial", a.avatarUrl);
+  // Time de vendas IA: um agente por conexão de WhatsApp (o que atende aquele número)
+  const conns = (await withSystem(() => prisma.waConnection.findMany({ where: { organizationId }, orderBy: { slot: "asc" }, select: { id: true, slot: true, name: true, agentId: true } }))).slice(0, 4);
+  const short = (n: string) => n.split(/\s[–-]\s/)[0];
+  const defName = cfg.AGENT_NAME || "Assistente";
+  const salesBots: { id: string; conn: string; name: string }[] = conns.length
+    ? conns.map((c) => { const a = agents.find((x) => x.id === c.agentId); return { id: `ai:wa:${c.id}`, conn: c.id, name: short(a?.name || defName), label: c.name || `WhatsApp ${c.slot}`, avatar: a?.avatarUrl || "" }; }).map((b) => { bot(b.id, b.name, `Vendedor IA · ${b.label}`, "comercial", b.avatar); return b; })
+    : [(() => { bot("ai:wa:main", short(defName), "Vendedor IA · WhatsApp", "comercial"); return { id: "ai:wa:main", conn: "", name: defName }; })()];
+  for (const a of agents.filter((x) => x.type === "rh")) bot(`ai:${a.id}`, short(a.name), "Recrutadora IA", "reuniao", a.avatarUrl);
   for (const sp of SPECIALISTS) bot(`sp:${sp.id}`, sp.person, sp.name, ["juridico", "contabil"].includes(sp.id) ? "contabilidade" : ["estrategista"].includes(sp.id) ? "ceo" : ["trafego", "socialmedia", "webdesigner", "copywriter"].includes(sp.id) ? "lounge" : "lazer", `face:${sp.face}`);
   bot("ai:alfred", "Alfred", "Assistente IA", "diretoria", "", "diretoria");
   bot("ai:financeiro", "Financeiro Asaas", "Financeiro IA", "contabilidade", "face:11", "contabilidade");
   bot("ai:treino", "Treinamento IA", "Treina os agentes", "reuniao", "face:9");
+
+  // Atendimento ao vivo: conversas com mensagem nos últimos 10 minutos, com quem está atendendo (IA ou humano)
+  for (const l of await liveSessions(organizationId)) {
+    const m = l.by === "ia"
+      ? members.find((x) => x.id === (salesBots.find((b) => b.conn === l.conn)?.id ?? salesBots[0]?.id))
+      : members.find((x) => !x.ai && x.name.toLowerCase() === l.who.toLowerCase());
+    if (!m) continue;
+    (m.live ??= []).push({ with: l.contact, channel: l.channel, by: l.by });
+    if (!m.ai && m.status !== "offline") m.status = "atendimento";
+  }
   return members;
+}
+
+export type LiveSession = { contactId: string; contact: string; channel: string; by: "ia" | "humano"; who: string; conn: string; connLabel: string; at: Date };
+
+export async function liveSessions(organizationId: string): Promise<LiveSession[]> {
+  const since = new Date(Date.now() - 10 * 60_000);
+  const contacts = await prisma.contact.findMany({ where: { organizationId, lastMessageAt: { gt: since } }, orderBy: { lastMessageAt: "desc" }, take: 30, select: { id: true, name: true, phone: true, channel: true, aiPaused: true, aiPausedUntil: true, waConnection: true, lastMessageAt: true } });
+  if (!contacts.length) return [];
+  const cfg = await getConfig();
+  const [msgs, conns, agents] = await Promise.all([
+    prisma.chatMessage.findMany({ where: { organizationId, contactId: { in: contacts.map((c) => c.id) }, direction: "out", createdAt: { gt: new Date(Date.now() - 30 * 60_000) } }, orderBy: { createdAt: "desc" }, select: { contactId: true, author: true, senderName: true } }),
+    withSystem(() => prisma.waConnection.findMany({ where: { organizationId }, select: { id: true, slot: true, name: true, agentId: true } })),
+    prisma.aiAgent.findMany({ where: { organizationId }, select: { id: true, name: true } }),
+  ]);
+  const CH: Record<string, string> = { whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook" };
+  return contacts.map((c) => {
+    const last = msgs.find((m) => m.contactId === c.id);
+    const paused = c.aiPaused && (!c.aiPausedUntil || c.aiPausedUntil > new Date());
+    const human = paused || last?.author === "human";
+    const conn = conns.find((x) => x.id === c.waConnection);
+    const agent = agents.find((a) => a.id === conn?.agentId)?.name || cfg.AGENT_NAME || "Assistente";
+    return {
+      contactId: c.id, contact: c.name || c.phone || "Cliente", channel: CH[c.channel] ?? c.channel,
+      by: human ? "humano" as const : "ia" as const,
+      who: human ? (last?.author === "human" && last.senderName ? last.senderName : "Atendente humano") : agent.split(/\s[–-]\s/)[0],
+      conn: c.waConnection, connLabel: conn ? conn.name || `WhatsApp ${conn.slot}` : CH[c.channel] ?? "", at: c.lastMessageAt ?? new Date(),
+    };
+  });
 }

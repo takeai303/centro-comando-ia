@@ -281,6 +281,7 @@ model ChatMessage {
   contact        Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
   direction      String // in | out
   author         String // patient | ai | human
+  senderName     String       @default("") // quem do time respondeu (atendimento humano)
   type           String       @default("text")
   kind           String       @default("chat") // chat | followup | post
   text           String       @default("")

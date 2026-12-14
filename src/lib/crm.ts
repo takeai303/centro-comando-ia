@@ -60,10 +60,10 @@ export async function moveToStage(contactId: string, key: SystemKey) {
   await prisma.contact.update({ where: { id: contactId }, data: { stageId: st.id } });
 }
 
-export async function addMessage(contactId: string, m: { direction: "in" | "out"; author: "patient" | "ai" | "human"; text: string; type?: "text" | "audio" | "media"; externalId?: string; kind?: string }) {
+export async function addMessage(contactId: string, m: { direction: "in" | "out"; author: "patient" | "ai" | "human"; text: string; type?: "text" | "audio" | "media"; externalId?: string; kind?: string; senderName?: string }) {
   const organizationId = currentOrgId();
   const msg = await prisma.chatMessage.create({
-    data: { organizationId, contactId, direction: m.direction, author: m.author, text: m.text, type: m.type ?? "text", kind: m.kind ?? "chat", externalId: m.externalId ?? null },
+    data: { organizationId, contactId, direction: m.direction, author: m.author, text: m.text, type: m.type ?? "text", kind: m.kind ?? "chat", externalId: m.externalId ?? null, senderName: (m.senderName ?? "").slice(0, 80) },
   });
   await prisma.contact.update({
     where: { id: contactId },

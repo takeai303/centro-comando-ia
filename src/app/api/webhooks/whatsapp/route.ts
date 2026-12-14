@@ -122,7 +122,7 @@ async function processEvent(body: any, cfg: Config, connectionId: string) {
           orderBy: { createdAt: "desc" },
         });
         if (recent && (recent.text === text || (isAudio && recent.type === "audio") || (recent.type === "media" && !text))) continue;
-        await addMessage(contact.id, { direction: "out", author: "human", text: text || (isAudio ? "[áudio]" : "[mídia]"), type: isAudio ? "audio" : "text", externalId: key.id });
+        await addMessage(contact.id, { direction: "out", author: "human", text: text || (isAudio ? "[áudio]" : "[mídia]"), type: isAudio ? "audio" : "text", externalId: key.id, senderName: "Celular (WhatsApp)" });
         if (!contact.aiPaused && cfg.RESP_STOP_AFTER_MANUAL !== "off" && cfg.HUMAN_INTERVENTION !== "off") {
           const h = Number(cfg.HUMAN_REACTIVATE_HOURS ?? 24);
           await prisma.contact.update({ where: { id: contact.id }, data: { aiPaused: true, aiPausedUntil: h > 0 ? new Date(Date.now() + h * 3600_000) : null } });
