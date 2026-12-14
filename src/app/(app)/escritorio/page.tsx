@@ -1,15 +1,17 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Send, Building, Users, MessagesSquare, BellRing } from "lucide-react";
+import { Send, Building, Users, MessagesSquare, BellRing, Video, Palette } from "lucide-react";
+import { AgentFace } from "@/components/AgentFace";
+import { OFFICE_THEMES } from "@/components/OfficeMap";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionTabs } from "@/components/SectionTabs";
 import { useSession } from "@/components/SessionProvider";
-import { apiFetch, Button, Card, Label, Select, useToast } from "@/components/ui";
+import { apiFetch, Button, Card, Input, Label, Select, useToast } from "@/components/ui";
 import { cn, dateTimeBR } from "@/lib/format";
 import { OfficeCanvas } from "@/components/OfficeCanvas";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Member = { id: string; name: string; sector: "diretoria" | "comercial" | "contabilidade"; role: string; status: "online" | "atendimento" | "offline"; lastSeenAt: string | null; hasLogin: boolean };
+type Member = { id: string; name: string; sector: "diretoria" | "comercial" | "contabilidade"; role: string; status: "online" | "atendimento" | "offline"; lastSeenAt: string | null; hasLogin: boolean; ai?: boolean; photo?: string; face?: string };
 
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const HAIR = ["#2b1b12", "#5a3a22", "#0f0f14", "#c58a3b", "#8a2f1c", "#e8d08a", "#3b3b46"];
@@ -35,7 +37,9 @@ export default function Page() {
   const [msgs, setMsgs] = useState<any[]>([]);
   const [text, setText] = useState("");
   const [myStatus, setMyStatus] = useState<"online" | "atendimento">("online");
-  const [cfg, setCfg] = useState<{ group: string; groups: { id: string; subject: string }[] } | null>(null);
+  const [cfg, setCfg] = useState<{ group: string; groups: { id: string; subject: string }[]; theme?: string } | null>(null);
+  const [meet, setMeet] = useState({ provider: "meet" as "meet" | "teams", title: "Reunião da equipe", link: "", start: "" });
+  const [meetBusy, setMeetBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const { toast, node } = useToast();
   const isAdmin = session.role !== "vendedor" && session.role !== "contador";
@@ -59,7 +63,19 @@ export default function Page() {
   }, []);
   const chatRef = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = chatRef.current; if (el) el.scrollTop = el.scrollHeight; }, [msgs.length]);
-  useEffect(() => { if (isAdmin) apiFetch<any>("/api/team/settings").then(setCfg).catch(() => {}); }, [isAdmin]);
+  useEffect(() => { apiFetch<any>("/api/team/settings").then(setCfg).catch(() => {}); }, []);
+  async function saveTheme(theme: string) {
+    setCfg((c) => (c ? { ...c, theme } : c));
+    await apiFetch("/api/team/settings", { method: "POST", json: { theme } }).then(() => toast("Modelo do escritório salvo.")).catch((e) => toast((e as Error).message, "bad"));
+  }
+  async function sendMeeting() {
+    setMeetBusy(true);
+    try {
+      const r = await apiFetch<any>("/api/team/meeting", { method: "POST", json: { ...meet, start: meet.start ? new Date(meet.start).toISOString() : undefined } });
+      toast(`Link enviado para o time${r.sentWhatsApp ? ` e para ${r.sentWhatsApp} WhatsApp(s)` : ""}.`);
+      window.open(r.link, "_blank");
+    } catch (e) { toast((e as Error).message, "bad"); } finally { setMeetBusy(false); }
+  }
 
   async function send() {
     if (!text.trim()) return;
@@ -94,13 +110,46 @@ export default function Page() {
         </div>} />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-4">
-          <OfficeCanvas members={team?.members ?? []} me={team?.me} orgName={session.orgName === "Matriz" && session.isMasterOrg ? "Scala AI" : session.orgName}
-            logoUrl={session.isMasterOrg ? "/brand/scala-logo.png" : session.hasLogo ? `/api/org/logo/${session.orgId}?v=${session.logoVersion}` : null} />
+          {cfg && <OfficeCanvas key={cfg.theme ?? "moderno"} theme={cfg.theme} members={team?.members ?? []} me={team?.me} orgName={session.orgName === "Matriz" && session.isMasterOrg ? "Scala AI" : session.orgName}
+            logoUrl={session.isMasterOrg ? "/brand/scala-logo.png" : session.hasLogo ? `/api/org/logo/${session.orgId}?v=${session.logoVersion}` : null} />}
+          {isAdmin && (
+            <Card title="Modelo do escritório" icon={<Palette className="h-4 w-4" />}>
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+                {OFFICE_THEMES.map((t) => (
+                  <button key={t.id} onClick={() => saveTheme(t.id)} className={cn("rounded-xl border p-2 text-left transition", (cfg?.theme ?? "moderno") === t.id ? "border-accent bg-accent/10" : "border-line hover:border-accent/40")}>
+                    <div className="mb-1.5 flex h-10 overflow-hidden rounded-lg" style={{ background: `linear-gradient(135deg, ${t.sky[0]}, ${t.sky[1]})` }}>
+                      <span className="m-1.5 flex-1 rounded" style={{ background: t.floor[0], boxShadow: `inset 0 -6px 0 ${t.wall[2]}` }} />
+                    </div>
+                    <b className="block text-xs">{t.name}</b><span className="text-[11px] text-muted">{t.desc}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-muted">A logo da sua empresa (Configurações) aparece no letreiro da recepção em todos os modelos.</p>
+            </Card>
+          )}
+          <Card title="Reunião com o time (Google Meet ou Teams)" icon={<Video className="h-4 w-4" />}>
+            <div className="mb-2 flex gap-1 rounded-xl border border-line p-1">
+              {([["meet", "Google Meet"], ["teams", "Microsoft Teams"]] as const).map(([k, l]) => <button key={k} onClick={() => setMeet({ ...meet, provider: k })} className={cn("flex-1 rounded-lg px-3 py-1.5 text-sm font-semibold", meet.provider === k ? "bg-accent text-on-accent" : "text-muted")}>{l}</button>)}
+            </div>
+            <div className="grid gap-2 md:grid-cols-2">
+              <div><Label>Assunto</Label><Input value={meet.title} onChange={(e) => setMeet({ ...meet, title: e.target.value })} /></div>
+              <div><Label>Quando (vazio = agora)</Label><Input type="datetime-local" value={meet.start} onChange={(e) => setMeet({ ...meet, start: e.target.value })} /></div>
+            </div>
+            {meet.provider === "teams" ? (
+              <div className="mt-2"><Label>Link da reunião do Teams</Label>
+                <div className="flex gap-2"><Input placeholder="https://teams.microsoft.com/..." value={meet.link} onChange={(e) => setMeet({ ...meet, link: e.target.value })} />
+                  <a href="https://teams.microsoft.com/l/meeting/new" target="_blank" rel="noreferrer"><Button variant="ghost">Criar no Teams</Button></a></div>
+                <p className="mt-1 text-[11px] text-muted">Crie a reunião no Teams, copie o link e cole aqui.</p>
+              </div>
+            ) : <p className="mt-2 text-[11px] text-muted">O link do Meet é criado pela sua Google Agenda conectada e todos recebem o convite por e-mail.</p>}
+            <Button className="mt-3" loading={meetBusy} onClick={sendMeeting}><Send className="h-4 w-4" /> Enviar link para o time</Button>
+            <p className="mt-1 text-[11px] text-muted">Vai para o chat da equipe, para o WhatsApp de cada vendedor e para o grupo de avisos (se configurado).</p>
+          </Card>
           <Card title="Equipe" icon={<Users className="h-4 w-4" />}>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {(team?.members ?? []).map((m) => (
                 <div key={m.id} className="flex items-center gap-2 rounded-xl border border-line p-2">
-                  <Sprite name={m.name} off={m.status === "offline"} />
+                  {m.ai ? <AgentFace name={m.name} avatarUrl={m.face} size={44} badge={false} /> : m.photo ? <img src={m.photo} alt="" className={cn("h-11 w-11 rounded-full object-cover", m.status === "offline" && "opacity-50 grayscale")} /> : <Sprite name={m.name} off={m.status === "offline"} />}
                   <div className="min-w-0"><b className="block truncate text-sm">{m.name}</b><span className="flex items-center gap-1 text-[11px] text-muted"><span className="h-2 w-2 rounded-full" style={{ background: STATUS[m.status].c }} />{STATUS[m.status].l} · {m.role}</span>{m.lastSeenAt && m.status === "offline" && <span className="block text-[10px] text-muted">visto {dateTimeBR(m.lastSeenAt)}</span>}</div>
                 </div>
               ))}

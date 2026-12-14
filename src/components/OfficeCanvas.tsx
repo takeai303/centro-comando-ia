@@ -44,7 +44,7 @@ function findPath(blocked: boolean[][], from: [number, number], to: [number, num
 const shortName = (n: string) => { const p = n.trim().split(/\s+/); const s = p.length > 2 ? `${p[0]} ${p[p.length - 1]}` : n.trim(); return s.length > 22 ? s.slice(0, 21) + "…" : s; };
 const DOT = { online: "#22c55e", atendimento: "#eab308", offline: "#94a3b8" };
 
-export function OfficeCanvas({ members, me, logoUrl, orgName }: { members: OfficeMember[]; me?: string; logoUrl?: string | null; orgName: string }) {
+export function OfficeCanvas({ members, me, logoUrl, orgName, theme }: { members: OfficeMember[]; me?: string; logoUrl?: string | null; orgName: string; theme?: string | null }) {
   const cvRef = useRef<HTMLCanvasElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const membersRef = useRef(members);
@@ -80,10 +80,23 @@ export function OfficeCanvas({ members, me, logoUrl, orgName }: { members: Offic
 
   useEffect(() => {
     const s = st.current;
-    s.map = buildMap();
+    s.map = buildMap(theme);
     // cena 3D isométrica com o letreiro (logo e nome da empresa) na parede do fundo
     s.scene = renderIso(s.map, makeCompanySign(null, orgName));
     if (logoUrl) { const img = new Image(); img.onload = () => { s.scene = renderIso(s.map!, makeCompanySign(img, orgName)); }; img.src = logoUrl; }
+    // fotos dos vendedores (círculo sobre a cabeça do boneco)
+    const photos: Record<string, HTMLImageElement> = {};
+    const photoOf = (src?: string) => { if (!src || !/^(data:image|https?:|\/)/.test(src)) return null; if (!photos[src]) { const im = new Image(); im.src = src; photos[src] = im; } return photos[src].complete && photos[src].naturalWidth ? photos[src] : null; };
+    // IAs e especialistas andam sozinhos dentro da sua sala
+    const roam: Record<string, { x: number; y: number; wait: number }> = {};
+    const pickSpot = (home?: string) => {
+      const a = (AREAS as Record<string, { r: [number, number, number, number] }>)[home ?? "lounge"] ?? AREAS.lounge;
+      for (let k = 0; k < 40; k++) {
+        const x = (a.r[0] + 0.6 + Math.random() * (a.r[2] - 1.2)) * TILE, y = (a.r[1] + 0.8 + Math.random() * (a.r[3] - 1.4)) * TILE;
+        if (free(x, y)) return { x, y };
+      }
+      return { x: (a.r[0] + a.r[2] / 2) * TILE, y: (a.r[1] + a.r[3] / 2) * TILE };
+    };
     const cv = cvRef.current!;
     const c = cv.getContext("2d")!;
     c.imageSmoothingEnabled = false;
@@ -158,18 +171,33 @@ export function OfficeCanvas({ members, me, logoUrl, orgName }: { members: Offic
       const people: { m: OfficeMember; x: number; y: number; walk: number; mine: boolean }[] = [];
       for (const m of list) {
         if (m.id === myId && s.mine) { people.push({ m, x: s.mine.x, y: s.mine.y, walk: moving ? t / 4 : 0, mine: true }); continue; }
-        const target = m.status !== "offline" && m.x != null && m.y != null ? { x: m.x * TILE, y: m.y * TILE } : seatOf(m, list);
+        let target: { x: number; y: number };
+        if (m.ai) {
+          const r = roam[m.id] ?? (roam[m.id] = { ...pickSpot(m.home), wait: 60 + Math.random() * 200 });
+          const p0 = s.pos[m.id];
+          if (p0 && Math.hypot(r.x - p0.x, r.y - p0.y) < 2 && --r.wait <= 0) Object.assign(r, pickSpot(m.home), { wait: 120 + Math.random() * 360 });
+          target = r;
+        } else target = m.status !== "offline" && m.x != null && m.y != null ? { x: m.x * TILE, y: m.y * TILE } : seatOf(m, list);
         const p = s.pos[m.id] ?? (s.pos[m.id] = { ...target, walk: 0 });
         const vx = target.x - p.x, vy = target.y - p.y, d = Math.hypot(vx, vy);
-        if (d > 1.5) { const sp = Math.min(2.4, d); p.x += (vx / d) * sp; p.y += (vy / d) * sp; p.walk += 0.25; } else p.walk = 0;
+        const spd = m.ai ? 1.1 : 2.4;
+        if (d > 1.5) {
+          const sp = Math.min(spd, d), nx = p.x + (vx / d) * sp, ny = p.y + (vy / d) * sp;
+          if (!m.ai || free(nx, ny)) { p.x = nx; p.y = ny; } else if (roam[m.id]) Object.assign(roam[m.id], pickSpot(m.home)); // desvia de móvel: escolhe outro lugar
+          p.walk += 0.25;
+        } else p.walk = 0;
         people.push({ m, x: p.x, y: p.y, walk: p.walk, mine: false });
       }
       people.sort((a, b) => a.x + a.y - (b.x + b.y));
-      for (const p of people) { const q = iso(p.x, p.y); drawAvatar(c, p.m.name, q.x, q.y, { faded: p.m.status === "offline", step: p.walk || undefined }); }
+      for (const p of people) {
+        const q = iso(p.x, p.y); drawAvatar(c, p.m.name, q.x, q.y, { faded: p.m.status === "offline", step: p.walk || undefined });
+        const ph = photoOf(p.m.photo);
+        if (ph) { c.save(); c.beginPath(); c.arc(q.x, q.y - 44, 13, 0, Math.PI * 2); c.closePath(); c.fillStyle = "#fff"; c.fill(); c.clip(); c.drawImage(ph, q.x - 13, q.y - 57, 26, 26); c.restore(); c.strokeStyle = "#fff"; c.lineWidth = 2; c.beginPath(); c.arc(q.x, q.y - 44, 13, 0, Math.PI * 2); c.stroke(); }
+      }
       for (const p of people) {
         const q = iso(p.x, p.y), top = q.y - 50;
         if (p.mine) drawTag(c, q.x, top, `Você · ${shortName(p.m.name)}`, DOT[p.m.status === "offline" ? "online" : p.m.status]);
-        else drawTag(c, q.x, top, shortName(p.m.name), DOT[p.m.status], p.m.status === "atendimento" ? "🎧" : undefined);
+        else drawTag(c, q.x, top - (p.m.photo ? 12 : 0), shortName(p.m.name), p.m.ai ? "#a855f7" : DOT[p.m.status], p.m.ai ? "🤖" : p.m.status === "atendimento" ? "🎧" : undefined);
         if (p.m.talking && p.m.status !== "offline") drawBubble(c, q.x + 30, top - 30);
       }
       raf = requestAnimationFrame(loop);

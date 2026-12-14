@@ -3,7 +3,7 @@
 // Setas/WASD ou clique para andar. Cada membro aparece na sua mesa; quem anda pelo mapa aparece onde está.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export type OfficeMember = { id: string; name: string; sector: "diretoria" | "comercial" | "contabilidade"; role: string; status: "online" | "atendimento" | "offline"; x?: number | null; y?: number | null; talking?: boolean };
+export type OfficeMember = { id: string; name: string; sector: "diretoria" | "comercial" | "contabilidade"; role: string; status: "online" | "atendimento" | "offline"; x?: number | null; y?: number | null; talking?: boolean; ai?: boolean; home?: string; photo?: string; face?: string };
 
 const T = 32; // tamanho do tile
 const P = 3; // tamanho do "pixel" dos personagens
@@ -16,15 +16,42 @@ type Ctx = CanvasRenderingContext2D;
 const px = (c: Ctx, x: number, y: number, w: number, h: number, color: string) => { c.fillStyle = color; c.fillRect(Math.round(x), Math.round(y), w, h); };
 const rnd = (i: number) => { const s = Math.sin(i * 12.9898) * 43758.5453; return s - Math.floor(s); };
 
+// ---------- modelos de escritório (mesmo estilo, visual diferente) ----------
+export type OfficeTheme = {
+  id: string; name: string; desc: string;
+  floor: [string, string, string]; // corredor: base, juntas, brilho
+  wall: [string, string, string, string]; // topo, brilho, frente, sombra
+  grass: [string, string]; sky: [string, string];
+  rooms: Record<string, (c: Ctx, x: number, y: number) => void>;
+  palms?: boolean; brick?: boolean;
+};
+const carpetC = (a: string, b: string) => (c: Ctx, x: number, y: number) => carpet(c, x, y, a, b);
+const tilesC = (a: string, b: string) => (c: Ctx, x: number, y: number) => tiles(c, x, y, a, b);
+const stripesC = (a: string, b: string) => (c: Ctx, x: number, y: number) => stripes(c, x, y, a, b);
+export const OFFICE_THEMES: OfficeTheme[] = [
+  { id: "moderno", name: "Moderno", desc: "Claro, colorido e com jardim", floor: ["#f2e2cc", "#e4cfb2", "#f7ebd9"], wall: ["#a7abd0", "#c3c6e6", "#62668f", "#474b70"], grass: ["#cfe8cf", "#b9dcb9"], sky: ["#bfe3f5", "#e7f4ec"],
+    rooms: { diretoria: carpetC("#8e93d9", "#9ca1e3"), reuniao: tilesC("#eef0f8", "#e1e4f2"), copa: carpetC("#a7acb8", "#9aa0ad"), comercial: carpetC("#a9adb6", "#9ea2ac"), lounge: tilesC("#f4f6fd", "#e3e8f8"), lazer: stripesC("#8e93d9", "#9ca1e3"), contabilidade: carpetC("#a9adb6", "#9ea2ac"), jogos: carpetC("#3f3a6b", "#4a447c"), ceo: carpetC("#7a5c45", "#86664d") } },
+  { id: "tech", name: "Tech Dark", desc: "Escuro, com tons neon de empresa de tecnologia", floor: ["#2a2f3d", "#232733", "#343a4b"], wall: ["#1f2433", "#2e3549", "#151926", "#0b0e16"], grass: ["#1f3b2e", "#25463a"], sky: ["#0b1020", "#1b2440"],
+    rooms: { diretoria: carpetC("#1e293b", "#23314a"), reuniao: tilesC("#334155", "#3b4a63"), copa: carpetC("#27303f", "#2d3747"), comercial: carpetC("#1f2a37", "#243142"), lounge: tilesC("#312e81", "#3730a3"), lazer: stripesC("#0f766e", "#0d9488"), contabilidade: carpetC("#1f2a37", "#243142"), jogos: carpetC("#4c1d95", "#5b21b6"), ceo: carpetC("#111827", "#1f2937") } },
+  { id: "classico", name: "Corporativo Clássico", desc: "Mármore, madeira escura e tons sóbrios", floor: ["#ece8e1", "#dcd6cc", "#f6f3ee"], wall: ["#d6c7b0", "#e8dcc9", "#7a5c45", "#5a412f"], grass: ["#c8e0bf", "#b3d1a8"], sky: ["#dbe8f2", "#f2efe6"],
+    rooms: { diretoria: carpetC("#7f1d1d", "#8b2424"), reuniao: tilesC("#f5f0e6", "#e7dfd0"), copa: tilesC("#e9e4da", "#dcd4c6"), comercial: carpetC("#475569", "#4f5d73"), lounge: carpetC("#9a7b5f", "#a58669"), lazer: carpetC("#14532d", "#166534"), contabilidade: carpetC("#475569", "#4f5d73"), jogos: carpetC("#14532d", "#166534"), ceo: carpetC("#5b3a29", "#674330") } },
+  { id: "praia", name: "Coworking Praia", desc: "Madeira clara, plantas e coqueiros", floor: ["#f6e7c8", "#e9d6ae", "#fbf1dc"], wall: ["#f1f5f9", "#ffffff", "#94a3b8", "#64748b"], grass: ["#f3e3b5", "#e8d39a"], sky: ["#a5e4f7", "#fff4d6"], palms: true,
+    rooms: { diretoria: tilesC("#e0f2fe", "#cdeafc"), reuniao: tilesC("#ecfeff", "#d5f8fb"), copa: tilesC("#fef3c7", "#fde8a5"), comercial: carpetC("#cbd5e1", "#c2ccd8"), lounge: stripesC("#99f6e4", "#a7f3d0"), lazer: stripesC("#fde68a", "#fcd34d"), contabilidade: carpetC("#cbd5e1", "#c2ccd8"), jogos: carpetC("#0e7490", "#0f8199"), ceo: tilesC("#e0f2fe", "#cdeafc") } },
+  { id: "industrial", name: "Loft Industrial", desc: "Concreto, tijolinho e metal", floor: ["#a8a29e", "#9c958f", "#b8b2ad"], wall: ["#9a3412", "#b4532a", "#7c2d12", "#5a200d"], grass: ["#a3b899", "#94ab8a"], sky: ["#cfd8dc", "#eceff1"], brick: true,
+    rooms: { diretoria: carpetC("#44403c", "#4d4843"), reuniao: tilesC("#d6d3d1", "#c9c5c2"), copa: tilesC("#e7e5e4", "#d6d3d1"), comercial: carpetC("#57534e", "#605b56"), lounge: carpetC("#78716c", "#837c76"), lazer: stripesC("#365314", "#3f6212"), contabilidade: carpetC("#57534e", "#605b56"), jogos: carpetC("#1c1917", "#292524"), ceo: carpetC("#292524", "#36302d") } },
+];
+let TH: OfficeTheme = OFFICE_THEMES[0];
+export const themeById = (id?: string | null) => OFFICE_THEMES.find((t) => t.id === id) ?? OFFICE_THEMES[0];
+
 // ---------- pisos ----------
 function wood(c: Ctx, tx: number, ty: number) {
   const x = tx * T, y = ty * T;
-  px(c, x, y, T, T, "#f2e2cc");
+  px(c, x, y, T, T, TH.floor[0]);
   for (let r = 0; r < 4; r++) {
-    px(c, x, y + r * 8 + 7, T, 1, "#e4cfb2");
+    px(c, x, y + r * 8 + 7, T, 1, TH.floor[1]);
     const off = (r + ty * 4) % 2 ? 0 : 8;
-    for (let k = off; k < T; k += 16) px(c, x + k, y + r * 8, 1, 7, "#e4cfb2");
-    if ((tx + r + ty) % 5 === 0) px(c, x + 3, y + r * 8 + 2, 6, 2, "#f7ebd9");
+    for (let k = off; k < T; k += 16) px(c, x + k, y + r * 8, 1, 7, TH.floor[1]);
+    if ((tx + r + ty) % 5 === 0) px(c, x + 3, y + r * 8 + 2, 6, 2, TH.floor[2]);
   }
 }
 function carpet(c: Ctx, tx: number, ty: number, a: string, b: string) {
@@ -45,20 +72,27 @@ function tiles(c: Ctx, tx: number, ty: number, a: string, b: string) {
 }
 function grass(c: Ctx, tx: number, ty: number) {
   const x = tx * T, y = ty * T;
-  px(c, x, y, T, T, "#cfe8cf");
-  for (let i = 0; i < 6; i++) { const r = rnd(tx * 97 + ty * 31 + i); px(c, x + Math.floor(r * 28), y + Math.floor(rnd(r * 99) * 28), 2, 2, "#b9dcb9"); }
+  px(c, x, y, T, T, TH.grass[0]);
+  for (let i = 0; i < 6; i++) { const r = rnd(tx * 97 + ty * 31 + i); px(c, x + Math.floor(r * 28), y + Math.floor(rnd(r * 99) * 28), 2, 2, TH.grass[1]); }
 }
 
 // ---------- paredes ----------
 function wallTop(c: Ctx, x: number, y: number, w: number) {
-  px(c, x, y, w, 12, "#a7abd0"); px(c, x, y, w, 3, "#c3c6e6"); px(c, x, y + 12, w, 20, "#62668f"); px(c, x, y + 12, w, 2, "#7d82ad"); px(c, x, y + 30, w, 2, "#474b70");
-  for (let i = 8; i < w; i += 64) px(c, x + i, y + 16, 2, 12, "#575b83");
+  px(c, x, y, w, 12, TH.wall[0]); px(c, x, y, w, 3, TH.wall[1]); px(c, x, y + 12, w, 20, TH.wall[2]); px(c, x, y + 30, w, 2, TH.wall[3]);
+  if (TH.brick) for (let j = 0; j < 3; j++) for (let i = (j % 2) * 8; i < w; i += 16) px(c, x + i, y + 13 + j * 6, 1, 5, TH.wall[3]);
 }
 function windowOn(c: Ctx, x: number, y: number, w: number) {
   px(c, x, y + 6, w, 22, "#3a3f63");
   for (let i = 0; i < w / 18; i++) { px(c, x + 3 + i * 18, y + 9, 14, 16, "#8fe3ef"); px(c, x + 4 + i * 18, y + 10, 5, 3, "#d6f8fc"); }
 }
-function wallSide(c: Ctx, x: number, y: number, h: number) { px(c, x - 2, y, 10, h, "#a7abd0"); px(c, x - 2, y, 2, h, "#c3c6e6"); px(c, x + 8, y, 3, h, "#6d7199"); }
+function wallSide(c: Ctx, x: number, y: number, h: number) { px(c, x - 2, y, 10, h, TH.wall[0]); px(c, x - 2, y, 2, h, TH.wall[1]); px(c, x + 8, y, 3, h, TH.wall[2]); }
+function palm(c: Ctx, x: number, y: number) {
+  c.fillStyle = "rgba(0,0,0,.12)"; c.beginPath(); c.ellipse(x + 40, y + 92, 26, 6, 0, 0, Math.PI * 2); c.fill();
+  for (let i = 0; i < 9; i++) px(c, x + 36 + Math.round(Math.sin(i / 3) * 3), y + 20 + i * 8, 9, 8, i % 2 ? "#a16207" : "#b8792a");
+  const leaf = (dx: number, dy: number, w: number, h: number) => { c.fillStyle = "#15803d"; c.beginPath(); c.ellipse(x + 40 + dx, y + 18 + dy, w, h, dx / 40, 0, Math.PI * 2); c.fill(); };
+  leaf(-20, 2, 22, 6); leaf(20, 2, 22, 6); leaf(-12, -8, 18, 5); leaf(12, -8, 18, 5); leaf(0, -12, 6, 14);
+  c.fillStyle = "#713f12"; c.beginPath(); c.arc(x + 38, y + 22, 3, 0, Math.PI * 2); c.arc(x + 44, y + 23, 3, 0, Math.PI * 2); c.fill();
+}
 
 // ---------- móveis ----------
 function shadow(c: Ctx, x: number, y: number, w: number) { c.fillStyle = "rgba(0,0,0,.12)"; c.fillRect(x + 2, y, w - 4, 4); }
@@ -287,7 +321,8 @@ export type IsoBox = { x: number; y: number; w: number; d: number; z: number }; 
 export type IsoBill = { cv: HTMLCanvasElement; ax: number; ay: number }; // sprite em pé, base em px do mapa
 export type Built = { canvas: HTMLCanvasElement; blocked: boolean[][]; boxes: IsoBox[]; bills: IsoBill[]; windows: [number, number][] };
 
-export function buildMap(): Built {
+export function buildMap(themeId?: string | null): Built {
+  TH = themeById(themeId);
   const cv = document.createElement("canvas");
   cv.width = MAP_W; cv.height = MAP_H;
   const c = cv.getContext("2d")!;
@@ -306,15 +341,7 @@ export function buildMap(): Built {
 
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) (x < 4 || x >= 58 || y === 0 ? grass : wood)(c, x, y);
   const fill = (r: Rect, f: (c: Ctx, x: number, y: number) => void) => { for (let y = r[1]; y < r[1] + r[3]; y++) for (let x = r[0]; x < r[0] + r[2]; x++) f(c, x, y); };
-  fill(AREAS.diretoria.r, (c, x, y) => carpet(c, x, y, "#8e93d9", "#9ca1e3"));
-  fill(AREAS.reuniao.r, (c, x, y) => tiles(c, x, y, "#eef0f8", "#e1e4f2"));
-  fill(AREAS.copa.r, (c, x, y) => carpet(c, x, y, "#a7acb8", "#9aa0ad"));
-  fill(AREAS.comercial.r, (c, x, y) => carpet(c, x, y, "#a9adb6", "#9ea2ac"));
-  fill(AREAS.lounge.r, (c, x, y) => tiles(c, x, y, "#f4f6fd", "#e3e8f8"));
-  fill(AREAS.lazer.r, (c, x, y) => stripes(c, x, y, "#8e93d9", "#9ca1e3"));
-  fill(AREAS.contabilidade.r, (c, x, y) => carpet(c, x, y, "#a9adb6", "#9ea2ac"));
-  fill(AREAS.jogos.r, (c, x, y) => carpet(c, x, y, "#3f3a6b", "#4a447c"));
-  fill(AREAS.ceo.r, (c, x, y) => carpet(c, x, y, "#7a5c45", "#86664d"));
+  for (const k of Object.keys(TH.rooms)) fill(AREAS[k as keyof typeof AREAS].r, TH.rooms[k]);
   path(c, 59.6 * T, 0, 1.6 * T, MAP_H);
 
   // paredes (em 3D, baixas para ver dentro das salas)
@@ -330,7 +357,7 @@ export function buildMap(): Built {
   for (const [y, h] of [[1, 10], [14, 4], [21, 9]]) { wallSide(c, 58 * T, y * T, h * T); B(58, y, 0.3, h, W); }
 
   // jardim esquerdo
-  [[-0.6, 1, false], [-0.4, 6, true], [-0.8, 11, false], [-0.4, 16, false], [-0.6, 21, true], [-0.3, 25, false]].forEach(([x, y, pine]) => bill((c, a, b) => tree(c, a, b, pine as boolean), (x as number) * T, (y as number) * T, 80, 96));
+  [[-0.6, 1, false], [-0.4, 6, true], [-0.8, 11, false], [-0.4, 16, false], [-0.6, 21, true], [-0.3, 25, false]].forEach(([x, y, pine]) => bill((c, a, b) => (TH.palms ? palm(c, a, b) : tree(c, a, b, pine as boolean)), (x as number) * T, (y as number) * T, 80, 96));
 
   // Diretoria
   bigTable(c, 7 * T, 2 * T, 6 * T, 2 * T); B(7, 2, 6, 2.2, 18);
@@ -413,7 +440,7 @@ export function buildMap(): Built {
   bill(bench, 62 * T, 9 * T, 64, 24); bill(bench, 62 * T, 17 * T, 64, 24); bill(bench, 58.3 * T, 18.4 * T - 4, 64, 24);
   [[62.6, 2], [58.8, 8], [63, 23.4], [58.9, 27.6], [62.8, 27.8]].forEach(([x, y]) => bill(bush, x * T, y * T, 32, 32, 16, 18));
   bill(streetLamp, 61.8 * T, 5.4 * T, 18, 60, 7, 9); bill(streetLamp, 61.8 * T, 22.4 * T, 18, 60, 7, 9);
-  bill((c, a, b) => tree(c, a, b), 60.6 * T, -0.6 * T, 80, 96); bill((c, a, b) => tree(c, a, b, true), 60.4 * T, 24.8 * T, 80, 96);
+  bill((c, a, b) => (TH.palms ? palm(c, a, b) : tree(c, a, b)), 60.6 * T, -0.6 * T, 80, 96); bill((c, a, b) => (TH.palms ? palm(c, a, b) : tree(c, a, b, true)), 60.4 * T, 24.8 * T, 80, 96);
   block(58.3, 0, 5.7, 1);
 
   // bebedouros nos corredores
@@ -450,7 +477,7 @@ export function renderIso(m: Built, sign: HTMLCanvasElement | null): HTMLCanvasE
   o.imageSmoothingEnabled = false;
   const src = m.canvas.getContext("2d")!;
   // céu/fundo
-  const g = o.createLinearGradient(0, 0, 0, ISO_H); g.addColorStop(0, "#bfe3f5"); g.addColorStop(1, "#e7f4ec");
+  const g = o.createLinearGradient(0, 0, 0, ISO_H); g.addColorStop(0, TH.sky[0]); g.addColorStop(1, TH.sky[1]);
   o.fillStyle = g; o.fillRect(0, 0, ISO_W, ISO_H);
   // base (espessura do terreno)
   const L = iso(0, MAP_H), F = iso(MAP_W, MAP_H), R = iso(MAP_W, 0);

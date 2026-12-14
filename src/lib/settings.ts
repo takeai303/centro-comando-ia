@@ -165,6 +165,7 @@ SETTINGS.push(
   { key: "VAPID_PUBLIC", label: "Chave pública das notificações push", group: "internal", hidden: true },
   { key: "VAPID_PRIVATE", label: "Chave privada das notificações push", group: "internal", hidden: true, type: "password" },
   { key: "TEAM_SALES_GROUP", label: "Grupo do WhatsApp para avisos de vendas", group: "internal", hidden: true },
+  { key: "OFFICE_THEME", label: "Modelo do Escritório Virtual", group: "internal", hidden: true },
   { key: "EXTERNAL_SALES_TOKEN", label: "Token do webhook de vendas externas", group: "internal", hidden: true },
   { key: "EXTERNAL_CHECKOUT_LINKS", label: "Links de checkout (Hotmart/PerfectPay)", group: "internal", hidden: true },
   { key: "VOICE_ALERT_LEADS", label: "Anunciar novos leads", group: "internal", default: "on", hidden: true },
