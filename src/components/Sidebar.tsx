@@ -222,7 +222,7 @@ export function MobileNav({ app }: { app: AppContext }) {
   }
   return (
     <>
-      <div className="sticky top-0 z-40 flex items-center gap-3 border-b border-line bg-panel pl-3 pr-16 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:hidden">
+      <div className="sticky top-0 z-40 flex items-center gap-3 border-b border-line bg-panel px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:hidden">
         <button onClick={() => setOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line" aria-label="Abrir menu"><Menu className="h-5 w-5" /></button>
         <div className="flex min-w-0 flex-1 items-center overflow-hidden">
           {app.isMasterOrg
