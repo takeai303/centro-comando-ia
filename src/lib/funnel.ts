@@ -2,6 +2,7 @@
 // 1) Produto da Vitrine comprado pelo checkout → parabéns no WhatsApp e no e-mail com o link de acesso,
 //    e, se o produto tiver "oferta seguinte", envia essa oferta alguns dias depois (upsell).
 // 2) Clientes do painel (Matriz) → depois da garantia, ofertas de upgrade para o próximo plano.
+import crypto from "node:crypto";
 import { prisma, logActivity } from "./db";
 import { withOrg, withSystem, currentOrgId } from "./context";
 import { getConfig, appUrl } from "./settings";
@@ -80,6 +81,9 @@ export async function buyProduct(d: BuyInput): Promise<{ id: string; invoiceUrl:
     invoiceUrl = r.payment.invoiceUrl ?? "";
   }
   await prisma.productOrder.update({ where: { id: order.id }, data: { invoiceUrl } });
+  // Quem chegou no checkout já fica salvo no CRM (etiqueta "Checkout abandonado") para recuperação e disparos;
+  // quando pagar, a etiqueta muda para "Cliente".
+  if ((d.kind ?? "main") === "main") await checkoutToCrm({ name: b.name, phone: b.phone, email: b.email, product: p.name, value }).catch(() => {});
   const extra: { id: string; invoiceUrl: string }[] = [];
   for (const bp of bumpList) {
     if (joinBump && bp.id === bumpP!.id) continue;
@@ -148,6 +152,7 @@ export async function onProductOrderPaid(orderId: string, paymentId: string, sub
   if (!p) return "";
   const bump = o.bumpProductId ? await prisma.product.findUnique({ where: { id: o.bumpProductId } }) : null;
   const items = [p, ...(bump ? [bump] : [])];
+  await checkoutToCrm({ name: o.name, phone: o.phone, email: o.email, product: p.name, value: o.value }, true).catch(() => {});
   const cfg = await getConfig();
   const company = cfg.BUSINESS_NAME || "nossa equipe";
   const notes = await deliverUnlocks(o, items, subscriptionId).catch(() => [] as string[]);
@@ -286,4 +291,31 @@ export async function runFunnels() {
   // Funis de Vendas: checkout abandonado (15 min, 24 h, 72 h)
   const remarketing = await (await import("./funnels")).runCheckoutRemarketing(40).catch(() => 0);
   return { products, plans, remarketing };
+}
+
+// Salva/atualiza o contato do checkout no CRM com a etiqueta de recuperação
+export async function checkoutToCrm(o: { name: string; phone: string; email: string; product: string; value: number }, paid = false) {
+  const { ensureTags, stageFor } = await import("./crm");
+  const organizationId = currentOrgId();
+  let phone = o.phone.replace(/\D/g, "");
+  if (phone.length === 10 || phone.length === 11) phone = "55" + phone;
+  const email = o.email.trim().toLowerCase();
+  if (phone.length < 12 && !email) return;
+  const or: { phone?: { endsWith: string }; email?: string }[] = [];
+  if (phone.length >= 12) or.push({ phone: { endsWith: phone.slice(-10) } });
+  if (email) or.push({ email });
+  const found = await prisma.contact.findFirst({ where: { organizationId, OR: or } });
+  const tags = await ensureTags(paid ? ["Cliente", o.product] : ["Checkout abandonado", o.product]);
+  if (found) {
+    const cur = ((Array.isArray(found.tags) ? found.tags : []) as string[]).filter((t) => !(paid && t === "Checkout abandonado"));
+    await prisma.contact.update({ where: { id: found.id }, data: { tags: [...new Set([...cur, ...tags])] as never, email: found.email || email, dealValue: found.dealValue || o.value } });
+    return;
+  }
+  if (paid) return;
+  const st = await stageFor("new");
+  await prisma.contact.create({ data: {
+    organizationId, name: (o.name || email.split("@")[0] || phone).slice(0, 120), phone: phone.length >= 12 ? phone : "", email,
+    channel: phone.length >= 12 ? "whatsapp" : "manual", externalId: phone.length >= 12 ? `${phone}@s.whatsapp.net` : `manual_${crypto.randomUUID()}`,
+    tags: tags as never, stageId: st?.id, origin: "Checkout", dealValue: o.value, procedure: o.product.slice(0, 120),
+  } });
 }

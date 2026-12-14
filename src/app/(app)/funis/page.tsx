@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Textarea, useApi, useToast } from "@/components/ui";
 import { brl, cn, dateTimeBR } from "@/lib/format";
 import { TEMPLATES, KIND_NAME, type TemplateId } from "@/lib/funnel-blocks";
+import { FunnelFlow } from "@/components/FunnelFlow";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type List = { templates: typeof TEMPLATES; products: { id: string; name: string; price: number; billing: string }[]; funnels: any[] };
@@ -28,6 +29,7 @@ function Flow({ steps }: { steps: string[] }) {
 function CreateModal({ data, onClose }: { data: List; onClose: () => void }) {
   const router = useRouter();
   const [tpl, setTpl] = useState<TemplateId | null>(null);
+  const T = TEMPLATES.find((t) => t.id === tpl);
   const [mode, setMode] = useState<"new" | "existing">(data.products.length ? "existing" : "new");
   const [f, setF] = useState({ name: "", productId: data.products[0]?.id ?? "", pName: "", pPrice: "", billing: "single", upName: "", upPrice: "", downName: "", downPrice: "", briefing: "", videoUrl: "", whatsapp: "", leadMagnet: "" });
   const [busy, setBusy] = useState(false);
@@ -40,8 +42,8 @@ function CreateModal({ data, onClose }: { data: List; onClose: () => void }) {
     try {
       const r = await apiFetch<{ id: string }>("/api/funnels", { method: "POST", json: {
         template: tpl, name: f.name, briefing: f.briefing, videoUrl: f.videoUrl, whatsapp: f.whatsapp, leadMagnet: f.leadMagnet,
-        product: tpl === "isca" ? {} : mode === "existing" ? { id: f.productId } : { name: f.pName, price: num(f.pPrice), billing: f.billing },
-        ...(tpl === "upsell" ? { upsell: { name: f.upName, price: num(f.upPrice) }, downsell: { name: f.downName, price: num(f.downPrice) } } : {}),
+        product: !T?.steps.includes("checkout") && !(mode === "existing" && f.productId) ? {} : mode === "existing" ? { id: f.productId } : { name: f.pName, price: num(f.pPrice), billing: f.billing },
+        ...(T?.steps.includes("upsell") ? { upsell: { name: f.upName, price: num(f.upPrice) }, downsell: { name: f.downName, price: num(f.downPrice) } } : {}),
       } });
       router.push(`/funis/${r.id}`);
     } catch (e) { setErr((e as Error).message); setBusy(false); }
@@ -53,7 +55,8 @@ function CreateModal({ data, onClose }: { data: List; onClose: () => void }) {
           {TEMPLATES.map((t) => (
             <button key={t.id} onClick={() => setTpl(t.id)} className="rounded-2xl border border-line bg-panel-2 p-4 text-left transition hover:border-accent/60 hover:bg-accent/5">
               <div className="mb-3 flex items-center gap-2 font-bold"><Filter className="h-4 w-4 text-accent" /> {t.name}</div>
-              <Flow steps={t.steps} />
+              <p className="mb-2 text-xs text-muted">{t.desc}</p>
+              <FunnelFlow steps={t.steps} compact />
               <p className="mt-3 text-xs text-muted">{t.steps.filter((s) => s !== "checkout").length} páginas criadas pela IA{t.steps.includes("checkout") ? " + checkout com Pix e cartão + remarketing de quem não comprou" : " + leads direto no CRM"}</p>
             </button>
           ))}
@@ -66,10 +69,10 @@ function CreateModal({ data, onClose }: { data: List; onClose: () => void }) {
         </div>
       ) : (
         <div className="space-y-3">
-          <Flow steps={TEMPLATES.find((t) => t.id === tpl)!.steps} />
+          <FunnelFlow steps={TEMPLATES.find((t) => t.id === tpl)!.steps} />
           <div><Label>Nome do funil (opcional)</Label><Input value={f.name} onChange={set("name")} placeholder="Ex.: Lançamento do curso de confeitaria" /></div>
-          {tpl === "isca" ? (
-            <div><Label>Material gratuito que você vai entregar *</Label><Input value={f.leadMagnet} onChange={set("leadMagnet")} placeholder="Ex.: E-book 10 receitas de bolo no pote que vendem" /></div>
+          {!T?.steps.includes("checkout") ? (
+            <div><Label>{tpl === "aplicacao" ? "O que a pessoa ganha ao se aplicar (ex.: sessão estratégica gratuita) *" : "Material gratuito que você vai entregar *"}</Label><Input value={f.leadMagnet} onChange={set("leadMagnet")} placeholder={tpl === "aplicacao" ? "Ex.: Sessão estratégica de 30 minutos" : "Ex.: E-book 10 receitas de bolo no pote que vendem"} /></div>
           ) : (
             <div className="rounded-xl border border-line p-3">
               <div className="mb-2 flex gap-2 text-xs">
@@ -88,15 +91,15 @@ function CreateModal({ data, onClose }: { data: List; onClose: () => void }) {
               <p className="mt-2 text-[11px] text-muted">O checkout usa a Vitrine: Pix e cartão, order bump e o parabéns automático no WhatsApp e e-mail.</p>
             </div>
           )}
-          {tpl === "upsell" && (
+          {T?.steps.includes("upsell") && (
             <div className="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-4">
               <div className="sm:col-span-3"><Label>Oferta extra (upsell)</Label><Input value={f.upName} onChange={set("upName")} placeholder="Ex.: Mentoria em grupo 30 dias" /></div>
               <div><Label>Preço</Label><Input value={f.upPrice} onChange={set("upPrice")} placeholder="297" /></div>
-              <div className="sm:col-span-3"><Label>Oferta mais barata (downsell)</Label><Input value={f.downName} onChange={set("downName")} placeholder="Ex.: Pacote de receitas extras" /></div>
-              <div><Label>Preço</Label><Input value={f.downPrice} onChange={set("downPrice")} placeholder="47" /></div>
+              {T?.steps.includes("downsell") && <><div className="sm:col-span-3"><Label>Oferta mais barata (downsell)</Label><Input value={f.downName} onChange={set("downName")} placeholder="Ex.: Pacote de receitas extras" /></div>
+              <div><Label>Preço</Label><Input value={f.downPrice} onChange={set("downPrice")} placeholder="47" /></div></>}
             </div>
           )}
-          {tpl === "vsl" && <div><Label>Link do vídeo de vendas (YouTube, Vimeo ou .mp4)</Label><Input value={f.videoUrl} onChange={set("videoUrl")} placeholder="Pode deixar vazio e colocar depois" /></div>}
+          {T?.steps.includes("vsl") && <div><Label>Link do vídeo de vendas (YouTube, Vimeo ou .mp4)</Label><Input value={f.videoUrl} onChange={set("videoUrl")} placeholder="Pode deixar vazio e colocar depois" /></div>}
           <div><Label>Conte para a IA *</Label><Textarea rows={5} value={f.briefing} onChange={set("briefing")} placeholder="O que você vende, para quem, qual o maior problema que resolve, o que a pessoa recebe, diferenciais e a garantia. Quanto mais detalhes, melhor a copy." /></div>
           <div><Label>WhatsApp para o botão de contato (opcional)</Label><Input value={f.whatsapp} onChange={set("whatsapp")} placeholder="71 99999-9999" /></div>
           {err && <ErrorBox error={err} />}
@@ -134,7 +137,7 @@ export default function FunisPage() {
                 <a href={`/funis/${f.id}`} className="min-w-0 flex-1"><b className="block truncate hover:text-accent">{f.name}</b><span className="text-xs text-muted">{TEMPLATES.find((t) => t.id === f.template)?.name} · {f.pages} páginas · {dateTimeBR(f.updatedAt)}</span></a>
                 <Badge tone={f.status === "published" ? "ok" : "warn"}>{f.status === "published" ? "No ar" : "Rascunho"}</Badge>
               </div>
-              <div className="mt-3"><Flow steps={TEMPLATES.find((t) => t.id === f.template)?.steps ?? []} /></div>
+              <div className="mt-3"><FunnelFlow steps={TEMPLATES.find((t) => t.id === f.template)?.steps ?? []} /></div>
               {f.product && <p className="mt-2 text-xs text-muted">Produto: {f.product.name} · {brl(f.product.price)}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
                 <a href={`/funis/${f.id}`}><Button size="sm"><Workflow className="h-3.5 w-3.5" /> Abrir funil</Button></a>

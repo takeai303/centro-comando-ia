@@ -76,14 +76,14 @@ export async function createFunnelWithAI(input: CreateInput) {
   const cfg = await getConfig();
   // Produto principal: existente na Vitrine ou criado agora
   let product = input.product.id ? await prisma.product.findFirst({ where: { id: input.product.id, organizationId } }) : null;
-  if (!product && tpl.id !== "isca") {
+  if (!product && tpl.steps.includes("checkout")) {
     if (!input.product.name || !(Number(input.product.price) > 0)) throw new Error("Informe o nome e o preço do produto.");
     product = await prisma.product.create({ data: { organizationId, name: input.product.name.slice(0, 120), price: Number(input.product.price), billing: input.product.billing === "monthly" ? "monthly" : "single", description: (input.product.description ?? "").slice(0, 600), active: true } });
   }
   const mkProduct = async (o?: { name: string; price: number; description?: string }) =>
     o?.name && Number(o.price) > 0 ? prisma.product.create({ data: { organizationId, name: o.name.slice(0, 120), price: Number(o.price), description: (o.description ?? "").slice(0, 600), active: true } }) : null;
-  const up = tpl.id === "upsell" ? await mkProduct(input.upsell) : null;
-  const down = tpl.id === "upsell" ? await mkProduct(input.downsell) : null;
+  const up = tpl.steps.includes("upsell") ? await mkProduct(input.upsell) : null;
+  const down = tpl.steps.includes("downsell") ? await mkProduct(input.downsell) : null;
 
   const kinds = tpl.steps.filter((s): s is PageKind => s !== "checkout");
   const priceOf = (k: PageKind) => (k === "upsell" && up ? up : k === "downsell" && down ? down : product);

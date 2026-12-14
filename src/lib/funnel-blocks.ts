@@ -23,7 +23,7 @@ export type PageKind = "sales" | "vsl" | "capture" | "upsell" | "downsell" | "th
 export type FunnelPage = { id: string; kind: PageKind; name: string; blocks: Block[] };
 export type Palette = { primary: string; accent: string; dark: boolean };
 export type FunnelSettings = { palette: Palette; whatsapp?: string; remarketing?: boolean; upsellProductId?: string; downsellProductId?: string };
-export type TemplateId = "vendas" | "vsl" | "isca" | "upsell" | "quiz";
+export type TemplateId = "vendas" | "vsl" | "isca" | "upsell" | "quiz" | "lancamento" | "webinar" | "aplicacao" | "quizvsl";
 
 // Etapas de cada modelo. "checkout" não é página: é o checkout da Vitrine (Pix/cartão, order bump).
 export const TEMPLATES: { id: TemplateId; name: string; desc: string; steps: (PageKind | "checkout")[] }[] = [
@@ -32,7 +32,14 @@ export const TEMPLATES: { id: TemplateId; name: string; desc: string; steps: (Pa
   { id: "isca", name: "Isca / Captura", desc: "Página de captura (e-book, aula grátis) → Obrigado", steps: ["capture", "thanks"] },
   { id: "quiz", name: "Quiz (SPIN Selling)", desc: "Quiz com perguntas SPIN → Página de vendas → Checkout → Obrigado", steps: ["quiz", "sales", "checkout", "thanks"] },
   { id: "upsell", name: "Upsell e Downsell", desc: "Vendas → Checkout → Oferta extra → Oferta mais barata → Obrigado", steps: ["sales", "checkout", "upsell", "downsell", "thanks"] },
+  { id: "lancamento", name: "Lançamento", desc: "Captura → Vídeo de vendas → Checkout → Oferta extra → Obrigado", steps: ["capture", "vsl", "checkout", "upsell", "thanks"] },
+  { id: "webinar", name: "Webinar / Aula ao vivo", desc: "Inscrição → Aula (vídeo) com oferta → Checkout → Obrigado", steps: ["capture", "vsl", "checkout", "thanks"] },
+  { id: "quizvsl", name: "Quiz + VSL (perpétuo)", desc: "Quiz SPIN → Vídeo de vendas → Checkout → Oferta extra → Oferta mais barata → Obrigado", steps: ["quiz", "vsl", "checkout", "upsell", "downsell", "thanks"] },
+  { id: "aplicacao", name: "Aplicação High-Ticket", desc: "Quiz de qualificação → Vídeo → Agendamento no WhatsApp (para vendas de alto valor)", steps: ["quiz", "vsl", "thanks"] },
 ];
+export const hasCheckout = (t?: { steps: string[] }) => !!t?.steps.includes("checkout");
+export const hasUpsell = (t?: { steps: string[] }) => !!t?.steps.includes("upsell");
+export const hasDownsell = (t?: { steps: string[] }) => !!t?.steps.includes("downsell");
 export const KIND_NAME: Record<PageKind, string> = { sales: "Página de Vendas", vsl: "Página VSL", capture: "Página de Captura", upsell: "Oferta Extra (Upsell)", downsell: "Oferta Mais Barata (Downsell)", thanks: "Página de Obrigado", quiz: "Quiz" };
 
 
