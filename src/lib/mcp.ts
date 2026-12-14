@@ -107,7 +107,7 @@ function extraTools(): Tool[] {
     },
     {
       name: "trafego_publicar", module: "trafego",
-      description: "Ativa ou pausa uma campanha da conta de anúncios (pelo id da campanha). Só ative depois que o usuário confirmar.",
+      description: "Ativa ou pausa uma campanha, um conjunto ou um anúncio (pelo id; use trafego_listar para achar). Só ative depois que o usuário confirmar.",
       inputSchema: S({ campanha_id: str("id da campanha"), ativar: { type: "boolean", description: "true = ativar, false = pausar" } }, ["campanha_id", "ativar"]),
       run: async (a) => {
         const mine = (await listDrafts()).some((d) => d.campaignId === a.campanha_id);
@@ -115,6 +115,27 @@ function extraTools(): Tool[] {
         const act = (await getConfig()).META_ADS_ACCOUNT_ID;
         await metaPost(String(a.campanha_id), { status: a.ativar ? "ACTIVE" : "PAUSED" }, await metaTokenForAccount(act));
         return { ok: true, status: a.ativar ? "ACTIVE" : "PAUSED" };
+      },
+    },
+    {
+      name: "trafego_listar", module: "trafego",
+      description: "Lista campanhas, conjuntos ou anúncios da conta de anúncios selecionada, do mais recente ao mais antigo, com id, status (ACTIVE, PAUSED…), data de criação e campanha. Use antes de pausar, ativar ou excluir para saber exatamente quais são.",
+      inputSchema: S({ nivel: { type: "string", enum: ["campanhas", "conjuntos", "anuncios"] }, status: str("opcional: ACTIVE, PAUSED, CAMPAIGN_PAUSED, ADSET_PAUSED, ARCHIVED… (separe por vírgula)") }, ["nivel"]),
+      run: async (a) => { const { metaListObjects } = await import("./meta-ads"); const list = await metaListObjects(a.nivel, a.status || ""); return { total: list.length, itens: list }; },
+    },
+    {
+      name: "trafego_excluir", module: "trafego",
+      description: "EXCLUI campanhas, conjuntos ou anúncios da Meta pelos ids. Não dá para desfazer. Antes: use trafego_listar, mostre ao usuário a lista exata (nome, status, data) do que vai ser apagado e do que vai ficar, e só chame com confirmado=true depois que ele confirmar.",
+      inputSchema: S({ ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 100 }, confirmado: { type: "boolean", description: "true só depois que o usuário confirmou a lista" } }, ["ids", "confirmado"]),
+      run: async (a) => {
+        if (!a.confirmado) throw new Error("Mostre a lista ao usuário e peça a confirmação antes de excluir.");
+        const { metaDelete } = await import("./meta-ads");
+        const act = (await getConfig()).META_ADS_ACCOUNT_ID;
+        const token = await metaTokenForAccount(act);
+        const ok: string[] = [], falhas: { id: string; erro: string }[] = [];
+        for (const id of (a.ids as string[]).map(String)) { try { await metaDelete(id, token); ok.push(id); } catch (e) { falhas.push({ id, erro: (e as Error).message.slice(0, 200) }); } }
+        await logActivity("claude", `Claude excluiu ${ok.length} item(ns) da Meta: ${ok.join(", ")}`).catch(() => {});
+        return { excluidos: ok.length, ids_excluidos: ok, falhas };
       },
     },
     {
@@ -252,6 +273,8 @@ const WHERE: Record<string, [string, string]> = {
   trafego_analise_painel: ["Gestor de tráfego IA do painel", "Painel → Marketing & Prospecção → Tráfego Pago → Análise da IA"],
   trafego_criar_campanha: ["Gestor de tráfego do painel", "Painel → Marketing & Prospecção → Tráfego Pago → Campanhas criadas"],
   trafego_publicar: ["Gestor de tráfego do painel", "Painel → Marketing & Prospecção → Tráfego Pago"],
+  trafego_listar: ["Gestor de tráfego do painel", "Painel → Marketing & Prospecção → Tráfego Pago (e no Gerenciador de Anúncios da Meta)"],
+  trafego_excluir: ["Gestor de tráfego do painel", "Gerenciador de Anúncios da Meta (itens excluídos) e Painel → Tráfego Pago"],
   trafego_orcamento: ["Gestor de tráfego do painel", "Painel → Marketing & Prospecção → Tráfego Pago"],
   estoque_ver: ["Vitrine do painel", "Painel → Vendas & Produtos → Vitrine de Produtos"],
   estoque_movimentar: ["Vitrine do painel", "Painel → Vendas & Produtos → Vitrine de Produtos → estoque do produto (histórico)"],
@@ -267,7 +290,7 @@ const WHERE: Record<string, [string, string]> = {
   criar_funil: ["Funis de Vendas do painel", "Painel → Marketing & Prospecção → Funis de Vendas"],
 };
 
-const INSTRUCTIONS = "Você trabalha DENTRO do painel Scala AI do usuário: faça tudo que ele pedir usando as ferramentas do painel, em vez de fazer só na conversa. Para textos, criativos, banners, imagens, planos e análises, use especialista_pedir com o especialista certo (imagens: socialmedia com gerar_imagem=true). Ao terminar, diga SEMPRE quem do painel fez (campo quem_fez) e onde ver no painel (campo onde_ver). Conector do painel Scala AI. Você opera o painel do usuário: tráfego pago na Meta (status, métricas, análise, criar campanhas com criativos, publicar, pausar, orçamento), disparos de WhatsApp e e-mail, sites, funis, copy, CRM, estoque da vitrine e treinamento das IAs de atendimento/prospecção. Antes de gastar dinheiro (ativar campanha, mudar orçamento) ou enviar mensagens, confirme com o usuário. Campanhas novas nascem pausadas.";
+const INSTRUCTIONS = "Você trabalha DENTRO do painel Scala AI do usuário: faça tudo que ele pedir usando as ferramentas do painel, em vez de fazer só na conversa. Para textos, criativos, banners, imagens, planos e análises, use especialista_pedir com o especialista certo (imagens: socialmedia com gerar_imagem=true). Ao terminar, diga SEMPRE quem do painel fez (campo quem_fez) e onde ver no painel (campo onde_ver). Conector do painel Scala AI. Você opera o painel do usuário: tráfego pago na Meta (status, métricas, análise, listar, criar campanhas com criativos, publicar, pausar, excluir, orçamento), disparos de WhatsApp e e-mail, sites, funis, copy, CRM, estoque da vitrine e treinamento das IAs de atendimento/prospecção. Antes de gastar dinheiro (ativar campanha, mudar orçamento) ou enviar mensagens, confirme com o usuário. Campanhas novas nascem pausadas.";
 
 type Rpc = { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: any };
 

@@ -92,6 +92,25 @@ export async function metaDelete(id: string, token: string) {
 }
 export async function metaTokenForAccount(accountId: string) { return tokenFor(accountId); }
 
+// Lista campanhas, conjuntos ou anúncios da conta selecionada com status e data de criação (para o Claude gerenciar)
+export async function metaListObjects(level: "campanhas" | "conjuntos" | "anuncios", status = "") {
+  const act = (await getConfig()).META_ADS_ACCOUNT_ID;
+  if (!act) throw new Error("Nenhuma conta de anúncios selecionada em Tráfego Pago.");
+  const token = await tokenFor(act);
+  const edge = level === "campanhas" ? "campaigns" : level === "conjuntos" ? "adsets" : "ads";
+  const fields = level === "campanhas" ? "id,name,status,effective_status,objective,created_time,daily_budget"
+    : level === "conjuntos" ? "id,name,status,effective_status,created_time,daily_budget,campaign{id,name}"
+    : "id,name,status,effective_status,created_time,campaign{id,name},adset{id,name}";
+  const params: Record<string, string> = { fields, limit: "200" };
+  if (status) params.effective_status = JSON.stringify(status.split(",").map((x) => x.trim().toUpperCase()));
+  const r = await graph<{ data: Record<string, any>[] }>(`${act.startsWith("act_") ? act : `act_${act}`}/${edge}`, params, token); // eslint-disable-line @typescript-eslint/no-explicit-any
+  return (r.data ?? []).sort((a, b) => String(b.created_time).localeCompare(String(a.created_time))).map((o) => ({
+    id: o.id, nome: o.name, status: o.effective_status ?? o.status, criado_em: o.created_time,
+    ...(o.objective ? { objetivo: o.objective } : {}), ...(o.daily_budget ? { orcamento_diario: Number(o.daily_budget) / 100 } : {}),
+    ...(o.campaign ? { campanha: o.campaign.name, campanha_id: o.campaign.id } : {}), ...(o.adset ? { conjunto: o.adset.name } : {}),
+  }));
+}
+
 export async function metaExchange(code: string, req: Request) {
   const { appId, appSecret } = metaCreds();
   const short = await graph<{ access_token: string }>("oauth/access_token", { client_id: appId, client_secret: appSecret, redirect_uri: metaRedirect(req), code });
