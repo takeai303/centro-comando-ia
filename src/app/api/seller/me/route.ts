@@ -31,7 +31,7 @@ export const GET = api(async (req, _ctx, app) => {
   const external = seller.code ? (await sellerLinks(seller.code)).map((l) => { const u = new URL(l.url); u.searchParams.set("ref", seller.code.toLowerCase()); return { ...l, url: u.toString() }; }) : [];
   // Vendas ativas = clientes indicados com o painel ativo; comissão pendente = vendas antes do Wallet ID
   const activeClients = org?.isMaster ? await withSystem(() => prisma.organization.count({ where: { referredBy: sellerId, status: "ACTIVE" } })) : 0;
-  const pending = await prisma.payment.findMany({ where: { organizationId, sellerId, commissionStatus: "pending_wallet" }, select: { value: true, commissionPct: true } });
+  const pending = await prisma.payment.findMany({ where: { organizationId, sellerId, commissionStatus: { in: ["pending_wallet", "balance"] }, payoutId: null }, select: { value: true, commissionPct: true } });
   const pendingCommission = pending.reduce((t, p) => t + (p.value * (p.commissionPct ?? seller.commissionPct)) / 100, 0);
   return {
     seller: { id: seller.id, name: seller.name, code: seller.code, commissionPct: seller.commissionPct, pixKey: seller.pixKey, walletId: seller.walletId, walletAt: seller.walletAt },

@@ -32,5 +32,7 @@ export async function POST(req: Request) {
     billing: await runBillingNotices().catch((e) => ({ error: (e as Error).message })),
     // Funil de vendas: oferta seguinte dos produtos e ofertas de upgrade de plano
     funnel: await runFunnels().catch((e) => ({ error: (e as Error).message })),
+    // Comissões: Pix automático para vendedores que ativaram (1 saque a cada 30 dias)
+    payouts: await (await import("@/lib/payouts")).runAutoPayouts().catch((e) => ({ error: (e as Error).message })),
   });
 }

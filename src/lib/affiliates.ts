@@ -48,9 +48,10 @@ export async function attributePanelPayment(orgId: string, payment: { id: string
   const splitDone = Array.isArray(payment.split) && payment.split.length > 0;
   await prisma.payment.update({
     where: { id: payment.id },
-    data: { sellerId: s.id, commissionPct: s.commissionPct, commissionStatus: splitDone ? "split" : "pending_wallet" },
+    data: { sellerId: s.id, commissionPct: s.commissionPct, commissionStatus: splitDone ? "split" : "balance" },
   }).catch(() => {});
-  if (!splitDone) await logActivity("financeiro", `Comissão Pendente de Wallet ID: ${s.name} (${s.commissionPct}%) – venda para ${org.name}`, "warn");
+  // Sem split: a comissão entra no saldo do painel do vendedor na hora e libera para saque por Pix em 30 dias
+  if (!splitDone) await logActivity("financeiro", `💰 Comissão de ${s.name} (${s.commissionPct}%) no saldo do painel – venda para ${org.name}${s.pixKey ? "" : " (vendedor ainda sem chave Pix)"}`);
 }
 
 // Vendedor salvou o Wallet ID: ativa o split nas próximas cobranças dos clientes que ele já indicou

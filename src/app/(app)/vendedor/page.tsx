@@ -4,11 +4,50 @@ import { useSearchParams } from "next/navigation";
 import { Trophy, Wallet, Receipt, Link2, Copy, Building, Share2, Users, Clock, CreditCard, CheckCircle2, Store } from "lucide-react";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
-import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Loading, useApi, useToast } from "@/components/ui";
+import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Loading, Select, Switch, useApi, useToast } from "@/components/ui";
 import { brl, dateTimeBR } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Toast = (t: string, tone?: "ok" | "bad") => void;
+
+// Saldo de comissões no painel: cai na hora, libera em 30 dias e sai por Pix (botão ou automático)
+function PayoutCard({ q, toast }: { q: string | null; toast: Toast }) {
+  const url = `/api/seller/payout${q ? `?seller=${q}` : ""}`;
+  const { data, reload } = useApi<any>(url);
+  const [f, setF] = useState<{ pixKey: string; pixKeyType: string; autoPix: boolean } | null>(null);
+  const [busy, setBusy] = useState("");
+  if (!data) return null;
+  const v = f ?? { pixKey: data.pixKey ?? "", pixKeyType: data.pixKeyType ?? "", autoPix: !!data.autoPix };
+  const save = async (next = v) => { setBusy("save"); try { await apiFetch(url, { method: "POST", json: next }); toast("Dados de recebimento salvos."); setF(null); reload(); } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); } };
+  const withdraw = async () => { setBusy("pix"); try { const r = await apiFetch<any>(url, { method: "POST", json: { action: "withdraw" } }); toast(`Pix de ${brl(r.amount)} enviado para a sua chave!`); reload(); } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); } };
+  return (
+    <Card title="Meu saldo de comissões" icon={<Wallet className="h-4 w-4" />}>
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        <div className="rounded-xl bg-ok/10 p-3"><div className="text-xs text-muted">Disponível para saque</div><div className="text-xl font-extrabold text-ok">{brl(data.available)}</div></div>
+        <div className="rounded-xl bg-warn/10 p-3"><div className="text-xs text-muted">A liberar</div><div className="text-xl font-extrabold">{brl(data.toRelease)}</div>{data.nextRelease && <div className="text-[11px] text-muted">próxima em {new Date(data.nextRelease).toLocaleDateString("pt-BR")}</div>}</div>
+        <div className="rounded-xl bg-accent/10 p-3"><div className="text-xs text-muted">Já recebido</div><div className="text-xl font-extrabold">{brl(data.paidOut)}</div></div>
+        <div className="rounded-xl bg-bad/10 p-3"><div className="text-xs text-muted">Estornadas</div><div className="text-xl font-extrabold">{brl(data.refunded)}</div></div>
+      </div>
+      <p className="mt-2 text-xs text-muted">A comissão aparece aqui assim que o pagamento do cliente cai no Asaas. Ela libera para saque 30 dias depois e só vale se o cliente não pedir estorno.</p>
+      <div className="mt-3 grid gap-2 md:grid-cols-[1fr_170px]">
+        <Input placeholder="Sua chave Pix (CPF, CNPJ, e-mail, celular ou aleatória)" value={v.pixKey} onChange={(e) => setF({ ...v, pixKey: e.target.value })} />
+        <Select value={v.pixKeyType} onChange={(e) => setF({ ...v, pixKeyType: e.target.value })}>
+          <option value="">Tipo automático</option><option value="CPF">CPF</option><option value="CNPJ">CNPJ</option><option value="EMAIL">E-mail</option><option value="PHONE">Celular</option><option value="EVP">Aleatória</option>
+        </Select>
+      </div>
+      <label className="mt-2 flex items-center gap-2 text-sm"><Switch checked={v.autoPix} onChange={(c: boolean) => save({ ...v, autoPix: c })} /> Pix automático: enviar meu saldo liberado para esta chave a cada 30 dias</label>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="ghost" loading={busy === "save"} onClick={() => save()}>Salvar chave Pix</Button>
+        <Button loading={busy === "pix"} disabled={!(data.available >= 1) || !data.pixKey} onClick={withdraw}>Sacar {brl(data.available)} por Pix</Button>
+      </div>
+      {!!data.payouts?.length && (
+        <div className="mt-3 space-y-1 text-xs">
+          {data.payouts.map((p: any) => <div key={p.id} className="flex justify-between rounded-lg border border-line px-3 py-1.5"><span>{dateTimeBR(p.createdAt)} {p.auto ? "· automático" : ""}</span><span className={p.status === "done" ? "text-ok" : p.status === "error" ? "text-bad" : ""}>{brl(p.amount)} · {p.status === "done" ? "enviado" : p.status === "error" ? `erro: ${p.error}` : "processando"}</span></div>)}
+        </div>
+      )}
+    </Card>
+  );
+}
 
 // Card do Wallet ID: aparece no topo até o vendedor cadastrar a carteira do Asaas
 function WalletCard({ data, toast, reload }: { data: any; toast: Toast; reload: () => void }) {
@@ -72,12 +111,13 @@ function Panel() {
       {node}
       <PageHeader title={`Olá, ${data.seller.name.split(" ")[0]}! 🏆`} subtitle={`Meus Links de Venda & Comissões · código ${String(data.seller.code).toLowerCase()} · comissão de ${data.seller.commissionPct}% em cada venda e renovação.`}
         actions={<Link href="/escritorio"><Button variant="ghost"><Building className="h-4 w-4" /> Escritório Virtual</Button></Link>} />
+      <div className="mb-4"><PayoutCard q={q} toast={toast} /></div>
       <WalletCard data={data} toast={toast} reload={reload} />
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div className="kpi-vivid kpi-green"><div className="flex items-center gap-2 text-sm font-medium opacity-90"><Wallet className="h-4 w-4" /> Total vendido</div><div className="mt-1 text-3xl font-extrabold">{brl(a.total)}</div><div className="text-xs font-semibold opacity-90">{brl(m.total)} este mês</div></div>
         <div className="kpi-vivid kpi-blue"><div className="flex items-center gap-2 text-sm font-medium opacity-90"><Users className="h-4 w-4" /> Vendas ativas</div><div className="mt-1 text-3xl font-extrabold">{data.activeClients}</div><div className="text-xs font-semibold opacity-90">{a.count} pagamentos no total</div></div>
         <div className="kpi-vivid kpi-orange"><div className="flex items-center gap-2 text-sm font-medium opacity-90"><Trophy className="h-4 w-4" /> Comissão acumulada</div><div className="mt-1 text-3xl font-extrabold">{brl(a.commission)}</div><div className="text-xs font-semibold opacity-90">{brl(m.commission)} este mês</div></div>
-        <div className="kpi-vivid kpi-pink"><div className="flex items-center gap-2 text-sm font-medium opacity-90"><Clock className="h-4 w-4" /> Pendente de Wallet ID</div><div className="mt-1 text-3xl font-extrabold">{brl(data.pendingCommission)}</div><div className="text-xs font-semibold opacity-90">{data.pendingCount} venda(s)</div></div>
+        <div className="kpi-vivid kpi-pink"><div className="flex items-center gap-2 text-sm font-medium opacity-90"><Clock className="h-4 w-4" /> Comissões no saldo</div><div className="mt-1 text-3xl font-extrabold">{brl(data.pendingCommission)}</div><div className="text-xs font-semibold opacity-90">{data.pendingCount} venda(s)</div></div>
       </div>
       <div className="grid gap-4 xl:grid-cols-[1.3fr_1fr]">
         <div className="space-y-4">

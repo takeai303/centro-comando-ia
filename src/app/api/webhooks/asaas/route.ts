@@ -112,7 +112,7 @@ export async function POST(req: Request) {
         const code = ref.match(/src=([\w-]+)/i)?.[1] ?? "";
         if (code) {
           const seller = await attributeSeller(code, "", "");
-          if (seller) await prisma.payment.update({ where: { id: payment.id }, data: { sellerId: seller.id, commissionPct: seller.commissionPct } }).catch(() => {});
+          if (seller) await prisma.payment.update({ where: { id: payment.id }, data: { sellerId: seller.id, commissionPct: seller.commissionPct, commissionStatus: Array.isArray((payment as { split?: unknown[] }).split) && (payment as { split?: unknown[] }).split!.length ? "split" : "balance" } }).catch(() => {});
         }
         // Nota fiscal automática (se ligada em Financeiro → Notas fiscais)
         if (seen <= 1) { const nf = await autoInvoice(payment).catch((e) => `Erro na nota fiscal automática: ${(e as Error).message}`); if (nf) await logActivity("financeiro", nf, nf.startsWith("Erro") ? "warn" : "info"); }

@@ -71,6 +71,7 @@ model Organization {
   posts        ScheduledPost[]
   ipOrders     InfinitePayOrder[]
   sellers      Seller[]
+  sellerPayouts SellerPayout[]
   aiAgents     AiAgent[]
   waConnections WaConnection[]
   sales        Sale[]
@@ -185,7 +186,8 @@ model Payment {
   description String?
   sellerId      String?
   commissionPct Float?
-  commissionStatus String @default("") // split | pending_wallet | paid_manual
+  commissionStatus String @default("") // split | pending_wallet | paid_manual | balance (saldo no painel)
+  payoutId      String?
   updatedAt   DateTime  @updatedAt
   createdAt   DateTime  @default(now())
 }
@@ -359,6 +361,23 @@ model InfinitePayOrder {
   @@index([organizationId, paidAt])
 }
 
+// Saques de comissão dos vendedores (Pix pela conta Asaas da Matriz)
+model SellerPayout {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sellerId       String
+  amount         Float
+  status         String       @default("processing") // processing | done | error
+  transferId     String       @default("")
+  pixKey         String       @default("")
+  error          String       @default("")
+  auto           Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, sellerId])
+}
+
 model Seller {
   id             String             @id @default(cuid())
   organizationId String
@@ -372,6 +391,9 @@ model Seller {
   code           String             @default("")
   walletId       String             @default("") // Wallet ID do Asaas do vendedor (split automático)
   walletAt       DateTime?
+  pixKeyType     String             @default("") // CPF | CNPJ | EMAIL | PHONE | EVP
+  autoPix        Boolean            @default(false) // saque automático por Pix a cada 30 dias
+  photoUrl       String             @default("")
   createdAt      DateTime           @default(now())
   orders         InfinitePayOrder[]
 

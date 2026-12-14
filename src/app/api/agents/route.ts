@@ -15,5 +15,5 @@ export const POST = api(async (req, _ctx, app) => {
   if (!b.name?.trim()) throw new Error("Dê um nome ao agente.");
   const lim = await agentLimitInfo(app.isSuperAdmin && !app.impersonating);
   if (lim.limit && lim.used >= lim.limit) throw new Error(`Seu plano permite ${lim.limit} agente${lim.limit > 1 ? "s" : ""} de IA. Faça o upgrade em Meu Plano para criar mais.`);
-  return prisma.aiAgent.create({ data: { organizationId: currentOrgId(), name: b.name.trim().slice(0, 60), type: b.type === "sdr" ? "sdr" : "receptivo", prompt: b.prompt ?? "", voiceId: b.voiceId ?? "", avatarUrl: okAvatar(b.avatarUrl) } });
+  return prisma.aiAgent.create({ data: { organizationId: currentOrgId(), name: b.name.trim().slice(0, 60), type: b.type === "sdr" || b.type === "rh" ? b.type : "receptivo", prompt: b.prompt ?? "", voiceId: b.voiceId ?? "", avatarUrl: okAvatar(b.avatarUrl) } });
 }, { module: "agentes" });

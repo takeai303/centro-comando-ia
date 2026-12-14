@@ -9,7 +9,7 @@ import Link from "next/link";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Toast = (t: string, tone?: "ok" | "bad") => void;
-const EMPTY = { name: "", whatsapp: "", email: "", commissionPct: "30", pixKey: "", active: true, walletId: "" };
+const EMPTY = { name: "", whatsapp: "", email: "", commissionPct: "50", pixKey: "", active: true, walletId: "" };
 
 function SellerModal({ seller, onClose, onSaved, toast }: { seller: any | null; onClose: () => void; onSaved: (created?: any) => void; toast: Toast }) {
   const [f, setF] = useState<any>(seller ? { ...seller, commissionPct: String(seller.commissionPct) } : EMPTY);

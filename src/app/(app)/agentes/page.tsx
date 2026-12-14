@@ -1,7 +1,7 @@
 "use client";
 import { PremiumOffer } from "@/components/PremiumOffer";
 import { useEffect, useRef, useState } from "react";
-import { Bot, Plus, Sparkles, Save, Trash2, Wand2, Target, Headphones, Copy, Upload, ImageIcon, Lock } from "lucide-react";
+import { Bot, Plus, Sparkles, Save, Trash2, Wand2, Target, Headphones, Copy, Upload, ImageIcon, Lock, UserSearch } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { AgentFace, FACES, faceIndex } from "@/components/AgentFace";
@@ -11,6 +11,7 @@ import { cn } from "@/lib/format";
 const TYPES: Record<string, { label: string; icon: React.ElementType; color: string }> = {
   sdr: { label: "SDR / Técnicas de Vendas", icon: Target, color: "orange" },
   receptivo: { label: "Atendimento Receptivo", icon: Headphones, color: "blue" },
+  rh: { label: "Recrutamento (RH)", icon: UserSearch, color: "pink" },
 };
 const NEW = { id: "", name: "", type: "sdr", prompt: "", voiceId: "", active: true, avatarUrl: "" };
 
@@ -112,7 +113,7 @@ export default function Page() {
               <Card title={cur.id ? `Editar: ${cur.name}` : "Novo agente"} icon={<Bot className="h-4 w-4" />}>
                 <div className="grid gap-3 md:grid-cols-3">
                   <div><Label>Nome do agente</Label><Input value={cur.name} onChange={(e) => setCur({ ...cur, name: e.target.value })} placeholder="Ex.: Lucas – Vendas" /></div>
-                  <div><Label>Tipo</Label><Select value={cur.type} onChange={(e) => setCur({ ...cur, type: e.target.value })}><option value="sdr">SDR / Técnicas de Vendas</option><option value="receptivo">Atendimento Receptivo</option></Select></div>
+                  <div><Label>Tipo</Label><Select value={cur.type} onChange={(e) => setCur({ ...cur, type: e.target.value })}><option value="sdr">SDR / Técnicas de Vendas</option><option value="receptivo">Atendimento Receptivo</option><option value="rh">Recrutamento (RH)</option></Select></div>
                   <div>
                     <Label>Voz ElevenLabs</Label>
                     <Select value={cur.voiceId} onChange={(e) => setCur({ ...cur, voiceId: e.target.value })}>

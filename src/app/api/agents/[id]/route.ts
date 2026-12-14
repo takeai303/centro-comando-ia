@@ -14,7 +14,7 @@ export const PATCH = api(async (req, ctx) => {
   const b = await body<{ name?: string; type?: string; prompt?: string; voiceId?: string; active?: boolean; avatarUrl?: string }>(req);
   const data: Record<string, unknown> = {};
   if (b.name !== undefined) data.name = String(b.name).trim().slice(0, 60);
-  if (b.type !== undefined) data.type = b.type === "sdr" ? "sdr" : "receptivo";
+  if (b.type !== undefined) data.type = b.type === "sdr" || b.type === "rh" ? b.type : "receptivo";
   if (b.prompt !== undefined) data.prompt = String(b.prompt);
   if (b.voiceId !== undefined) data.voiceId = String(b.voiceId);
   if (b.active !== undefined) data.active = Boolean(b.active);
