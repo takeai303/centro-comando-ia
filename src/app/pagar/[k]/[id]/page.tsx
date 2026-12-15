@@ -10,7 +10,7 @@ const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curren
 function Checkout({ k, id }: { k: string; id: string }) {
   const sp = useSearchParams();
   type Bump = { id: string; name: string; description: string; price: number; image: string; separate: boolean; billing?: string };
-  const [item, setItem] = useState<{ orgName: string; name: string; description: string; value: number; cycle: string; image: string; bump: Bump | null; bumps?: (Bump & { billing?: string })[]; setup?: number } | null>(null);
+  const [item, setItem] = useState<{ orgName: string; name: string; description: string; value: number; cycle: string; image: string; bump: Bump | null; bumps?: (Bump & { billing?: string })[]; setup?: number; soldOut?: boolean } | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const bump = picked.length > 0;
   const [err, setErr] = useState("");
@@ -49,6 +49,7 @@ function Checkout({ k, id }: { k: string; id: string }) {
               </div>
             ) : <div className="mt-3 text-3xl font-black">{brl(item.value)}<span className="text-sm font-semibold text-white/70">{period}</span></div>}
           </div>
+          {item.soldOut ? <div className="p-6 text-center"><div className="text-lg font-black">Produto esgotado no momento</div><p className="mt-1 text-sm text-muted">Fale com a gente pelo WhatsApp para saber quando chega.</p></div> :
           <form onSubmit={pay} className="space-y-3 p-6">
             <div className="grid grid-cols-2 gap-2">
               {([["PIX", QrCode, item.cycle ? "Pix Automático" : "Pix", item.cycle ? "autoriza uma vez, débito mensal" : "aprovação na hora"], ["CREDIT_CARD", CreditCard, "Cartão de crédito", "aprovação na hora"]] as const).map(([m, I, t, d]) => (
@@ -77,7 +78,7 @@ function Checkout({ k, id }: { k: string; id: string }) {
             <Button type="submit" loading={busy} className="w-full py-3">{method === "PIX" ? <QrCode className="h-4 w-4" /> : <CreditCard className="h-4 w-4" />} Pagar {item.setup ? brl(item.setup) : <>{brl(total)}{period}</>} com {method === "PIX" ? "Pix" : "cartão"}</Button>
             <p className="text-center text-xs text-muted">🧾 A nota fiscal sai no CPF/CNPJ e no e-mail informados e também é enviada no seu WhatsApp.</p>
             <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted"><Lock className="h-3 w-3" /> Pagamento seguro processado pelo Asaas <ShieldCheck className="h-3 w-3" /></p>
-          </form>
+          </form>}
         </div>}
       </div>
     </main>

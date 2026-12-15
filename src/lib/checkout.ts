@@ -29,7 +29,7 @@ export async function createCustomLink(d: { name: string; description?: string; 
 }
 
 type Bump = { id: string; name: string; description: string; price: number; image: string; separate: boolean };
-type Item = { orgId: string; orgName: string; hasLogo: boolean; name: string; description: string; value: number; cycle: string; image?: string; bump?: Bump | null; bumps?: (Bump & { billing?: string })[]; setup?: number };
+type Item = { orgId: string; orgName: string; hasLogo: boolean; name: string; description: string; value: number; cycle: string; image?: string; bump?: Bump | null; bumps?: (Bump & { billing?: string })[]; setup?: number; soldOut?: boolean };
 export async function resolveCheckout(kind: string, id: string, opts?: { hideSite?: boolean }): Promise<Item | null> {
   return withSystem(async () => {
     if (kind === "p") {
@@ -42,7 +42,7 @@ export async function resolveCheckout(kind: string, id: string, opts?: { hideSit
       const bumps = ids.map((bid) => found.find((x) => x.id === bid)).filter((b): b is NonNullable<typeof b> => Boolean(b) && !(opts?.hideSite && b!.unlockKey.startsWith("site_order")))
         .map((b) => ({ id: b.id, name: b.name, description: b.description, price: b.price, image: b.imageUrl, separate: p.billing === "monthly" || b.billing === "monthly", billing: b.billing }));
       const bump = bumps[0] ?? null;
-      return { orgId: p.organizationId, orgName: o?.name ?? "", hasLogo: Boolean(o?.logo), name: p.name, description: p.description ?? "", value: p.price, cycle: p.billing === "monthly" ? "MONTHLY" : "", image: p.imageUrl ?? "", bump, bumps };
+      return { orgId: p.organizationId, orgName: o?.name ?? "", hasLogo: Boolean(o?.logo), name: p.name, description: p.description ?? "", value: p.price, cycle: p.billing === "monthly" ? "MONTHLY" : "", image: p.imageUrl ?? "", bump, bumps, soldOut: p.trackStock && p.stock <= 0 };
     }
     if (kind === "s") {
       const s = await prisma.siteClient.findUnique({ where: { id } });

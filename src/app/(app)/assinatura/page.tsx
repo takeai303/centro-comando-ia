@@ -65,7 +65,7 @@ function Upgrade({ data, toast, reload }: { data: any; toast: (t: string, tone?:
           {!data.hasDocument && <div className="flex items-center gap-2"><Label>CPF/CNPJ</Label><Input className="w-44 py-1 text-xs" value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="para a cobrança" /></div>}
         </div>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {options.map((p) => (
+          {options.filter((p) => p.id !== current || keys).map((p) => (
             <div key={p.id} className={`flex flex-col rounded-2xl border p-4 ${p.id === wanted ? "border-accent bg-accent/5 shadow-lg" : "border-line"}`}>
               <div className="text-sm font-black uppercase tracking-wider text-accent">{p.name}</div>
               <div className="text-2xl font-black">{brl(price(p.id))}<span className="text-xs font-medium text-muted">/{ciclo === "anual" ? "ano" : "mês"}</span></div>

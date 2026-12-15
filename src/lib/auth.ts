@@ -107,7 +107,18 @@ export async function checkCredentials(email: string, password: string) {
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) return { error: "E-mail ou senha inválidos" as const };
   if (user.role !== "super_admin") {
     const org = await enforceExpiry(user.organization);
-    if (org.status !== "ACTIVE") return { error: blockedMessage(org), payUrl: ["awaiting_payment", "expired"].includes(org.blockedReason) ? org.invoiceUrl || "" : "" };
+    if (org.status !== "ACTIVE") {
+      let payUrl = "";
+      if (["awaiting_payment", "expired"].includes(org.blockedReason)) {
+        // Vencido: mostra a cobrança em aberto da assinatura (não a fatura antiga já paga)
+        payUrl = org.invoiceUrl || "";
+        if (org.blockedReason === "expired" && org.asaasSubId) {
+          const { openInvoice } = await import("./billing");
+          payUrl = await openInvoice(org).catch(() => payUrl);
+        }
+      }
+      return { error: blockedMessage(org), payUrl };
+    }
   }
   return { user };
 }

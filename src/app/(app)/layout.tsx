@@ -24,8 +24,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Sidebar app={app} />
         <div className="min-w-0 flex-1">
           <MobileNav app={app} />
-          {app.role === "contador" && <ContadorGuard />}
-          {app.role === "vendedor" && <ContadorGuard role="vendedor" />}
           <PresenceBeat />
           {(() => {
             // Contagem de dias da assinatura na tela do cliente (destaque nos últimos 5 dias)
@@ -43,7 +41,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           })()}
           {app.modules.includes("secretario") && app.role !== "contador" && app.role !== "vendedor" && <SecretaryBar userName={app.name} />}
           <PaymentSound />
-          <main className="mx-auto max-w-[1500px] p-3 pb-28 sm:p-4 sm:pb-28 md:p-7 md:pb-28">{children}</main>
+          <main className="mx-auto max-w-[1500px] p-3 pb-28 sm:p-4 sm:pb-28 md:p-7 md:pb-28">
+            {app.role === "contador" ? <ContadorGuard>{children}</ContadorGuard> : app.role === "vendedor" ? <ContadorGuard role="vendedor">{children}</ContadorGuard> : children}
+          </main>
         </div>
       </div>
     </SessionProvider>
