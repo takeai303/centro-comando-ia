@@ -44,6 +44,7 @@ export default function LoginPage() {
             <Label>Senha</Label>
             <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required />
           </div>
+          <div className="-mt-1 text-right"><a href="/redefinir-senha" className="text-xs text-accent hover:underline">Esqueci minha senha</a></div>
           {error && <p className="text-sm text-bad">{error}</p>}
           {payUrl && <a href={payUrl} target="_blank" rel="noreferrer" className="block rounded-xl bg-ok px-4 py-2.5 text-center text-sm font-bold text-white">Pagar e liberar meu painel</a>}
           <Button type="submit" loading={loading} className="w-full">

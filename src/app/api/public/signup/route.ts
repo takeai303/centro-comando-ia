@@ -47,6 +47,7 @@ export async function POST(req: Request) {
     const seller = b.ref ? await sellerByRef(String(b.ref)).catch(() => null) : null;
     // Cadastro pago: o painel só é liberado quando o Asaas confirmar o pagamento (mensal ou anual)
     const billing = await panelBilling();
+    if (b.primeiroAcesso && !bought && email && (await withSystem(() => prisma.user.findUnique({ where: { email: String(email).trim().toLowerCase() }, select: { id: true } })))) return NextResponse.json({ error: "Este e-mail já tem acesso ao painel. Entre pelo login ou use \"Esqueci minha senha\"." }, { status: 400 });
     if (b.primeiroAcesso && !bought) return NextResponse.json({ error: "Não encontramos uma compra com este e-mail ou WhatsApp. Use os mesmos dados da compra ou fale com o suporte." }, { status: 400 });
     const pay = billing.required && !bought;
     if (pay && document.length !== 11 && document.length !== 14) return NextResponse.json({ error: "Informe o CPF ou CNPJ para emitir a cobrança." }, { status: 400 });
