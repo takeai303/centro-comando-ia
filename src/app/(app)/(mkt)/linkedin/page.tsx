@@ -6,8 +6,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, Input, Label, Loading, Modal, Textarea, useApi, useToast } from "@/components/ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const ST: Record<string, { l: string; t: "ok" | "warn" | "bad" | "neutral" | "accent" }> = {
-  novo: { l: "convite a enviar", t: "accent" }, convite: { l: "aguardando aceitar", t: "warn" }, ativo: { l: "em cadência", t: "accent" }, respondeu: { l: "respondeu", t: "ok" }, encerrado: { l: "encerrado", t: "neutral" },
+const ST: Record<string, { l: string; t: "ok" | "warn" | "bad" | "neutral" | "accent" | "violet" }> = {
+  automatico: { l: "no Snov.io (automático)", t: "violet" }, novo: { l: "convite a enviar", t: "accent" }, convite: { l: "aguardando aceitar", t: "warn" }, ativo: { l: "em cadência", t: "accent" }, respondeu: { l: "respondeu", t: "ok" }, encerrado: { l: "encerrado", t: "neutral" },
 };
 const when = (d?: string | null) => (d ? new Date(d).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }) : "");
 
@@ -38,7 +38,7 @@ export default function LinkedinPage() {
   }
   async function addLeads() {
     setBusy("add");
-    try { const r = await apiFetch<any>("/api/linkedin", { method: "POST", json: { text } }); toast(`${r.added} pessoa(s) adicionada(s).`); setAdd(false); setText(""); reload(); }
+    try { const r = await apiFetch<any>("/api/linkedin", { method: "POST", json: { text } }); toast(`${r.added} pessoa(s) adicionada(s)${r.snovio ? ` e ${r.snovio} enviada(s) para o Snov.io (automático)` : ""}.${r.erro ? ` Snov.io: ${r.erro}` : ""}`, r.erro ? "bad" : undefined); setAdd(false); setText(""); reload(); }
     catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); }
   }
   async function saveSteps() {
@@ -50,11 +50,13 @@ export default function LinkedinPage() {
   return (
     <>
       {node}
-      <PageHeader title="LinkedIn (cadência)" subtitle="O LinkedIn não permite que sistemas mandem convites ou mensagens sozinhos (pode bloquear a conta). Aqui o painel diz quem chamar hoje e qual mensagem mandar: você clica em Copiar + Abrir perfil, cola, envia e marca “Enviei”."
+      <PageHeader title="LinkedIn (cadência)" subtitle="Dois jeitos: automático pelo Snov.io (convite e mensagens saem sozinhos pela campanha de lá) ou manual, com o painel dizendo quem chamar hoje e a mensagem pronta para copiar e colar."
         actions={<>
           <Button variant="ghost" onClick={() => setEdit(data?.steps ?? [])}><Settings2 className="h-4 w-4" /> Mensagens</Button>
           <Button onClick={() => setAdd(true)}><Plus className="h-4 w-4" /> Adicionar pessoas</Button>
         </>} />
+
+      <SnovCard snov={data?.snov} pending={leads.filter((l) => ["novo", "convite", "ativo"].includes(l.status) && l.profileUrl).length} toast={toast} reload={reload} />
 
       <div className="mb-3 flex gap-1">
         {([["hoje", `Para hoje (${today.length})`], ["todos", `Todos (${leads.length})`]] as const).map(([k, l]) => (
@@ -134,5 +136,47 @@ export default function LinkedinPage() {
         </div>
       </Modal>}
     </>
+  );
+}
+
+
+// Modo automático: as pessoas vão para a lista do Snov.io e a campanha de lá faz convite e mensagens sozinha
+function SnovCard({ snov, pending, toast, reload }: { snov?: { configured: boolean; listId: string; auto: boolean }; pending: number; toast: (m: string, t?: any) => void; reload: () => void }) {
+  const [lists, setLists] = useState<{ id: string; name: string; contacts: number }[] | null>(null);
+  const [busy, setBusy] = useState("");
+  if (!snov) return null;
+  async function loadLists() {
+    setBusy("lists");
+    try { setLists((await apiFetch<any>("/api/linkedin/snovio")).lists); } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); }
+  }
+  async function save(json: any, msg: string) {
+    setBusy("save");
+    try { const r = await apiFetch<any>("/api/linkedin/snovio", { method: "POST", json }); toast(r.sent !== undefined ? `${r.sent} pessoa(s) enviada(s) para o Snov.io.${r.erros?.length ? ` Erro: ${r.erros[0]}` : ""}` : msg, r.erros?.length ? "bad" : undefined); reload(); }
+    catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(""); }
+  }
+  if (!snov.configured) return (
+    <Card title="🤖 Quer que vá sozinho? Conecte o Snov.io" className="mb-3">
+      <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
+        <li>Crie a conta em <b>snov.io</b> e ligue a <b>Automação de LinkedIn</b> (lá você conecta o seu LinkedIn, dentro do Snov.io).</li>
+        <li>No Snov.io, crie uma <b>lista</b> (ex.: “Painel Scala”) e uma <b>campanha</b> com os passos: convite de conexão → mensagem 1 → mensagem 2 → mensagem 3 (pode usar os textos do botão “Mensagens” daqui). Na campanha, escolha essa lista e ligue a opção de <b>adicionar novos prospects automaticamente</b>.</li>
+        <li>Copie o <b>User ID</b> e o <b>Secret</b> em app.snov.io/account/api e cole em <b>Configurações → LinkedIn automático (Snov.io)</b>.</li>
+        <li>Volte aqui, escolha a lista e pronto: quem você adicionar vai direto para a campanha.</li>
+      </ol>
+    </Card>
+  );
+  return (
+    <Card title="🤖 LinkedIn automático (Snov.io)" className="mb-3">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {lists ? (
+          <select defaultValue={snov.listId} onChange={(e) => save({ listId: e.target.value }, "Lista salva.")} className="rounded-lg border border-line bg-panel px-2 py-1.5">
+            <option value="">Escolha a lista da campanha…</option>
+            {lists.map((l) => <option key={l.id} value={l.id}>{l.name} ({l.contacts})</option>)}
+          </select>
+        ) : <Button size="sm" variant="ghost" onClick={loadLists} loading={busy === "lists"}>{snov.listId ? `Lista ${snov.listId} · trocar` : "Escolher a lista do Snov.io"}</Button>}
+        <label className="flex items-center gap-2"><input type="checkbox" defaultChecked={snov.auto} onChange={(e) => save({ auto: e.target.checked }, e.target.checked ? "Quem você adicionar vai direto para o Snov.io." : "Envio automático desligado.")} disabled={!snov.listId} /> Mandar sozinho quem eu adicionar</label>
+        <Button size="sm" className="ml-auto" disabled={!snov.listId || !pending} loading={busy === "save"} onClick={() => { if (confirm(`Mandar ${pending} pessoa(s) para a campanha do Snov.io? Elas saem da fila manual.`)) save({ all: true }, ""); }}>Mandar {pending} para o Snov.io</Button>
+      </div>
+      <p className="mt-2 text-xs text-muted">O convite e as mensagens saem pela campanha do Snov.io, com o seu LinkedIn conectado lá. Respostas aparecem no Snov.io (Inbox).</p>
+    </Card>
   );
 }

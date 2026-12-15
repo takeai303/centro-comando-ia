@@ -31,17 +31,20 @@ export const fillLi = (t: string, name: string, company: string) =>
 export async function addLiLeads(text: string) {
   const organizationId = currentOrgId();
   const rows = String(text ?? "").split(/\n+/).map((l) => l.trim()).filter(Boolean).slice(0, 500);
-  let added = 0;
+  let added = 0, sent = 0, fail = "";
+  const cfg = await getConfig();
+  const auto = cfg.SNOVIO_AUTO === "on" && Boolean(cfg.SNOVIO_CLIENT_ID && cfg.SNOVIO_CLIENT_SECRET && cfg.SNOVIO_LIST_ID);
   for (const l of rows) {
     const url = (l.match(/https?:\/\/[^\s|,;]*linkedin\.com\/[^\s|,;]+/i)?.[0] ?? "").replace(/[?#].*$/, "");
     const parts = l.replace(url, "").split(/[|;\t]|,(?=\s)/).map((x) => x.trim()).filter(Boolean);
     const name = parts[0] ?? "";
     if (!name && !url) continue;
     if (url && (await prisma.linkedinLead.findFirst({ where: { organizationId, profileUrl: url } }))) continue;
-    await prisma.linkedinLead.create({ data: { organizationId, name, company: parts[1] ?? "", profileUrl: url, nextAt: new Date() } });
+    const lead = await prisma.linkedinLead.create({ data: { organizationId, name, company: parts[1] ?? "", profileUrl: url, nextAt: new Date() } });
     added++;
+    if (auto && url) { try { await pushToSnov(lead.id); sent++; } catch (e) { fail = (e as Error).message; } }
   }
-  return { added };
+  return { added, snovio: sent, erro: fail };
 }
 
 // Avança a cadência: enviei → agenda a próxima etapa; aceitou → libera a 1ª mensagem; respondeu/encerrar → sai da fila
@@ -60,4 +63,13 @@ export async function liAction(id: string, action: string) {
   if (action === "stop") return prisma.linkedinLead.update({ where: { id }, data: { status: "encerrado", nextAt: null } });
   if (action === "delete") { await prisma.linkedinLead.delete({ where: { id } }); return { ok: true }; }
   throw new Error("Ação inválida.");
+}
+
+// Automático: manda a pessoa para a lista do Snov.io (a campanha de lá faz convite e mensagens) e tira da fila manual
+export async function pushToSnov(id: string, listId?: string) {
+  const { snovAddProspect } = await import("./snovio");
+  const l = await prisma.linkedinLead.findUniqueOrThrow({ where: { id } });
+  if (!l.profileUrl) throw new Error(`${l.name || "Pessoa"} sem link do perfil.`);
+  await snovAddProspect({ name: l.name, company: l.company, linkedinUrl: l.profileUrl }, listId);
+  return prisma.linkedinLead.update({ where: { id }, data: { status: "automatico", nextAt: null, lastAt: new Date(), notes: `Enviado ao Snov.io em ${new Date().toLocaleDateString("pt-BR")}` } });
 }

@@ -37,8 +37,9 @@ export const GROUPS: GroupDef[] = [
   { id: "facebook", title: "Facebook Messenger", description: "Conecte a Página do Facebook: as conversas do Messenger aparecem no painel e a IA responde. Pegue o ID da Página e um Token de acesso da Página no Meta Business (Configurações da Página → Acesso avançado / Graph API Explorer).", module: "instagram" },
   { id: "manychat", title: "Instagram / ManyChat", description: "Atendimento do Direct do Instagram pela IA usando o ManyChat (bloco External Request). A IA usa as mesmas funções: CRM, agendamento com Google Meet e links de pagamento (Asaas) e vitrine de produtos.", module: "instagram" },
   { id: "places", title: "Google Meu Negócio Oficial (Google Places API)", description: "Busca empresas no Google Maps/Meu Negócio por nicho e cidade e identifica as que não têm site. Crie a chave em console.cloud.google.com → APIs → Places API (New).", module: ["radar", "sites"] },
-  { id: "waoficial", title: "WhatsApp API Oficial (Meta)", description: "Disparos pela API oficial da Meta (WhatsApp Cloud API) com modelos aprovados. Os dados ficam em Meta for Developers → seu app → WhatsApp → Configuração da API.", module: "prospeccao" },
+  { id: "waoficial", title: "WhatsApp API Oficial (Meta)", description: "Disparos pela API oficial da Meta (WhatsApp Cloud API) com modelos aprovados. Os dados ficam em Meta for Developers → seu app → WhatsApp → Configuração da API.", module: ["prospeccao", "disparo"] },
   { id: "comtele", title: "Disparo de SMS Brasil (Comtele)", description: "SMS para números brasileiros pela Comtele. A Auth-Key fica em comtele.com.br → Integrações/API.", module: "sms" },
+  { id: "snovio", title: "LinkedIn automático (Snov.io)", description: "Manda as pessoas do LinkedIn (cadência) para uma lista do Snov.io; a campanha de lá envia convite e mensagens sozinha. Chaves em app.snov.io/account/api.", module: "marketing" },
   { id: "brevo", title: "E-mail Marketing (Brevo)", description: "Envio de e-mails em massa pela Brevo. Crie a chave em Brevo → SMTP & API → API Keys (xkeysib-...).", module: "marketing" },
   { id: "agent", title: "Prompt e modelo", description: "Instruções do atendimento automático.", page: "treinamento" },
   { id: "resp", title: "Configurações de Resposta", description: "Como a IA responde no WhatsApp.", page: "treinamento" },
@@ -284,6 +285,10 @@ SETTINGS.push(
   { key: "COMTELE_TEST_NUMBER", label: "Número de Teste", group: "comtele", placeholder: "71936195887", help: "Apenas DDD + número." },
 
   // E-mail Marketing (Brevo)
+  { key: "SNOVIO_CLIENT_ID", label: "Snov.io – User ID (client_id)", group: "snovio", placeholder: "ex.: 1a2b3c..." },
+  { key: "SNOVIO_CLIENT_SECRET", label: "Snov.io – Secret (client_secret)", group: "snovio", type: "password" },
+  { key: "SNOVIO_LIST_ID", label: "Snov.io – ID da lista da campanha", group: "snovio", placeholder: "escolha na tela do LinkedIn (cadência)", help: "A lista que a sua campanha do Snov.io usa. Dá para escolher direto na tela LinkedIn (cadência)." },
+  { key: "SNOVIO_AUTO", label: "Mandar automaticamente para o Snov.io quem eu adicionar", group: "snovio", type: "switch" },
   { key: "BREVO_API_KEY", label: "API Key da Brevo", group: "brevo", type: "password", placeholder: "xkeysib-..." },
   { key: "BREVO_SENDER_NAME", label: "Nome do Remetente", group: "brevo", placeholder: "Clínica Exemplo" },
   { key: "EMAIL_REPLY_DOMAIN", label: "Domínio de respostas (opcional)", group: "brevo", placeholder: "reply.seudominio.com.br", help: "Para o painel saber quem respondeu e tirar da sequência. Veja o passo a passo logo abaixo." },
