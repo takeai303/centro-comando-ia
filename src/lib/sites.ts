@@ -152,7 +152,8 @@ export async function createSiteManual(d: ManualSiteInput) {
 export function stepOneMessage(site: { name: string; content: unknown }) {
   const c = (site.content ?? {}) as { contactName?: string };
   const nome = c.contactName?.trim() || "";
-  return `Olá${nome ? ` ${nome}` : ""}! Vi o perfil da ${site.name} e montei uma prévia exclusiva do site de vocês já no ar. Posso te mandar o link para você ver como ficou?`;
+  if (!nome) return `Olá! Falo com o proprietário da ${site.name}? Vi que vocês ainda não têm site e montei uma prévia exclusiva já no ar. Posso te mandar o link para você ver como ficou?`;
+  return `Olá ${nome}! Vi o perfil da ${site.name} e montei uma prévia exclusiva do site de vocês já no ar. Posso te mandar o link para você ver como ficou?`;
 }
 
 // Link de ativação (R$ 79,90/mês) pelo checkout próprio: Pix Automático ou cartão de crédito, sem boleto
@@ -224,7 +225,7 @@ export function siteWhatsappMessage(site: { name: string; city: string; rating: 
 export function previewMessage(site: { name: string; slug: string; content: unknown }) {
   const c = (site.content ?? {}) as { contactName?: string };
   const nome = c.contactName?.trim();
-  return `Olá${nome ? ` ${nome}` : ""}! Vi a ${site.name} no Google e montei uma prévia de site para vocês verem:\n${siteUrl(site.slug)}\n\n⏳ A prévia fica disponível por 1 minuto depois que você abrir.\n\nJá está funcionando no celular, com botão de WhatsApp e mapa. Fiz sem compromisso, só queria saber a opinião de vocês: o que acharam?`;
+  return `${nome ? `Olá ${nome}! Vi a ${site.name} no Google` : `Olá! Falo com o proprietário da ${site.name}? Vi a ${site.name} no Google, reparei que vocês ainda não têm site`} e montei uma prévia de site para vocês verem:\n${siteUrl(site.slug)}\n\n⏳ A prévia fica disponível por 1 minuto depois que você abrir.\n\nJá está funcionando no celular, com botão de WhatsApp e mapa. Fiz sem compromisso, só queria saber a opinião de vocês: o que acharam?`;
 }
 
 // Marca como contatado e coloca o dono no CRM (etapa Novo Lead, etiqueta "Prévia de site") para a conversa seguir no Kanban
@@ -268,7 +269,7 @@ export function whoToAsk(site: { content: unknown }) {
   if (uniq.length === 2) return `${uniq[0]} ou com ${uniq[1]}`;
   if (uniq.length > 2) return "o responsável";
   const one = ownerFirst(c.contactName ?? "") || uniq[0];
-  return one || "o responsável";
+  return one || "o proprietário";
 }
 
 // Funil Plataforma (Matriz, prospecção por CNPJ/CNAE): a IA se apresenta pela Scala AI e pede o proprietário
@@ -298,7 +299,7 @@ async function activeAgentName() {
   return ((ag?.name ?? cfg.AGENT_NAME ?? "") as string).split(/[–-]/)[0].trim();
 }
 
-export async function dispatchSites(o: { batch?: string; siteIds?: string[]; minDelay?: number; maxDelay?: number; resend?: boolean; funnel?: "site" | "plataforma"; now?: boolean }) {
+export async function dispatchSites(o: { batch?: string; siteIds?: string[]; minDelay?: number; maxDelay?: number; resend?: boolean; funnel?: "site" | "plataforma"; now?: boolean; withPreview?: boolean }) {
   const organizationId = currentOrgId();
   const where = o.siteIds?.length ? { organizationId, id: { in: o.siteIds } } : { organizationId, batch: o.batch ?? "" };
   const all = await prisma.siteClient.findMany({ where, orderBy: { score: "desc" } });
@@ -306,6 +307,26 @@ export async function dispatchSites(o: { batch?: string; siteIds?: string[]; min
   if (!list.length) throw new Error("Nenhuma empresa para disparar: todas já foram contatadas ou não têm WhatsApp.");
   const { createCampaign } = await import("./broadcast");
   const agentName = await activeAgentName().catch(() => "");
+  // Com a prévia junto: pergunta pelo proprietário (pelo nome da loja), diz que viu que não tem site e já manda o link
+  if (o.withPreview) {
+    const camp = await createCampaign({
+      name: `Prévias de site · ${o.batch || "seleção"} · ${new Date().toLocaleDateString("pt-BR")}`,
+      message: "{saudacao}! {abertura}", useAi: false, minDelay: o.minDelay ?? 45, maxDelay: o.maxDelay ?? 120,
+      recipients: list.map((s) => {
+        const quem = whoToAsk(s);
+        const ab = `Falo com ${quem === "o proprietário" ? "o proprietário" : quem} da ${s.name}? Vi a ${s.name} no Google e reparei que vocês ainda não têm site, então montei uma prévia exclusiva para vocês verem:\n${siteUrl(s.slug)}\n\nJá funciona no celular, com botão de WhatsApp e mapa. Fiz sem compromisso: o que achou?`;
+        return { phone: s.whatsapp, name: quem, company: s.name, vars: { abertura: ab, quem, link_site: siteUrl(s.slug), cidade: s.city } };
+      }),
+    });
+    await prisma.broadcastCampaign.update({ where: { id: camp.id }, data: { status: "running", nextSendAt: new Date() } });
+    for (const s of list) {
+      const c = (s.content ?? {}) as Record<string, unknown>;
+      await prisma.siteClient.update({ where: { id: s.id }, data: { content: { ...c, outreach: "preview", funnel: "site", outreachAt: new Date().toISOString() } as never } });
+      await markContacted(s.id).catch(() => null);
+    }
+    await logActivity("sites", `🚀 Disparo de prévias de site: ${list.length} empresas (pergunta pelo proprietário e manda a prévia)`);
+    return { campaignId: camp.id, total: list.length };
+  }
   const camp = await createCampaign({
     name: `Sites · ${o.batch || "seleção"} · ${new Date().toLocaleDateString("pt-BR")}`,
     // Cada empresa recebe a abertura do seu funil: Site (pergunta pelo dono) ou Plataforma (IA se apresenta pela Scala AI)
