@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getContext } from "@/lib/auth";
 import { Sidebar, MobileNav } from "@/components/Sidebar";
 import { SessionProvider } from "@/components/SessionProvider";
+import { PanelTour } from "@/components/PanelTour";
 import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { SecretaryBar } from "@/components/Secretary";
 import { PaymentSound } from "@/components/PaymentSound";
@@ -56,6 +57,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </main>
         </div>
       </div>
+      {!app.impersonating && app.role !== "vendedor" && app.role !== "contador" && <PanelTour />}
     </SessionProvider>
   );
 }

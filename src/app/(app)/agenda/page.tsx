@@ -110,7 +110,7 @@ export default function Page() {
   const goGoogle = () => { try { sessionStorage.setItem("agendaBack", "1"); sessionStorage.setItem("agendaAutoGo", "1"); } catch { /* sem storage */ } window.location.href = "/api/oauth/google/start"; };
   useEffect(() => {
     if (!disconnected) return;
-    let tried = false; try { tried = sessionStorage.getItem("agendaAutoGo") === "1"; } catch { tried = true; }
+    let tried = false; try { tried = sessionStorage.getItem("agendaAutoGo") === "1" || sessionStorage.getItem("scalaTourOn") === "1"; } catch { tried = true; }
     if (!tried) goGoogle();
   }, [disconnected]);
   const newEvent = () => { const s = new Date(); s.setMinutes(0, 0, 0); s.setHours(s.getHours() + 1); setEdit({ start: s.toISOString(), end: new Date(s.getTime() + 3600_000).toISOString() }); };

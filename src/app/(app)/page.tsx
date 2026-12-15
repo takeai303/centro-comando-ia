@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Wallet, KanbanSquare, CalendarDays, Mail, Activity, RefreshCw, Globe } from "lucide-react";
 import { Card, Loading, ErrorBox, Empty, BarChart, useApi, Button } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
+import { startPanelTour } from "@/components/PanelTour";
 import { brl, dateTimeBR } from "@/lib/format";
 import { useHasModule, useSession } from "@/components/SessionProvider";
 import { EyeToggle, Money } from "@/components/Money";
@@ -173,7 +174,7 @@ export default function Dashboard() {
       <PageHeader
         title={session.isSuperAdmin && !session.impersonating ? "Centro de Comando" : `Centro de Comando · ${session.orgName}`}
         subtitle="Visão geral do atendimento, vendas, agenda, finanças e e-mails."
-        actions={<Button variant="ghost" onClick={() => window.location.reload()}><RefreshCw className="h-4 w-4" /> Atualizar</Button>}
+        actions={<><Button variant="ghost" onClick={startPanelTour}>🧭 Tour do painel</Button><Button variant="ghost" onClick={() => window.location.reload()}><RefreshCw className="h-4 w-4" /> Atualizar</Button></>}
       />
       {!!tiles.length && <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{tiles}</div>}
       {has("financeiro") && fin.data?.growth && <div className="mb-4"><RevenueGrowth data={fin.data.growth} compact /></div>}

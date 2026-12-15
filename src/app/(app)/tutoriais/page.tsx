@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Circle, ExternalLink, KeyRound, ChevronDown, ChevronUp, ShieldCheck, Lightbulb } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { startPanelTour } from "@/components/PanelTour";
 import { FeatureTutorials } from "@/components/FeatureTutorials";
 import { Badge, Card, useApi } from "@/components/ui";
 import { cn } from "@/lib/format";
@@ -154,7 +155,8 @@ export default function Tutoriais() {
   const done = s ? TUTS.filter((t) => s[t.id]).length : 0;
   return (
     <div>
-      <PageHeader title="Tutoriais & Minhas Chaves" subtitle="Tour em vídeo de todas as funções, passo a passo de cada uma e das chaves, clique por clique." />
+      <PageHeader title="Tutoriais & Minhas Chaves" subtitle="Tour em vídeo de todas as funções, passo a passo de cada uma e das chaves, clique por clique."
+        actions={<button onClick={startPanelTour} className="rounded-xl bg-green-500 px-4 py-2 text-sm font-bold text-white shadow hover:bg-green-600">🧭 Fazer o tour do painel</button>} />
       <FeatureTutorials />
 
       <Card className="mb-5" title="🔑 Minhas chaves e conexões" icon={<KeyRound className="h-4 w-4" />} actions={s ? <Badge tone={done === TUTS.length ? "ok" : "accent"}>{done} de {TUTS.length} prontas</Badge> : null}>
