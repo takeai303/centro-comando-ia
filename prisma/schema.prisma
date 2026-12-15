@@ -267,6 +267,8 @@ model Contact {
   dealValue          Float         @default(0)
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
+  callbackAt         DateTime? // retorno combinado com o lead (a IA volta a falar nesse horário)
+  callbackNote       String        @default("")
   messages           ChatMessage[]
 
   waConnection       String        @default("")

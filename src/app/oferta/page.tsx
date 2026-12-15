@@ -7,6 +7,7 @@ import {
   Lock, Check, Bot, CalendarDays, Wallet, Users, Building, Megaphone, Radar, HeartHandshake, MapPin, Coffee,
   Clock, TrendingDown, Sparkles, ChevronDown, Zap, QrCode, CreditCard, Rocket, Play, Quote, X, MessagesSquare, Target, Globe, Search,
   Package,
+  PhoneCall,
 } from "lucide-react";
 import { PLANS, type PlanPrices } from "@/lib/modules";
 import { PlanChannels } from "@/components/BrandLogos";
@@ -134,6 +135,7 @@ const AREAS = [
   { icon: Building, t: "Gestão de time", d: "Sua equipe conectada, de onde estiver.", items: ["Escritório virtual visto de cima, com a sua logo e o time de IA", "Link de reunião no Google Meet ou Teams para todos", "Escritório virtual com chat da equipe", "Vendedores com comissão automática", "Acompanhamento de quem está online e vendendo"] },
   { icon: Package, t: "Vitrine com controle de estoque", d: "Produtos digitais ilimitados e, para quem vende produto físico, estoque que se controla sozinho.", items: ["Cada venda paga baixa o estoque automaticamente", "Alerta de estoque baixo e histórico de entradas e saídas", "Esgotado: a IA e o checkout param de vender até você repor"] },
   { icon: Bot, t: "Comande tudo pelo Claude", d: "Conecte o painel ao Claude e peça em português.", items: ["Campanhas e posts no Instagram pelo Claude (em liberação pela Meta)", "Treina a IA de atendimento, dá entrada no estoque, dispara mensagens", "Tudo registrado no painel, com confirmação antes de gastar"] },
+  { icon: PhoneCall, t: "Ligações com IA (em breve)", d: "Uma IA humanizada que liga para os seus leads, conversa por voz e marca a reunião para o seu time de vendas.", items: ["Liga para quem acabou de chegar, enquanto o interesse está quente", "Voz natural, sem robô, com a mesma inteligência do WhatsApp", "Inclusa no Grande Empresa & Agência; no Pequena e Média Empresa, adicional por conexão"] },
   { icon: Sparkles, t: "Inteligência para decidir", d: "Pergunte e a IA responde com os dados do seu negócio.", items: ["Assistente por voz que executa comandos", "Métricas e Centro de Comando", "Aviso de cada venda no celular, com som de caixa registradora"] },
 ];
 

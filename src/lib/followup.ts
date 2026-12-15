@@ -53,6 +53,7 @@ async function runFollowupsForOrg(cfg: Config) {
   let sent = 0;
   for (const c of candidates) {
     // só faz follow-up se a última mensagem foi nossa (o paciente parou de responder)
+    if (Array.isArray(c.tags) && (c.tags as string[]).includes("Prospecção")) continue; // prospecção tem retomada própria
     const last = await prisma.chatMessage.findFirst({ where: { organizationId, contactId: c.id }, orderBy: { createdAt: "desc" } });
     if (!last || last.direction !== "out") continue;
     const n = c.followupCount + 1;
@@ -79,6 +80,61 @@ async function runFollowupsForOrg(cfg: Config) {
     }
   }
   if (sent) await logActivity("followup", `${sent} follow-up(s) enviado(s)`);
+  return sent;
+}
+
+// ---------------- Prospecção: retorno combinado e follow-up de quem sumiu ----------------
+// Roda sempre (não depende do Follow-Up geral): a IA nunca deixa um lead de prospecção morrer,
+// só para quando ele diz que não tem interesse (etiqueta "Sem interesse").
+const SDR_MAX = 4;
+async function sdrMessage(cfg: Config, c: { id: string; name: string; callbackNote: string }, kind: "retorno" | "followup", n: number) {
+  const hist = await prisma.chatMessage.findMany({ where: { contactId: c.id }, orderBy: { createdAt: "desc" }, take: 20 });
+  const first = (c.name || "").split(" ")[0] || "";
+  const goal = kind === "retorno"
+    ? `Agora é o horário que vocês combinaram para voltar a conversar${c.callbackNote ? ` (${c.callbackNote})` : ""}. Escreva a mensagem para retomar: cumprimente pelo nome, lembre em meia frase que combinaram de falar agora e já siga para o próximo passo da conversa (continue exatamente de onde parou), terminando com uma pergunta.`
+    : `O lead parou de responder. Esta é a retomada ${n} de ${SDR_MAX}. Escreva UMA mensagem curta (1 ou 2 frases) que retome de onde a conversa parou, com um ângulo novo (benefício, curiosidade ou pergunta simples), terminando com uma pergunta fácil de responder. ${n === SDR_MAX ? "É a última tentativa: deixe a porta aberta com leveza, sem pressão." : "Nunca diga que vai encerrar."}`;
+  const text = await generateText({
+    system: `${cfg.AGENT_PROMPT || DEFAULT_PROMPT}\n\nVocê está em uma conversa de prospecção pelo WhatsApp. ${goal} Mensagem curta, humana, no máximo 1 emoji, sem aspas. Não repita mensagens anteriores. Nunca diga que é mensagem automática.`,
+    prompt: `Lead: ${c.name || "sem nome"}\nConversa (mais antiga primeiro):\n${hist.reverse().map((m) => `${m.direction === "in" ? "Lead" : "Nós"}: ${m.text}`).join("\n")}`,
+    provider: (cfg.AGENT_MODEL as Provider) || undefined,
+  }).catch(() => "");
+  return text.replace(/\{nome\}/g, first).replace(/^"|"$/g, "").trim();
+}
+async function runSdrForOrg(cfg: Config) {
+  const organizationId = currentOrgId();
+  const { hour } = localNow(cfg.TIMEZONE || "America/Sao_Paulo");
+  let sent = 0;
+  // 1) Retornos combinados que chegaram no horário (qualquer hora entre 7h e 21h)
+  if (hour >= 7 && hour < 21) {
+    const due = await prisma.contact.findMany({ where: { organizationId, channel: "whatsapp", aiPaused: false, callbackAt: { lte: new Date() } }, take: 15, orderBy: { callbackAt: "asc" } });
+    for (const c of due) {
+      const claim = await prisma.contact.updateMany({ where: { id: c.id, callbackAt: c.callbackAt }, data: { callbackAt: null } });
+      if (claim.count !== 1) continue;
+      const text = await sdrMessage(cfg, c, "retorno", 0);
+      if (!text) { await prisma.contact.update({ where: { id: c.id }, data: { callbackAt: new Date(Date.now() + 30 * 60_000) } }); continue; } // IA indisponível: tenta de novo em 30 min
+      try { await deliver("whatsapp", c.phone || c.externalId, c.id, text, { kind: "followup" }); sent++; await logActivity("followup", `📅 Retorno combinado enviado para ${c.name || c.phone}`); }
+      catch (e) { await prisma.contact.update({ where: { id: c.id }, data: { callbackAt: new Date(Date.now() + 30 * 60_000) } }); await logActivity("followup", `Falha no retorno para ${c.name || c.phone}: ${(e as Error).message}`, "error"); }
+    }
+  }
+  // 2) Follow-up de quem sumiu na prospecção (horário comercial, 1 por dia, até 4 vezes)
+  if (hour >= 9 && hour < 19) {
+    const leads = await prisma.contact.findMany({
+      where: { organizationId, channel: "whatsapp", aiPaused: false, callbackAt: null, appointmentAt: null, followupCount: { lt: SDR_MAX }, tags: { array_contains: ["Prospecção"] }, lastMessageAt: { lte: new Date(Date.now() - 22 * 3600_000) } },
+      take: 15, orderBy: { lastMessageAt: "asc" },
+    });
+    for (const c of leads) {
+      const tags = Array.isArray(c.tags) ? (c.tags as string[]) : [];
+      if (tags.includes("Sem interesse")) continue;
+      const last = await prisma.chatMessage.findFirst({ where: { organizationId, contactId: c.id }, orderBy: { createdAt: "desc" } });
+      if (!last || last.direction !== "out") continue; // ele respondeu por último: a IA já está cuidando
+      const n = c.followupCount + 1;
+      const text = await sdrMessage(cfg, c, "followup", n);
+      if (!text) continue;
+      try { await deliver("whatsapp", c.phone || c.externalId, c.id, text, { kind: "followup" }); await prisma.contact.update({ where: { id: c.id }, data: { followupCount: n } }); sent++; }
+      catch (e) { await logActivity("followup", `Falha no follow-up de prospecção de ${c.name || c.phone}: ${(e as Error).message}`, "error"); }
+    }
+  }
+  if (sent) await logActivity("followup", `${sent} retomada(s) de prospecção enviada(s)`);
   return sent;
 }
 
@@ -132,6 +188,7 @@ export async function runCron() {
       if (!cfg.WA_INSTANCE) return;
       const followups = on(cfg.FOLLOWUP_ENABLED) && cfg.AGENT_ENABLED !== "off" ? await runFollowupsForOrg(cfg).catch(() => 0) : 0;
       const posts = await runPostsForOrg(cfg).catch(() => 0);
+      if (cfg.AGENT_ENABLED !== "off") await runSdrForOrg(cfg).catch((e) => console.error("[sdr-followup]", e?.message));
       report[o.id] = { followups, posts };
     });
   }

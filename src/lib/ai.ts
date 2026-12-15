@@ -65,7 +65,7 @@ async function openaiChat(cfg: Config, o: TextOpts, model: string, withTemp: boo
   if (o.system) messages.push({ role: "system", content: o.system });
   messages.push({ role: "user", content: o.prompt });
   const data = await fetchJSON(
-    "https://api.openai.com/v1/chat/completions",
+    `${process.env.DRB_TEST_OPENAI_URL || "https://api.openai.com"}/v1/chat/completions`,
     {
       method: "POST",
       headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}`, "Content-Type": "application/json" },

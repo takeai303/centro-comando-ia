@@ -1,6 +1,6 @@
 // Atendimento com ChatGPT + Function Calling (WhatsApp, Instagram Direct e ManyChat):
 // agenda reunião com Google Meet, gera link de pagamento Asaas, vitrine de produtos, ativação de sites, envia mídias, salva dados e transfere para humano.
-import { prisma } from "./db";
+import { prisma, logActivity } from "./db";
 import { currentOrgId } from "./context";
 import { appUrl, type Config } from "./settings";
 import { scheduleMeeting } from "./meeting";
@@ -264,6 +264,40 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
   const fromBroadcast = phoneDigits.length >= 10 ? await prisma.broadcastItem.findFirst({ where: { organizationId: currentOrgId(), status: "SENT", phone: { endsWith: phoneDigits.slice(-8) }, sentAt: { gte: new Date(Date.now() - 30 * 86400_000) } }, orderBy: { sentAt: "desc" }, select: { name: true, company: true } }).catch(() => null) : null;
   const isSdr = Boolean(site) || Boolean(fromBroadcast) || /\bsdr\b|pré-vendas|pre-vendas|prospec/i.test(c.system) || /prospec|disparo|prévia|previa|individual|cnae|google/.test(tagsLow);
   const usePlat = isMatriz && isSdr && (site ? (site.content as { funnel?: string } | null)?.funnel === "plataforma" : true);
+  // Prospecção: retorno combinado ("estou ocupado") e encerramento só quando não há interesse
+  if (isSdr && c.channel === "whatsapp") {
+    // Marca como prospecção para os follow-ups automáticos retomarem se ele sumir
+    const cur = Array.isArray(c.contact.tags) ? (c.contact.tags as string[]) : [];
+    if (!cur.includes("Prospecção")) await prisma.contact.update({ where: { id: c.contact.id }, data: { tags: mergeTags(cur, ["Prospecção"]) } }).catch(() => null);
+    tools.push({
+      def: { type: "function", function: { name: "agendar_retorno", description: "Use quando o lead disser que está ocupado, em reunião, dirigindo ou que não pode falar agora. Registra o dia e horário combinados para você voltar a falar com ele (você manda a mensagem sozinho nesse horário).", parameters: S({ data_hora: str("Quando voltar a falar, horário local no formato AAAA-MM-DDTHH:MM"), motivo: str("Resumo de onde a conversa parou (ex.: pediu para falar às 15h; já sabe que é sobre o comercial)") }, ["data_hora"]) } },
+      run: async (a) => {
+        const raw = String(a.data_hora ?? "").trim();
+        const tz = cfg.TIMEZONE || "America/Sao_Paulo";
+        let when = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw) ? new Date(`${raw}:00-03:00`) : new Date(raw);
+        if (isNaN(when.getTime()) || when.getTime() < Date.now() + 10 * 60_000) when = new Date(Date.now() + 3 * 3600_000);
+        if (when.getTime() > Date.now() + 30 * 86400_000) when = new Date(Date.now() + 30 * 86400_000);
+        await prisma.contact.update({ where: { id: c.contact.id }, data: { callbackAt: when, callbackNote: String(a.motivo ?? "").slice(0, 300), followupCount: 0 } });
+        await logActivity("crm", `📅 Retorno combinado com ${c.contact.name || c.contact.phone}: ${when.toLocaleString("pt-BR", { timeZone: tz, weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`);
+        out.actions.push("retorno agendado");
+        return { ok: true, retorno: when.toLocaleString("pt-BR", { timeZone: tz, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) };
+      },
+    });
+    tools.push({
+      def: { type: "function", function: { name: "encerrar_sem_interesse", description: "Use SOMENTE quando o lead disser claramente que não tem interesse ou pedir para não receber mais mensagens. Para os follow-ups e retornos desse lead.", parameters: S({ motivo: str("O que ele disse") }, []) } },
+      run: async (a) => {
+        const tags = mergeTags(c.contact.tags, ["Sem interesse"]);
+        await prisma.contact.update({ where: { id: c.contact.id }, data: { callbackAt: null, followupCount: 99, tags } });
+        await logActivity("crm", `🚫 ${c.contact.name || c.contact.phone} sem interesse: ${String(a.motivo ?? "").slice(0, 120)}`);
+        return { ok: true };
+      },
+    });
+  }
+  const NUNCA_LARGAR = isSdr ? `NUNCA DEIXE A CONVERSA MORRER (prospecção):
+- Se o lead disser que está ocupado, em reunião, dirigindo, que não pode falar agora ou "depois": NUNCA responda "fico à disposição", "quando puder me chama" ou "até mais". Agradeça em poucas palavras e pergunte o melhor dia e horário para vocês falarem, oferecendo duas opções (ex.: "Consigo hoje às 15h ou amanhã às 10h, qual fica melhor?"). Com a resposta, chame agendar_retorno e confirme o horário por extenso. Se ele não disser horário, agende para o próximo dia útil às 10h e avise.
+- Se ele sumir no meio da conversa, os follow-ups automáticos retomam de onde parou: cada retomada é curta, traz um ângulo novo e termina com uma pergunta fácil de responder.
+- Só encerre quando ele disser claramente que não tem interesse ou pedir para não receber mais mensagens: aí agradeça com educação, chame encerrar_sem_interesse e não insista mais.
+- Quem não decide: peça o nome e o melhor horário/número do responsável e chame agendar_retorno para voltar a falar.` : "";
   const SDR_AGRESSIVO = isSdr && usePlat ? `QUEBRA DE OBJEÇÕES (depois do vídeo, com firmeza e respeito, um ângulo novo por vez, até 2 tentativas; na 3ª deixe a porta aberta e marque o retorno): "tá caro" → compare com o custo de contratar e de perder vendas; "vou pensar" → pergunte o que exatamente ele vai pensar e resolva; "já uso outro" → pergunte quantas vendas ele traz e mostre o que perde; "não confio" → 7 dias de garantia com dinheiro de volta. Se a pessoa pedir para não receber mais mensagens, pare na hora, agradeça e encerre.` : isSdr ? `SDR – PROSPECÇÃO SPIN AGRESSIVA (siga à risca):
 - Você é um closer de alta performance: confiante, direto, sem enrolação. Mensagens curtas, uma ideia por vez, sempre terminando com uma pergunta que leva ao SIM.
 - SPIN RÁPIDO, no máximo 4 perguntas no total antes da oferta: 1 de Situação, 1 de Problema (toque na dor), 1 de Implicação com número (quanto ele perde por mês/ano ficando como está; faça a conta com os números dele) e 1 de Necessidade ("se isso estivesse resolvido amanhã, quanto a mais você venderia?"). Depois, OFEREÇA e CONDUZA AO FECHAMENTO na mesma mensagem: preço, link (chame a ferramenta) e pergunta de fechamento ("Pix ou cartão?").
@@ -280,6 +314,7 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
 - Se a pessoa pedir claramente para não receber mais mensagens, pare na hora, agradeça e encerre.` : "";
   const system = `${c.system}
 ${SDR_AGRESSIVO}
+${NUNCA_LARGAR}
 
 ${DATE_RULE}
 ${c.canSchedule ? MEET_TOOL_RULE : "Agendamento automático indisponível no momento: colete nome, e-mail e o melhor horário e diga que a equipe confirmará."}
