@@ -303,7 +303,7 @@ export function SiteBatches({ sites, toast, reload, onEdit, initialBatch }: { si
               <ol className="mt-1 list-decimal space-y-1 pl-5">
                 <li><b>1ª mensagem:</b> a IA se apresenta pela Scala AI e pergunta pelo proprietário: <i>"Bom dia! Tudo bem? Eu sou a Ana e falo da Scala AI, empresa de tecnologia. Falo com o João, proprietário da Empresa X?"</i></li>
                 <li>Confirmado o dono: pede 5 minutos, explica a dor do atendimento no WhatsApp e apresenta a IA humanizada.</li>
-                <li>Qualifica com SPIN (tamanho da equipe comercial, espaço para melhorar, quanto perde) e manda o <b>vídeo de 8 minutinhos</b> da página de vendas.</li>
+                <li>Qualifica com SPIN (tamanho da equipe comercial, espaço para melhorar, quanto perde) e manda o <b>vídeo de 7 minutinhos</b> da página de vendas.</li>
                 <li>Depois que fechar a plataforma, oferece o <b>site</b>: "vi que vocês ainda não têm site" e manda a prévia.</li>
               </ol>
             ) : (

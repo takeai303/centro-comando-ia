@@ -273,10 +273,11 @@ export function whoToAsk(site: { content: unknown }) {
 }
 
 // Funil Plataforma (Matriz, prospecção por CNPJ/CNAE): a IA se apresenta pela Scala AI e pede o proprietário
+// 1ª mensagem do SDR Scala AI (simples, só para o cliente responder): "Oi Paulo, boa tarde! Espero que esteja tudo certo por aí…"
 export const PLATFORM_OPENERS = [
-  "Tudo bem? {eu}falo da Scala AI, empresa de tecnologia. Falo com {quem}, proprietário(a) da {empresa}?",
-  "Tudo bem? {eu}sou da Scala AI, uma empresa de tecnologia. Por gentileza, consigo falar com {quem}, responsável pela {empresa}?",
-  "Como vai? {eu}falo da Scala AI, empresa de tecnologia. Estou falando com {quem}, da {empresa}?",
+  "Espero que esteja tudo certo por aí. Estou falando com o(a) responsável pela {empresa}?",
+  "Espero que esteja tudo bem por aí. Estou falando com o(a) responsável pela {empresa}?",
+  "Espero que esteja tudo certo por aí. Por gentileza, estou falando com o(a) responsável pela {empresa}?",
 ];
 export const OPENER_VARIANTS = [
   "{saudacao}! Tudo bem? Falo com {quem}, da {empresa}?",
@@ -331,13 +332,20 @@ export async function dispatchSites(o: { batch?: string; siteIds?: string[]; min
   const camp = await createCampaign({
     name: `Sites · ${o.batch || "seleção"} · ${new Date().toLocaleDateString("pt-BR")}`,
     // Cada empresa recebe a abertura do seu funil: Site (pergunta pelo dono) ou Plataforma (IA se apresenta pela Scala AI)
-    message: "{saudacao}! {abertura}", useAi: true, minDelay: o.minDelay ?? 45, maxDelay: o.maxDelay ?? 120,
+    message: "{saudacao}{abertura}", useAi: true, minDelay: o.minDelay ?? 45, maxDelay: o.maxDelay ?? 120,
     recipients: list.map((s, i) => {
       const plat = funnelOf(s, o.funnel) === "plataforma";
-      const pool = plat ? PLATFORM_OPENERS : OPENER_VARIANTS.map((v) => v.replace(/^\{saudacao\}[!,]?\s*/, ""));
+      if (plat) {
+        // Abertura do SDR Scala AI: saudação + nome do dono + pergunta pelo responsável da empresa
+        const q = whoToAsk(s);
+        const dono = q === "o proprietário" || q === "o responsável" || q.includes(" ou com ") ? "" : q;
+        const ab = `${dono ? `, ${dono}` : ""}! ${PLATFORM_OPENERS[i % PLATFORM_OPENERS.length].replace(/\{empresa\}/g, s.name)}`;
+        return { phone: s.whatsapp, name: q, company: s.name, vars: { abertura: ab, quem: q, link_site: siteUrl(s.slug), cidade: s.city } };
+      }
+      const pool = OPENER_VARIANTS.map((v) => v.replace(/^\{saudacao\}[!,]?\s*/, ""));
       const abertura = pool[i % pool.length].replace("{eu}", agentName ? `Eu sou ${agentName} e ` : "Aqui é da equipe e ");
       const ab = abertura.replace(/\{quem\}/g, whoToAsk(s)).replace(/\{empresa\}/g, s.name);
-      return { phone: s.whatsapp, name: whoToAsk(s), company: s.name, vars: { abertura: ab.charAt(0).toUpperCase() + ab.slice(1), quem: whoToAsk(s), link_site: siteUrl(s.slug), cidade: s.city } };
+      return { phone: s.whatsapp, name: whoToAsk(s), company: s.name, vars: { abertura: `! ${ab.charAt(0).toUpperCase() + ab.slice(1)}`, quem: whoToAsk(s), link_site: siteUrl(s.slug), cidade: s.city } };
     }),
   });
   await prisma.broadcastCampaign.update({ where: { id: camp.id }, data: { status: "running", nextSendAt: new Date() } });

@@ -239,6 +239,7 @@ function CnaeTab({ onImported, toast }: { onImported: () => void; toast: Toast }
 
 // ================= Nova campanha de disparo =================
 const VARS = [["{saudacao}", "Bom dia/Boa tarde"], ["{quem}", "Dono (ou 'o responsável')"], ["{nome}", "Nome"], ["{empresa}", "Empresa"], ["{cidade}", "Cidade"], ["{nota}", "Nota Google"], ["{link_site}", "Link do site"], ["{telefone}", "Telefone"]];
+const SDR_OPENERS = ["{saudacao}, {nome}! Espero que esteja tudo certo por aí. Estou falando com o(a) responsável pela {empresa}?", "{saudacao}, {nome}! Espero que esteja tudo bem por aí. Estou falando com o(a) responsável pela {empresa}?", "{saudacao}, {nome}! Espero que esteja tudo certo por aí. Por gentileza, estou falando com o(a) responsável pela {empresa}?"];
 const GOOGLE_TEMPLATE = "Olá {nome}! Tudo bem? Encontrei o perfil da sua empresa no Google Meu Negócio aqui em {cidade} (parabéns pela nota de {nota} estrelas!), mas vi que no botão 'Site' do Google vocês ainda não têm nenhum link — e muita gente acaba fechando com o concorrente por não encontrar um site antes de chamar. Para mostrar na prática como fica, já criamos e colocamos no ar uma página profissional para vocês: {link_site}. Dá uma olhada! Se quiser atualizar qualquer dado que não estava no Google, me avisa. Para manter ele ativo no ar com hospedagem e botão de pagamento direto para seus clientes, custa só R$ 39,90/mês. Quer que eu já te mande o link de ativação?";
 
 // Números avulsos: "Nome, número" ou só o número (um por linha), sem precisar importar
@@ -423,7 +424,8 @@ function CampaignBuilder({ leads, crm, onCreated, toast, channelHint }: { leads:
           <b className="mr-1 text-sm">Mensagens (até 3, alternadas a cada contato)</b>
           <span className="text-[11px] text-muted">Clique numa variável para inserir onde está o cursor:</span>
           {VARS.map(([v, l]) => <button key={v} type="button" onClick={() => insertVar(v)} className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-bold text-on-accent shadow-sm transition hover:scale-105">{l} <span className="font-mono opacity-80">{v}</span></button>)}
-          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setVariants([GOOGLE_TEMPLATE, variants[1], variants[2]])}>📍 Modelo Google sem site</Button>
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setVariants([...SDR_OPENERS])} title="1ª mensagem curta só para o cliente responder; a IA segue o roteiro depois">🤖 Abertura SDR (pergunta pelo responsável)</Button>
+          <Button size="sm" variant="ghost" onClick={() => setVariants([GOOGLE_TEMPLATE, variants[1], variants[2]])}>📍 Modelo Google sem site</Button>
         </div>
         <div className="grid gap-3 lg:grid-cols-3">
           {variants.map((v, i) => (

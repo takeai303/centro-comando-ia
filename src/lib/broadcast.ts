@@ -24,7 +24,7 @@ export const fillName = (t: string, name: string, company = "", vars: Record<str
     .replace(/\{saudacao\}/gi, saudacao())
     .replace(/\{([a-z_]+)\}/gi, (m, k: string) => (k.toLowerCase() in vars ? String(vars[k.toLowerCase()] ?? "") : m))
     .replace(/\(parabéns pela nota de\s+estrelas!\)\s*/g, "")
-    .replace(/\s+([,!.?])/g, "$1").replace(/Olá\s*,/g, "Olá,");
+    .replace(/\s+([,!.?])/g, "$1").replace(/,\s*!/g, "!").replace(/Olá\s*,/g, "Olá,");
 
 // Gera 3 mensagens diferentes com {nome} e {empresa} a partir do objetivo do disparo
 export async function generateVariants(objetivo: string, tom = "amigável e profissional") {
