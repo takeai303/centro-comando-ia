@@ -112,17 +112,26 @@ export async function searchByCnae(o: { cnae: string; uf?: string; municipio?: s
   let companies: CnaeCompany[] = [];
   let totalRaw = 0;
   const started = Date.now();
-  for (let page = 0; page < 6 && companies.length < want && Date.now() - started < 18000; page++) {
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  for (let page = 0; page < 6 && companies.length < want && Date.now() - started < 40000; page++) {
+    if (page > 0) await wait(1500); // ritmo calmo entre páginas para a base gratuita não bloquear
     const qs = new URLSearchParams({ [f.secundaria ? "cnae" : "cnae_fiscal"]: cnae, limit: "500" });
     if (o.uf) qs.set("uf", o.uf.toUpperCase());
     if (o.municipio) qs.set("municipio", o.municipio);
     if (cursor) qs.set("cursor", cursor);
-    const res = await fetch(`https://minhareceita.org/?${qs}`, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(15000) }).catch((e) => {
-      if (companies.length) return null;
-      throw new Error(`Base da Receita indisponível agora (${(e as Error).name === "TimeoutError" ? "tempo esgotado" : "falha de rede"}). Tente filtrar por UF e cidade.`);
-    });
+    let res: Response | null = null;
+    // Base gratuita limita consultas seguidas (HTTP 429): espera e tenta de novo sozinho, até 3 vezes
+    for (let attempt = 0; attempt < 4; attempt++) {
+      res = await fetch(`https://minhareceita.org/?${qs}`, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(15000) }).catch((e) => {
+        if (companies.length) return null;
+        throw new Error(`Base da Receita indisponível agora (${(e as Error).name === "TimeoutError" ? "tempo esgotado" : "falha de rede"}). Tente filtrar por UF e cidade.`);
+      });
+      if (!res || res.status !== 429 || attempt === 3 || Date.now() - started > 40000) break;
+      const ra = Number(res.headers.get("retry-after")) || 0;
+      await wait(Math.min(Math.max(ra * 1000, 3000 * (attempt + 1)), 10000));
+    }
     if (!res) break;
-    if (res.status === 429) { if (companies.length) break; throw new Error("Muitas consultas seguidas na base gratuita. Aguarde 1 minuto e tente de novo."); }
+    if (res.status === 429) { if (companies.length) break; throw new Error("A base gratuita da Receita está bloqueando por excesso de consultas. Aguarde 2 minutos e tente de novo (dica: escolha um município para a busca ficar mais leve)."); }
     const data: any = await res.json().catch(() => ({}));
     if (!res.ok) { if (companies.length) break; throw new Error(`Consulta CNAE (HTTP ${res.status}): ${data?.message ?? "tente filtrar por UF e cidade"}`); }
     const list: any[] = Array.isArray(data) ? data : data.data ?? [];

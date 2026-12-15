@@ -2,7 +2,7 @@ import { api, body } from "@/lib/api";
 import { searchByCnae, type CnaeFilters } from "@/lib/prospect";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 // Extrator de empresas por CNAE (Minha Receita – dados públicos da Receita Federal)
 export const POST = api(async (req) => {
