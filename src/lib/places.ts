@@ -37,11 +37,17 @@ export function opportunity(p: PlaceResult) {
 
 const SOCIAL = /instagram\.com|facebook\.com|fb\.com|wa\.me|whatsapp\.com|linktr\.ee|tiktok\.com/i;
 
+// Só celular vira WhatsApp: fixo (DDD + 8 dígitos começando com 2 a 5) fica só como telefone exibido
 export function toWhatsapp(intl?: string, national?: string) {
-  let d = String(intl || national || "").replace(/\D/g, "");
+  let d = String(intl || national || "").replace(/\D/g, "").replace(/^0+/, "");
   if (!d) return "";
-  if (!d.startsWith("55")) d = "55" + d;
-  return d.length === 12 || d.length === 13 ? d : "";
+  if (!d.startsWith("55") || d.length <= 11) d = "55" + d;
+  if (d.length === 12 && /^[6-9]$/.test(d[4])) d = `${d.slice(0, 4)}9${d.slice(4)}`; // celular antigo sem o 9
+  return isMobileBR(d) ? d : "";
+}
+export function isMobileBR(n: string) {
+  const d = String(n ?? "").replace(/\D/g, "");
+  return /^55[1-9]{2}9\d{8}$/.test(d);
 }
 
 export async function searchPlaces(nicho: string, cidade: string, pageToken?: string) {

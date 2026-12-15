@@ -123,7 +123,7 @@ export default function Page() {
   const toEdit = (s: any) => ({ ...s, hoursText: (s.hours ?? []).join("\n") });
   async function post(id: string, json: any) { return apiFetch<any>(`/api/sites/${id}`, { method: "POST", json }); }
 
-  const massList = list.filter((s) => s.whatsapp && !s.contactedAt && s.status !== "active");
+  const massList = list.filter((s) => /^55[1-9]{2}9\d{8}$/.test(String(s.whatsapp ?? "").replace(/\D/g, "")) && !s.contactedAt && s.status !== "active");
   async function massSend() {
     setBusy("mass");
     try {
@@ -266,7 +266,7 @@ export default function Page() {
         </div>
         {mass && <div className="mb-3 space-y-2 rounded-2xl border border-ok/40 bg-ok/5 p-3 text-sm">
           <b>Disparar a prévia para {massList.length} empresa(s) desta lista</b>
-          <p className="text-xs text-muted">Só vai para quem tem WhatsApp, ainda não foi contatado e não está ativo. Cada uma recebe, com intervalo de 45 a 120 segundos (para o WhatsApp não bloquear):</p>
+          <p className="text-xs text-muted">Só vai para quem tem WhatsApp de celular (telefone fixo fica de fora), ainda não foi contatado e não está ativo. Cada uma recebe, com intervalo de 45 a 120 segundos (para o WhatsApp não bloquear):</p>
           <p className="whitespace-pre-line rounded-xl border border-line bg-bg/60 p-2 text-xs italic">{`Bom dia! Falo com o proprietário da ${massList[0]?.name ?? "Barbearia X"}? Vi a ${massList[0]?.name ?? "Barbearia X"} no Google e reparei que vocês ainda não têm site, então montei uma prévia exclusiva para vocês verem:\n${massList[0]?.url ?? "link da prévia"}\n\nJá funciona no celular, com botão de WhatsApp e mapa. Fiz sem compromisso: o que achou?`}</p>
           <p className="text-xs text-muted">Quando o dono responder, a IA do seu WhatsApp continua a conversa e todos entram no CRM com a etiqueta "Prévia de site". Acompanhe em Disparo WhatsApp → Campanhas.</p>
           <div className="flex justify-end gap-2"><Button size="sm" variant="ghost" onClick={() => setMass(false)}>Cancelar</Button><Button size="sm" onClick={massSend} loading={busy === "mass"}><Rocket className="h-3.5 w-3.5" /> Disparar agora</Button></div>

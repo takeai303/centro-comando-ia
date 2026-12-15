@@ -303,8 +303,9 @@ export async function dispatchSites(o: { batch?: string; siteIds?: string[]; min
   const organizationId = currentOrgId();
   const where = o.siteIds?.length ? { organizationId, id: { in: o.siteIds } } : { organizationId, batch: o.batch ?? "" };
   const all = await prisma.siteClient.findMany({ where, orderBy: { score: "desc" } });
-  const list = all.filter((s) => s.whatsapp && (o.resend || !s.contactedAt) && s.status !== "active");
-  if (!list.length) throw new Error("Nenhuma empresa para disparar: todas já foram contatadas ou não têm WhatsApp.");
+  const { isMobileBR } = await import("./places");
+  const list = all.filter((s) => s.whatsapp && isMobileBR(s.whatsapp) && (o.resend || !s.contactedAt) && s.status !== "active");
+  if (!list.length) throw new Error("Nenhuma empresa para disparar: todas já foram contatadas ou não têm WhatsApp de celular (telefone fixo não recebe).");
   const { createCampaign } = await import("./broadcast");
   const agentName = await activeAgentName().catch(() => "");
   // Com a prévia junto: pergunta pelo proprietário (pelo nome da loja), diz que viu que não tem site e já manda o link
