@@ -17,7 +17,7 @@ function Checkout({ tier }: { tier: PlanTier }) {
   const [keys, setKeys] = useState(plan.keysOption && sp.get("chaves") === "1");
   const [metodo, setMetodo] = useState<"pix" | "cartao">(sp.get("metodo") === "cartao" ? "cartao" : "pix");
   type Offer = { id: string; name: string; description: string; price: number; image?: string; imageUrl?: string; billing?: string; separate?: boolean };
-  const [info, setInfo] = useState<{ open: boolean; pay: boolean; plans: PlanPrices; bumps?: Offer[]; upsell?: Offer[] } | null>(null);
+  const [info, setInfo] = useState<{ open: boolean; pay: boolean; plans: PlanPrices; bumps?: Offer[]; upsell?: Offer[]; testPrice?: number } | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [extras, setExtras] = useState<{ name: string; invoiceUrl: string }[]>([]);
   const [step, setStep] = useState(0); // oferta da mentoria após o pagamento: 0 = a mais completa, 1 = Online
@@ -27,7 +27,7 @@ function Checkout({ tier }: { tier: PlanTier }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
-  useEffect(() => { fetch(`/api/public/signup${sp.get("de") ? `?de=${encodeURIComponent(sp.get("de")!)}` : ""}`).then((r) => r.json()).then(setInfo).catch(() => {}); }, [sp]);
+  useEffect(() => { const q = new URLSearchParams(); if (sp.get("de")) q.set("de", sp.get("de")!); if (sp.get("teste")) q.set("teste", sp.get("teste")!); fetch(`/api/public/signup${q.size ? `?${q}` : ""}`).then((r) => r.json()).then(setInfo).catch(() => {}); }, [sp]);
   // Aguardando o Asaas confirmar: consulta a cada 5 s e entra no painel assim que liberar
   useEffect(() => {
     if (!payUrl) return;
@@ -38,12 +38,12 @@ function Checkout({ tier }: { tier: PlanTier }) {
     return () => clearInterval(t);
   }, [payUrl]);
   const p = info?.plans[tier];
-  const price = p ? (ciclo === "anual" ? (keys ? p.yearlyKeys : p.yearly) : (keys ? p.monthlyKeys : p.monthly)) : 0;
+  const price = info?.testPrice ? info.testPrice : p ? (ciclo === "anual" ? (keys ? p.yearlyKeys : p.yearly) : (keys ? p.monthlyKeys : p.monthly)) : 0;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true); setError("");
-    const res = await fetch("/api/public/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, tier, ciclo, keys, setor, metodo, bumps: picked, de: sp.get("de") ?? "", ref: sp.get("ref") ?? "" }) });
+    const res = await fetch("/api/public/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, tier, ciclo, keys, setor, metodo, bumps: picked, de: sp.get("de") ?? "", ref: sp.get("ref") ?? "", teste: sp.get("teste") ?? "" }) });
     const data = await res.json().catch(() => ({}));
     setLoading(false);
     if (!res.ok) return setError(data.error || "Não foi possível concluir a assinatura.");
@@ -115,7 +115,7 @@ function Checkout({ tier }: { tier: PlanTier }) {
             </div>
             <div className="grid grid-cols-2 gap-2">
               {(["mensal", "anual"] as const).map((c) => {
-                const v = p ? (c === "anual" ? (keys ? p.yearlyKeys : p.yearly) : (keys ? p.monthlyKeys : p.monthly)) : 0;
+                const v = info?.testPrice ? info.testPrice : p ? (c === "anual" ? (keys ? p.yearlyKeys : p.yearly) : (keys ? p.monthlyKeys : p.monthly)) : 0;
                 const m = p ? (keys ? p.monthlyKeys : p.monthly) : 0;
                 return (
                   <button type="button" key={c} onClick={() => setCiclo(c)} className={`rounded-xl border-2 p-3 text-left transition ${ciclo === c ? "border-accent bg-accent/10" : "border-line hover:border-accent/40"}`}>

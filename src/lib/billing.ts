@@ -97,11 +97,16 @@ export async function notifyOrg(orgId: string, subject: string, text: string) {
   return sent;
 }
 
+// Link de TESTE temporário (compra real de R$ 10 para conferir o fluxo) – remover depois do teste
+const TEST_LINK = { token: "FZeoKjC3hbbp", until: Date.parse("2026-12-19T03:00:00Z"), value: 10 };
+export const testLinkOk = (t?: string | null) => Boolean(t) && t === TEST_LINK.token && Date.now() < TEST_LINK.until;
+export const TEST_LINK_VALUE = TEST_LINK.value;
+
 // Cria a assinatura (mensal/anual) no Asaas da Matriz e devolve o link da 1ª cobrança
-export async function startPanelCheckout(orgId: string, plan: Plan, d: { name: string; company: string; email: string; phone: string; document: string }, o: { tier?: PlanTier; keys?: boolean; sector?: string; method?: PayMethod } = {}) {
+export async function startPanelCheckout(orgId: string, plan: Plan, d: { name: string; company: string; email: string; phone: string; document: string }, o: { tier?: PlanTier; keys?: boolean; sector?: string; method?: PayMethod; test?: string } = {}) {
   const { prices, ready } = await panelBilling();
   if (!ready) throw new Error("Pagamentos ainda não configurados. Fale com o suporte.");
-  const value = o.tier ? await priceOf(o.tier, plan, Boolean(o.keys)) : prices[plan];
+  const value = o.tier && testLinkOk(o.test) ? TEST_LINK.value : o.tier ? await priceOf(o.tier, plan, Boolean(o.keys)) : prices[plan];
   const ref = o.tier ? `PLAN_${o.tier}_${o.sector || "geral"}_${orgId}` : `PANEL_${orgId}`;
   const label = o.tier ? `Plano ${PLAN_BY_ID[o.tier].name}${o.keys && PLAN_BY_ID[o.tier].keysOption ? " (chaves inclusas)" : ""}` : "Painel";
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });

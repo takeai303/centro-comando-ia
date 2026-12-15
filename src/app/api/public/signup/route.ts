@@ -6,7 +6,7 @@ import { MASTER_ORG_ID } from "@/lib/auth";
 import { ALL_MODULES, PLAN_BY_ID, SECTORS, isPlanTier, planModules, type PlanTier } from "@/lib/modules";
 import { getMasterConfig } from "@/lib/settings";
 import { PLAN_DAYS } from "@/lib/subscription";
-import { panelBilling, planPrices, startPanelCheckout } from "@/lib/billing";
+import { panelBilling, planPrices, startPanelCheckout, testLinkOk, TEST_LINK_VALUE } from "@/lib/billing";
 import { sellerByRef } from "@/lib/affiliates";
 import { normMethod, resolveCheckout } from "@/lib/checkout";
 import { buyProduct } from "@/lib/funnel";
@@ -71,7 +71,7 @@ export async function POST(req: Request) {
     });
     let invoiceUrl = "";
     if (pay) {
-      try { invoiceUrl = (await startPanelCheckout(user.orgId, plan, { name, company, email, phone, document }, tier ? { tier, keys, sector, method: normMethod(b.metodo) } : { method: normMethod(b.metodo) })).invoiceUrl; }
+      try { invoiceUrl = (await startPanelCheckout(user.orgId, plan, { name, company, email, phone, document }, tier ? { tier, keys, sector, method: normMethod(b.metodo), test: b.teste ? String(b.teste) : undefined } : { method: normMethod(b.metodo) })).invoiceUrl; }
       catch (e) {
         await withSystem(() => prisma.organization.delete({ where: { id: user.orgId } })).catch(() => {}); // não deixa cadastro pela metade
         return NextResponse.json({ error: `Não foi possível gerar a cobrança: ${(e as Error).message}` }, { status: 400 });
@@ -110,6 +110,7 @@ export async function GET(req: Request) {
   const ups = await withOrg(MASTER_ORG_ID, () => prisma.product.findMany({ where: { id: { in: ["prod_ba_lancha", "prod_ba_online"] }, active: true }, select: { id: true, name: true, description: true, price: true, imageUrl: true } })).catch(() => []);
   const cfg = await getMasterConfig();
   return NextResponse.json({
+    testPrice: testLinkOk(new URL(req.url).searchParams.get("teste")) ? TEST_LINK_VALUE : 0,
     open: cfg.SIGNUP_ENABLED !== "0", pay: b.required, prices: b.prices, plans: await planPrices(),
     bumps: offer?.bumps ?? [],
     // Depois do pagamento: oferta da mentoria (primeiro a mais completa, depois a Online)
