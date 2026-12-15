@@ -1,4 +1,5 @@
 "use client";
+import { TrialButton } from "@/components/TrialButton";
 // Página de vendas Scala AI com VSL: a oferta (copy SPIN + storytelling, áreas da plataforma, planos, garantia) só aparece quando o vídeo termina.
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -542,7 +543,7 @@ function Offer() {
               <div className="text-center">
                 <h2 className="text-2xl font-black md:text-4xl">Escolha o tamanho do seu crescimento. <span className={TEXT_GRAD}>A economia começa no primeiro mês.</span></h2>
                 <p className="mt-2 text-slate-600">Liberação automática após o pagamento · Pix Automático ou cartão · garantia de 7 dias · sem fidelidade</p>
-                <a href="/teste-gratis" onClick={(e) => { const r = new URLSearchParams(window.location.search).get("ref"); if (r) { e.preventDefault(); window.location.href = `/teste-gratis?ref=${encodeURIComponent(r)}`; } }} className="mt-4 inline-flex items-center gap-2 rounded-full bg-emerald-500 px-6 py-2.5 text-sm font-black text-white shadow-lg hover:bg-emerald-600">🎁 Quero testar 7 dias grátis</a>
+                <TrialButton className="mt-6" />
                 <div className="mt-5 flex flex-wrap justify-center gap-3">
                   <div className="inline-flex rounded-full border border-slate-200 p-1">{(["mensal", "anual"] as const).map((c) => <button key={c} onClick={() => setCiclo(c)} className={`rounded-full px-4 py-1.5 text-sm font-bold ${ciclo === c ? `${GRAD} text-white` : "text-slate-500"}`}>{c === "mensal" ? "Mensal" : "Anual (2 meses grátis)"}</button>)}</div>
                   {PLANS.some((x) => x.keysOption) && <div className="inline-flex rounded-full border border-slate-200 p-1">{[false, true].map((k) => <button key={String(k)} onClick={() => setKeys(k)} className={`rounded-full px-4 py-1.5 text-sm font-bold ${keys === k ? `${GRAD} text-white` : "text-slate-500"}`}>{k ? "Chaves de IA inclusas" : "Minhas chaves de IA"}</button>)}</div>}
