@@ -261,7 +261,7 @@ export default function Mentoria() {
       <div className="relative z-[1]">
 
       {/* Topo */}
-      <header className="sticky top-0 z-40 border-b border-[#1c1e21] bg-[#060708]/90 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-[#1c1e21] bg-[#060708]" style={{ paddingTop: "env(safe-area-inset-top)" }}>
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
           <img src="/mentoria/drb-bomfim.png" alt="DR Bomfim" className="h-10 w-auto" />
           <nav className="hidden items-center gap-8 md:flex">

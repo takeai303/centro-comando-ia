@@ -220,7 +220,7 @@ function Offer() {
   return (
     <main className="min-h-screen bg-white text-[#0b2342] [font-family:Inter,system-ui,sans-serif]">
       {/* Topo */}
-      <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-slate-100 bg-white" style={{ paddingTop: "env(safe-area-inset-top)" }}>
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <img src="/brand/scala-logo.png" alt="Scala AI" className="h-14 w-auto" />
           <div className="flex items-center gap-3">
