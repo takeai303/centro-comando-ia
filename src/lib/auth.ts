@@ -30,6 +30,7 @@ export type AppContext = {
   hasLogo: boolean;
   logoVersion: string;
   expiresAt?: string | null; // validade da assinatura (clientes do link universal)
+  trialEndsAt?: string | null; // teste grátis: até quando
   planTier?: string; // plano oficial (essencial | negocio | empresa | agencia)
 };
 
@@ -79,6 +80,7 @@ export async function getContext(): Promise<AppContext | null> {
     modules: isSuperAdmin ? ALL_MODULES : parseModules(user.organization.modules),
     isMasterOrg: user.organization.isMaster, hasLogo: Boolean(user.organization.logo), logoVersion: user.organization.updatedAt.getTime().toString(36),
     expiresAt: isSuperAdmin ? null : user.organization.expiresAt?.toISOString() ?? null,
+    trialEndsAt: isSuperAdmin || user.organization.paidAt ? null : (user.organization as { trialEndsAt?: Date | null }).trialEndsAt?.toISOString() ?? null,
     planTier: isSuperAdmin ? "" : user.organization.planTier,
   };
 }

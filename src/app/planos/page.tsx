@@ -41,6 +41,7 @@ function Plans() {
           <ScalaLogo className="mx-auto mb-4 h-20" />
           <h1 className="text-3xl font-black">Escolha o plano da sua empresa</h1>
           <p className="mt-1 text-sm text-muted">{setor ? `Recomendado para ${SECTORS[setor].label}. ` : ""}Liberação automática assim que o pagamento for confirmado · garantia de 7 dias</p>
+          <a href="/teste-gratis" onClick={(e) => { const r = new URLSearchParams(window.location.search).get("ref"); if (r) { e.preventDefault(); window.location.href = `/teste-gratis?ref=${encodeURIComponent(r)}`; } }} className="mt-3 inline-flex items-center gap-2 rounded-full bg-ok px-5 py-2 text-sm font-bold text-white shadow hover:opacity-90">🎁 Testar 7 dias grátis (sem configurar nada)</a>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             {toggle([["mensal", "Mensal"], ["anual", "Anual (2 meses grátis)"]], ciclo, (x) => setCiclo(x as "mensal" | "anual"))}
             {toggle([["0", "Chaves de IA próprias"], ["1", "Chaves de IA inclusas"]], keys ? "1" : "0", (x) => setKeys(x === "1"))}

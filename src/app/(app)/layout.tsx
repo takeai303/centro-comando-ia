@@ -28,6 +28,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {(() => {
             // Contagem de dias da assinatura na tela do cliente (destaque nos últimos 5 dias)
             if (!app.expiresAt || app.impersonating) return null;
+            if (app.trialEndsAt && new Date(app.trialEndsAt).getTime() > Date.now()) {
+              const t = Math.ceil((new Date(app.trialEndsAt).getTime() - Date.now()) / 86400_000);
+              return (
+                <div className="mx-3 mt-3 flex justify-end md:mx-7">
+                  <a href="/assinatura" className="flex items-center gap-2 rounded-full border border-ok/50 bg-ok/10 px-3.5 py-1.5 text-xs font-semibold text-ok">
+                    🎁 Teste grátis: {t <= 1 ? "termina hoje" : `faltam ${t} dias`}
+                  </a>
+                </div>
+              );
+            }
             const d = Math.ceil((new Date(app.expiresAt).getTime() - Date.now()) / 86400_000);
             const warn = d <= 5;
             return (

@@ -22,5 +22,6 @@ export const GET = api(async () => {
     rules: REFUND_RULES, guaranteeDays: GUARANTEE_DAYS,
     planTier: o.planTier, keysIncluded: o.keysIncluded, waLimit: o.waLimit, agentLimit: o.agentLimit, hasDocument: Boolean(o.document),
     plans: await planPrices(), pendingUpgrade: o.pendingUpgrade,
+    trialEndsAt: !o.paidAt && o.trialEndsAt && o.trialEndsAt.getTime() > Date.now() ? o.trialEndsAt : null, trialCanceled: Boolean(!o.paidAt && o.trialEndsAt && !o.asaasSubId),
   };
 });

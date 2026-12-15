@@ -258,7 +258,7 @@ export const receiveInCash = (id: string, value: number, paymentDate: string) =>
 export const restoreCharge = (id: string) => asaas(`/payments/${id}/restore`, { method: "POST" });
 
 // ---------------- Assinaturas ----------------
-export type SubscriptionInput = { customerId: string; billingType: ChargeInput["billingType"]; value: number; nextDueDate: string; cycle: string; description?: string; externalReference?: string; split?: AsaasSplit[] };
+export type SubscriptionInput = { customerId: string; billingType: ChargeInput["billingType"]; value: number; nextDueDate: string; cycle: string; description?: string; externalReference?: string; split?: AsaasSplit[]; creditCardToken?: string; remoteIp?: string };
 export async function listSubscriptions() {
   return ((await asaas("/subscriptions", { query: { limit: 100 } })).data ?? []) as any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
@@ -266,7 +266,7 @@ export async function listSubscriptions() {
 // Se a conta ou a assinatura não estiverem aptas, o Asaas recusa o modo explícito: cria de novo sem ele para não perder a venda.
 export async function createSubscription(s: SubscriptionInput) {
   const billingType = onlyPixCard(s.billingType);
-  const body = { customer: s.customerId, billingType, value: s.value, nextDueDate: s.nextDueDate, cycle: s.cycle, description: s.description, externalReference: s.externalReference, ...(s.split?.length ? { split: s.split } : {}) };
+  const body = { customer: s.customerId, billingType, value: s.value, nextDueDate: s.nextDueDate, cycle: s.cycle, description: s.description, externalReference: s.externalReference, ...(s.split?.length ? { split: s.split } : {}), ...(s.creditCardToken ? { creditCardToken: s.creditCardToken, remoteIp: s.remoteIp } : {}) };
   if (billingType !== "PIX") return asaas("/subscriptions", { method: "POST", body });
   try {
     return await asaas("/subscriptions", { method: "POST", body: { ...body, pixAutomaticAuthorizationMode: "OPTIONAL" } });
@@ -419,4 +419,12 @@ export async function revenueSeries(period: string) {
   pts = pts.map((p) => ({ ...p, value: Math.round(p.value * 100) / 100 }));
   const firstYear = pays.length ? Math.min(...pays.map((p) => Number(p.d.slice(0, 4)))) : now.getFullYear();
   return { period, points: pts, years: Array.from({ length: now.getFullYear() - firstYear + 1 }, (_, i) => now.getFullYear() - i) };
+}
+
+// Guarda o cartão no Asaas (token) sem cobrar agora: usado no teste grátis, a 1ª cobrança vem no fim do teste
+export type CardInput = { holderName: string; number: string; expiryMonth: string; expiryYear: string; ccv: string };
+export async function tokenizeCard(customerId: string, card: CardInput, holder: { name: string; email: string; cpfCnpj: string; postalCode: string; addressNumber: string; phone: string }, remoteIp: string) {
+  const r = await asaas("/creditCard/tokenizeCreditCard", { method: "POST", body: { customer: customerId, creditCard: card, creditCardHolderInfo: { ...holder, mobilePhone: holder.phone }, remoteIp } });
+  if (!r?.creditCardToken) throw new Error("O cartão não foi aceito. Confira os dados ou use outro cartão.");
+  return { token: String(r.creditCardToken), last4: String(r.creditCardNumber ?? "").slice(-4), brand: String(r.creditCardBrand ?? "") };
 }

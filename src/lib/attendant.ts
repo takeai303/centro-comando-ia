@@ -161,6 +161,19 @@ async function handleInboundCore(msg: Inbound, agent: Awaited<ReturnType<typeof 
   }
   if (contact.aiPaused) return { skipped: "atendimento humano" };
   if (cfg.AGENT_ENABLED === "off") return { skipped: "IA desativada" };
+  // Teste grátis: limite de respostas da IA por dia (usa as chaves da Matriz)
+  const trialOrg = await prisma.organization.findUnique({ where: { id: currentOrgId() }, select: { trialEndsAt: true, paidAt: true } }).catch(() => null);
+  if (trialOrg?.trialEndsAt && !trialOrg.paidAt && trialOrg.trialEndsAt > new Date()) {
+    const { trialInfo } = await import("./billing");
+    const lim = (await trialInfo()).aiDaily;
+    const dayStart = new Date(new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }) + "T00:00:00-03:00");
+    const used = await prisma.chatMessage.count({ where: { organizationId: currentOrgId(), direction: "out", author: "ai", createdAt: { gte: dayStart } } });
+    if (used >= lim) {
+      const warned = await prisma.activityLog.findFirst({ where: { organizationId: currentOrgId(), module: "alerta:geral", message: { startsWith: "🧪 Limite do teste" }, createdAt: { gte: dayStart } } }).catch(() => null);
+      if (!warned) await logActivity("alerta:geral", `🧪 Limite do teste grátis atingido hoje (${lim} respostas da IA). Amanhã a IA volta a responder; para não ter limite, assine o plano em Meu Plano.`);
+      return { skipped: "limite diário do teste grátis" };
+    }
+  }
 
   if (msg.channel === "whatsapp" && cfg.RESP_KEEP_UNREAD === "off" && msg.messageId) await markAsRead(msg.externalId, msg.messageId);
 

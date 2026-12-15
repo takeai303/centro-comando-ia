@@ -4,7 +4,7 @@ import { prisma, logActivity } from "./db";
 import { withOrg, withSystem } from "./context";
 import { MASTER_ORG_ID } from "./auth";
 import { getMasterConfig, getConfig, appUrl } from "./settings";
-import { findOrCreateCustomer, createSubscription, subscriptionPayments, refundPayment, cancelSubscription, type AsaasPayment } from "./asaas";
+import { findOrCreateCustomer, createSubscription, subscriptionPayments, refundPayment, cancelSubscription, tokenizeCard, type AsaasPayment, type CardInput } from "./asaas";
 import { renewClient, PLAN_DAYS, type Plan } from "./subscription";
 import { sendText } from "./whatsapp";
 import { splitForOrg } from "./affiliates";
@@ -123,6 +123,43 @@ export async function startPanelCheckout(orgId: string, plan: Plan, d: { name: s
   return { ...r, value };
 }
 
+// ===== Teste grátis de 7 dias (plano Pequena e Média Empresa com as chaves da Matriz) =====
+export const TRIAL_DAYS = 7;
+export const TRIAL_TIER: PlanTier = "negocio";
+export async function trialInfo() {
+  const cfg = await getMasterConfig();
+  const value = await priceOf(TRIAL_TIER, "mensal", true).catch(() => 0);
+  return { enabled: cfg.TRIAL_ENABLED !== "0", days: TRIAL_DAYS, tier: TRIAL_TIER, plan: PLAN_BY_ID[TRIAL_TIER].name, value, aiDaily: Number(cfg.TRIAL_AI_DAILY || 300) || 300 };
+}
+// Guarda o cartão (token do Asaas) e cria a assinatura com a 1ª cobrança no dia seguinte ao fim do teste
+export async function startTrialCheckout(orgId: string, d: { name: string; company: string; email: string; phone: string; document: string; postalCode: string; addressNumber: string }, card: CardInput, remoteIp: string) {
+  const { ready } = await panelBilling();
+  if (!ready) throw new Error("Pagamentos ainda não configurados. Fale com o suporte.");
+  const value = await priceOf(TRIAL_TIER, "mensal", true);
+  const due = new Date(Date.now() + TRIAL_DAYS * 86400_000).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  const r = await withOrg(MASTER_ORG_ID, async () => {
+    const customer = await findOrCreateCustomer({ name: d.company || d.name, cpfCnpj: d.document, email: d.email, mobilePhone: d.phone });
+    const tk = await tokenizeCard(customer.id, card, { name: d.name, email: d.email, cpfCnpj: d.document, postalCode: d.postalCode, addressNumber: d.addressNumber, phone: d.phone }, remoteIp);
+    const sub = await subscriptionWithSplit(orgId, {
+      customerId: customer.id, billingType: "CREDIT_CARD", value, nextDueDate: due, cycle: "MONTHLY", creditCardToken: tk.token, remoteIp,
+      description: `Scala AI – Plano ${PLAN_BY_ID[TRIAL_TIER].name} (chaves inclusas) – mensal – ${d.company}. Teste grátis de ${TRIAL_DAYS} dias: 1ª cobrança em ${due.split("-").reverse().join("/")}.`,
+      externalReference: `PLAN_${TRIAL_TIER}_geral_${orgId}`,
+    });
+    return { customerId: customer.id as string, subId: sub.id as string, last4: tk.last4, brand: tk.brand };
+  });
+  await withSystem(() => prisma.organization.update({ where: { id: orgId }, data: { asaasCustomerId: r.customerId, asaasSubId: r.subId, lastPaymentMethod: "CREDIT_CARD" } }));
+  return { ...r, value, due };
+}
+// Cancelar durante o teste: cancela a assinatura (nada é cobrado) e o acesso vai até o fim do teste
+export async function cancelTrial(orgId: string) {
+  const org = await withSystem(() => prisma.organization.findUniqueOrThrow({ where: { id: orgId } }));
+  if (!org.trialEndsAt || org.paidAt) throw new Error("Esta conta não está em teste grátis.");
+  if (org.asaasSubId) await withOrg(MASTER_ORG_ID, () => cancelSubscription(org.asaasSubId!)).catch(() => null);
+  await withSystem(() => prisma.organization.update({ where: { id: orgId }, data: { asaasSubId: "", autoBlock: true, expiresAt: org.trialEndsAt } }));
+  await withOrg(MASTER_ORG_ID, () => logActivity("admin", `Teste grátis cancelado: ${org.name} (sem cobrança; acesso até ${org.trialEndsAt!.toLocaleDateString("pt-BR")})`)).catch(() => {});
+  return { ok: true, until: org.trialEndsAt };
+}
+
 // Assinatura com split do vendedor; se o Asaas recusar o split, cria sem ele (o checkout nunca quebra)
 async function subscriptionWithSplit(orgId: string, input: Parameters<typeof createSubscription>[0]) {
   const sp = await splitForOrg(orgId).catch(() => ({ split: undefined, status: "" as const }));
@@ -161,7 +198,7 @@ export async function onPanelPayment(orgId: string, p: AsaasPayment, ref?: Retur
     where: { id: orgId },
     data: {
       paidPayments: [...done, p.id].slice(-50), lastPaymentId: p.id, lastPaymentAt: new Date(), lastPaymentMethod: p.billingType, lastPaymentValue: p.value,
-      ...(first ? { paidAt: new Date() } : {}), refundStatus: "", noticeAt: null, ...(p.invoiceUrl ? { invoiceUrl: p.invoiceUrl } : {}),
+      ...(first ? { paidAt: new Date() } : {}), trialEndsAt: null, refundStatus: "", noticeAt: null, ...(p.invoiceUrl ? { invoiceUrl: p.invoiceUrl } : {}),
     },
   }));
   const login = `${appUrl()}/login`;

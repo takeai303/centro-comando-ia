@@ -141,6 +141,16 @@ export default function Page() {
             <p className="mt-3 flex items-start gap-2 text-xs text-muted"><CalendarClock className="h-4 w-4 shrink-0" /> A renovação é automática pelo Asaas: perto do vencimento enviamos o link de pagamento no seu WhatsApp e e-mail. Se passar do último dia sem pagamento, o painel é bloqueado e liberado de novo assim que o pagamento for identificado.</p>
             {data.lastPaymentAt && <p className="mt-2 text-xs text-muted">Último pagamento: {brl(data.lastPaymentValue)} via {METHOD[data.lastPaymentMethod] ?? data.lastPaymentMethod} em {dateBR(data.lastPaymentAt)}.</p>}
           </Card>
+          {data.trialEndsAt && (
+            <Card title="🎁 Teste grátis" icon={<ShieldCheck className="h-4 w-4" />}>
+              {data.trialCanceled
+                ? <p className="text-sm">Teste cancelado: <b>nada será cobrado</b>. Você continua usando até {new Date(data.trialEndsAt).toLocaleDateString("pt-BR")}. Para continuar depois, escolha um plano abaixo.</p>
+                : <>
+                  <p className="text-sm">Seu teste vai até <b>{new Date(data.trialEndsAt).toLocaleDateString("pt-BR")}</b>. No dia seguinte começa a assinatura no cartão cadastrado{data.price ? ` (${Number(data.price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}/mês)` : ""}. Se não quiser continuar, cancele aqui antes e nada é cobrado.</p>
+                  <Button variant="danger" className="mt-3" loading={busy} onClick={async () => { if (!confirm("Cancelar o teste grátis? Nada será cobrado e o acesso vai até o fim do teste.")) return; setBusy(true); try { await apiFetch("/api/billing/cancel-trial", { method: "POST" }); toast("Teste cancelado. Nada será cobrado."); reload(); } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(false); } }}>Cancelar teste (sem cobrança)</Button>
+                </>}
+            </Card>
+          )}
           <Card title={`Garantia de ${data.guaranteeDays} dias`} icon={<ShieldCheck className="h-4 w-4" />}>
             <p className="text-sm">{data.canRefund
               ? <>Você pode pedir o estorno até <b>{dateBR(data.guaranteeUntil)}</b>. O valor é devolvido e a assinatura é cancelada.</>

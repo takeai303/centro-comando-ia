@@ -32,6 +32,7 @@ model Organization {
   asaasCustomerId   String    @default("")
   asaasSubId        String    @default("")
   invoiceUrl        String    @default("")
+  trialEndsAt DateTime? // teste grátis: até quando (cobrança no cartão no dia seguinte)
   paidAt            DateTime? // 1º pagamento (início da garantia de 7 dias)
   lastPaymentId     String    @default("")
   lastPaymentAt     DateTime?

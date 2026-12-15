@@ -157,6 +157,8 @@ SETTINGS.push(
   { key: "SIGNUP_ENABLED", label: "Link universal de cadastro ativo", group: "internal", hidden: true },
   { key: "SIGNUP_GLOBAL_KEYS", label: "Cadastro pelo link usa as chaves globais", group: "internal", hidden: true },
   { key: "SIGNUP_AUTOBLOCK", label: "Bloqueio automático para novos cadastros", group: "internal", hidden: true },
+  { key: "TRIAL_ENABLED", label: "Teste grátis de 7 dias (cartão) ligado", group: "internal", hidden: true },
+  { key: "TRIAL_AI_DAILY", label: "Teste grátis: respostas da IA por dia", group: "internal", hidden: true },
   { key: "SIGNUP_REQUIRE_PAYMENT", label: "Cadastro só libera após pagamento no Asaas", group: "internal", hidden: true },
   { key: "PANEL_PRICE_MONTHLY", label: "Preço do painel – mensal", group: "internal", hidden: true },
   { key: "PANEL_PRICE_YEARLY", label: "Preço do painel – anual", group: "internal", hidden: true },
