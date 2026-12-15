@@ -40,7 +40,7 @@ function Inner() {
       <div className="mb-6 flex flex-col items-center text-center">
         <ScalaLogo className="mb-3 h-24" />
         <h1 className="text-lg font-bold">{t ? "Crie sua nova senha" : "Esqueci minha senha"}</h1>
-        <p className="mt-1 text-xs text-muted">{t ? email : "Enviamos um link no seu e-mail e no seu WhatsApp para criar uma nova senha."}</p>
+        <p className="mt-1 text-xs text-muted">{t ? email : "Digite exatamente o e-mail usado na compra. Enviamos um link no seu e-mail e no seu WhatsApp para criar uma nova senha."}</p>
       </div>
       <div className="space-y-3">
         {done ? (
@@ -49,7 +49,7 @@ function Inner() {
             <a href="/login" className="block rounded-xl bg-accent px-4 py-2.5 text-center text-sm font-bold text-on-accent">Entrar no painel</a>
           </>
         ) : sent ? (
-          <p className="rounded-xl border border-ok/50 bg-ok/10 p-3 text-center text-sm">Se este e-mail tiver acesso ao painel, o link chega em instantes no e-mail e no WhatsApp cadastrados. Confira também a caixa de spam.</p>
+          <p className="rounded-xl border border-ok/50 bg-ok/10 p-3 text-center text-sm">Pronto! O link chegou no seu e-mail e no WhatsApp cadastrados (vale por 1 hora). Confira também a caixa de spam.</p>
         ) : t && valid === null ? (
           <p className="text-center text-sm text-muted">Conferindo o link…</p>
         ) : t && !valid ? (
@@ -66,7 +66,7 @@ function Inner() {
           </>
         ) : (
           <>
-            <div><Label>E-mail do seu acesso</Label><Input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
+            <div><Label>E-mail usado na compra</Label><Input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
             {error && <p className="text-sm text-bad">{error}</p>}
             <Button type="submit" loading={loading} className="w-full"><Mail className="h-4 w-4" /> Enviar link</Button>
           </>

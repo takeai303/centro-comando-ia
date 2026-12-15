@@ -409,6 +409,9 @@ export default function Page() {
   const [errs, setErrs] = useState<{ gerr?: string; merr?: string }>({});
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
+    // Veio da tela da Agenda: depois de conectar o Google, volta direto para a Agenda
+    let back = false; try { back = sessionStorage.getItem("agendaBack") === "1"; sessionStorage.removeItem("agendaBack"); } catch { /* sem storage */ }
+    if (back && sp.get("ok")?.toLowerCase().includes("google")) { window.location.replace("/agenda"); return; }
     if (sp.get("ok")) toast(sp.get("ok")!);
     setErrs({ gerr: sp.get("gerr") ?? undefined, merr: sp.get("merr") ?? undefined });
     if (sp.toString()) window.history.replaceState(null, "", "/configuracoes" + (sp.get("gerr") || sp.get("ok")?.toLowerCase().includes("google") ? "#calendar" : sp.get("merr") ? "#email" : ""));

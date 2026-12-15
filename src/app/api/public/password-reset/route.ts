@@ -3,7 +3,7 @@ import { checkResetToken, confirmPasswordReset, requestPasswordReset } from "@/l
 
 export const dynamic = "force-dynamic";
 
-// Limite simples por IP: no máximo 5 pedidos a cada 15 minutos
+// Bloqueio por IP: no máximo 5 tentativas a cada 15 minutos (e-mail errado também conta)
 const hits = new Map<string, number[]>();
 function limited(req: Request) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   const b = await req.json().catch(() => ({}));
   try {
     if (b.t) return NextResponse.json({ ok: true, ...(await confirmPasswordReset(String(b.t), String(b.password ?? ""))) });
-    if (limited(req)) return NextResponse.json({ error: "Muitas tentativas. Aguarde alguns minutos." }, { status: 429 });
+    if (limited(req)) return NextResponse.json({ error: "Muitas tentativas com e-mail errado. Bloqueado por 15 minutos." }, { status: 429 });
     await requestPasswordReset(String(b.email ?? ""));
     return NextResponse.json({ ok: true });
   } catch (e) {

@@ -17,7 +17,7 @@ export async function requestPasswordReset(email: string) {
   const e = String(email ?? "").trim().toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(e)) throw new Error("Informe o e-mail do seu acesso.");
   const user = await withSystem(() => prisma.user.findUnique({ where: { email: e }, include: { organization: { select: { phone: true, name: true } } } }));
-  if (!user || user.role === "super_admin") return; // resposta igual, sem revelar se o e-mail existe
+  if (!user || user.role === "super_admin") throw new Error("Este e-mail não tem acesso ao painel. Use exatamente o e-mail que você usou na compra.");
   const exp = Date.now() + TTL;
   const t = `${Buffer.from(`${user.id}.${exp}`).toString("base64url")}.${sign(user.id, exp, user.passwordHash)}`;
   const link = `${appUrl()}/redefinir-senha?t=${t}`;

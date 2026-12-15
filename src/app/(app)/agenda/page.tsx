@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Sparkles, Video, Trash2, Save } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Textarea, useApi, useToast } from "@/components/ui";
@@ -105,6 +105,14 @@ export default function Page() {
   const { toast, node } = useToast();
   const cols = useMemo(() => Array.from({ length: days }, (_, i) => addDays(from, i)), [from, days]);
   const today = startOfDay(new Date()).getTime();
+  // Agenda ainda não conectada: já leva o cliente para o Google ativar a agenda dele (sem chave nenhuma)
+  const disconnected = Boolean(error && /desconectado/i.test(String(error)));
+  const goGoogle = () => { try { sessionStorage.setItem("agendaBack", "1"); sessionStorage.setItem("agendaAutoGo", "1"); } catch { /* sem storage */ } window.location.href = "/api/oauth/google/start"; };
+  useEffect(() => {
+    if (!disconnected) return;
+    let tried = false; try { tried = sessionStorage.getItem("agendaAutoGo") === "1"; } catch { tried = true; }
+    if (!tried) goGoogle();
+  }, [disconnected]);
   const newEvent = () => { const s = new Date(); s.setMinutes(0, 0, 0); s.setHours(s.getHours() + 1); setEdit({ start: s.toISOString(), end: new Date(s.getTime() + 3600_000).toISOString() }); };
 
   return (
@@ -120,7 +128,14 @@ export default function Page() {
           <Button size="sm" variant={days === 1 ? "primary" : "ghost"} onClick={() => setDays(1)}>Dia</Button>
           <Button size="sm" variant={days === 7 ? "primary" : "ghost"} onClick={() => setDays(7)}>Semana</Button>
         </>}>
-          {loading ? <Loading /> : error ? <ErrorBox error={error} /> : (
+          {loading ? <Loading /> : disconnected ? (
+            <div className="flex flex-col items-center gap-3 py-10 text-center">
+              <CalendarDays className="h-10 w-10 text-accent" />
+              <div className="text-base font-bold">Conecte a sua Google Agenda</div>
+              <p className="max-w-md text-sm text-muted">É só entrar com a sua conta Google e permitir o acesso. Não precisa de chave nenhuma: a IA passa a marcar os horários direto na sua agenda, com link do Google Meet.</p>
+              <Button onClick={goGoogle}><CalendarDays className="h-4 w-4" /> Conectar minha Google Agenda</Button>
+            </div>
+          ) : error ? <ErrorBox error={error} /> : (
             <div className={cn("grid gap-2", days === 7 ? "md:grid-cols-7" : "grid-cols-1")}>
               {cols.map((d) => {
                 const evs = (data ?? []).filter((e) => startOfDay(new Date(e.start)).getTime() === d.getTime());
