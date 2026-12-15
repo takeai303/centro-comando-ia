@@ -489,6 +489,14 @@ export default function Page() {
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const { toast, node } = useToast();
+  const [clear, setClear] = useState(false);
+  const [clearTxt, setClearTxt] = useState("");
+  const [clearing, setClearing] = useState(false);
+  async function clearCrm() {
+    setClearing(true);
+    try { const r = await apiFetch<any>("/api/crm/clear", { method: "POST", json: { confirm: clearTxt } }); toast(`CRM limpo: ${r.contatos} contatos e ${r.mensagens} mensagens apagados.`); setClear(false); setClearTxt(""); load(); }
+    catch (e) { toast((e as Error).message, "bad"); } finally { setClearing(false); }
+  }
 
   const query = useMemo(() => new URLSearchParams(Object.entries(filters).filter(([k, v]) => v && !(k === "dateField" && !filters.from && !filters.to)) as [string, string][]).toString(), [filters]);
   const load = useCallback(async () => {
@@ -513,6 +521,14 @@ export default function Page() {
   return (
     <>
       {node}
+      {clear && <Modal open onClose={() => setClear(false)} title="Limpar CRM">
+        <div className="space-y-3 text-sm">
+          <p>Isto apaga <b>todas as conversas e todos os contatos</b> do CRM desta conta. <b className="text-bad">Não dá para desfazer.</b></p>
+          <p className="text-xs text-muted">Etapas, etiquetas, agentes, campanhas e configurações continuam. Novos leads voltam a entrar normalmente.</p>
+          <div><Label>Digite APAGAR para confirmar</Label><Input value={clearTxt} onChange={(e) => setClearTxt(e.target.value)} placeholder="APAGAR" /></div>
+          <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setClear(false)}>Cancelar</Button><Button variant="danger" onClick={clearCrm} loading={clearing} disabled={clearTxt.trim().toUpperCase() !== "APAGAR"}><Trash2 className="h-4 w-4" /> Apagar tudo</Button></div>
+        </div>
+      </Modal>}
       <PageHeader title={view === "conversas" ? "Todas as conversas" : "CRM Kanban"} subtitle="Leads do WhatsApp, Instagram e Facebook entram e se movem sozinhos conforme a IA atende e agenda. Arraste os cards para mudar de etapa."
         actions={<>
           <div className="flex rounded-xl border border-line bg-panel p-1">
@@ -520,6 +536,7 @@ export default function Page() {
             <button onClick={() => router.push("/crm?view=conversas")} className={cn("rounded-lg px-3 py-1.5 text-sm font-semibold", view === "conversas" ? "bg-accent text-on-accent shadow" : "text-muted")}>Conversas</button>
           </div>
           <Button variant="ghost" onClick={() => setModal("tags")}><Tags className="h-4 w-4" /> Etiquetas</Button>
+          <Button variant="ghost" onClick={() => setClear(true)} title="Apagar todas as conversas e contatos"><Trash2 className="h-4 w-4" /> Limpar CRM</Button>
           <Button variant="ghost" onClick={() => setModal("stages")}><Settings2 className="h-4 w-4" /> Colunas</Button>
           <Button onClick={() => setModal("new")} disabled={!board}><Plus className="h-4 w-4" /> Novo lead</Button>
         </>} />
