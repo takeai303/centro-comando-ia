@@ -45,7 +45,12 @@ async function evo(path: string, init: { method?: string; body?: unknown } = {},
   }
   if (!res.ok && !(allow404 && res.status === 404)) {
     const msg = data?.response?.message ?? data?.message ?? data?.error ?? data?.raw ?? res.statusText;
-    const e = new Error(`Evolution API (HTTP ${res.status}): ${Array.isArray(msg) ? msg.flat().join("; ") : typeof msg === "string" ? msg : JSON.stringify(msg)}`);
+    const list = Array.isArray(msg) ? msg.flat() : [msg];
+    const noWa = list.find((x: any) => x && typeof x === "object" && x.exists === false);
+    const text = noWa
+      ? `Este número não tem WhatsApp (${String(noWa.number ?? noWa.jid ?? "").split("@")[0]}). Confira o número ou use o telefone de celular da empresa.`
+      : `Evolution API (HTTP ${res.status}): ${list.map((x: any) => (typeof x === "string" ? x : JSON.stringify(x))).join("; ")}`;
+    const e = new Error(text);
     (e as any).status = res.status;
     throw e;
   }
@@ -160,10 +165,18 @@ async function postWithDelay(path: string, body: Record<string, unknown>) {
 const isCloud = () => currentConnection()?.instance === "__cloud__";
 export const CLOUD_CONN = { id: "cloud", instance: "__cloud__" };
 
+// Número brasileiro como vem do Google/planilha ("(071) 3384-8300", "071…") → 55 + DDD + número
+export function waNumber(to: string) {
+  if (to.includes("@")) return to; // grupo/jid já pronto
+  let d = to.replace(/\D/g, "").replace(/^0+/, "");
+  if (d.length === 10 || d.length === 11) d = `55${d}`;
+  return d || to;
+}
+
 export async function sendText(to: string, text: string): Promise<string | undefined> {
   if (isCloud()) return (await import("./wa-cloud")).cloudSendText(to, text);
   const instance = await instanceOrThrow();
-  const { data } = await postWithDelay(`/message/sendText/${instance}`, { number: to, text });
+  const { data } = await postWithDelay(`/message/sendText/${instance}`, { number: waNumber(to), text });
   return data?.key?.id;
 }
 
