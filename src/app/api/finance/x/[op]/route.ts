@@ -1,6 +1,7 @@
 import { api, body } from "@/lib/api";
 import * as A from "@/lib/asaas";
-import { logActivity } from "@/lib/db";
+import { logActivity, prisma } from "@/lib/db";
+import { currentOrgId } from "@/lib/context";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -29,7 +30,7 @@ export const GET = api(async (req, ctx) => {
 }, { module: "financeiro" });
 
 // Ações do Asaas
-export const POST = api(async (req, ctx) => {
+export const POST = api(async (req, ctx, app) => {
   const { op } = await ctx.params;
   const b = await body<any>(req);
   const customerId = async () => b.customerId || (await A.findOrCreateCustomer(b.customer)).id;
@@ -48,6 +49,8 @@ export const POST = api(async (req, ctx) => {
     case "transfer":
       if (!b.confirm) throw new Error("Confirme a transferência.");
       r = await A.pixTransfer({ value: Number(b.value), pixAddressKey: b.pixAddressKey, pixAddressKeyType: b.pixAddressKeyType, description: b.description });
+      // Feita pelo Super Admin logado: a validação automática do Asaas (Mecanismos de segurança) aprova esta transferência
+      if (app.isSuperAdmin && !app.impersonating && (r as any)?.id) await prisma.webhookEvent.create({ data: { organizationId: currentOrgId(), source: "PANEL", event: "TRANSFER_OK", payload: { id: String((r as any).id), value: Number(b.value) } } }).catch(() => {});
       break;
     case "deleteCustomer": r = await A.deleteCustomer(b.id); break;
     default: throw new Error("Operação desconhecida.");

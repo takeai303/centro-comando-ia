@@ -212,7 +212,7 @@ export async function requestGuaranteeRefund(orgId: string) {
   await withSystem(() => prisma.organization.update({ where: { id: orgId }, data: { status: "BLOCKED", blockedReason: "refunded", refundStatus: ok ? "refunded" : "requested", refundAt: new Date() } }));
   const value = brl(org.lastPaymentValue);
   await notifyOrg(orgId, "Solicitação de estorno – Scala AI", ok
-    ? `Recebemos seu pedido de garantia e o estorno de ${value} já foi feito no Asaas. A assinatura do painel (${org.name}) foi cancelada.\n\n${refundInfo(method)}`
+    ? `Recebemos seu pedido de garantia e o estorno de ${value} já foi aprovado. ${/PIX/i.test(method) ? "O valor volta para a conta de onde saiu o Pix em até 1 hora." : refundInfo(method)}\n\nA assinatura do painel (${org.name}) foi cancelada.`
     : `Recebemos seu pedido de garantia para a assinatura do painel (${org.name}). Nossa equipe vai concluir o estorno de ${value} em até 2 dias úteis.\n\n${refundInfo(method)}`);
   await withOrg(MASTER_ORG_ID, async () => {
     const { alert } = await import("./crm");

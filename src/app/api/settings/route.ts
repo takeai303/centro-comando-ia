@@ -1,3 +1,4 @@
+import { validationKey } from "@/lib/asaas-validate";
 import { externalWebhookToken } from "@/lib/sales";
 import { api, body } from "@/lib/api";
 import { getPublicSettings, saveSettings, SETTINGS, GROUPS, appUrl, GLOBAL_OAUTH } from "@/lib/settings";
@@ -40,6 +41,7 @@ export const GET = api(async (req, _ctx, app) => {
     isSuperAdmin: isSA(app),
     urls: {
       asaasWebhook: `${base}/api/webhooks/asaas?org=${app.orgId}`,
+      asaasValidation: `${base}/api/webhooks/asaas-validate?org=${app.orgId}&k=${validationKey(app.orgId)}`,
       asaasFunction: `${base}/.netlify/functions/asaas-webhook?org=${app.orgId}`,
       externalSales: `${base}/.netlify/functions/external-sales-webhook?org=${app.orgId}&token=${await externalWebhookToken()}`,
       instagramWebhook: `${base}/api/webhooks/instagram?org=${app.orgId}`,

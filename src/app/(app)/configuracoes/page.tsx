@@ -225,7 +225,7 @@ function ExternalSales({ url, toast }: { url: string; toast: Toast }) {
   );
 }
 
-function GenericGroup({ group, defs, values, urls, toast, onSaved, globalAllowed }: any) {
+function GenericGroup({ group, defs, values, urls, toast, onSaved, globalAllowed, isSuperAdmin }: any) {
   const visible = defs.filter((d: any) => !d.hidden);
   const [form, setForm] = useGroupForm(defs, values);
   const { busy, result, save, test } = useSaveAndTest(defs, form, setForm, onSaved, toast);
@@ -235,6 +235,7 @@ function GenericGroup({ group, defs, values, urls, toast, onSaved, globalAllowed
       <p className="mb-4 text-xs text-muted">{group.description}</p>
       <div className="grid gap-3 md:grid-cols-2">{visible.map((d: any) => <Field key={d.key} d={d} form={form} setForm={setForm} values={values} />)}</div>
       {group.id === "asaas" && <div className="mt-4 space-y-2"><CopyField label="URL do webhook (Asaas > Integrações > Webhooks) – cobranças e assinaturas de sites R$ 79,90/mês" value={urls.asaasFunction ?? urls.asaasWebhook} toast={toast} /><p className="text-xs text-muted">Marque os eventos PAYMENT_CONFIRMED, PAYMENT_RECEIVED e PAYMENT_OVERDUE. Quando o cliente pagar, o site fica “Ativo – R$ 79,90/mês”, a receita entra no Financeiro e toca o som de caixa.</p></div>}
+      {group.id === "asaas" && isSuperAdmin && urls.asaasValidation && <div className="mt-4 space-y-2 border-t border-line pt-3"><CopyField label="(Super Admin) Aprovação automática de estornos e saques – Asaas > Integrações > Mecanismos de segurança" value={urls.asaasValidation} toast={toast} /><p className="text-xs text-muted">Cole esta URL e marque só “Ativar autorização de saque para estornos Pix”. O painel aprova sozinho apenas o estorno da garantia pedido pelo cliente e o saque de comissão dos vendedores; o resto continua pelo app do Asaas.</p></div>}
       {group.id === "places" && <p className="mt-3 text-xs text-muted">Google Cloud Console → APIs e serviços → ative <b>Places API (New)</b> → Credenciais → Criar chave de API. Usada na Prospecção (aba Google Meu Negócio) e em Clientes de Sites.</p>}
       {group.id === "facebook" && (
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-accent/30 bg-accent/5 p-3 text-sm">
