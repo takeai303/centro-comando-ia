@@ -284,6 +284,7 @@ SETTINGS.push(
   // E-mail Marketing (Brevo)
   { key: "BREVO_API_KEY", label: "API Key da Brevo", group: "brevo", type: "password", placeholder: "xkeysib-..." },
   { key: "BREVO_SENDER_NAME", label: "Nome do Remetente", group: "brevo", placeholder: "Clínica Exemplo" },
+  { key: "EMAIL_REPLY_DOMAIN", label: "Domínio de respostas (opcional)", group: "brevo", placeholder: "reply.seudominio.com.br", help: "Para o painel saber quem respondeu e tirar da sequência. Veja o passo a passo logo abaixo." },
   { key: "BREVO_SENDER_EMAIL", label: "E-mail do Remetente", group: "brevo", placeholder: "contato@seudominio.com", help: "Precisa ser um remetente validado na sua conta Brevo." },
 
   // Contador (editado na tela Equipe)

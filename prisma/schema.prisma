@@ -703,6 +703,8 @@ model EmailRecipient {
   clickedAt      DateTime?
   convertedAt    DateTime?
   company        String        @default("")
+  repliedAt      DateTime? // respondeu o e-mail (Brevo Inbound Parsing): sai da sequência
+  replyText      String        @default("")
   step           Int           @default(0) // quantos e-mails seguintes do funil já recebeu
   nextAt         DateTime? // quando vai o próximo e-mail do funil (null = acabou)
 

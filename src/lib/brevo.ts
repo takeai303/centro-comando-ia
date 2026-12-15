@@ -2,7 +2,7 @@
 import { getConfig, requireKeys } from "./settings";
 import { escapeHtml } from "./email";
 
-export type BrevoMail = { to: { email: string; name?: string }[]; subject: string; htmlContent: string };
+export type BrevoMail = { to: { email: string; name?: string }[]; subject: string; htmlContent: string; replyTo?: { email: string; name?: string } };
 
 export async function sendBrevo(mail: BrevoMail) {
   const cfg = await getConfig();

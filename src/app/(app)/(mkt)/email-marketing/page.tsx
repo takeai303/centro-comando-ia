@@ -327,6 +327,7 @@ function CampaignDetail({ id, toast, onChanged, onDeleted }: { id: string; toast
           <div key={r.id} className="flex items-center gap-2 rounded-lg border border-line bg-bg/30 px-2.5 py-1.5">
             {r.status === "SENT" ? <CheckCircle2 className="h-4 w-4 shrink-0 text-ok" /> : r.status === "ERROR" ? <XCircle className="h-4 w-4 shrink-0 text-bad" /> : r.status === "SENDING" ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-accent" /> : <Clock className="h-4 w-4 shrink-0 text-muted" />}
             <span className="min-w-0 flex-1 truncate">{r.name ? <b>{r.name} </b> : null}<span className="text-muted">{r.email}</span></span>
+            {r.repliedAt && <span title={`Respondeu · ${dateTimeBR(r.repliedAt)}${r.replyText ? `: ${r.replyText.slice(0, 200)}` : ""}`} className="rounded-full bg-ok/15 px-2 py-0.5 text-[11px] font-bold text-ok">respondeu</span>}
             {r.openedAt && <span title={`Abriu ${r.opens}x · ${dateTimeBR(r.openedAt)}`}><MailOpen className="h-4 w-4 text-accent" /></span>}
             {r.clickedAt && <span title={`Clicou ${r.clicks}x · ${dateTimeBR(r.clickedAt)}`}><MousePointerClick className="h-4 w-4 text-accent-2" /></span>}
             {r.convertedAt && <span title={`Comprou · ${dateTimeBR(r.convertedAt)}`}><BadgeDollarSign className="h-4 w-4 text-ok" /></span>}

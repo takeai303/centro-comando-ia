@@ -235,6 +235,7 @@ function GenericGroup({ group, defs, values, urls, toast, onSaved, globalAllowed
       <p className="mb-4 text-xs text-muted">{group.description}</p>
       <div className="grid gap-3 md:grid-cols-2">{visible.map((d: any) => <Field key={d.key} d={d} form={form} setForm={setForm} values={values} />)}</div>
       {group.id === "asaas" && <div className="mt-4 space-y-2"><CopyField label="URL do webhook (Asaas > Integrações > Webhooks) – cobranças e assinaturas de sites R$ 79,90/mês" value={urls.asaasFunction ?? urls.asaasWebhook} toast={toast} /><p className="text-xs text-muted">Marque os eventos PAYMENT_CONFIRMED, PAYMENT_RECEIVED e PAYMENT_OVERDUE. Quando o cliente pagar, o site fica “Ativo – R$ 79,90/mês”, a receita entra no Financeiro e toca o som de caixa.</p></div>}
+      {group.id === "brevo" && <BrevoReplies toast={toast} domain={values?.EMAIL_REPLY_DOMAIN?.value ?? ""} />}
       {group.id === "asaas" && isSuperAdmin && urls.asaasValidation && <div className="mt-4 space-y-2 border-t border-line pt-3"><CopyField label="(Super Admin) Aprovação automática de estornos e saques – Asaas > Integrações > Mecanismos de segurança" value={urls.asaasValidation} toast={toast} /><p className="text-xs text-muted">Cole esta URL e marque só “Ativar autorização de saque para estornos Pix”. O painel aprova sozinho apenas o estorno da garantia pedido pelo cliente e o saque de comissão dos vendedores; o resto continua pelo app do Asaas.</p></div>}
       {group.id === "places" && <p className="mt-3 text-xs text-muted">Google Cloud Console → APIs e serviços → ative <b>Places API (New)</b> → Credenciais → Criar chave de API. Usada na Prospecção (aba Google Meu Negócio) e em Clientes de Sites.</p>}
       {group.id === "facebook" && (
@@ -478,5 +479,30 @@ export default function Page() {
         </div>
       )}
     </>
+  );
+}
+
+
+// Leitura de respostas dos e-mails (Brevo Inbound Parsing): passo a passo + botão para ligar
+function BrevoReplies({ toast, domain }: { toast: (m: string, t?: any) => void; domain: string }) {
+  const [busy, setBusy] = useState(false);
+  const d = domain || "reply.seudominio.com.br";
+  async function enable() {
+    setBusy(true);
+    try { const r = await apiFetch<any>("/api/email-campaigns/replies", { method: "POST" }); toast(`Pronto! Respostas enviadas para ${r.domain} agora aparecem no CRM e saem da sequência.`); }
+    catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(false); }
+  }
+  return (
+    <div className="mt-4 space-y-2 border-t border-line pt-3 text-xs">
+      <b className="text-sm">📧 Saber quem respondeu (e parar a sequência)</b>
+      <ol className="list-decimal space-y-1 pl-5 text-muted">
+        <li>No site onde você comprou o domínio (ex.: Registro.br), crie 2 registros <b>MX</b> com o nome <b>reply</b>: prioridade <b>10</b> → <code>inbound1.sendinblue.com</code> e prioridade <b>20</b> → <code>inbound2.sendinblue.com</code>.</li>
+        <li>Na Brevo, o domínio principal precisa estar autenticado (Remetentes, domínios e IPs → Domínios).</li>
+        <li>Aqui em cima, preencha <b>Domínio de respostas</b> com <code>{d}</code> e clique em Salvar.</li>
+        <li>Clique no botão abaixo.</li>
+      </ol>
+      <Button size="sm" onClick={enable} loading={busy}>Ligar leitura de respostas</Button>
+      <p className="text-muted">Depois disso, quem responder um e-mail de campanha sai da sequência na hora, entra no CRM com a etiqueta “Respondeu e-mail” e a resposta aparece no card do lead e nos alertas.</p>
+    </div>
   );
 }

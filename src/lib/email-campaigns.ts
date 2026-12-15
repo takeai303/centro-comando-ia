@@ -3,7 +3,7 @@
 import { prisma, logActivity } from "./db";
 import { withOrg, withSystem } from "./context";
 import { sendBrevo, textToEmailHtml } from "./brevo";
-import { appUrl } from "./settings";
+import { appUrl, getConfig } from "./settings";
 import { escapeHtml } from "./email";
 
 const BATCH = 25; // e-mails por rodada (a fila roda a cada minuto e também enquanto o painel está aberto)
@@ -56,6 +56,12 @@ export function trackedHtml(body: string, recipientId: string) {
 }
 
 // Envia a próxima leva de uma campanha (seguro contra chamadas simultâneas: cada destinatário é "reservado" antes)
+// Resposta vai para r-<id>@<domínio de respostas>: a Brevo lê e avisa o painel (webhook), e a pessoa sai da sequência
+async function replyToFor(recipientId: string) {
+  const d = String((await getConfig()).EMAIL_REPLY_DOMAIN ?? "").trim().toLowerCase().replace(/^@/, "");
+  return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) ? { email: `r-${recipientId}@${d}` } : undefined;
+}
+
 export async function tickEmailCampaign(id: string) {
   const c = await prisma.emailCampaign.findUnique({ where: { id } });
   if (!c) return { sent: 0, status: "missing" };
@@ -68,14 +74,14 @@ export async function tickEmailCampaign(id: string) {
   const batch = await prisma.emailRecipient.findMany({ where: { campaignId: id, status: "PENDING" }, orderBy: { id: "asc" }, take: BATCH });
   if (!batch.length && steps.length) {
     // Funil: manda o próximo e-mail para quem já chegou no dia (quem comprou sai da sequência)
-    const due = await prisma.emailRecipient.findMany({ where: { campaignId: id, status: "SENT", convertedAt: null, nextAt: { lte: new Date() } } as never, orderBy: { id: "asc" }, take: BATCH }) as unknown as { id: string; email: string; name: string; company: string; step: number }[];
+    const due = await prisma.emailRecipient.findMany({ where: { campaignId: id, status: "SENT", convertedAt: null, repliedAt: null, nextAt: { lte: new Date() } } as never, orderBy: { id: "asc" }, take: BATCH }) as unknown as { id: string; email: string; name: string; company: string; step: number }[];
     let sentF = 0;
     for (const r of due) {
       const st = steps[r.step];
       const claim = await prisma.emailRecipient.updateMany({ where: { id: r.id, step: r.step, nextAt: { lte: new Date() } } as never, data: { nextAt: null } as never });
       if (claim.count !== 1 || !st) continue;
       try {
-        await sendBrevo({ to: [{ email: r.email, name: r.name || undefined }], subject: fillName(st.subject, r.name, r.company), htmlContent: trackedHtml(fillName(st.body, r.name, r.company), r.id) });
+        await sendBrevo({ to: [{ email: r.email, name: r.name || undefined }], subject: fillName(st.subject, r.name, r.company), htmlContent: trackedHtml(fillName(st.body, r.name, r.company), r.id), replyTo: await replyToFor(r.id) });
         const nx = steps[r.step + 1];
         await prisma.emailRecipient.update({ where: { id: r.id }, data: { step: r.step + 1, nextAt: nx ? new Date(Date.now() + nx.delayDays * DAY) : null, error: null } as never });
         sentF++;
@@ -86,7 +92,7 @@ export async function tickEmailCampaign(id: string) {
       }
     }
     if (sentF || due.length) return { sent: sentF, status: "sending" };
-    const waiting = await prisma.emailRecipient.count({ where: { campaignId: id, status: "SENT", convertedAt: null, nextAt: { not: null } } as never });
+    const waiting = await prisma.emailRecipient.count({ where: { campaignId: id, status: "SENT", convertedAt: null, repliedAt: null, nextAt: { not: null } } as never });
     if (waiting) return { sent: 0, status: "sending" };
   }
   if (!batch.length) {
@@ -100,7 +106,7 @@ export async function tickEmailCampaign(id: string) {
     const claim = await prisma.emailRecipient.updateMany({ where: { id: r.id, status: "PENDING" }, data: { status: "SENDING" } });
     if (claim.count !== 1) continue;
     try {
-      await sendBrevo({ to: [{ email: r.email, name: r.name || undefined }], subject: fillName(c.subject, r.name, (r as { company?: string }).company), htmlContent: trackedHtml(fillName(c.body, r.name, (r as { company?: string }).company), r.id) });
+      await sendBrevo({ to: [{ email: r.email, name: r.name || undefined }], subject: fillName(c.subject, r.name, (r as { company?: string }).company), htmlContent: trackedHtml(fillName(c.body, r.name, (r as { company?: string }).company), r.id), replyTo: await replyToFor(r.id) });
       await prisma.emailRecipient.update({ where: { id: r.id }, data: { status: "SENT", sentAt: new Date(), error: null, nextAt: steps[0] ? new Date(Date.now() + steps[0].delayDays * DAY) : null } as never });
       sent++;
     } catch (e) {
