@@ -13,6 +13,6 @@ export const GET = api(async () => {
   ]);
   return [
     ...crm.map((c) => ({ id: c.id, name: c.name, email: c.email, source: "CRM" })),
-    ...leads.map((l) => ({ id: l.id, name: l.name || l.company, email: l.email, source: "Prospecção" })),
+    ...leads.map((l) => ({ id: l.id, name: l.name || l.company, company: l.company, email: l.email, source: "Prospecção" })),
   ];
 }, { module: "marketing" });

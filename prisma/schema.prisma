@@ -702,6 +702,7 @@ model EmailRecipient {
   clicks         Int           @default(0)
   clickedAt      DateTime?
   convertedAt    DateTime?
+  company        String        @default("")
   step           Int           @default(0) // quantos e-mails seguintes do funil já recebeu
   nextAt         DateTime? // quando vai o próximo e-mail do funil (null = acabou)
 
@@ -803,3 +804,20 @@ model IgPost {
   @@index([organizationId, status, scheduledAt])
 }
 
+
+// LinkedIn assistido: o painel organiza a cadência e a mensagem de cada etapa; o envio é feito pelo usuário no LinkedIn
+model LinkedinLead {
+  id             String    @id @default(cuid())
+  organizationId String
+  name           String    @default("")
+  company        String    @default("")
+  profileUrl     String    @default("")
+  step           Int       @default(0) // 0 = convite de conexão; 1..n = mensagens
+  status         String    @default("novo") // novo | convite | ativo | respondeu | encerrado
+  nextAt         DateTime?
+  lastAt         DateTime?
+  notes          String    @default("")
+  createdAt      DateTime  @default(now())
+
+  @@index([organizationId, nextAt])
+}

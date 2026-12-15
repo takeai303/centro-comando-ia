@@ -4,13 +4,13 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { BarChart3, Bot, BrainCircuit, Building, Building2, ChevronDown, FileSpreadsheet, Globe, Mail, MapPin, Megaphone, MessageSquareText, Search, Trophy, Upload, UserCog, Users, Wallet, Workflow, AudioLines, Clapperboard } from "lucide-react";
+import { BarChart3, Bot, BrainCircuit, Building, Building2, ChevronDown, FileSpreadsheet, Globe, Mail, MapPin, Megaphone, MessageSquareText, Search, Trophy, Upload, UserCog, Users, Wallet, Workflow, AudioLines, Clapperboard, Linkedin } from "lucide-react";
 import { HUBS, hubVisible, type HubId } from "@/lib/hubs";
 import { useSession } from "./SessionProvider";
 import { WhatsAppLogo } from "./BrandLogos";
 import { cn } from "@/lib/format";
 
-const ICONS: Record<string, React.ElementType> = { film: Clapperboard, sms: MessageSquareText, mail: Mail, map: MapPin, cnae: Building2, upload: Upload, ads: Megaphone, spy: Search, funnel: Workflow, globe: Globe, office: Building, trophy: Trophy, bot: Bot, brain: BrainCircuit, voice: AudioLines, experts: Users, team: UserCog, wallet: Wallet, sheet: FileSpreadsheet, chart: BarChart3 };
+const ICONS: Record<string, React.ElementType> = { linkedin: Linkedin, film: Clapperboard, sms: MessageSquareText, mail: Mail, map: MapPin, cnae: Building2, upload: Upload, ads: Megaphone, spy: Search, funnel: Workflow, globe: Globe, office: Building, trophy: Trophy, bot: Bot, brain: BrainCircuit, voice: AudioLines, experts: Users, team: UserCog, wallet: Wallet, sheet: FileSpreadsheet, chart: BarChart3 };
 export function HubIcon({ name, className = "h-4 w-4" }: { name: string; className?: string }) {
   if (name === "whatsapp") return <WhatsAppLogo className={className} />;
   const I = ICONS[name] ?? Building;

@@ -149,6 +149,7 @@ SETTINGS.push(
   { key: "AGENT_WORK_START", label: "Início do expediente (hora)", group: "agent", default: "8" },
   { key: "AGENT_WORK_END", label: "Fim do expediente (hora)", group: "agent", default: "18" },
   { key: "WA_INSTANCE", label: "Instância WhatsApp", group: "internal", hidden: true },
+  { key: "LINKEDIN_TEMPLATES", label: "LinkedIn – mensagens da cadência", group: "internal", type: "textarea", hidden: true },
   { key: "WA_WEBHOOK_SECRET", label: "Segredo do webhook WhatsApp", group: "internal", type: "password", hidden: true },
   { key: "VOICE_ALERTS", label: "Alertas por voz", group: "internal", default: "off", hidden: true },
   { key: "WA_MAIN_AGENT_ID", label: "Agente da conexão principal", group: "internal", hidden: true },

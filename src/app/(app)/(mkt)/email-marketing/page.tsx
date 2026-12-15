@@ -8,16 +8,17 @@ import { cn, dateTimeBR } from "@/lib/format";
 import Link from "next/link";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Recipient = { email: string; name: string };
+type Recipient = { email: string; name: string; company?: string };
 type Stats = { sent: number; opened: number; clicked: number; converted: number; errors: number; pending: number; openRate: number; clickRate: number; convRate: number };
 
 function parsePasted(text: string): Recipient[] {
   const out: Recipient[] = [];
-  for (const line of text.split(/[\n;]+/)) {
+  for (const line of text.split(/\n+/)) {
     const m = line.match(/[\w.+-]+@[\w-]+\.[\w.-]+/);
     if (!m) continue;
-    const name = line.replace(m[0], "").replace(/[<>,"\t]/g, " ").trim();
-    out.push({ email: m[0].toLowerCase(), name });
+    // "Nome | Empresa <email>" ou "email, Nome, Empresa"
+    const rest = line.replace(m[0], "").replace(/[<>"]/g, " ").split(/[|,\t]/).map((x) => x.trim()).filter(Boolean);
+    out.push({ email: m[0].toLowerCase(), name: rest[0] ?? "", company: rest[1] ?? "" });
   }
   return out;
 }
@@ -71,7 +72,7 @@ function Composer({ toast, onCreated }: { toast: (m: string, t?: any) => void; o
 
   const list: Recipient[] = useMemo(() => {
     const m = new Map<string, Recipient>();
-    if (src === "crm") for (const c of contacts.data ?? []) if (selected.has(c.email)) m.set(c.email.toLowerCase(), { email: c.email.toLowerCase(), name: c.name });
+    if (src === "crm") for (const c of contacts.data ?? []) if (selected.has(c.email)) m.set(c.email.toLowerCase(), { email: c.email.toLowerCase(), name: c.name, company: c.company ?? "" });
     if (src === "paste") for (const r of parsePasted(pasted)) m.set(r.email, r);
     return [...m.values()];
   }, [src, contacts.data, selected, pasted]);
@@ -95,6 +96,22 @@ function Composer({ toast, onCreated }: { toast: (m: string, t?: any) => void; o
     setBusy("test"); setTestMsg(null);
     try { const r = await apiFetch<any>("/api/email-campaigns", { method: "POST", json: { test: testTo, subject, body } }); setTestMsg({ ok: true, text: r.message }); }
     catch (e) { setTestMsg({ ok: false, text: (e as Error).message }); } finally { setBusy(null); }
+  }
+  // Cadência de prospecção do Scala AI (4 e-mails): curtos, pedem 30 minutos; o segmento entra no texto
+  function applyProspect() {
+    const seg = (window.prompt("Qual o segmento das empresas? (ex.: Escolas de Idiomas, Clínicas, Imobiliárias)", "Clínicas") ?? "").trim();
+    if (!seg) return;
+    const s = seg.charAt(0).toUpperCase() + seg.slice(1);
+    const low = seg.toLowerCase();
+    setName(`Prospecção ${s}`);
+    setSubject(`90% das ${s} perdem clientes no atendimento!`);
+    setBody(`Olá {nome}, tudo bem?\n\nPeguei seu e-mail na internet e tomei a liberdade de te mandar uma mensagem rápida.\n\nO motivo do meu contato é falar a respeito da área comercial da {empresa}.\n\nHoje, por atendermos algumas empresas do segmento de ${low}, conseguimos identificar erros que muita gente não enxerga.\n\nPelo que entendemos trabalhando com elas, muitas têm grande dificuldade em atender e vender pelo WhatsApp: a equipe demora a responder, não dá conta de várias pessoas ao mesmo tempo e o cliente que chama fora do horário desiste. Assim, em boa parte dos meses, as metas comerciais não batem.\n\nNa Scala AI criamos atendentes com inteligência artificial humanizada que vendem 24 horas por dia, mais um sistema completo de vendas: marketing, cobrança automática, financeiro e muito mais.\n\nPor entender que a {empresa} tem um perfil bem parecido com as empresas que ajudamos, decidi te mandar este e-mail.\n\nVocê tem 30 minutos esta semana para eu te explicar melhor o que fazemos e te conhecer melhor?\n\nUm abraço!`);
+    setSteps([
+      { delayDays: 2, subject: "{nome}, conseguiu ver meu e-mail?", body: "Fala {nome}, tudo bem?\n\nVocê chegou a ver o e-mail que te mandei nos últimos 2 dias?\n\nConseguimos falar durante 30 minutos esta semana?\n\nPS: se não for você quem trata sobre esse assunto, me avisa, beleza?\n\nUm abraço!" },
+      { delayDays: 3, subject: "Um e-mail curto e direto", body: `Opa {nome},\n\nEstou tentando falar com você há alguns dias, mas sem sucesso.\n\nSei que sua rotina é corrida, então acredito que um e-mail curto e direto seja a melhor forma.\n\nQuando começamos a falar com empresas de ${low}, a principal dificuldade que encontramos foi vender mais o ano todo sem depender só de indicação. Isso é um desafio para vocês também?\n\nConseguimos falar 30 minutos?` },
+      { delayDays: 4, subject: "Último contato, {nome}", body: `Tentei contato com você algumas vezes nesta última semana e não tive resposta, nem positiva, nem negativa.\n\nImagino que você esteja bem ocupado ou envolvido em algum projeto grande.\n\nSe quiser conversar sobre como a Scala AI pode ajudar a {empresa} a vender mais todos os dias, é só me procurar.\n\nUm abraço!` },
+    ]);
+    toast("Modelo de 4 e-mails do Scala AI aplicado. Revise e ajuste o texto se quiser.");
   }
   function applyTemplate() {
     setSteps([
@@ -132,8 +149,8 @@ function Composer({ toast, onCreated }: { toast: (m: string, t?: any) => void; o
           )
         ) : (
           <>
-            <Label hint="(um por linha: e-mail ou Nome <e-mail>)">Lista de e-mails</Label>
-            <Textarea rows={12} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder={"maria@email.com\nJoão Silva <joao@email.com>"} />
+            <Label hint="(um por linha: e-mail, ou Nome | Empresa <e-mail>)">Lista de e-mails</Label>
+            <Textarea rows={12} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder={"maria@email.com\nJoão Silva | Escola Alfa <joao@email.com>"} />
           </>
         )}
       </Card>
@@ -142,11 +159,12 @@ function Composer({ toast, onCreated }: { toast: (m: string, t?: any) => void; o
         <div className="space-y-3">
           <div><Label>Nome da campanha</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Black Friday clientes antigos" /></div>
           <div><Label>Assunto</Label><Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Ex.: {nome}, uma condição especial para você" /></div>
-          <div><Label hint="— use {nome} para o primeiro nome; aceita HTML; links são rastreados automaticamente">Corpo do e-mail</Label><Textarea rows={12} value={body} onChange={(e) => setBody(e.target.value)} /></div>
+          <div><Label hint="— use {nome} (primeiro nome) e {empresa}; aceita HTML; links são rastreados automaticamente">Corpo do e-mail</Label><Textarea rows={12} value={body} onChange={(e) => setBody(e.target.value)} /></div>
           <div className="rounded-xl border border-accent/30 bg-accent/5 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <b className="text-sm">🔁 Funil de e-mails (sequência de 3 a 6)</b>
               <div className="flex gap-1.5">
+                <Button size="sm" variant="ghost" onClick={applyProspect}>🎯 Prospecção Scala AI (4 e-mails)</Button>
                 {!steps.length && <Button size="sm" variant="ghost" onClick={applyTemplate}>Usar modelo de 3 e-mails</Button>}
                 {steps.length < 5 && <Button size="sm" variant="ghost" onClick={() => setSteps([...steps, { subject: "", body: "Olá {nome},\n\n", delayDays: 2 }])}>+ E-mail seguinte</Button>}
               </div>
