@@ -147,6 +147,7 @@ export default function Page() {
                 ? <p className="text-sm">Teste cancelado: <b>nada será cobrado</b>. Você continua usando até {new Date(data.trialEndsAt).toLocaleDateString("pt-BR")}. Para continuar depois, escolha um plano abaixo.</p>
                 : <>
                   <p className="text-sm">Seu teste vai até <b>{new Date(data.trialEndsAt).toLocaleDateString("pt-BR")}</b>. No dia seguinte começa a assinatura no cartão cadastrado{data.price ? ` (${Number(data.price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}/mês)` : ""}. Se não quiser continuar, cancele aqui antes e nada é cobrado.</p>
+                  <p className="mt-2 text-xs text-muted">Durante o teste a IA usa a chave da Scala AI. Depois do teste, conecte a sua chave da OpenAI em Tutoriais &amp; Chaves para a IA continuar respondendo (ou escolha o plano Grande Empresa &amp; Agência, que já vem com tudo incluso).</p>
                   <Button variant="danger" className="mt-3" loading={busy} onClick={async () => { if (!confirm("Cancelar o teste grátis? Nada será cobrado e o acesso vai até o fim do teste.")) return; setBusy(true); try { await apiFetch("/api/billing/cancel-trial", { method: "POST" }); toast("Teste cancelado. Nada será cobrado."); reload(); } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(false); } }}>Cancelar teste (sem cobrança)</Button>
                 </>}
             </Card>

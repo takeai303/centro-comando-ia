@@ -11,4 +11,4 @@ export const POST = api(async (req) => {
   if (!list.length) throw new Error("Nenhum número válido para verificar.");
   const r = await checkWhatsappNumbers(list);
   return { total: r.length, valid: r.filter((x) => x.exists).length, results: r };
-}, { module: "prospeccao" });
+}, { module: ["prospeccao", "disparo"] });

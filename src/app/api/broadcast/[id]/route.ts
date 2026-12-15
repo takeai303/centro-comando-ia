@@ -10,7 +10,7 @@ export const GET = api(async (_req, ctx) => {
   const c = await prisma.broadcastCampaign.findUniqueOrThrow({ where: { id }, select: { id: true, name: true, message: true, channel: true, useAi: true, audioText: true, minDelay: true, maxDelay: true, status: true, nextSendAt: true, createdAt: true } });
   const items = await prisma.broadcastItem.findMany({ where: { campaignId: id }, orderBy: { position: "asc" } });
   return { ...c, items };
-}, { module: "prospeccao" });
+}, { module: ["prospeccao", "disparo"] });
 
 // start | schedule | pause | retry (reenviar os com erro) | tick (enviar o próximo se já for a hora)
 export const POST = api(async (req, ctx) => {
@@ -34,10 +34,10 @@ export const POST = api(async (req, ctx) => {
   }
   if (action === "tick") return tickCampaign(id);
   throw new Error("Ação inválida.");
-}, { module: "prospeccao" });
+}, { module: ["prospeccao", "disparo"] });
 
 export const DELETE = api(async (_req, ctx) => {
   const { id } = await ctx.params;
   await prisma.broadcastCampaign.delete({ where: { id } });
   return { ok: true };
-}, { module: "prospeccao" });
+}, { module: ["prospeccao", "disparo"] });

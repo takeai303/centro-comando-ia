@@ -123,26 +123,26 @@ export async function startPanelCheckout(orgId: string, plan: Plan, d: { name: s
   return { ...r, value };
 }
 
-// ===== Teste grátis de 7 dias (plano Pequena e Média Empresa com as chaves da Matriz) =====
+// ===== Teste grátis de 7 dias (plano Pequena e Média Empresa; as chaves de IA da Matriz ficam ligadas só durante o teste) =====
 export const TRIAL_DAYS = 7;
 export const TRIAL_TIER: PlanTier = "negocio";
 export async function trialInfo() {
   const cfg = await getMasterConfig();
-  const value = await priceOf(TRIAL_TIER, "mensal", true).catch(() => 0);
+  const value = await priceOf(TRIAL_TIER, "mensal", false).catch(() => 0);
   return { enabled: cfg.TRIAL_ENABLED !== "0", days: TRIAL_DAYS, tier: TRIAL_TIER, plan: PLAN_BY_ID[TRIAL_TIER].name, value, aiDaily: Number(cfg.TRIAL_AI_DAILY || 300) || 300 };
 }
 // Guarda o cartão (token do Asaas) e cria a assinatura com a 1ª cobrança no dia seguinte ao fim do teste
 export async function startTrialCheckout(orgId: string, d: { name: string; company: string; email: string; phone: string; document: string; postalCode: string; addressNumber: string }, card: CardInput, remoteIp: string) {
   const { ready } = await panelBilling();
   if (!ready) throw new Error("Pagamentos ainda não configurados. Fale com o suporte.");
-  const value = await priceOf(TRIAL_TIER, "mensal", true);
+  const value = await priceOf(TRIAL_TIER, "mensal", false);
   const due = new Date(Date.now() + TRIAL_DAYS * 86400_000).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const r = await withOrg(MASTER_ORG_ID, async () => {
     const customer = await findOrCreateCustomer({ name: d.company || d.name, cpfCnpj: d.document, email: d.email, mobilePhone: d.phone });
     const tk = await tokenizeCard(customer.id, card, { name: d.name, email: d.email, cpfCnpj: d.document, postalCode: d.postalCode, addressNumber: d.addressNumber, phone: d.phone }, remoteIp);
     const sub = await subscriptionWithSplit(orgId, {
       customerId: customer.id, billingType: "CREDIT_CARD", value, nextDueDate: due, cycle: "MONTHLY", creditCardToken: tk.token, remoteIp,
-      description: `Scala AI – Plano ${PLAN_BY_ID[TRIAL_TIER].name} (chaves inclusas) – mensal – ${d.company}. Teste grátis de ${TRIAL_DAYS} dias: 1ª cobrança em ${due.split("-").reverse().join("/")}.`,
+      description: `Scala AI – Plano ${PLAN_BY_ID[TRIAL_TIER].name} – mensal – ${d.company}. Teste grátis de ${TRIAL_DAYS} dias: 1ª cobrança em ${due.split("-").reverse().join("/")}.`,
       externalReference: `PLAN_${TRIAL_TIER}_geral_${orgId}`,
     });
     return { customerId: customer.id as string, subId: sub.id as string, last4: tk.last4, brand: tk.brand };

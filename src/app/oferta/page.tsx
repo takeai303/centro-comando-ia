@@ -151,7 +151,7 @@ const SEGMENTS = [
 ];
 
 // O que cada plano substitui (valores médios de mercado)
-const SAVINGS = ([["essencial", "Autônomo", "R$ 397/mês"], ["negocio", "Pequena e Média Empresa", "R$ 497/mês"], ["agencia", "Grande Empresa & Agência", "R$ 997/mês"]] as const).map(([id, plan, price]) => ({
+const SAVINGS = ([["essencial", "Autônomo", "R$ 297/mês"], ["negocio", "Pequena e Média Empresa", "R$ 397/mês"], ["agencia", "Grande Empresa & Agência", "R$ 1.197/mês"]] as const).map(([id, plan, price]) => ({
   plan, price, top: id === "negocio", total: money0(savingTotal(id)), items: PLAN_SAVINGS[id].items.map(([t, v]) => [t, money0(v)] as [string, string]),
 }));
 
@@ -540,7 +540,7 @@ function Offer() {
                 <a href="/teste-gratis" onClick={(e) => { const r = new URLSearchParams(window.location.search).get("ref"); if (r) { e.preventDefault(); window.location.href = `/teste-gratis?ref=${encodeURIComponent(r)}`; } }} className="mt-4 inline-flex items-center gap-2 rounded-full bg-emerald-500 px-6 py-2.5 text-sm font-black text-white shadow-lg hover:bg-emerald-600">🎁 Quero testar 7 dias grátis</a>
                 <div className="mt-5 flex flex-wrap justify-center gap-3">
                   <div className="inline-flex rounded-full border border-slate-200 p-1">{(["mensal", "anual"] as const).map((c) => <button key={c} onClick={() => setCiclo(c)} className={`rounded-full px-4 py-1.5 text-sm font-bold ${ciclo === c ? `${GRAD} text-white` : "text-slate-500"}`}>{c === "mensal" ? "Mensal" : "Anual (2 meses grátis)"}</button>)}</div>
-                  <div className="inline-flex rounded-full border border-slate-200 p-1">{[false, true].map((k) => <button key={String(k)} onClick={() => setKeys(k)} className={`rounded-full px-4 py-1.5 text-sm font-bold ${keys === k ? `${GRAD} text-white` : "text-slate-500"}`}>{k ? "Chaves de IA inclusas" : "Minhas chaves de IA"}</button>)}</div>
+                  {PLANS.some((x) => x.keysOption) && <div className="inline-flex rounded-full border border-slate-200 p-1">{[false, true].map((k) => <button key={String(k)} onClick={() => setKeys(k)} className={`rounded-full px-4 py-1.5 text-sm font-bold ${keys === k ? `${GRAD} text-white` : "text-slate-500"}`}>{k ? "Chaves de IA inclusas" : "Minhas chaves de IA"}</button>)}</div>}
                 </div>
               </div>
               <div className="mt-10 grid gap-4 md:grid-cols-3">

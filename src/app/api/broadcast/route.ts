@@ -13,10 +13,10 @@ export const GET = api(async () => {
     const n = (s: string) => counts.find((x) => x.campaignId === c.id && x.status === s)?._count._all ?? 0;
     return { ...c, pending: n("PENDING"), sent: n("SENT"), error: n("ERROR"), total: n("PENDING") + n("SENT") + n("ERROR") };
   });
-}, { module: "prospeccao" });
+}, { module: ["prospeccao", "disparo"] });
 
 export const POST = api(async (req, _ctx, app) => {
   const b = await body<CampaignInput>(req);
   if (b.channel === "sms" && !app.modules.includes("sms")) throw new Error("O disparo de SMS faz parte do plano Pequena e Média Empresa. Faça o upgrade em Meu Plano.");
   return createCampaign(b);
-}, { module: "prospeccao" });
+}, { module: ["prospeccao", "disparo"] });

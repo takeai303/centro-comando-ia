@@ -7,12 +7,12 @@ export const HUBS: Record<HubId, { title: string; home: string; items: HubItem[]
   marketing: {
     title: "Marketing & Prospecção", home: "/marketing",
     items: [
-      { href: "/prospeccao?canal=whatsapp", label: "Disparo WhatsApp", icon: "whatsapp", module: "prospeccao", desc: "Disparos em massa com variações da IA" },
+      { href: "/prospeccao?canal=whatsapp", label: "Disparo WhatsApp", icon: "whatsapp", anyModule: ["disparo", "prospeccao"], desc: "Disparos em massa com variações da IA" },
       { href: "/prospeccao?canal=sms", label: "Disparo SMS", icon: "sms", module: "sms", desc: "Campanhas de SMS" },
       { href: "/email-marketing", label: "E-mail Marketing", icon: "mail", module: "marketing", desc: "Campanhas e sequências de e-mail" },
       { href: "/prospeccao?captar=google", label: "Prospecção Google", icon: "map", module: "prospeccao", desc: "Empresas do Google Maps" },
       { href: "/prospeccao?captar=cnae", label: "Prospecção CNAE", icon: "cnae", module: "prospeccao", desc: "Empresas por CNPJ e CNAE" },
-      { href: "/prospeccao?captar=file", label: "Importar Leads", icon: "upload", module: "prospeccao", desc: "Planilha ou números colados" },
+      { href: "/prospeccao?captar=file", label: "Importar Leads", icon: "upload", anyModule: ["disparo", "prospeccao"], desc: "Planilha ou números colados" },
       { href: "/trafego", label: "Tráfego Pago", icon: "ads", module: "trafego", desc: "Anúncios na Meta" },
       { href: "/espiao", label: "Espião de Anúncios", icon: "spy", module: "trafego", desc: "Anúncios dos concorrentes" },
       { href: "/linkedin", label: "LinkedIn (cadência)", icon: "linkedin", module: "marketing", desc: "Convite e mensagens no LinkedIn, etapa por etapa" },

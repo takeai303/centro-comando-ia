@@ -67,7 +67,7 @@ export async function POST(req: Request) {
         if (await prisma.user.findUnique({ where: { email } })) throw new Error("Este e-mail já tem cadastro. Faça login.");
         const org = await prisma.organization.create({
           data: {
-            name: company, contactName: name, status: "ACTIVE", blockedReason: "", modules: planModules(TRIAL_TIER, true, sector), planTier: TRIAL_TIER, keysIncluded: true, sector,
+            name: company, contactName: name, status: "ACTIVE", blockedReason: "", modules: planModules(TRIAL_TIER, true, sector), planTier: TRIAL_TIER, keysIncluded: false, sector, // chaves da Matriz só no teste (o 1º pagamento aplica o plano sem elas)
             waLimit: PLAN_BY_ID[TRIAL_TIER].wa, agentLimit: PLAN_BY_ID[TRIAL_TIER].agents, plan: "mensal", trialEndsAt: ends, expiresAt: new Date(ends.getTime() + 86400_000), autoBlock: true,
             source: "trial", phone, document, ...(seller ? { referredBy: seller.id, referralCode: seller.code } : {}),
             users: { create: { email, name, role: "cliente", passwordHash: await bcrypt.hash(password, 10) } },

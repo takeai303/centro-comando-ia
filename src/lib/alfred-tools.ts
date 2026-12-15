@@ -143,5 +143,5 @@ export function alfredTools(app: AppContext): AlfredTool[] {
       },
     },
   ];
-  return list.filter((t) => !t.module || app.modules.includes(t.module as any) || (app as any).isMasterOrg);
+  return list.filter((t) => !t.module || app.modules.includes(t.module as any) || (t.module === "prospeccao" && t.name === "disparo_whatsapp" && app.modules.includes("disparo" as any)) || (app as any).isMasterOrg);
 }

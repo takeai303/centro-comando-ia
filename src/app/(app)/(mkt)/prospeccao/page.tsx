@@ -45,7 +45,7 @@ function CaptureModal({ onClose, onImported, toast, initial = "file" }: { onClos
         <button onClick={() => setTab("cnae")} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", tab === "cnae" ? "border-accent/40 bg-accent/10 text-accent" : "border-line text-muted")}><Building2 className="h-4 w-4" /> Extrator CNPJ / CNAE</button>
         <button onClick={() => setTab("google")} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", tab === "google" ? "border-accent/40 bg-accent/10 text-accent" : "border-line text-muted")}><MapPin className="h-4 w-4" /> Google Meu Negócio</button>
       </div>
-      {tab === "file" ? <FileTab onImported={onImported} toast={toast} /> : tab === "cnae" ? <CnaeTab onImported={onImported} toast={toast} /> : !hasMod("radar") ? <LockedFeature module="radar" /> : (
+      {tab === "file" ? <FileTab onImported={onImported} toast={toast} /> : !hasMod("prospeccao") ? <LockedFeature module="prospeccao" /> : tab === "cnae" ? <CnaeTab onImported={onImported} toast={toast} /> : !hasMod("radar") ? <LockedFeature module="radar" /> : (
         <div><p className="mb-3 text-xs text-muted">Use a <b>extensão grátis</b> abaixo (não precisa de chave). A busca por Nicho/Cidade usa a chave do Google Places, se você tiver; sem chave, ela abre o Google Maps para você capturar com a extensão. Empresas <b className="text-red-600">SEM SITE NO GOOGLE</b> ganham um site pronto (prévia no ar) em Clientes de Sites e viram leads com as variáveis {"{cidade}"}, {"{nota}"} e {"{link_site}"}.</p><MapsExtensionCard toast={toast} /><GooglePlacesSearch toast={toast} onImported={onImported} /></div>
       )}
     </Modal>
@@ -571,6 +571,7 @@ export default function Page() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [selLeads, setSelLeads] = useState<Set<string>>(new Set());
   const { toast, node } = useToast();
+  const hasProsp = useHasModule()("prospeccao");
   const refresh = () => setV((x) => x + 1);
   useEffect(() => { if (!openId && camps.data?.length) setOpenId(camps.data[0].id); }, [camps.data, openId]);
   async function removeLeads() {
@@ -586,10 +587,10 @@ export default function Page() {
   return (
     <>
       {node}
-      <PageHeader title="Prospecção & Disparo em Massa" subtitle="Capte leads (planilha, lista ou CNAE) e dispare no WhatsApp com variação por ChatGPT e intervalo aleatório."
+      <PageHeader title={hasProsp ? "Prospecção & Disparo em Massa" : "Disparo em Massa"} subtitle="Capte leads (planilha, lista ou CNAE) e dispare no WhatsApp com variação por ChatGPT e intervalo aleatório."
         actions={<Button onClick={() => setCapture("file")}><Users className="h-4 w-4" /> Captar / Importar Leads</Button>} />
       <div className="space-y-4">
-        <SingleSiteOffer toast={toast} onDone={refresh} />
+        {hasProsp && <SingleSiteOffer toast={toast} onDone={refresh} />}
         <Card title="Leads captados" icon={<Users className="h-4 w-4" />} actions={<div className="flex gap-1.5">{selLeads.size > 0 && <Button size="sm" variant="danger" onClick={removeLeads}><Trash2 className="h-3.5 w-3.5" /> Excluir {selLeads.size}</Button>}<Button size="sm" variant="ghost" onClick={() => leads.data && exportSheet(leads.data.map((l) => ({ Nome: l.name, Empresa: l.company, CNPJ: l.cnpj, Telefone: l.phone, "E-mail": l.email, Cidade: l.city, UF: l.uf, Origem: l.source })), "leads-prospeccao", "csv")}><Download className="h-3.5 w-3.5" /> CSV</Button></div>}>
           {leads.loading ? <Loading /> : leads.error ? <ErrorBox error={leads.error} /> : !leads.data?.length ? (
             <Empty><button onClick={() => setCapture("file")} className="text-accent">Captar / Importar Leads</button> por planilha, lista colada ou pelo extrator de empresas por CNAE.</Empty>

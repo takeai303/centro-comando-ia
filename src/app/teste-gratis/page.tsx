@@ -65,7 +65,7 @@ function Form() {
           <div><Label>CEP do titular</Label><Input value={f.postalCode} onChange={set("postalCode")} inputMode="numeric" autoComplete="postal-code" required /></div>
           <div><Label>Número do endereço</Label><Input value={f.addressNumber} onChange={set("addressNumber")} required /></div>
         </div>
-        <p className="flex items-start gap-2 text-xs text-muted"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-ok" /> Nada é cobrado hoje. {t?.value ? `Se você não cancelar até ${due}, a assinatura de ${brl(t.value)}/mês começa nesse dia.` : `A assinatura só começa em ${due} se você não cancelar.`} Cancele quando quiser em Meu Plano, sem multa.</p>
+        <p className="flex items-start gap-2 text-xs text-muted"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-ok" /> Nada é cobrado hoje. {t?.value ? `Se você não cancelar até ${due}, a assinatura de ${brl(t.value)}/mês começa nesse dia.` : `A assinatura só começa em ${due} se você não cancelar.`} Cancele quando quiser em Meu Plano, sem multa. Durante o teste a IA usa a nossa chave; depois, você conecta a sua chave da OpenAI (o painel mostra o passo a passo).</p>
       </div>
       {error && <p className="text-sm text-bad">{error}</p>}
       <Button type="submit" className="w-full" disabled={loading}>{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />} Começar meus {t?.days ?? 7} dias grátis</Button>

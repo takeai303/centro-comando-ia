@@ -3,10 +3,11 @@ import { getContext } from "./auth";
 import type { ModuleId } from "./context";
 
 // Usado nos layouts de cada aba: esconde a página se o módulo não estiver liberado
-export async function requireModule(m: ModuleId) {
+export async function requireModule(m: ModuleId | ModuleId[]) {
   const app = await getContext();
   if (!app) redirect("/login");
-  if (!app.modules.includes(m)) redirect(app.planTier ? `/assinatura?recurso=${m}` : "/?bloqueado=" + m); // cliente de plano: vai para o upgrade
+  const list = Array.isArray(m) ? m : [m];
+  if (!list.some((x) => app.modules.includes(x))) redirect(app.planTier ? `/assinatura?recurso=${list[0]}` : "/?bloqueado=" + list[0]); // cliente de plano: vai para o upgrade
   return app;
 }
 
