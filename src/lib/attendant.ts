@@ -82,7 +82,7 @@ function splitReply(text: string, single: boolean): string[] {
   if (single) return [text];
   const parts = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   if (parts.length <= 1) return [text];
-  return parts.length > 3 ? [...parts.slice(0, 2), parts.slice(2).join("\n\n")] : parts;
+  return parts.length > 8 ? [...parts.slice(0, 7), parts.slice(7).join("\n\n")] : parts;
 }
 
 // Agente de IA que atende: o escolhido para a conexão WhatsApp (Estúdio de Agentes) ou o prompt padrão
