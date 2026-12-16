@@ -7,7 +7,10 @@ import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Textarea, useApi, useToast } from "@/components/ui";
 import { brl, cn, dateTimeBR } from "@/lib/format";
 import { TEMPLATES, KIND_NAME, type TemplateId } from "@/lib/funnel-blocks";
-import { FunnelFlow } from "@/components/FunnelFlow";
+import { FunnelCanvas } from "@/components/FunnelCanvas";
+import { PageThumb, PreviewModal } from "@/components/FunnelPreview";
+import { isChatNode, pageName, type FlowNode } from "@/lib/funnel-flow";
+import { templateFlow } from "@/lib/funnel-flow";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type List = { templates: typeof TEMPLATES; products: { id: string; name: string; price: number; billing: string }[]; funnels: any[] };
@@ -29,6 +32,7 @@ function Flow({ steps }: { steps: string[] }) {
 function CreateModal({ data, onClose }: { data: List; onClose: () => void }) {
   const router = useRouter();
   const [tpl, setTpl] = useState<TemplateId | null>(null);
+  const [prev, setPrev] = useState<{ title: string; src: string; phone?: boolean } | null>(null);
   const T = TEMPLATES.find((t) => t.id === tpl);
   const [mode, setMode] = useState<"new" | "existing">(data.products.length ? "existing" : "new");
   const [f, setF] = useState({ name: "", productId: data.products[0]?.id ?? "", pName: "", pPrice: "", billing: "single", upName: "", upPrice: "", downName: "", downPrice: "", briefing: "", videoUrl: "", whatsapp: "", leadMagnet: "" });
@@ -56,8 +60,9 @@ function CreateModal({ data, onClose }: { data: List; onClose: () => void }) {
             <button key={t.id} onClick={() => setTpl(t.id)} className="rounded-2xl border border-line bg-panel-2 p-4 text-left transition hover:border-accent/60 hover:bg-accent/5">
               <div className="mb-3 flex items-center gap-2 font-bold"><Filter className="h-4 w-4 text-accent" /> {t.name}</div>
               <p className="mb-2 text-xs text-muted">{t.desc}</p>
-              <FunnelFlow steps={t.steps} compact />
-              <p className="mt-3 text-xs text-muted">{t.steps.filter((s) => s !== "checkout").length} páginas criadas pela IA{t.steps.includes("checkout") ? " + checkout com Pix e cartão + remarketing de quem não comprou" : " + leads direto no CRM"}</p>
+              <div className="relative mb-3 h-[170px] overflow-hidden rounded-xl border border-line bg-slate-100"><PageThumb src={`/fm/${t.id}`} width={460} height={170} /></div>
+              <FunnelCanvas flow={templateFlow(t.id)} compact height={130} />
+              <p className="mt-3 text-xs text-muted">{t.chat ? "Conversa com perguntas, pontos e captura, montada pela IA + " : ""}{t.steps.filter((s) => s !== "checkout").length} página{t.steps.filter((s) => s !== "checkout").length > 1 ? "s" : ""} criada{t.steps.filter((s) => s !== "checkout").length > 1 ? "s" : ""} pela IA{t.steps.includes("checkout") ? " + checkout com Pix e cartão + remarketing de quem não comprou" : " + leads direto no CRM"}</p>
             </button>
           ))}
         </div>
@@ -69,10 +74,12 @@ function CreateModal({ data, onClose }: { data: List; onClose: () => void }) {
         </div>
       ) : (
         <div className="space-y-3">
-          <FunnelFlow steps={TEMPLATES.find((t) => t.id === tpl)!.steps} />
+          <FunnelCanvas flow={templateFlow(tpl)} height={380} thumb={(n) => (n.type === "page" && n.pageId ? <PageThumb src={`/fm/${tpl}/${n.pageId}`} /> : undefined)} onNode={(n: FlowNode) => (n.type === "page" && n.pageId ? setPrev({ title: `${pageName(n.pageId)} · exemplo`, src: `/fm/${tpl}/${n.pageId}` }) : isChatNode(n) ? setPrev({ title: "Conversa · exemplo", src: `/fm/${tpl}/conversa`, phone: true }) : undefined)} />
+          <p className="text-xs text-muted">Clique em cada página (ou na conversa) para ver o exemplo em tamanho real. A IA escreve o seu funil com os dados do seu negócio.</p>
+          {prev && <PreviewModal title={prev.title} src={prev.src} phone={prev.phone} onClose={() => setPrev(null)} />}
           <div><Label>Nome do funil (opcional)</Label><Input value={f.name} onChange={set("name")} placeholder="Ex.: Lançamento do curso de confeitaria" /></div>
           {!T?.steps.includes("checkout") ? (
-            <div><Label>{tpl === "aplicacao" ? "O que a pessoa ganha ao se aplicar (ex.: sessão estratégica gratuita) *" : "Material gratuito que você vai entregar *"}</Label><Input value={f.leadMagnet} onChange={set("leadMagnet")} placeholder={tpl === "aplicacao" ? "Ex.: Sessão estratégica de 30 minutos" : "Ex.: E-book 10 receitas de bolo no pote que vendem"} /></div>
+            <div><Label>{T?.leadLabel ? `${T.leadLabel} *` : tpl === "aplicacao" ? "O que a pessoa ganha ao se aplicar (ex.: sessão estratégica gratuita) *" : "Material gratuito que você vai entregar *"}</Label><Input value={f.leadMagnet} onChange={set("leadMagnet")} placeholder={tpl === "aplicacao" ? "Ex.: Sessão estratégica de 30 minutos" : "Ex.: E-book 10 receitas de bolo no pote que vendem"} /></div>
           ) : (
             <div className="rounded-xl border border-line p-3">
               <div className="mb-2 flex gap-2 text-xs">
@@ -137,7 +144,7 @@ export default function FunisPage() {
                 <a href={`/funis/${f.id}`} className="min-w-0 flex-1"><b className="block truncate hover:text-accent">{f.name}</b><span className="text-xs text-muted">{TEMPLATES.find((t) => t.id === f.template)?.name} · {f.pages} páginas · {dateTimeBR(f.updatedAt)}</span></a>
                 <Badge tone={f.status === "published" ? "ok" : "warn"}>{f.status === "published" ? "No ar" : "Rascunho"}</Badge>
               </div>
-              <div className="mt-3"><FunnelFlow steps={TEMPLATES.find((t) => t.id === f.template)?.steps ?? []} /></div>
+              <a href={`/funis/${f.id}`} className="mt-3 block"><FunnelCanvas flow={templateFlow(f.template)} compact height={140} /></a>
               {f.product && <p className="mt-2 text-xs text-muted">Produto: {f.product.name} · {brl(f.product.price)}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
                 <a href={`/funis/${f.id}`}><Button size="sm"><Workflow className="h-3.5 w-3.5" /> Abrir funil</Button></a>

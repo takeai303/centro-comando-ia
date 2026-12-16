@@ -173,7 +173,7 @@ export function FunnelPageView({ page, palette: pal, links, edit, onChange, onUp
           </section>
         ))}
         {edit && !blocks.length && <AddBar onAdd={(t) => add(0, t)} />}
-        <footer className={`px-6 pb-28 pt-10 text-center text-xs ${muted}`}><Lock className="mr-1 inline h-3 w-3" /> Compra 100% segura · Pix ou cartão · {orgName || ""}</footer>
+        <footer className={`px-6 pb-28 pt-10 text-center text-xs ${muted}`}><Lock className="mr-1 inline h-3 w-3" /> {["intro", "capture", "quiz", "thanks"].includes(page.kind) ? "Seus dados estão protegidos" : "Compra 100% segura · Pix ou cartão"} · {orgName || ""}</footer>
       </div>
       {selling && !edit && (
         <div className={`fixed inset-x-0 bottom-0 z-50 border-t p-3 backdrop-blur-md transition-transform duration-500 md:hidden ${sticky ? "translate-y-0" : "translate-y-full"}`} style={{ background: pal.dark ? "rgba(6,8,13,.9)" : "rgba(255,255,255,.92)", borderColor: pal.dark ? "rgba(255,255,255,.1)" : "rgba(0,0,0,.08)" }}>

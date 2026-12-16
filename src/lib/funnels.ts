@@ -9,6 +9,7 @@ import { appUrl, getConfig } from "./settings";
 import { productPayUrl } from "./checkout";
 import { brl } from "./format";
 
+import { chatFlow, cleanFlow, isChatNode, type Flow, type FlowNode } from "./funnel-flow";
 import { TEMPLATES, KIND_NAME, type Block, type Cta, type FunnelPage, type FunnelSettings, type Palette, type PageKind, type TemplateId } from "./funnel-blocks";
 export * from "./funnel-blocks";
 
@@ -59,6 +60,7 @@ const BLOCKS_DOC = `Tipos de bloco (use só estes, em JSON):
 Links dos botões: "#checkout" = checkout do produto desta página; "#next" = próxima página do funil; "#whatsapp" = falar no WhatsApp.`;
 
 const PAGE_GUIDE: Record<PageKind, string> = {
+  intro: "Página de entrada de um funil em conversa (vem do anúncio): hero com eyebrow curto, headline forte sobre o resultado que a pessoa vai descobrir, subtítulo dizendo que leva 2 minutos e botão href #next (ex.: 'Começar agora', 'Fazer meu diagnóstico'); cards com 3 itens do que a pessoa vai descobrir; cta final href #next.",
   sales: "Página de vendas longa de ALTA CONVERSÃO: hero com eyebrow, headline forte focada no resultado, subtítulo e botão #checkout com note ('Acesso imediato · Compra segura'); cards de dores (3, títulos curtos e diretos); text curto de virada ('Existe um jeito mais simples'); cards de benefícios/como funciona (3 a 6); list 'para quem é'; testimonials (3, só se o briefing trouxer depoimentos reais; se não, pule); offer com o preço real, itens do que recebe e oldPrice só se o briefing informar; guarantee; faq (5 perguntas que quebram objeções); cta final #checkout com urgência.",
   vsl: "Página VSL: hero curto (eyebrow + headline + subtítulo, SEM botão); video (url {VIDEO}) com botão #checkout abaixo; cards com 3 benefícios; offer com o preço real; guarantee; faq (4 perguntas); cta final #checkout.",
   capture: "Página de captura do material gratuito: hero com headline sobre o material (sem botão); list com o que a pessoa vai aprender/receber (4 a 6 itens); capture (nome, e-mail e WhatsApp) com botão forte; text curto sobre quem oferece.",
@@ -98,7 +100,7 @@ export async function createFunnelWithAI(input: CreateInput) {
 REGRAS: use SOMENTE os preços informados; nunca invente depoimentos, números de clientes, prêmios ou resultados garantidos; nada de markdown; textos curtos e escaneáveis. Não use frases proibidas pela Meta (ex.: "você está acima do peso?").
 ${BLOCKS_DOC}
 Responda APENAS com JSON no formato {"palette":{"primary":"#hex","accent":"#hex","dark":true},"pages":{"<kind>":{"blocks":[...]}}} com uma entrada em "pages" para cada página pedida. Escolha uma paleta que combine com o produto (dark true = fundo escuro).`;
-  const prompt = `${facts}\n\nBRIEFING DO CLIENTE:\n${input.briefing.slice(0, 3000)}\n\nPÁGINAS DO FUNIL (escreva todas):\n${kinds.map((k) => `- ${k}: ${PAGE_GUIDE[k]}${priceOf(k) ? ` Preço desta página: ${brl(priceOf(k)!.price)}${priceOf(k)!.billing === "monthly" ? "/mês" : ""} (produto ${priceOf(k)!.name}).` : ""}`).join("\n")}`;
+  const prompt = `${tpl.goal ? `OBJETIVO DO FUNIL: ${tpl.goal}\n` : ""}${facts}\n\nBRIEFING DO CLIENTE:\n${input.briefing.slice(0, 3000)}\n\nPÁGINAS DO FUNIL (escreva todas):\n${kinds.map((k) => `- ${k}: ${PAGE_GUIDE[k]}${priceOf(k) ? ` Preço desta página: ${brl(priceOf(k)!.price)}${priceOf(k)!.billing === "monthly" ? "/mês" : ""} (produto ${priceOf(k)!.name}).` : ""}`).join("\n")}`;
   const out = await generateJSON<AiOut>({ system, prompt, temperature: 0.7 });
   const pal = out.palette ?? {};
   const palette: Palette = { primary: /^#[0-9a-f]{6}$/i.test(pal.primary ?? "") ? pal.primary! : PALETTES[0].primary, accent: /^#[0-9a-f]{6}$/i.test(pal.accent ?? "") ? pal.accent! : PALETTES[0].accent, dark: pal.dark !== false };
@@ -106,10 +108,12 @@ Responda APENAS com JSON no formato {"palette":{"primary":"#hex","accent":"#hex"
   for (const p of pages) if (!p.blocks.length) p.blocks = fallbackBlocks(p.kind, priceOf(p.kind)?.price ?? 0);
 
   const name = (input.name || `${tpl.name} · ${product?.name ?? input.leadMagnet ?? "Funil"}`).slice(0, 80);
+  // Funil em conversa: monta o quadro do modelo e a IA adapta as mensagens e perguntas para o negócio
+  const flow = tpl.chat ? await personalizeFlow(chatFlow(tpl.id), `${tpl.goal ?? ""}\n${facts}\n${input.briefing.slice(0, 2000)}`) : undefined;
   const funnel = await prisma.funnel.create({
     data: {
       organizationId, name, slug: await uniqueSlug(product?.name ?? name), template: tpl.id, productId: product?.id ?? "",
-      pages: pages as never, settings: { palette, whatsapp: (input.whatsapp ?? "").replace(/\D/g, ""), remarketing: true, upsellProductId: up?.id ?? "", downsellProductId: down?.id ?? "" } as never,
+      pages: pages as never, settings: { palette, whatsapp: (input.whatsapp ?? "").replace(/\D/g, ""), remarketing: true, upsellProductId: up?.id ?? "", downsellProductId: down?.id ?? "", ...(flow ? { flow } : {}) } as never,
     },
   });
   await linkProducts(funnel.id);
@@ -118,13 +122,33 @@ Responda APENAS com JSON no formato {"palette":{"primary":"#hex","accent":"#hex"
   return funnel;
 }
 
+// A IA reescreve os textos da conversa para o negócio (mantém as etapas, os pontos e as ligações)
+async function personalizeFlow(flow: Flow, context: string): Promise<Flow> {
+  const editable = flow.nodes.filter((n) => isChatNode(n) && (n.text || n.options?.length));
+  try {
+    const out = await generateJSON<{ nodes: Record<string, { text?: string; options?: string[]; button?: string }> }>({
+      system: "Você escreve funis em conversa (como um chat de WhatsApp no site) em português do Brasil: mensagens curtas, humanas e diretas, uma ideia por mensagem. Mantenha as variáveis {{nome}} e {{respostas}} quando existirem. Não invente preços, números ou resultados. Responda só com JSON.",
+      prompt: `NEGÓCIO:\n${context}\n\nReescreva os textos destas etapas para este negócio. Mantenha a MESMA quantidade de opções em cada pergunta e a mesma ordem (as opções valem pontos na mesma posição).\n${JSON.stringify(editable.map((n) => ({ id: n.id, tipo: n.type, texto: n.text, opcoes: n.options?.map((o) => o.label), botao: n.button })))}\n\nFormato: {"nodes":{"<id>":{"text":"...","options":["..."],"button":"..."}}}`,
+      temperature: 0.6,
+    });
+    for (const n of flow.nodes) {
+      const o = out.nodes?.[n.id];
+      if (!o) continue;
+      if (typeof o.text === "string" && o.text.trim()) n.text = o.text.trim().slice(0, 600);
+      if (typeof o.button === "string" && o.button.trim() && n.button) n.button = o.button.trim().slice(0, 50);
+      if (Array.isArray(o.options) && n.options && o.options.length === n.options.length) n.options = n.options.map((x, i) => ({ ...x, label: String(o.options![i] ?? x.label).slice(0, 100) || x.label }));
+    }
+  } catch { /* fica com os textos do modelo */ }
+  return flow;
+}
+
 // Deixa o funil ligado ao checkout: página de vendas, obrigado, upsell e downsell no produto
 export async function linkProducts(funnelId: string) {
   const f = await prisma.funnel.findFirst({ where: { id: funnelId, organizationId: currentOrgId() } });
   if (!f?.productId) return;
   const s = (f.settings ?? {}) as FunnelSettings;
   const pages = (f.pages ?? []) as FunnelPage[];
-  const first = pages.find((p) => p.kind === "sales" || p.kind === "vsl");
+  const first = pages.find((p) => p.kind === "intro" || p.kind === "sales" || p.kind === "vsl");
   const thanks = pages.find((p) => p.kind === "thanks");
   await prisma.product.update({
     where: { id: f.productId },
@@ -223,7 +247,38 @@ export function pageLinks(d: NonNullable<Awaited<ReturnType<typeof publicFunnel>
   const nextPage = d.pages[i + 1];
   const checkout = page.kind === "upsell" ? d.pay.upsell : page.kind === "downsell" ? d.pay.downsell : d.pay.main;
   const wa = d.whatsapp ? `https://wa.me/${d.whatsapp.length <= 11 ? `55${d.whatsapp}` : d.whatsapp}` : "";
+  const flow = d.settings.flow;
+  if (flow?.mode === "chat") {
+    const me = flow.nodes.find((n) => n.type === "page" && n.pageId === page.id);
+    const nx = me?.next ? flow.nodes.find((n) => n.id === me.next) : undefined;
+    const go = !nx ? "" : isChatNode(nx) ? `/f/${d.funnel.slug}/conversa?n=${nx.id}` : nx.type === "page" && nx.pageId ? `/f/${d.funnel.slug}/${nx.pageId}` : nx.type === "checkout" ? checkout : "";
+    return { checkout: checkout || "#", next: go || (nextPage ? `/f/${d.funnel.slug}/${nextPage.id}` : checkout || "#"), whatsapp: wa || "#" };
+  }
   return { checkout: checkout || "#", next: nextPage ? `/f/${d.funnel.slug}/${nextPage.id}` : checkout || "#", whatsapp: wa || "#" };
+}
+
+// ---------- Funil em conversa: lead salvo no CRM a cada captura (nome, WhatsApp, e-mail e respostas) ----------
+export async function chatLead(slug: string, lead: { name: string; email: string; phone: string; answers: { q: string; a: string }[]; score: number; done: boolean }) {
+  const d = await publicFunnel(slug);
+  if (!d || (d.funnel.status !== "published")) throw new Error("Página indisponível.");
+  const phone = lead.phone.replace(/\D/g, "");
+  const full = phone.length === 10 || phone.length === 11 ? `55${phone}` : phone;
+  if (!full && !lead.email) return { ok: false };
+  await withOrg(d.funnel.organizationId, async () => {
+    const { ensureStages, stageFor, ensureTags, mergeTags } = await import("./crm");
+    await ensureStages();
+    const tags = await ensureTags([`Funil: ${d.funnel.name}`.slice(0, 40), "Respondeu o funil em conversa"]);
+    const notes = `Funil em conversa (${d.funnel.name}) · ${lead.score} pontos\n${lead.answers.slice(0, 20).map((x) => `${x.q} → ${x.a}`).join("\n")}`;
+    const organizationId = d.funnel.organizationId;
+    const ex = await prisma.contact.findFirst({ where: { organizationId, OR: [...(full ? [{ phone: full }, { externalId: `${full}@s.whatsapp.net` }] : []), ...(lead.email ? [{ email: lead.email }] : [])] } });
+    if (ex) await prisma.contact.update({ where: { id: ex.id }, data: { tags: mergeTags(ex.tags, tags as string[]) as never, ...(lead.name && !ex.name ? { name: lead.name.slice(0, 80) } : {}), ...(lead.email && !ex.email ? { email: lead.email } : {}), notes: `${(ex.notes ?? "").replace(/\n*Funil em conversa \([^)]*\)[\s\S]*$/, "")}\n\n${notes}`.trim().slice(0, 4000) } });
+    else {
+      const st = await stageFor("new");
+      await prisma.contact.create({ data: { organizationId, channel: "whatsapp", externalId: full ? `${full}@s.whatsapp.net` : `lead-${Date.now()}`, name: lead.name.slice(0, 80), phone: full, email: lead.email.slice(0, 120), stageId: st.id, tags: tags as never, notes, origin: `Funil: ${d.funnel.name}`.slice(0, 60) } as never });
+      await logActivity("funis", `Novo lead no funil ${d.funnel.name}: ${lead.name} ${full || lead.email}`);
+    }
+  });
+  return { ok: true };
 }
 
 // ---------- Captura de leads ----------

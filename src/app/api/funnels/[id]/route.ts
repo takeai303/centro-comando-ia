@@ -2,6 +2,7 @@ import { api, body } from "@/lib/api";
 import { prisma, logActivity } from "@/lib/db";
 import { currentOrgId } from "@/lib/context";
 import { productPayUrl } from "@/lib/checkout";
+import { cleanFlow } from "@/lib/funnel-flow";
 import { cleanBlocks, funnelUrl, linkProducts, TEMPLATES, type FunnelPage, type FunnelSettings } from "@/lib/funnels";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +40,8 @@ export const PATCH = api(async (req, ctx) => {
   const b = await body<{ name?: string; pages?: FunnelPage[]; settings?: Partial<FunnelSettings>; status?: "draft" | "published" }>(req);
   const cur = (f.pages ?? []) as FunnelPage[];
   const pages = Array.isArray(b.pages) ? cur.map((p) => { const n = b.pages!.find((x) => x.id === p.id); return n ? { ...p, name: String(n.name ?? p.name).slice(0, 80), blocks: cleanBlocks(n.blocks ?? [], "") } : p; }) : undefined;
+  if (b.settings && "flow" in b.settings) b.settings.flow = cleanFlow(b.settings.flow);
+  if (b.settings?.pixelId !== undefined) b.settings.pixelId = String(b.settings.pixelId).replace(/\D/g, "").slice(0, 20);
   const settings = b.settings ? { ...((f.settings ?? {}) as FunnelSettings), ...b.settings } : undefined;
   await prisma.funnel.update({
     where: { id: f.id },
