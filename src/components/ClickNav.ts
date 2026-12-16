@@ -14,7 +14,7 @@ function cursor(): HTMLDivElement {
   if (c) return c;
   c = document.createElement("div");
   c.id = "ai-cursor";
-  c.innerHTML = `<span style="position:absolute;left:-12px;top:-12px;width:24px;height:24px;border-radius:9999px;border:2px solid #34d399;opacity:0" data-ring></span><svg width="30" height="30" viewBox="0 0 24 24" style="filter:drop-shadow(0 2px 4px rgba(0,0,0,.55))"><path d="M4 2l15 9-6.5 1.6L16 20l-3 1.4-3.4-7.3L4 18z" fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
+  c.innerHTML = `<span style="position:absolute;left:-12px;top:-12px;width:24px;height:24px;border-radius:9999px;border:1.5px solid #0a0a0a;opacity:0" data-ring></span><svg width="22" height="22" viewBox="0 0 24 24" style="filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))"><path d="M5 2.5v16.2l4.3-4.1 2.9 6.6 2.3-1-2.9-6.5 6-.3z" fill="#0a0a0a" stroke="#fff" stroke-width="1.1" stroke-linejoin="round"/></svg>`;
   Object.assign(c.style, { position: "fixed", zIndex: "2147483600", pointerEvents: "none", left: `${window.innerWidth - 120}px`, top: `${window.innerHeight - 60}px`, transition: "left .7s cubic-bezier(.4,0,.2,1), top .7s cubic-bezier(.4,0,.2,1), opacity .3s", opacity: "0" });
   document.body.appendChild(c);
   return c;
@@ -31,7 +31,7 @@ async function clickOn(el: HTMLElement) {
   const ring = c.querySelector<HTMLElement>("[data-ring]");
   if (ring) ring.animate([{ transform: "scale(.4)", opacity: 0.9 }, { transform: "scale(2.2)", opacity: 0 }], { duration: 550 });
   const prev = el.style.outline;
-  el.style.outline = "2px solid #34d399"; el.style.outlineOffset = "2px";
+  el.style.outline = "1.5px solid #0a0a0a"; el.style.outlineOffset = "2px";
   setTimeout(() => { el.style.outline = prev; el.style.outlineOffset = ""; }, 900);
   await sleep(350);
 }

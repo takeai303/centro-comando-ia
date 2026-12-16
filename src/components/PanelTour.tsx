@@ -153,7 +153,7 @@ export function PanelTour() {
       {/* cursor que anda até o ponto */}
       <div className="pointer-events-none absolute transition-all duration-700 ease-in-out" style={{ left: cx, top: cy }}>
         {hole && <span key={idx} className="absolute -left-3 -top-3 h-6 w-6 rounded-full border-2 border-green-400" style={{ animation: "tourClick 1.2s ease-out 0.7s infinite" }} />}
-        <svg width="30" height="30" viewBox="0 0 24 24" className="drop-shadow-[0_2px_4px_rgba(0,0,0,.6)]"><path d="M4 2l15 9-6.5 1.6L16 20l-3 1.4-3.4-7.3L4 18z" fill="#fff" stroke="#111" strokeWidth="1.2" strokeLinejoin="round" /></svg>
+        <svg width="22" height="22" viewBox="0 0 24 24" className="drop-shadow-[0_3px_6px_rgba(0,0,0,.35)]"><path d="M5 2.5v16.2l4.3-4.1 2.9 6.6 2.3-1-2.9-6.5 6-.3z" fill="#0a0a0a" stroke="#fff" strokeWidth="1.1" strokeLinejoin="round" /></svg>
       </div>
       <div className="absolute rounded-2xl border border-white/10 bg-[#0f1b2d] p-4 text-white shadow-2xl transition-all duration-500" style={card}>
         <div className="mb-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-green-300"><span>Tour do painel</span><span>{idx + 1} de {steps.length}</span></div>

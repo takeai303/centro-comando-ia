@@ -1,5 +1,6 @@
 import { api, body } from "@/lib/api";
 import { askSecretary } from "@/lib/secretary";
+import { screenFromText } from "@/lib/screen-intent";
 
 export const maxDuration = 180;
 
@@ -15,7 +16,9 @@ export const POST = api(async (req, _ctx, app) => {
   for (const [k, v] of runs) if (now - v.at > 10 * 60_000) runs.delete(k);
   const key = rid ? `${app.orgId}:${app.userId}:${rid}` : "";
   if (key && runs.has(key)) return runs.get(key)!.p;
-  const p = askSecretary(app, question.trim(), history ?? [], { userName, tratamento });
+  // Pediu para abrir uma tela: abre a certa mesmo se a IA só responder (a tela que a IA abriu, se abriu, vale)
+  const want = screenFromText(question);
+  const p = askSecretary(app, question.trim(), history ?? [], { userName, tratamento }).then((r) => (want && !r.nav ? { ...r, nav: want } : r));
   if (key) { runs.set(key, { at: now, p }); p.catch(() => runs.delete(key)); }
   return p;
 }, { module: "secretario" });
