@@ -264,6 +264,17 @@ function Offer() {
       {/* Oferta (só depois da VSL) */}
       {revealed && (
         <div ref={offerRef} className="animate-[fadeIn_.8s_ease]">
+          {/* 🎁 Presente: primeira coisa depois do vídeo, o teste grátis liberado */}
+          <section className="bg-gradient-to-b from-emerald-50 to-white py-12 md:py-16">
+            <div className="mx-auto max-w-3xl px-4 text-center">
+              <style>{`@keyframes giftHop{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-10px) rotate(-6deg)}60%{transform:translateY(0) rotate(5deg)}}`}</style>
+              <div className="inline-block text-6xl md:text-7xl" style={{ animation: "giftHop 1.4s ease-in-out infinite" }}>🎁</div>
+              <p className="mt-3 text-sm font-black uppercase tracking-widest text-emerald-600">Seu presente foi liberado</p>
+              <h2 className="mt-2 text-3xl font-black md:text-5xl">Teste grátis de 7 dias liberado para você</h2>
+              <p className="mx-auto mt-3 max-w-xl text-slate-600 md:text-lg">Use o sistema completo por 7 dias, com a IA já ligada. Você só conecta o seu WhatsApp. Vagas limitadas: garanta a sua agora.</p>
+              <TrialButton className="mt-7" />
+            </div>
+          </section>
           {/* S — Situação */}
           <section className="bg-slate-50 py-16">
             <div className="mx-auto max-w-5xl px-4">
