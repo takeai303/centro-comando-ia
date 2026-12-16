@@ -24,7 +24,7 @@ const ROWS: [string, string | ((p: (typeof PLANS)[number]) => string)][] = [
 function Plans() {
   const sp = useSearchParams();
   const setor = SECTORS[sp.get("setor") ?? ""] ? (sp.get("setor") as string) : "";
-  const [ciclo, setCiclo] = useState<"mensal" | "anual">("mensal");
+  const ciclo = "mensal" as "mensal" | "anual"; // só plano mensal
   const [keys, setKeys] = useState(false);
   const [prices, setPrices] = useState<PlanPrices | null>(null);
   useEffect(() => { fetch("/api/public/signup").then((r) => r.json()).then((d) => setPrices(d.plans)).catch(() => {}); }, []);
@@ -44,9 +44,9 @@ function Plans() {
           <p className="mt-1 text-sm text-muted">{setor ? `Recomendado para ${SECTORS[setor].label}. ` : ""}Liberação automática assim que o pagamento for confirmado · garantia de 7 dias</p>
                 <TrialButton className="mt-5" />
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            {toggle([["mensal", "Mensal"], ["anual", "Anual (2 meses grátis)"]], ciclo, (x) => setCiclo(x as "mensal" | "anual"))}
-            {PLANS.some((x) => x.keysOption) && toggle([["0", "Chaves de IA próprias"], ["1", "Chaves de IA inclusas"]], keys ? "1" : "0", (x) => setKeys(x === "1"))}
+            {PLANS.some((x) => x.keysOption) && toggle([["0", "Uso minhas chaves de IA"], ["1", "Use a nossa chave"]], keys ? "1" : "0", (x) => setKeys(x === "1"))}
           </div>
+          <p className="mt-2 text-sm font-semibold text-muted">Não quer ter a burocracia de colocar as chaves das suas IAs? <span className="text-ok">Use a nossa.</span></p>
         </div>
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           {PLANS.map((p) => {
@@ -60,7 +60,7 @@ function Plans() {
                 <div className="text-sm font-bold uppercase tracking-wider text-accent">{p.name}</div>
                 <div className="text-xs text-muted">{p.tagline}</div>
                 <div className="mt-3 text-3xl font-black">{v === null ? "…" : brl(v)}<span className="text-sm font-medium text-muted">/{ciclo === "anual" ? "ano" : "mês"}</span></div>
-                {keys && !p.keysOption && <div className="text-[11px] text-muted">só com chaves próprias</div>}
+                {keys && !p.keysOption && <div className="text-[11px] text-muted">neste plano você usa a sua chave</div>}
                 <PlanChannels wa={p.wa} dark social={p.modules.includes("instagram")} />
                 <div className="mt-3 rounded-2xl border border-ok/30 bg-ok/5 p-3">
                   <div className="text-[11px] font-black uppercase tracking-wider text-ok">O que você deixa de pagar por mês</div>

@@ -16,7 +16,7 @@ function Upgrade({ data, toast, reload }: { data: any; toast: (t: string, tone?:
   const recurso = sp.get("recurso") ?? "";
   const need = recurso ? planFor(recurso) : null;
   const wanted = (sp.get("plano") as PlanTier) || need?.id || "";
-  const [ciclo, setCiclo] = useState<"mensal" | "anual">(data.plan === "anual" ? "anual" : "mensal");
+  const ciclo = "mensal" as "mensal" | "anual"; // upgrade só no mensal
   const [keys, setKeys] = useState<boolean>(Boolean(data.keysIncluded));
   const [doc, setDoc] = useState("");
   const [metodo, setMetodo] = useState<"pix" | "cartao">("pix");
@@ -59,8 +59,7 @@ function Upgrade({ data, toast, reload }: { data: any; toast: (t: string, tone?:
       {waiting && <div className="mb-3 flex items-center gap-2 rounded-xl border border-warn/40 bg-warn/10 px-3 py-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" /> Aguardando o pagamento do upgrade{data.pendingUpgrade?.tier ? ` para o plano ${PLAN_BY_ID[data.pendingUpgrade.tier as PlanTier]?.name}` : ""}. {data.pendingUpgrade?.invoiceUrl && <a href={data.pendingUpgrade.invoiceUrl} target="_blank" rel="noreferrer" className="font-semibold text-accent underline">Abrir fatura</a>}</div>}
       {!options.length ? <p className="text-sm text-muted">Você já está no plano mais completo. 🎉</p> : <>
         <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
-          <div className="inline-flex rounded-full border border-line p-1">{(["mensal", "anual"] as const).map((c) => <button key={c} onClick={() => setCiclo(c)} className={`rounded-full px-3 py-1 text-xs font-semibold ${ciclo === c ? "bg-accent text-on-accent" : "text-muted"}`}>{c === "mensal" ? "Mensal" : "Anual"}</button>)}</div>
-          <div className="inline-flex rounded-full border border-line p-1">{[false, true].map((k) => <button key={String(k)} onClick={() => setKeys(k)} className={`rounded-full px-3 py-1 text-xs font-semibold ${keys === k ? "bg-accent text-on-accent" : "text-muted"}`}>{k ? "Chaves de IA inclusas" : "Minhas chaves de IA"}</button>)}</div>
+          <div className="inline-flex rounded-full border border-line p-1">{[false, true].map((k) => <button key={String(k)} onClick={() => setKeys(k)} className={`rounded-full px-3 py-1 text-xs font-semibold ${keys === k ? "bg-accent text-on-accent" : "text-muted"}`}>{k ? "Use a nossa chave" : "Minhas chaves de IA"}</button>)}</div>
           <div className="inline-flex rounded-full border border-line p-1">{(["pix", "cartao"] as const).map((m) => <button key={m} onClick={() => setMetodo(m)} className={`rounded-full px-3 py-1 text-xs font-semibold ${metodo === m ? "bg-accent text-on-accent" : "text-muted"}`}>{m === "pix" ? "Pix Automático" : "Cartão de crédito"}</button>)}</div>
           {!data.hasDocument && <div className="flex items-center gap-2"><Label>CPF/CNPJ</Label><Input className="w-44 py-1 text-xs" value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="para a cobrança" /></div>}
         </div>
@@ -69,7 +68,7 @@ function Upgrade({ data, toast, reload }: { data: any; toast: (t: string, tone?:
             <div key={p.id} className={`flex flex-col rounded-2xl border p-4 ${p.id === wanted ? "border-accent bg-accent/5 shadow-lg" : "border-line"}`}>
               <div className="text-sm font-black uppercase tracking-wider text-accent">{p.name}</div>
               <div className="text-2xl font-black">{brl(price(p.id))}<span className="text-xs font-medium text-muted">/{ciclo === "anual" ? "ano" : "mês"}</span></div>
-              {keys && !p.keysOption && <div className="text-[11px] text-muted">somente chaves próprias</div>}
+              {keys && !p.keysOption && <div className="text-[11px] text-muted">neste plano você usa a sua chave</div>}
               <ul className="mt-2 space-y-1 text-xs">{p.highlights.map((h) => <li key={h} className="flex gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-ok" /> {h}</li>)}</ul>
               <p className="mt-2 flex-1 text-[11px] text-muted"><b className="text-ink">Ideal para:</b> {p.segments.join(" · ")}</p>
               <Button className="mt-3" onClick={() => upgrade(p.id)} loading={busy === p.id}><Sparkles className="h-4 w-4" /> Fazer Upgrade Agora via Asaas</Button>

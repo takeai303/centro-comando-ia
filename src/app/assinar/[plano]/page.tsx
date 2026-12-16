@@ -13,7 +13,7 @@ function Checkout({ tier }: { tier: PlanTier }) {
   const sp = useSearchParams();
   const plan = PLAN_BY_ID[tier];
   const setor = SECTORS[sp.get("setor") ?? ""] ? (sp.get("setor") as string) : "";
-  const [ciclo, setCiclo] = useState<"mensal" | "anual">(sp.get("ciclo") === "anual" || sp.get("plano") === "anual" ? "anual" : "mensal");
+  const ciclo = "mensal" as "mensal" | "anual"; // só plano mensal
   const [keys, setKeys] = useState(plan.keysOption && sp.get("chaves") === "1");
   const [metodo, setMetodo] = useState<"pix" | "cartao">(sp.get("metodo") === "cartao" ? "cartao" : "pix");
   type Offer = { id: string; name: string; description: string; price: number; image?: string; imageUrl?: string; billing?: string; separate?: boolean };
@@ -113,22 +113,14 @@ function Checkout({ tier }: { tier: PlanTier }) {
               <h1 className="text-xl font-black">Assinar o plano {plan.name}</h1>
               <p className="text-xs text-muted">{plan.wa} WhatsApp{plan.wa > 1 ? "s" : ""} · {plan.agents || "∞"} agente{plan.agents === 1 ? "" : "s"} de IA · liberado assim que o pagamento for confirmado</p>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {(["mensal", "anual"] as const).map((c) => {
-                const v = p ? (c === "anual" ? (keys ? p.yearlyKeys : p.yearly) : (keys ? p.monthlyKeys : p.monthly)) : 0;
-                const m = p ? (keys ? p.monthlyKeys : p.monthly) : 0;
-                return (
-                  <button type="button" key={c} onClick={() => setCiclo(c)} className={`rounded-xl border-2 p-3 text-left transition ${ciclo === c ? "border-accent bg-accent/10" : "border-line hover:border-accent/40"}`}>
-                    <div className="text-xs font-bold uppercase text-muted">{c === "mensal" ? "Mensal" : "Anual"}</div>
-                    <div className="text-lg font-black">{p ? brl(v) : "…"}<span className="text-xs font-medium text-muted">/{c === "mensal" ? "mês" : "ano"}</span></div>
-                    {c === "anual" && p && v < m * 12 && <div className="text-[11px] font-semibold text-ok">economize {brl(m * 12 - v)}</div>}
-                  </button>
-                );
-              })}
+            <div className="rounded-xl border-2 border-accent bg-accent/10 p-3">
+              <div className="text-xs font-bold uppercase text-muted">Plano mensal</div>
+              <div className="text-lg font-black">{p ? brl(price) : "…"}<span className="text-xs font-medium text-muted">/mês</span></div>
             </div>
+            {plan.keysOption && <p className="text-xs font-semibold text-muted">Não quer ter a burocracia de colocar as chaves das suas IAs? Use a nossa.</p>}
             {plan.keysOption && (
               <div className="grid grid-cols-2 gap-2 text-xs">
-                {[[false, "Uso minhas chaves de IA", "Você cadastra sua chave OpenAI ou Gemini"], [true, "Chaves de IA inclusas", "Não precisa configurar nada de IA"]].map(([v, t, d]) => (
+                {[[false, "Uso minhas chaves de IA", p ? `${brl(p.monthly)}/mês · você cadastra a sua chave` : "Você cadastra a sua chave"], [true, "Use a nossa chave", p ? `${brl(p.monthlyKeys)}/mês · IA já ligada, sem configurar nada` : "IA já ligada"]].map(([v, t, d]) => (
                   <button type="button" key={String(v)} onClick={() => setKeys(v as boolean)} className={`rounded-xl border-2 p-2.5 text-left ${keys === v ? "border-accent bg-accent/10" : "border-line"}`}>
                     <div className="flex items-center gap-1.5 font-bold"><KeyRound className="h-3.5 w-3.5" /> {t as string}</div><div className="text-muted">{d as string}</div>
                   </button>

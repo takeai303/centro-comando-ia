@@ -50,10 +50,10 @@ const AGENCIA: ModuleId[] = [...NEGOCIO, "prospeccao", "marketing", "sites", "ra
 export const PLANS_ALL: (PlanDef & { legacy?: boolean })[] = [
   { id: "start", name: "Start", tagline: "Para começar com 1 vendedor de IA", wa: 1, agents: 1, modules: START, keysOption: false, legacy: true,
     highlights: ["1 WhatsApp + 1 vendedor de IA 24h", "CRM com todas as conversas", "Usa a sua própria chave de IA"], segments: ["Quem quer começar pequeno e crescer depois"] },
-  { id: "essencial", name: "Autônomo", tagline: "Para quem atende e vende sozinho", wa: 1, agents: 1, modules: ESSENCIAL, keysOption: false,
+  { id: "essencial", name: "Autônomo", tagline: "Para quem atende e vende sozinho", wa: 1, agents: 1, modules: ESSENCIAL, keysOption: true,
     highlights: ["1 WhatsApp + 1 vendedor de IA 24h", "IA com texto e áudio, que atende e agenda", "CRM com todas as conversas", "Agendamento no Google Agenda com lembretes"],
     segments: ["Manicures, cabeleireiras e esteticistas", "Psicólogos, nutricionistas e terapeutas", "Personal trainers e professores particulares", "Barbeiros e autônomos de serviços"] },
-  { id: "negocio", name: "Pequena e Média Empresa", tagline: "O mais escolhido por clínicas, salões e lojas", wa: 2, agents: 2, modules: NEGOCIO, keysOption: false,
+  { id: "negocio", name: "Pequena e Média Empresa", tagline: "O mais escolhido por clínicas, salões e lojas", wa: 2, agents: 2, modules: NEGOCIO, keysOption: true,
     highlights: ["2 WhatsApps + 2 vendedores de IA (1 por número: receptivo ou SDR)", "Gestão financeira completa: Pix, cartão, nota fiscal e contador", "1 site profissional grátis, com 2 atualizações por mês (sem pagar domínio nem hospedagem)", "Disparos em massa no WhatsApp e SMS", "Equipe, comissões e escritório virtual", "A mesma IA atende no Instagram Direct e no Messenger (conecta em 1 clique)", "Vitrine: a IA envia foto, preço e link de pagamento", "Em breve: ligações por IA humanizada (adicional por conexão)", "Tudo do Autônomo"],
     segments: ["Clínicas de estética, odontologia e saúde", "Salões de beleza e barbearias com equipe", "Lojas, delivery e comércio local", "Academias, escolas e cursos", "Imobiliárias e corretores"] },
   { id: "empresa", name: "Empresa", tagline: "Plano anterior", wa: 3, agents: 3, modules: EMPRESA, keysOption: true, legacy: true,
@@ -89,8 +89,8 @@ export function planModules(tier: PlanTier, keys: boolean, sector = ""): ModuleI
 export type PlanPrices = Record<PlanTier, { monthly: number; yearly: number; monthlyKeys: number; yearlyKeys: number }>;
 export const DEFAULT_PLAN_PRICES: PlanPrices = {
   start: { monthly: 143.4, yearly: 1434, monthlyKeys: 0, yearlyKeys: 0 },
-  essencial: { monthly: 97, yearly: 970, monthlyKeys: 0, yearlyKeys: 0 },
-  negocio: { monthly: 397, yearly: 3970, monthlyKeys: 0, yearlyKeys: 0 },
+  essencial: { monthly: 97, yearly: 970, monthlyKeys: 497, yearlyKeys: 4970 },
+  negocio: { monthly: 397, yearly: 3970, monthlyKeys: 794, yearlyKeys: 7940 },
   empresa: { monthly: 497, yearly: 4970, monthlyKeys: 697, yearlyKeys: 6970 },
   agencia: { monthly: 1197, yearly: 11970, monthlyKeys: 0, yearlyKeys: 0 },
 };

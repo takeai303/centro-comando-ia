@@ -162,7 +162,7 @@ const FAQ = [
   ["Isso é só mais uma IA de WhatsApp?", "Não. A IA de WhatsApp é uma parte. A Scala AI é uma plataforma de marketing e vendas que reúne atendimento em todos os canais, prospecção ativa, agendamentos, disparos por WhatsApp, e-mail e SMS, tráfego pago com IA, sites, gestão financeira e gestão de time num painel só."],
   ["Qual plano é para mim?", "Se você atende e vende sozinho (manicure, psicóloga, personal, barbeiro), o Autônomo. Se você tem equipe e precisa organizar vendas e dinheiro (clínicas, salões, lojas), a Pequena e Média Empresa, que é o mais escolhido. Se você quer escalar sem contratar agência, gestor de tráfego, designer, advogado e contador, ou é uma agência, o Grande Empresa & Agência: ele vem com 4 vendedores de IA, um time de especialistas IA, prospecção no Google, CNAE e LinkedIn e e-mail marketing."],
   ["Posso testar antes de pagar?", "Sim. No plano Pequena e Média Empresa você testa 7 dias grátis, com a inteligência artificial já ligada, sem configurar chave nenhuma. Você cadastra o cartão, nada é cobrado no dia, e só começa a assinatura no 8º dia se você não cancelar. Cancela pelo próprio painel, sem multa."],
-  ["Preciso ter chave da OpenAI?", "Sim, em todos os planos você conecta a sua chave da OpenAI uma vez, com passo a passo em vídeo no painel (custa centavos por conversa). No teste grátis de 7 dias a IA já vem ligada com a nossa chave: você só conecta o seu WhatsApp."],
+  ["Preciso ter chave da OpenAI?", "Não precisa. No Autônomo e no Pequena e Média Empresa você pode escolher \"Use a nossa chave\": a IA já vem ligada, sem burocracia (Autônomo R$ 497/mês e Pequena e Média Empresa R$ 794/mês). Se preferir, conecta a sua própria chave da OpenAI e paga o valor normal. No Grande Empresa & Agência você usa a sua chave, com passo a passo em vídeo no painel. No teste grátis de 7 dias a IA já vem ligada com a nossa chave."],
   ["Dá para controlar estoque?", "Sim. Na vitrine, produtos digitais e serviços são ilimitados. Para produto físico, cada venda paga baixa o estoque sozinha, você recebe alerta de estoque baixo e, quando esgota, a IA e o checkout param de vender aquele item."],
   ["Como funciona o site grátis?", "No plano Pequena e Média Empresa você ganha 1 site profissional para a sua empresa, com 2 atualizações por mês. Você não paga criação, domínio nem hospedagem: é só enviar a logo e as informações pelo WhatsApp do suporte."],
   ["Serve para o meu tipo de negócio?", "Serve para qualquer negócio que vende e atende clientes: clínicas, imobiliárias, lojas, prestadores de serviço, infoprodutores, empresas B2B e agências. Do pequeno, que ainda não pode contratar, ao grande, que quer escalar sem inchar a equipe."],
@@ -173,7 +173,7 @@ const FAQ = [
   ["E se eu não gostar?", "Você tem 7 dias de garantia. Pede o estorno pelo próprio painel: no Pix, o valor volta para a conta de origem; no cartão, aparece como crédito na fatura em até 10 dias úteis."],
   ["Preciso de VPS, servidor ou deixar o computador ligado?", "Não. A Scala AI roda 100% na nuvem. Você não contrata VPS, não instala nada e não precisa deixar computador nem celular ligados: a IA atende, vende, agenda e cobra 24 horas por dia, mesmo com tudo desligado. Você acessa pelo celular, tablet ou computador."],
   ["Emite nota fiscal?", "Sim. Ligando a nota fiscal automática no Financeiro, cada pagamento confirmado gera a nota fiscal de serviço sozinha para o seu cliente, sem você precisar emitir uma por uma."],
-  ["Tem fidelidade?", "Não. A assinatura é mensal ou anual e renova automaticamente. Se não renovar, o acesso fica pausado até o pagamento."],
+  ["Tem fidelidade?", "Não. A assinatura é mensal e renova automaticamente. Se não renovar, o acesso fica pausado até o pagamento."],
 ];
 
 const noop = () => {};
@@ -184,7 +184,7 @@ function Offer() {
   const setor = (sp.get("setor") ?? "").replace(/[^\w-]/g, "");
   const [info, setInfo] = useState<{ plans: PlanPrices; vsl: { url: string; poster?: string; revealSeconds: number }; tour?: { url: string; poster?: string } } | null>(null);
   const [revealed, setRevealed] = useState(false);
-  const [ciclo, setCiclo] = useState<"mensal" | "anual">("mensal");
+  const ciclo = "mensal" as "mensal" | "anual"; // só plano mensal
   const [keys, setKeys] = useState(false);
   const [open, setOpen] = useState<number | null>(0);
   const offerRef = useRef<HTMLDivElement>(null);
@@ -540,7 +540,7 @@ function Offer() {
             <div className="mx-auto max-w-5xl px-4">
               <h2 className="text-center text-2xl font-black md:text-4xl">Comece hoje, em 3 passos</h2>
               <div className="mt-8 grid gap-4 md:grid-cols-3">
-                {[[Sparkles, "1. Escolha o plano", "Do tamanho do seu negócio, mensal ou anual."], [CreditCard, "2. Pague por Pix Automático ou cartão (ou teste 7 dias grátis)", "O painel é liberado sozinho assim que o pagamento é confirmado, o acesso chega no seu WhatsApp e e-mail e a nota fiscal é emitida automaticamente. No teste grátis, entra na hora e só paga no 8º dia."], [QrCode, "3. Ligue o piloto automático", "Conecte o WhatsApp pelo QR Code, ajuste seus vendedores de IA e pronto."]].map(([I, t, d], i) => {
+                {[[Sparkles, "1. Escolha o plano", "Do tamanho do seu negócio, no plano mensal."], [CreditCard, "2. Pague por Pix Automático ou cartão (ou teste 7 dias grátis)", "O painel é liberado sozinho assim que o pagamento é confirmado, o acesso chega no seu WhatsApp e e-mail e a nota fiscal é emitida automaticamente. No teste grátis, entra na hora e só paga no 8º dia."], [QrCode, "3. Ligue o piloto automático", "Conecte o WhatsApp pelo QR Code, ajuste seus vendedores de IA e pronto."]].map(([I, t, d], i) => {
                   const Ic = I as typeof Sparkles;
                   return <div key={i} className="rounded-2xl border border-slate-200 bg-white p-6 text-center"><Ic className="mx-auto h-8 w-8 text-[#0e8fa8]" /><h3 className="mt-3 font-black">{t as string}</h3><p className="mt-1 text-sm text-slate-600">{d as string}</p></div>;
                 })}
@@ -556,9 +556,9 @@ function Offer() {
                 <p className="mt-2 text-slate-600">Liberação automática após o pagamento · Pix Automático ou cartão · garantia de 7 dias · sem fidelidade</p>
                 <TrialButton className="mt-6" />
                 <div className="mt-5 flex flex-wrap justify-center gap-3">
-                  <div className="inline-flex rounded-full border border-slate-200 p-1">{(["mensal", "anual"] as const).map((c) => <button key={c} onClick={() => setCiclo(c)} className={`rounded-full px-4 py-1.5 text-sm font-bold ${ciclo === c ? `${GRAD} text-white` : "text-slate-500"}`}>{c === "mensal" ? "Mensal" : "Anual (2 meses grátis)"}</button>)}</div>
-                  {PLANS.some((x) => x.keysOption) && <div className="inline-flex rounded-full border border-slate-200 p-1">{[false, true].map((k) => <button key={String(k)} onClick={() => setKeys(k)} className={`rounded-full px-4 py-1.5 text-sm font-bold ${keys === k ? `${GRAD} text-white` : "text-slate-500"}`}>{k ? "Chaves de IA inclusas" : "Minhas chaves de IA"}</button>)}</div>}
+                  {PLANS.some((x) => x.keysOption) && <div className="inline-flex rounded-full border border-slate-200 p-1">{[false, true].map((k) => <button key={String(k)} onClick={() => setKeys(k)} className={`rounded-full px-4 py-1.5 text-sm font-bold ${keys === k ? `${GRAD} text-white` : "text-slate-500"}`}>{k ? "Use a nossa chave" : "Uso minhas chaves de IA"}</button>)}</div>}
                 </div>
+                <p className="mt-2 text-sm font-semibold text-slate-600">Não quer ter a burocracia de colocar as chaves das suas IAs? <span className="text-[#12965a]">Use a nossa.</span></p>
               </div>
               <div className="mt-10 grid gap-4 md:grid-cols-3">
                 {PLANS.map((p) => {
