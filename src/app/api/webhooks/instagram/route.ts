@@ -90,7 +90,7 @@ async function processComment(v: any) {
   let dm = String(cfg.IG_COMMENT_DM_TEXT || "").trim().replace(/\{nome\}/gi, first).replace(/\s+([,!?.])/g, "$1");
   // Matriz (venda da Scala AI): a 1ª mensagem é a abertura do roteiro de prospecção do Instagram
   if (!dm && organizationId === "org_matriz") {
-    dm = `Olá${first ? `, ${first}` : ""}! Tudo bem? Vi que você comentou no meu post 😊 Eu sou ${cfg.AGENT_NAME || "a assistente"} e trabalho na empresa Scala AI. Sei que sua rotina é extremamente corrida, por isso queria ter uma conversa com você de no máximo 5 minutos, assunto bem rápido e já te libero. Pode ser?`;
+    dm = `Olá${first ? `, ${first}` : ""}! Vi que você comentou no nosso post 😊 Estamos liberando um teste gratuito em nossa plataforma por 7 dias.\n\nEu tenho um vídeo de 7 minutinhos explicando bem rápido tudo do sistema. Também após o vídeo vai ter um botão verde onde você pode testar o sistema por 7 dias gratuitos.\n\nO número de empresários que conseguimos liberar o sistema gratuito é limitado, por isso só tenho uma vaga para liberar o teste. O link expira se não usar.\n\nSe você me confirmar que tem interesse, posso te enviar agora! Faz sentido?`;
   }
   if (!dm) {
     dm = await generateText({
