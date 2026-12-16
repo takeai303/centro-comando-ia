@@ -4,7 +4,7 @@ import { igToken } from "./instagram-login";
 
 async function graph(cfg: Config, path: string, method: "GET" | "POST" = "GET", params: Record<string, unknown> = {}) {
   // Conectado pelo botão "Conectar Instagram" (login do Instagram) → graph.instagram.com
-  const base = cfg.IG_LOGIN_MODE === "instagram" ? "https://graph.instagram.com/v23.0" : `https://graph.facebook.com/${cfg.META_API_VERSION || "v23.0"}`;
+  const base = process.env.DRB_TEST_IG_URL ? process.env.DRB_TEST_IG_URL : cfg.IG_LOGIN_MODE === "instagram" ? "https://graph.instagram.com/v23.0" : `https://graph.facebook.com/${cfg.META_API_VERSION || "v23.0"}`;
   if (cfg.IG_LOGIN_MODE === "instagram") cfg = { ...cfg, META_ACCESS_TOKEN: await igToken() };
   const form = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
@@ -50,6 +50,18 @@ export async function instagramProfileName(userId: string): Promise<string | nul
   } catch {
     return null;
   }
+}
+
+// Resposta privada a um comentário: 1 mensagem no Direct de quem comentou (até 7 dias depois do comentário)
+export async function sendPrivateReply(commentId: string, text: string) {
+  const cfg = await igCfg();
+  return graph(cfg, `${sender(cfg)}/messages`, "POST", { recipient: { comment_id: commentId }, message: { text } });
+}
+
+// Responde o comentário em público, embaixo do comentário
+export async function replyComment(commentId: string, text: string) {
+  const cfg = await igCfg();
+  return graph(cfg, `${commentId}/replies`, "POST", { message: text });
 }
 
 // Envia imagem/vídeo/áudio/arquivo no Direct (URL pública)

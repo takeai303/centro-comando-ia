@@ -182,6 +182,7 @@ export async function runCron() {
   const report: Record<string, { followups: number; posts: number }> = {};
   for (const o of orgs) {
     await withOrg(o.id, async () => {
+      await import("./instagram-login").then((m) => m.igSubscribeComments()).catch(() => {});
       const modules = await orgModules();
       if (!modules.includes("whatsapp")) return;
       const cfg = await getConfig();

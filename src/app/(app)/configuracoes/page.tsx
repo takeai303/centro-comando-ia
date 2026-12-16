@@ -251,7 +251,7 @@ function GenericGroup({ group, defs, values, urls, toast, onSaved, globalAllowed
           <a href="/instagram"><Button size="sm">Conectar Instagram</Button></a>
         </div>
       )}
-      {group.id === "instagram" && <div className="mt-4"><CopyField label="Callback URL do webhook (App Meta > Webhooks > Instagram > messages)" value={urls.instagramWebhook} toast={toast} /></div>}
+      {group.id === "instagram" && <div className="mt-4"><CopyField label="Callback URL do webhook (App Meta > Webhooks > Instagram > messages e comments)" value={urls.instagramWebhook} toast={toast} /></div>}
       {group.id === "ai" && globalAllowed && <p className="mt-3 rounded-lg border border-accent/30 bg-accent/5 p-2.5 text-xs text-accent">Chaves globais liberadas: campos vazios usam automaticamente as chaves do administrador da plataforma.</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button onClick={save} loading={busy === "save"}><Save className="h-4 w-4" /> Salvar</Button>

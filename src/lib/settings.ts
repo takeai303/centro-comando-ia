@@ -92,6 +92,12 @@ export const SETTINGS: SettingDef[] = [
   { key: "META_APP_SECRET", label: "App Secret (valida o webhook)", group: "instagram", type: "password", hidden: true },
   { key: "META_WEBHOOK_VERIFY_TOKEN", label: "Verify Token do webhook", group: "instagram", type: "password", help: "Invente um texto e cole o mesmo valor no painel do app da Meta.", hidden: true },
   { key: "META_API_VERSION", label: "Versão da Graph API", group: "instagram", default: "v23.0", hidden: true },
+  { key: "IG_COMMENT_DM", label: "Comentou no post ou Reels? A IA chama no Direct e prospecta", group: "instagram", type: "select", default: "all", options: [ { value: "all", label: "Sim, todo mundo que comentar" }, { value: "keyword", label: "Só quem comentar uma palavra-chave" }, { value: "off", label: "Não" } ], help: "A IA manda 1 mensagem no Direct de quem comentou (regra da Meta). Se a pessoa responder, a IA segue o roteiro de prospecção até a venda." },
+  { key: "IG_COMMENT_KEYWORDS", label: "Palavras-chave do comentário (separe por vírgula)", group: "instagram", placeholder: "Ex.: EU QUERO, quero, preço, info" },
+  { key: "IG_COMMENT_DM_TEXT", label: "1ª mensagem no Direct (deixe vazio para a IA escrever)", group: "instagram", type: "textarea", placeholder: "Ex.: Oi {nome}! Vi seu comentário no nosso post 😊 Posso te mandar mais detalhes por aqui?" },
+  { key: "IG_COMMENT_PUBLIC", label: "Responder o comentário em público", group: "instagram", type: "select", default: "on", options: [ { value: "on", label: "Sim" }, { value: "off", label: "Não" } ] },
+  { key: "IG_COMMENT_PUBLIC_TEXT", label: "Resposta pública no comentário", group: "instagram", default: "Te chamei no Direct! 😉", placeholder: "Te chamei no Direct! 😉" },
+  { key: "IG_COMMENTS_SUB", label: "Comentários assinados no webhook", group: "internal", hidden: true },
 
   { key: "EMAIL_DEFAULT_ACCOUNT", label: "Conta padrão para envios automáticos", group: "email", type: "select", default: "gmail", options: [ { value: "gmail", label: "Gmail" }, { value: "outlook", label: "Outlook" } ] },
   { key: "GMAIL_USER", label: "Gmail – endereço", group: "email", placeholder: "voce@gmail.com" },

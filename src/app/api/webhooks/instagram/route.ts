@@ -6,7 +6,9 @@ import { withOrg, currentOrgId } from "@/lib/context";
 import { orgByInstagramId, orgByVerifyToken, orgByFacebookPageId } from "@/lib/webhook-org";
 import { messengerProfileName } from "@/lib/facebook";
 import { handleInbound } from "@/lib/attendant";
-import { instagramProfileName } from "@/lib/meta";
+import { instagramProfileName, sendPrivateReply, replyComment } from "@/lib/meta";
+import { addMessage, ensureTags, mergeTags, ensureStages, stageFor } from "@/lib/crm";
+import { generateText } from "@/lib/ai";
 import { igAppCreds } from "@/lib/instagram-login";
 
 export const maxDuration = 60;
@@ -45,6 +47,9 @@ async function processEntry(entry: any, raw: string, signature: string) {
   }
   await prisma.webhookEvent.create({ data: { organizationId: currentOrgId(), source: "INSTAGRAM", event: "messaging", payload: entry } });
   const ownId = cfg.INSTAGRAM_BUSINESS_ID;
+  for (const ch of entry.changes ?? []) {
+    if (ch?.field === "comments") await processComment(ch.value).catch((e) => logActivity("instagram", `Erro no comentário: ${e instanceof Error ? e.message : e}`, "error"));
+  }
   for (const m of entry.messaging ?? []) {
     const sender = m.sender?.id;
     if (!sender || sender === ownId || m.message?.is_echo || !m.message?.text) continue;
@@ -57,6 +62,59 @@ async function processEntry(entry: any, raw: string, signature: string) {
       messageId: m.message.mid,
     }).catch((e) => logActivity("instagram", `Erro ao responder: ${e instanceof Error ? e.message : e}`, "error"));
   }
+}
+
+// Comentou no post ou Reels: a IA chama no Direct (1 mensagem, regra da Meta) e marca como prospecção.
+// Quando a pessoa responder, o atendente segue o roteiro de prospecção (SDR) até a venda.
+const COMMENT_TAGS = ["Prospecção", "Comentou no Instagram"];
+async function processComment(v: any) {
+  const cfg = await getConfig();
+  const mode = cfg.IG_COMMENT_DM || "all";
+  if (mode === "off" || cfg.AGENT_ENABLED === "off") return;
+  const commentId = String(v?.id ?? ""); const fromId = String(v?.from?.id ?? ""); const text = String(v?.text ?? "").trim();
+  if (!commentId || !fromId || fromId === cfg.INSTAGRAM_BUSINESS_ID || (cfg.IG_USERNAME && v?.from?.username === cfg.IG_USERNAME)) return;
+  if (mode === "keyword") {
+    const keys = String(cfg.IG_COMMENT_KEYWORDS || "").split(",").map((k) => k.trim().toLowerCase()).filter(Boolean);
+    if (!keys.length || !keys.some((k) => text.toLowerCase().includes(k))) return;
+  }
+  const organizationId = currentOrgId();
+  // A Meta pode mandar o mesmo comentário mais de uma vez: chama só uma vez
+  if (await prisma.webhookEvent.findFirst({ where: { organizationId, source: "INSTAGRAM", event: `comment:${commentId}` } })) return;
+  await prisma.webhookEvent.create({ data: { organizationId, source: "INSTAGRAM", event: `comment:${commentId}`, payload: v } });
+  // Quem já conversa no Direct não recebe de novo a abordagem
+  const existing = await prisma.contact.findFirst({ where: { organizationId, channel: "instagram", externalId: fromId } });
+  if (existing && await prisma.chatMessage.findFirst({ where: { contactId: existing.id, createdAt: { gte: new Date(Date.now() - 7 * 86400_000) } } })) return;
+  const username = String(v?.from?.username ?? "");
+  const name = (await instagramProfileName(fromId).catch(() => null)) || username;
+  const first = (name || "").split(/\s+/)[0] || "";
+  let dm = String(cfg.IG_COMMENT_DM_TEXT || "").trim().replace(/\{nome\}/gi, first).replace(/\s+([,!?.])/g, "$1");
+  if (!dm) {
+    dm = await generateText({
+      system: `${cfg.AGENT_PROMPT || ""}\n\nVocê é ${cfg.AGENT_NAME || "a atendente"} da empresa. Escreva UMA mensagem curta (1 a 2 frases) de Instagram Direct para quem comentou no nosso post. Puxe assunto a partir do comentário, de forma simpática e natural, e termine com UMA pergunta simples para a pessoa responder. Não venda nada ainda, não mande link, sem markdown, sem aspas. Nunca diga que é mensagem automática.`,
+      prompt: `Nome: ${first || "(sem nome)"}\nComentário: ${text || "(sem texto)"}`,
+    }).then((t) => t.replace(/^["']|["']$/g, "").trim()).catch(() => "");
+    if (!dm) dm = `Oi${first ? ` ${first}` : ""}! Vi seu comentário no nosso post 😊 Posso te contar mais por aqui?`;
+  }
+  try {
+    await sendPrivateReply(commentId, dm);
+  } catch (e) {
+    await logActivity("instagram", `Não consegui chamar no Direct quem comentou (@${username}): ${e instanceof Error ? e.message : e}`, "warn");
+    return;
+  }
+  if (cfg.IG_COMMENT_PUBLIC !== "off") await replyComment(commentId, cfg.IG_COMMENT_PUBLIC_TEXT || "Te chamei no Direct! 😉").catch(() => {});
+  // Entra no CRM como lead de prospecção, com o comentário e a mensagem no histórico
+  await ensureTags(COMMENT_TAGS).catch(() => {});
+  let contact = existing;
+  if (!contact) {
+    await ensureStages();
+    const stage = await stageFor("new");
+    contact = await prisma.contact.create({ data: { organizationId, channel: "instagram", externalId: fromId, name: name || "", phone: "", stageId: stage.id, origin: "Instagram (comentário)", tags: COMMENT_TAGS } });
+  } else {
+    contact = await prisma.contact.update({ where: { id: contact.id }, data: { tags: mergeTags(contact.tags, COMMENT_TAGS), ...(!contact.name && name ? { name } : {}) } });
+  }
+  await addMessage(contact.id, { direction: "in", author: "patient", text: `💬 Comentou no post: "${text}"` });
+  await addMessage(contact.id, { direction: "out", author: "ai", text: dm });
+  await logActivity("instagram", `IA chamou no Direct quem comentou: @${username || fromId}`);
 }
 
 // Facebook Messenger (object "page"): mensagens da Página vão para a mesma IA

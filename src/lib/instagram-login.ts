@@ -50,19 +50,29 @@ export async function igExchange(code: string, req: Request) {
   const me = await (await fetch(`${IG}/me?fields=user_id,username,name&access_token=${encodeURIComponent(token)}`)).json();
   if (me.error) throw new Error(`Instagram: ${me.error.message}`);
   // Recebe as DMs no webhook (app compartilhado → organização encontrada pelo ID do Instagram)
-  await fetch(`${IG}/me/subscribed_apps?subscribed_fields=messages,messaging_postbacks&access_token=${encodeURIComponent(token)}`, { method: "POST" }).catch(() => {});
+  await fetch(`${IG}/me/subscribed_apps?subscribed_fields=messages,messaging_postbacks,comments&access_token=${encodeURIComponent(token)}`, { method: "POST" }).catch(() => {});
   await saveSettings({
     META_ACCESS_TOKEN: token,
     INSTAGRAM_BUSINESS_ID: String(me.user_id ?? me.id),
     IG_LOGIN_MODE: "instagram",
+    IG_COMMENTS_SUB: "1",
     IG_USERNAME: me.username ?? "",
     IG_TOKEN_EXPIRES_AT: String(Date.now() + Number(long.expires_in || 5184000) * 1000),
   });
   return me.username as string;
 }
 
+// Contas já conectadas antes: passa a receber também os comentários (uma vez só)
+export async function igSubscribeComments() {
+  const cfg = await getConfig();
+  if (cfg.IG_LOGIN_MODE !== "instagram" || !cfg.META_ACCESS_TOKEN || cfg.IG_COMMENTS_SUB === "1" || cfg.IG_COMMENT_DM === "off") return;
+  const token = await igToken();
+  const r = await fetch(`${IG}/me/subscribed_apps?subscribed_fields=messages,messaging_postbacks,comments&access_token=${encodeURIComponent(token)}`, { method: "POST" }).then((x) => x.json()).catch(() => ({}));
+  if (r.success) await saveSettings({ IG_COMMENTS_SUB: "1" });
+}
+
 export async function igDisconnect() {
-  await saveSettings({ META_ACCESS_TOKEN: "", INSTAGRAM_BUSINESS_ID: "", IG_LOGIN_MODE: "", IG_USERNAME: "", IG_TOKEN_EXPIRES_AT: "" });
+  await saveSettings({ META_ACCESS_TOKEN: "", INSTAGRAM_BUSINESS_ID: "", IG_LOGIN_MODE: "", IG_USERNAME: "", IG_TOKEN_EXPIRES_AT: "", IG_COMMENTS_SUB: "" });
 }
 
 // Token de 60 dias: renova sozinho quando faltar menos de 10 dias
