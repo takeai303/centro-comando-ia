@@ -372,6 +372,21 @@ Responda em português do Brasil, sem markdown (sem **, #, listas com -).`;
       messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result) });
     }
   }
+  // Trava do SDR: no meio do roteiro a resposta tem que terminar com pergunta, senão o cliente não responde e a conversa morre.
+  // Se a IA parou numa frase sem pergunta, pede para ela continuar de onde parou (até 2 vezes).
+  const endsOpen = (t: string) => { const last = t.trim().split(/\n\s*\n/).pop() ?? ""; return !/\?\s*[\p{Emoji}\s]*$/u.test(last) && !/https?:\/\//.test(t); };
+  const closed = out.actions.some((a) => a === "encerrar_sem_interesse" || a === "agendar_retorno" || a === "transferir_para_humano") || out.handoff;
+  for (let k = 0; isSdr && !closed && out.reply && endsOpen(out.reply) && k < 2; k++) {
+    const res = await fetch(`${process.env.DRB_TEST_OPENAI_URL || "https://api.openai.com"}/v1/chat/completions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model, temperature: 0.3, messages: [...messages, { role: "assistant", content: out.reply }, { role: "system", content: "Sua última mensagem parou sem pergunta e o cliente vai ficar sem saber o que responder. Continue AGORA o roteiro exatamente de onde parou, sem repetir nada do que já foi enviado, em balões curtos separados por linha em branco, até chegar na próxima pergunta marcada com ⏸ e termine nela. Se a conversa já terminou de verdade (cliente recusou ou pediu para parar), responda só: FIM" }] }),
+    }).catch(() => null);
+    const data = res && res.ok ? await res.json().catch(() => null) : null;
+    const more = String(data?.choices?.[0]?.message?.content ?? "").replace(/\*\*/g, "").trim();
+    if (!more || /^FIM\.?$/i.test(more)) break;
+    out.reply = `${out.reply}\n\n${more}`;
+  }
   // Garantia: o link do Meet / pagamento sempre aparece na mensagem ao cliente
   if (out.meetLink && !out.reply.includes(out.meetLink)) out.reply += `\n\nLink do Google Meet: ${out.meetLink}`;
   if (out.paymentLink && !out.reply.includes(out.paymentLink)) out.reply += `\n\nLink para pagamento: ${out.paymentLink}`;
