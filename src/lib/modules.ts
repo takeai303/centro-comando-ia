@@ -44,7 +44,7 @@ const ESSENCIAL: ModuleId[] = [...BASE, "agenda", "instagram", "voz", "vitrine"]
 const NEGOCIO: ModuleId[] = [...ESSENCIAL, "financeiro", "contador", "disparo", "sms", "emails", "equipe", "escritorio", "secretario", "hotmart"];
 // Plano antigo (clientes que já assinaram continuam com ele, com prospecção e marketing)
 const EMPRESA: ModuleId[] = [...ESSENCIAL, "financeiro", "contador", "prospeccao", "sms", "marketing", "emails", "equipe", "escritorio", "secretario", "hotmart"];
-// Grande Empresa & Agência: painel completo (prospecção, marketing, tráfego pago, sites para clientes, radar) com as chaves de IA inclusas
+// Grande Empresa & Agência: painel completo (prospecção, marketing, tráfego pago, sites para clientes, radar). Usa a chave de IA do próprio cliente.
 const AGENCIA: ModuleId[] = [...NEGOCIO, "prospeccao", "marketing", "sites", "radar", "trafego", "especialistas", "funis"];
 // Planos à venda: só estes 3. O "empresa" continua existindo para quem já assinou, mas não é mais oferecido.
 export const PLANS_ALL: (PlanDef & { legacy?: boolean })[] = [
@@ -53,13 +53,13 @@ export const PLANS_ALL: (PlanDef & { legacy?: boolean })[] = [
   { id: "essencial", name: "Autônomo", tagline: "Para quem atende e vende sozinho", wa: 1, agents: 1, modules: ESSENCIAL, keysOption: false,
     highlights: ["1 WhatsApp + 1 vendedor de IA 24h", "IA com texto e áudio, que agenda e vende", "A mesma IA atende no Instagram Direct e no Messenger (conecta em 1 clique)", "CRM com todas as conversas", "Google Agenda com lembretes", "Vitrine: a IA envia foto, preço e link de pagamento"],
     segments: ["Manicures, cabeleireiras e esteticistas", "Psicólogos, nutricionistas e terapeutas", "Personal trainers e professores particulares", "Barbeiros e autônomos de serviços"] },
-  { id: "negocio", name: "Pequena e Média Empresa", tagline: "O mais escolhido por clínicas, salões e lojas", wa: 2, agents: 3, modules: NEGOCIO, keysOption: false,
-    highlights: ["2 WhatsApps + 3 vendedores de IA (receptivo e SDR)", "Gestão financeira completa: Pix, cartão, nota fiscal e contador", "1 site profissional grátis, com 2 atualizações por mês (sem pagar domínio nem hospedagem)", "Disparos em massa no WhatsApp e SMS", "Equipe, comissões e escritório virtual", "Em breve: ligações por IA humanizada (adicional por conexão)", "Tudo do Autônomo"],
+  { id: "negocio", name: "Pequena e Média Empresa", tagline: "O mais escolhido por clínicas, salões e lojas", wa: 2, agents: 2, modules: NEGOCIO, keysOption: false,
+    highlights: ["2 WhatsApps + 2 vendedores de IA (1 por número: receptivo ou SDR)", "Gestão financeira completa: Pix, cartão, nota fiscal e contador", "1 site profissional grátis, com 2 atualizações por mês (sem pagar domínio nem hospedagem)", "Disparos em massa no WhatsApp e SMS", "Equipe, comissões e escritório virtual", "Em breve: ligações por IA humanizada (adicional por conexão)", "Tudo do Autônomo"],
     segments: ["Clínicas de estética, odontologia e saúde", "Salões de beleza e barbearias com equipe", "Lojas, delivery e comércio local", "Academias, escolas e cursos", "Imobiliárias e corretores"] },
   { id: "empresa", name: "Empresa", tagline: "Plano anterior", wa: 3, agents: 3, modules: EMPRESA, keysOption: true, legacy: true,
     highlights: ["3 WhatsApps + 3 Agentes"], segments: [] },
   { id: "agencia", name: "Grande Empresa & Agência", tagline: "O painel completo para escalar sem contratar", wa: 4, agents: 4, modules: AGENCIA, keysOption: false,
-    highlights: ["Chaves de IA inclusas: não precisa configurar nada", "4 WhatsApps + 4 vendedores de IA (1 por número)", "Em breve: ligações por IA humanizada para o seu time de vendas (incluso)", "Prospecção no Google, por CNAE e LinkedIn + E-mail Marketing e Reels", "Time de especialistas IA: copywriter, gestor de tráfego, web designer, social media, consultor jurídico e contábil", "Tráfego pago com IA (várias contas, análise e relatórios) + Espião de Anúncios dos concorrentes", "Funis de vendas criados pela IA: páginas, checkout, upsell e remarketing no WhatsApp e e-mail", "Sites para vender aos seus clientes, com cobrança recorrente", "Assistente por voz e radar do Google Maps", "Tudo da Pequena e Média Empresa"],
+    highlights: ["4 WhatsApps + 4 vendedores de IA (1 por número)", "Em breve: ligações por IA humanizada para o seu time de vendas (incluso)", "Prospecção no Google, por CNAE e LinkedIn + E-mail Marketing e Reels", "Time de especialistas IA: copywriter, gestor de tráfego, web designer, social media, consultor jurídico e contábil", "Tráfego pago com IA (várias contas, análise e relatórios) + Espião de Anúncios dos concorrentes", "Funis de vendas criados pela IA: páginas, checkout, upsell e remarketing no WhatsApp e e-mail", "Sites para vender aos seus clientes, com cobrança recorrente", "Assistente por voz e radar do Google Maps", "Tudo da Pequena e Média Empresa"],
     segments: ["Redes de clínicas, franquias e grandes operações", "Agências de marketing e gestores de tráfego", "Infoprodutores e lançamentos", "Empresas B2B: contabilidade, advocacia, energia solar"] },
 ];
 export const PLANS: PlanDef[] = PLANS_ALL.filter((p) => !p.legacy);
@@ -81,8 +81,8 @@ export const SECTORS: Record<string, { label: string; hide: ModuleId[] }> = {
 export function planModules(tier: PlanTier, keys: boolean, sector = ""): ModuleId[] {
   const hide = SECTORS[sector]?.hide ?? [];
   const mods = PLAN_BY_ID[tier].modules.filter((m) => !hide.includes(m));
-  // Grande Empresa & Agência: chaves de IA da Matriz sempre inclusas
-  return keys || tier === "agencia" ? [...mods, "global_keys"] : mods;
+  // Chaves de IA da Matriz só no teste grátis de 7 dias (keys=true). Nenhum plano pago inclui as chaves.
+  return keys ? [...mods, "global_keys"] : mods;
 }
 
 // Preços padrão (editáveis no Super Admin). "keys" = com as chaves de IA da Matriz inclusas
