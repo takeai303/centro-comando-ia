@@ -88,6 +88,10 @@ async function processComment(v: any) {
   const name = (await instagramProfileName(fromId).catch(() => null)) || username;
   const first = (name || "").split(/\s+/)[0] || "";
   let dm = String(cfg.IG_COMMENT_DM_TEXT || "").trim().replace(/\{nome\}/gi, first).replace(/\s+([,!?.])/g, "$1");
+  // Matriz (venda da Scala AI): a 1ª mensagem é a abertura do roteiro de prospecção do Instagram
+  if (!dm && organizationId === "org_matriz") {
+    dm = `Olá${first ? `, ${first}` : ""}! Tudo bem? Vi que você comentou no meu post 😊 Eu sou ${cfg.AGENT_NAME || "a assistente"} e trabalho na empresa Scala AI. Sei que sua rotina é extremamente corrida, por isso queria ter uma conversa com você de no máximo 5 minutos, assunto bem rápido e já te libero. Pode ser?`;
+  }
   if (!dm) {
     dm = await generateText({
       system: `${cfg.AGENT_PROMPT || ""}\n\nVocê é ${cfg.AGENT_NAME || "a atendente"} da empresa. Escreva UMA mensagem curta (1 a 2 frases) de Instagram Direct para quem comentou no nosso post. Puxe assunto a partir do comentário, de forma simpática e natural, e termine com UMA pergunta simples para a pessoa responder. Não venda nada ainda, não mande link, sem markdown, sem aspas. Nunca diga que é mensagem automática.`,
