@@ -15,7 +15,7 @@ const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curren
 const ROWS: [string, string | ((p: (typeof PLANS)[number]) => string)][] = [
   ["Números de WhatsApp", (p) => String(p.wa)], ["Agentes de IA", (p) => (p.agents ? String(p.agents) : "Ilimitados")],
   ["IA no WhatsApp (texto e áudio)", "whatsapp"], ["CRM Kanban e conversas", "crm"], ["Google Agenda", "agenda"], ["Instagram e Facebook", "instagram"], ["Financeiro Asaas", "financeiro"],
-  ["Voz ElevenLabs", "voz"], ["Assistente por voz", "secretario"], ["Vitrine de Produtos", "vitrine"], ["Equipe & Comissões", "equipe"], ["Contador", "contador"], ["Escritório Virtual", "escritorio"], ["Disparo em massa", "prospeccao"],
+  ["Voz ElevenLabs", "voz"], ["Assistente por voz", "secretario"], ["Vitrine de Produtos", "vitrine"], ["Equipe & Comissões", "equipe"], ["Contador", "contador"], ["Escritório Virtual", "escritorio"], ["Disparo em massa (WhatsApp)", "disparo"],
   ["Hotmart / PerfectPay", "hotmart"], ["E-mail marketing (Brevo)", "marketing"], ["Gmail e Outlook", "emails"],
   ["Disparo de SMS", "sms"], ["1 site profissional grátis (2 atualizações/mês)", (p) => (p.id === "essencial" ? "—" : "✓")],
   ["Tráfego pago com IA (várias contas de anúncio)", "trafego"], ["Time de especialistas IA (copy, tráfego, design, social media, jurídico e contábil)", "especialistas"], ["Espião de anúncios (Facebook, Instagram, Google e TikTok)", "trafego"], ["Sites para vender aos seus clientes", "sites"], ["Radar Google (empresas sem site)", "radar"],
@@ -61,7 +61,7 @@ function Plans() {
                 <div className="text-xs text-muted">{p.tagline}</div>
                 <div className="mt-3 text-3xl font-black">{v === null ? "…" : brl(v)}<span className="text-sm font-medium text-muted">/{ciclo === "anual" ? "ano" : "mês"}</span></div>
                 {keys && !p.keysOption && <div className="text-[11px] text-muted">só com chaves próprias</div>}
-                <PlanChannels wa={p.wa} dark />
+                <PlanChannels wa={p.wa} dark social={p.modules.includes("instagram")} />
                 <div className="mt-3 rounded-2xl border border-ok/30 bg-ok/5 p-3">
                   <div className="text-[11px] font-black uppercase tracking-wider text-ok">O que você deixa de pagar por mês</div>
                   <ul className="mt-1.5 space-y-1 text-xs text-muted">{(PLAN_SAVINGS[p.id]?.items ?? []).map(([t, val]) => <li key={t} className="flex justify-between gap-2"><span>{t}</span><b className="shrink-0 line-through decoration-red-400/70">{money0(val)}</b></li>)}</ul>

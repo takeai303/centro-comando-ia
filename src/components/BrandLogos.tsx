@@ -34,11 +34,10 @@ export function FacebookLogo({ className = "h-6 w-6" }: { className?: string }) 
 }
 
 // Faixa dos canais em que a IA atende (cards de planos)
-export function PlanChannels({ wa = 1, dark = false }: { wa?: number; dark?: boolean }) {
+export function PlanChannels({ wa = 1, dark = false, social = true }: { wa?: number; dark?: boolean; social?: boolean }) {
   const items: [React.ReactNode, string][] = [
     [<WhatsAppLogo key="w" className="h-4 w-4" />, wa > 1 ? `${wa} WhatsApps` : "WhatsApp"],
-    [<InstagramLogo key="i" className="h-4 w-4" />, "Instagram"],
-    [<FacebookLogo key="f" className="h-4 w-4" />, "Messenger"],
+    ...(social ? [[<InstagramLogo key="i" className="h-4 w-4" />, "Instagram"], [<FacebookLogo key="f" className="h-4 w-4" />, "Messenger"]] as [React.ReactNode, string][] : []),
   ];
   return (
     <div className="mt-3">

@@ -38,12 +38,12 @@ export type PlanDef = {
 const BASE: ModuleId[] = ["whatsapp", "crm", "agentes"];
 // Start: plano de entrada, oferecido só como downsell (não aparece na página de planos)
 const START: ModuleId[] = [...BASE];
-// Autônomo: atendimento e vendas no automático (sem gestão financeira)
-const ESSENCIAL: ModuleId[] = [...BASE, "agenda", "instagram", "voz", "vitrine"];
+// Autônomo (R$ 97): 1 WhatsApp, CRM e agendamento. Sem Instagram/Facebook.
+const ESSENCIAL: ModuleId[] = [...BASE, "agenda"];
 // Pequena e Média Empresa: + gestão financeira, disparos em massa (WhatsApp e SMS) e equipe. Prospecção e marketing ficam no plano maior.
-const NEGOCIO: ModuleId[] = [...ESSENCIAL, "financeiro", "contador", "disparo", "sms", "emails", "equipe", "escritorio", "secretario", "hotmart"];
+const NEGOCIO: ModuleId[] = [...ESSENCIAL, "instagram", "voz", "vitrine", "financeiro", "contador", "disparo", "sms", "emails", "equipe", "escritorio", "secretario", "hotmart"];
 // Plano antigo (clientes que já assinaram continuam com ele, com prospecção e marketing)
-const EMPRESA: ModuleId[] = [...ESSENCIAL, "financeiro", "contador", "prospeccao", "sms", "marketing", "emails", "equipe", "escritorio", "secretario", "hotmart"];
+const EMPRESA: ModuleId[] = [...ESSENCIAL, "instagram", "voz", "vitrine", "financeiro", "contador", "prospeccao", "sms", "marketing", "emails", "equipe", "escritorio", "secretario", "hotmart"];
 // Grande Empresa & Agência: painel completo (prospecção, marketing, tráfego pago, sites para clientes, radar). Usa a chave de IA do próprio cliente.
 const AGENCIA: ModuleId[] = [...NEGOCIO, "prospeccao", "marketing", "sites", "radar", "trafego", "especialistas", "funis"];
 // Planos à venda: só estes 3. O "empresa" continua existindo para quem já assinou, mas não é mais oferecido.
@@ -51,10 +51,10 @@ export const PLANS_ALL: (PlanDef & { legacy?: boolean })[] = [
   { id: "start", name: "Start", tagline: "Para começar com 1 vendedor de IA", wa: 1, agents: 1, modules: START, keysOption: false, legacy: true,
     highlights: ["1 WhatsApp + 1 vendedor de IA 24h", "CRM com todas as conversas", "Usa a sua própria chave de IA"], segments: ["Quem quer começar pequeno e crescer depois"] },
   { id: "essencial", name: "Autônomo", tagline: "Para quem atende e vende sozinho", wa: 1, agents: 1, modules: ESSENCIAL, keysOption: false,
-    highlights: ["1 WhatsApp + 1 vendedor de IA 24h", "IA com texto e áudio, que agenda e vende", "A mesma IA atende no Instagram Direct e no Messenger (conecta em 1 clique)", "CRM com todas as conversas", "Google Agenda com lembretes", "Vitrine: a IA envia foto, preço e link de pagamento"],
+    highlights: ["1 WhatsApp + 1 vendedor de IA 24h", "IA com texto e áudio, que atende e agenda", "CRM com todas as conversas", "Agendamento no Google Agenda com lembretes"],
     segments: ["Manicures, cabeleireiras e esteticistas", "Psicólogos, nutricionistas e terapeutas", "Personal trainers e professores particulares", "Barbeiros e autônomos de serviços"] },
   { id: "negocio", name: "Pequena e Média Empresa", tagline: "O mais escolhido por clínicas, salões e lojas", wa: 2, agents: 2, modules: NEGOCIO, keysOption: false,
-    highlights: ["2 WhatsApps + 2 vendedores de IA (1 por número: receptivo ou SDR)", "Gestão financeira completa: Pix, cartão, nota fiscal e contador", "1 site profissional grátis, com 2 atualizações por mês (sem pagar domínio nem hospedagem)", "Disparos em massa no WhatsApp e SMS", "Equipe, comissões e escritório virtual", "Em breve: ligações por IA humanizada (adicional por conexão)", "Tudo do Autônomo"],
+    highlights: ["2 WhatsApps + 2 vendedores de IA (1 por número: receptivo ou SDR)", "Gestão financeira completa: Pix, cartão, nota fiscal e contador", "1 site profissional grátis, com 2 atualizações por mês (sem pagar domínio nem hospedagem)", "Disparos em massa no WhatsApp e SMS", "Equipe, comissões e escritório virtual", "A mesma IA atende no Instagram Direct e no Messenger (conecta em 1 clique)", "Vitrine: a IA envia foto, preço e link de pagamento", "Em breve: ligações por IA humanizada (adicional por conexão)", "Tudo do Autônomo"],
     segments: ["Clínicas de estética, odontologia e saúde", "Salões de beleza e barbearias com equipe", "Lojas, delivery e comércio local", "Academias, escolas e cursos", "Imobiliárias e corretores"] },
   { id: "empresa", name: "Empresa", tagline: "Plano anterior", wa: 3, agents: 3, modules: EMPRESA, keysOption: true, legacy: true,
     highlights: ["3 WhatsApps + 3 Agentes"], segments: [] },
@@ -89,7 +89,7 @@ export function planModules(tier: PlanTier, keys: boolean, sector = ""): ModuleI
 export type PlanPrices = Record<PlanTier, { monthly: number; yearly: number; monthlyKeys: number; yearlyKeys: number }>;
 export const DEFAULT_PLAN_PRICES: PlanPrices = {
   start: { monthly: 143.4, yearly: 1434, monthlyKeys: 0, yearlyKeys: 0 },
-  essencial: { monthly: 297, yearly: 2970, monthlyKeys: 0, yearlyKeys: 0 },
+  essencial: { monthly: 97, yearly: 970, monthlyKeys: 0, yearlyKeys: 0 },
   negocio: { monthly: 397, yearly: 3970, monthlyKeys: 0, yearlyKeys: 0 },
   empresa: { monthly: 497, yearly: 4970, monthlyKeys: 697, yearlyKeys: 6970 },
   agencia: { monthly: 1197, yearly: 11970, monthlyKeys: 0, yearlyKeys: 0 },

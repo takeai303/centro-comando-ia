@@ -154,7 +154,7 @@ const SEGMENTS = [
 ];
 
 // O que cada plano substitui (valores médios de mercado)
-const SAVINGS = ([["essencial", "Autônomo", "R$ 297/mês"], ["negocio", "Pequena e Média Empresa", "R$ 397/mês"], ["agencia", "Grande Empresa & Agência", "R$ 1.197/mês"]] as const).map(([id, plan, price]) => ({
+const SAVINGS = ([["essencial", "Autônomo", "R$ 97/mês"], ["negocio", "Pequena e Média Empresa", "R$ 397/mês"], ["agencia", "Grande Empresa & Agência", "R$ 1.197/mês"]] as const).map(([id, plan, price]) => ({
   plan, price, top: id === "negocio", total: money0(savingTotal(id)), items: PLAN_SAVINGS[id].items.map(([t, v]) => [t, money0(v)] as [string, string]),
 }));
 
@@ -562,7 +562,7 @@ function Offer() {
                       <div className="text-xs text-slate-500">{p.tagline}</div>
                       <div className="mt-3 text-3xl font-black">{v === null ? "…" : brl(v)}<span className="text-sm font-semibold text-slate-400">/{ciclo === "anual" ? "ano" : "mês"}</span></div>
                       {!p.keysOption && <div className="text-[11px] text-slate-400">usa a sua própria chave de IA</div>}
-                      <PlanChannels wa={p.wa} />
+                      <PlanChannels wa={p.wa} social={p.modules.includes("instagram")} />
                       <div className="mt-3 rounded-2xl border border-[#1fbf73]/30 bg-[#1fbf73]/5 p-3">
                         <div className="text-[11px] font-black uppercase tracking-wider text-[#12965a]">O que você deixa de pagar por mês</div>
                         <ul className="mt-1.5 space-y-1 text-xs text-slate-600">{(PLAN_SAVINGS[p.id]?.items ?? []).map(([t, val]) => <li key={t} className="flex justify-between gap-2"><span>{t}</span><b className="shrink-0 text-slate-500 line-through decoration-red-400/70">{money0(val)}</b></li>)}</ul>
