@@ -275,9 +275,9 @@ export function whoToAsk(site: { content: unknown }) {
 // Funil Plataforma (Matriz, prospecção por CNPJ/CNAE): a IA se apresenta pela Scala AI e pede o proprietário
 // 1ª mensagem do SDR Scala AI (simples, só para o cliente responder): "Oi Paulo, boa tarde! Espero que esteja tudo certo por aí…"
 export const PLATFORM_OPENERS = [
-  "Espero que esteja tudo certo por aí. Estou falando com o(a) responsável pela {empresa}?",
-  "Espero que esteja tudo bem por aí. Estou falando com o(a) responsável pela {empresa}?",
-  "Espero que esteja tudo certo por aí. Por gentileza, estou falando com o(a) responsável pela {empresa}?",
+  "Espero que esteja tudo certo por aí. Estou falando com o responsável pela {empresa}?",
+  "Espero que esteja tudo bem por aí. Estou falando com o responsável pela {empresa}?",
+  "Espero que esteja tudo certo por aí. Por gentileza, estou falando com o responsável pela {empresa}?",
 ];
 export const OPENER_VARIANTS = [
   "{saudacao}! Tudo bem? Falo com {quem}, da {empresa}?",

@@ -18,13 +18,21 @@ export function saudacao() {
 const firstName = (n: string) => (n || "").trim().split(/\s+/)[0] ?? "";
 // Variáveis: {nome} = primeiro nome do contato, {empresa} = nome da empresa (ou "sua empresa")
 // Variáveis extras por contato (ex.: {cidade}, {nota}, {link_site} dos leads do Google sem site)
-export const fillName = (t: string, name: string, company = "", vars: Record<string, unknown> = {}) =>
-  t.replace(/\{nome\}/gi, firstName(name)).replace(/\{empresa\}/gi, company.trim() || "sua empresa")
+export const fillName = (t: string, name: string, company = "", vars: Record<string, unknown> = {}) => {
+  const co = company.trim() || String(vars.empresa ?? "").trim();
+  const quem = String(vars.quem ?? "").trim() || firstName(name) || "o responsável";
+  let out = t.replace(/o\(a\)\s+/gi, "o ").replace(/\(a\)/g, "")
+    .replace(/(?:\b[oa]\s+)?\{quem\}(\s+respons[aá]vel)?/gi, (_m, resp?: string) => (resp && quem !== "o responsável" ? `${quem}, responsável` : quem));
+  // sem nome da empresa: some com "pela/da {empresa}" em vez de escrever "sua empresa"
+  if (!co) out = out.replace(/WhatsApp\s+da\s+\{empresa\}/gi, "WhatsApp da empresa").replace(/,?\s+(?:pela|pelo|da|do|de|na|no)\s+\{empresa\}/gi, "");
+  return out.replace(/\{nome\}/gi, firstName(name)).replace(/\{empresa\}/gi, co || "sua empresa")
     .replace(/\{(cidade|nota|link_site|telefone)\}/gi, (_m, k: string) => String(vars[k.toLowerCase()] ?? (k.toLowerCase() === "cidade" ? "sua cidade" : "")))
     .replace(/\{saudacao\}/gi, saudacao())
     .replace(/\{([a-z_]+)\}/gi, (m, k: string) => (k.toLowerCase() in vars ? String(vars[k.toLowerCase()] ?? "") : m))
     .replace(/\(parabéns pela nota de\s+estrelas!\)\s*/g, "")
-    .replace(/\s+([,!.?])/g, "$1").replace(/,\s*!/g, "!").replace(/Olá\s*,/g, "Olá,");
+    .replace(/\b(o|a)\s+(o|a)\s+/gi, "$2 ").replace(/respons[aá]vel\s+respons[aá]vel/gi, "responsável")
+    .replace(/[ \t]{2,}/g, " ").replace(/\s+([,!.?])/g, "$1").replace(/,\s*!/g, "!").replace(/Olá\s*,/g, "Olá,");
+};
 
 // Gera 3 mensagens diferentes com {nome} e {empresa} a partir do objetivo do disparo
 export async function generateVariants(objetivo: string, tom = "amigável e profissional") {
