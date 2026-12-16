@@ -81,11 +81,14 @@ export const SECTORS: Record<string, { label: string; hide: ModuleId[] }> = {
 export function planModules(tier: PlanTier, keys: boolean, sector = ""): ModuleId[] {
   const hide = SECTORS[sector]?.hide ?? [];
   const mods = PLAN_BY_ID[tier].modules.filter((m) => !hide.includes(m));
-  // Chaves de IA da Matriz só no teste grátis de 7 dias (keys=true). Nenhum plano pago inclui as chaves.
+  // Chaves de IA da Matriz quando o plano inclui (keys=true): oferta do Autônomo, opção "Use a nossa chave" e teste antigo.
   return keys ? [...mods, "global_keys"] : mods;
 }
 
 // Preços padrão (editáveis no Super Admin). "keys" = com as chaves de IA da Matriz inclusas
+// Oferta de entrada: plano Autônomo com a IA já ligada (chave da Matriz) por R$ 37 no 1º mês e R$ 97/mês depois
+export const PROMO = { tier: "essencial" as const, first: 37, then: 97, path: "/primeiro-mes" };
+
 export type PlanPrices = Record<PlanTier, { monthly: number; yearly: number; monthlyKeys: number; yearlyKeys: number }>;
 export const DEFAULT_PLAN_PRICES: PlanPrices = {
   start: { monthly: 143.4, yearly: 1434, monthlyKeys: 0, yearlyKeys: 0 },

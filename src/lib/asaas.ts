@@ -280,6 +280,8 @@ export async function createSubscription(s: SubscriptionInput) {
 export type AsaasSplit = { walletId: string; percentualValue: number };
 // Ativa/atualiza o split de uma assinatura existente (vale para as próximas cobranças)
 export const updateSubscriptionSplit = (id: string, split: AsaasSplit[]) => asaas(`/subscriptions/${id}`, { method: "POST", body: { split, updatePendingPayments: true } });
+// Muda o valor da assinatura a partir das próximas cobranças (ex.: oferta de R$ 37 no 1º mês → R$ 97)
+export const updateSubscriptionValue = (id: string, value: number) => asaas(`/subscriptions/${id}`, { method: "POST", body: { value, updatePendingPayments: true } });
 // Wallet ID da própria conta (para nunca fazer split para a Matriz)
 export async function ownWalletId() {
   const d = await asaas("/wallets");

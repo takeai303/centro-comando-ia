@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Rocket, Check, ShieldCheck, CreditCard, Loader2, KeyRound, Gift, Crown } from "lucide-react";
 import { ScalaLogo } from "@/components/Brand";
 import { Button, Input, Label } from "@/components/ui";
-import { PLAN_BY_ID, SECTORS, isPlanTier, type PlanPrices, type PlanTier } from "@/lib/modules";
+import { PLAN_BY_ID, PROMO, SECTORS, isPlanTier, type PlanPrices, type PlanTier } from "@/lib/modules";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -14,6 +14,8 @@ function Checkout({ tier }: { tier: PlanTier }) {
   const plan = PLAN_BY_ID[tier];
   const setor = SECTORS[sp.get("setor") ?? ""] ? (sp.get("setor") as string) : "";
   const ciclo = "mensal" as "mensal" | "anual"; // só plano mensal
+  // Oferta de entrada: Autônomo com a IA já ligada, R$ 37 no 1º mês e R$ 97 depois
+  const promo = tier === PROMO.tier && sp.get("promo") === "1";
   const [keys, setKeys] = useState(plan.keysOption && sp.get("chaves") === "1");
   const [metodo, setMetodo] = useState<"pix" | "cartao">(sp.get("metodo") === "cartao" ? "cartao" : "pix");
   type Offer = { id: string; name: string; description: string; price: number; image?: string; imageUrl?: string; billing?: string; separate?: boolean };
@@ -38,12 +40,12 @@ function Checkout({ tier }: { tier: PlanTier }) {
     return () => clearInterval(t);
   }, [payUrl]);
   const p = info?.plans[tier];
-  const price = p ? (ciclo === "anual" ? (keys ? p.yearlyKeys : p.yearly) : (keys ? p.monthlyKeys : p.monthly)) : 0;
+  const price = promo ? PROMO.first : p ? (ciclo === "anual" ? (keys ? p.yearlyKeys : p.yearly) : (keys ? p.monthlyKeys : p.monthly)) : 0;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true); setError("");
-    const res = await fetch("/api/public/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, tier, ciclo, keys, setor, metodo, bumps: picked, de: sp.get("de") ?? "", ref: sp.get("ref") ?? "" }) });
+    const res = await fetch("/api/public/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, tier, ciclo, keys: promo || keys, promo, setor, metodo, bumps: picked, de: sp.get("de") ?? "", ref: sp.get("ref") ?? "" }) });
     const data = await res.json().catch(() => ({}));
     setLoading(false);
     if (!res.ok) return setError(data.error || "Não foi possível concluir a assinatura.");
@@ -97,7 +99,7 @@ function Checkout({ tier }: { tier: PlanTier }) {
             })() : <>
               <CreditCard className="h-14 w-14 rounded-full bg-accent/15 p-3 text-accent" />
               <h1 className="text-xl font-black">Falta só o pagamento</h1>
-              <p className="max-w-sm text-sm text-muted">Plano {plan.name} {ciclo} de <b className="text-ink">{brl(price)}</b>. Assim que o Asaas confirmar, o painel é liberado automaticamente.</p>
+              <p className="max-w-sm text-sm text-muted">{promo ? <>Plano {plan.name} com a IA já ligada: <b className="text-ink">{brl(PROMO.first)} no 1º mês</b>, depois {brl(PROMO.then)}/mês.</> : <>Plano {plan.name} {ciclo} de <b className="text-ink">{brl(price)}</b>.</>} Assim que o Asaas confirmar, o painel é liberado automaticamente.</p>
               <a href={payUrl} target="_blank" rel="noreferrer" className="w-full max-w-xs rounded-xl bg-gradient-to-r from-[#1565c0] to-[#22c55e] px-5 py-3 font-bold text-white shadow-lg">{extras.length ? `1. Pagar o plano ${plan.name}` : "Pagar agora"}</a>
               {extras.map((x, i) => <a key={x.invoiceUrl} href={x.invoiceUrl} target="_blank" rel="noreferrer" className="w-full max-w-xs rounded-xl border-2 border-[#f5b301] px-5 py-3 text-sm font-bold text-[#b07d00]">{i + 2}. Pagar {x.name}</a>)}
               {extras.length > 0 && <p className="max-w-xs text-[11px] text-muted">Cada item é uma cobrança separada. Os links também chegam no seu e-mail e WhatsApp.</p>}
@@ -113,12 +115,20 @@ function Checkout({ tier }: { tier: PlanTier }) {
               <h1 className="text-xl font-black">Assinar o plano {plan.name}</h1>
               <p className="text-xs text-muted">{plan.wa} WhatsApp{plan.wa > 1 ? "s" : ""} · {plan.agents || "∞"} agente{plan.agents === 1 ? "" : "s"} de IA · liberado assim que o pagamento for confirmado</p>
             </div>
+            {promo ? (
+              <div className="rounded-xl border-2 border-accent bg-accent/10 p-3">
+                <div className="flex items-center gap-1.5 text-xs font-bold uppercase text-accent"><Gift className="h-3.5 w-3.5" /> Oferta de boas-vindas</div>
+                <div className="text-2xl font-black">{brl(PROMO.first)}<span className="text-xs font-medium text-muted"> no 1º mês</span></div>
+                <div className="text-xs text-muted">Depois {brl(PROMO.then)}/mês · IA já ligada, sem configurar chave · sem fidelidade, cancele quando quiser</div>
+              </div>
+            ) : (
             <div className="rounded-xl border-2 border-accent bg-accent/10 p-3">
               <div className="text-xs font-bold uppercase text-muted">Plano mensal</div>
               <div className="text-lg font-black">{p ? brl(price) : "…"}<span className="text-xs font-medium text-muted">/mês</span></div>
             </div>
-            {plan.keysOption && <p className="text-xs font-semibold text-muted">Não quer ter a burocracia de colocar as chaves das suas IAs? Use a nossa.</p>}
-            {plan.keysOption && (
+            )}
+            {!promo && plan.keysOption && <p className="text-xs font-semibold text-muted">Não quer ter a burocracia de colocar as chaves das suas IAs? Use a nossa.</p>}
+            {!promo && plan.keysOption && (
               <div className="grid grid-cols-2 gap-2 text-xs">
                 {[[false, "Uso minhas chaves de IA", p ? `${brl(p.monthly)}/mês · você cadastra a sua chave` : "Você cadastra a sua chave"], [true, "Use a nossa chave", p ? `${brl(p.monthlyKeys)}/mês · IA já ligada, sem configurar nada` : "IA já ligada"]].map(([v, t, d]) => (
                   <button type="button" key={String(v)} onClick={() => setKeys(v as boolean)} className={`rounded-xl border-2 p-2.5 text-left ${keys === v ? "border-accent bg-accent/10" : "border-line"}`}>
@@ -127,7 +137,7 @@ function Checkout({ tier }: { tier: PlanTier }) {
                 ))}
               </div>
             )}
-            {!plan.keysOption && <p className="text-[11px] text-muted">Neste plano você usa a sua própria chave de IA (OpenAI GPT ou Google Gemini).</p>}
+            {!promo && !plan.keysOption && <p className="text-[11px] text-muted">Neste plano você usa a sua própria chave de IA (OpenAI GPT ou Google Gemini).</p>}
             <div>
               <Label>Forma de pagamento</Label>
               <div className="mt-1 grid grid-cols-2 gap-2 text-xs">
@@ -158,7 +168,7 @@ function Checkout({ tier }: { tier: PlanTier }) {
               );
             })}
             {error && <p className="text-sm text-bad">{error}</p>}
-            <Button type="submit" loading={loading} className="w-full py-3"><Rocket className="h-4 w-4" /> Assinar Agora {p ? `· ${brl(price)}/${ciclo === "anual" ? "ano" : "mês"}` : ""}</Button>
+            <Button type="submit" loading={loading} className="w-full py-3"><Rocket className="h-4 w-4" /> Assinar Agora {promo ? `· ${brl(PROMO.first)} no 1º mês` : p ? `· ${brl(price)}/${ciclo === "anual" ? "ano" : "mês"}` : ""}</Button>
             <p className="flex items-start gap-1.5 text-[11px] text-muted"><ShieldCheck className="h-4 w-4 shrink-0 text-ok" /> Garantia de 7 dias: não gostou, pede o estorno pelo próprio painel. No Pix o valor volta para a conta de origem; no cartão vira crédito na fatura em até 10 dias úteis.</p>
             <p className="text-center text-xs text-muted">Já tem conta? <Link href="/login" className="text-accent hover:underline">Entrar</Link></p>
           </form>

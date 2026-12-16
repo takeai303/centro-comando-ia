@@ -4,12 +4,12 @@ import { prisma, logActivity } from "./db";
 import { withOrg, withSystem } from "./context";
 import { MASTER_ORG_ID } from "./auth";
 import { getMasterConfig, getConfig, appUrl } from "./settings";
-import { findOrCreateCustomer, createSubscription, subscriptionPayments, refundPayment, cancelSubscription, tokenizeCard, type AsaasPayment, type CardInput } from "./asaas";
+import { findOrCreateCustomer, createSubscription, subscriptionPayments, refundPayment, cancelSubscription, tokenizeCard, updateSubscriptionValue, type AsaasPayment, type CardInput } from "./asaas";
 import { renewClient, PLAN_DAYS, type Plan } from "./subscription";
 import { sendText } from "./whatsapp";
 import { splitForOrg } from "./affiliates";
 import type { PayMethod } from "./checkout";
-import { DEFAULT_PLAN_PRICES, PLAN_BY_ID, isPlanTier, planModules, planRank, type PlanPrices, type PlanTier } from "./modules";
+import { DEFAULT_PLAN_PRICES, PLAN_BY_ID, PROMO, isPlanTier, planModules, planRank, type PlanPrices, type PlanTier } from "./modules";
 
 export const GUARANTEE_DAYS = 7;
 
@@ -68,6 +68,8 @@ export async function applyPlan(orgId: string, tier: PlanTier, keys: boolean, se
 export function parseRef(ref: string) {
   const parts = ref.split("_");
   if (ref.startsWith("PLAN_") && parts.length >= 4) return { kind: "plan" as const, tier: parts[1], sector: parts[2], orgId: parts.slice(3).join("_") };
+  // Oferta de entrada (1º mês com desconto): igual ao plano, e no 1º pagamento a assinatura passa para o valor cheio
+  if (ref.startsWith("PROMO_") && parts.length >= 4) return { kind: "plan" as const, tier: parts[1], sector: parts[2], orgId: parts.slice(3).join("_"), promo: true };
   if (ref.startsWith("UPGRADE_") && parts.length >= 3) return { kind: "upgrade" as const, tier: parts[1], sector: "", orgId: parts.slice(2).join("_") };
   if (ref.startsWith("PANEL_")) return { kind: "panel" as const, tier: "", sector: "", orgId: ref.slice(6) };
   return null;
@@ -98,12 +100,13 @@ export async function notifyOrg(orgId: string, subject: string, text: string) {
 }
 
 // Cria a assinatura (mensal/anual) no Asaas da Matriz e devolve o link da 1ª cobrança
-export async function startPanelCheckout(orgId: string, plan: Plan, d: { name: string; company: string; email: string; phone: string; document: string }, o: { tier?: PlanTier; keys?: boolean; sector?: string; method?: PayMethod } = {}) {
+export async function startPanelCheckout(orgId: string, plan: Plan, d: { name: string; company: string; email: string; phone: string; document: string }, o: { tier?: PlanTier; keys?: boolean; sector?: string; method?: PayMethod; promo?: boolean } = {}) {
   const { prices, ready } = await panelBilling();
   if (!ready) throw new Error("Pagamentos ainda não configurados. Fale com o suporte.");
-  const value = o.tier ? await priceOf(o.tier, plan, Boolean(o.keys)) : prices[plan];
-  const ref = o.tier ? `PLAN_${o.tier}_${o.sector || "geral"}_${orgId}` : `PANEL_${orgId}`;
-  const label = o.tier ? `Plano ${PLAN_BY_ID[o.tier].name}${o.keys && PLAN_BY_ID[o.tier].keysOption ? " (chaves inclusas)" : ""}` : "Painel";
+  const promo = Boolean(o.promo && o.tier === PROMO.tier);
+  const value = promo ? PROMO.first : o.tier ? await priceOf(o.tier, plan, Boolean(o.keys)) : prices[plan];
+  const ref = o.tier ? `${promo ? "PROMO" : "PLAN"}_${o.tier}_${o.sector || "geral"}_${orgId}` : `PANEL_${orgId}`;
+  const label = promo ? `Plano ${PLAN_BY_ID[o.tier!].name} com IA inclusa – 1º mês ${brl(PROMO.first)}, depois ${brl(PROMO.then)}/mês` : o.tier ? `Plano ${PLAN_BY_ID[o.tier].name}${o.keys && PLAN_BY_ID[o.tier].keysOption ? " (chaves inclusas)" : ""}` : "Painel";
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const r = await withOrg(MASTER_ORG_ID, async () => {
     const customer = await findOrCreateCustomer({ name: d.company || d.name, cpfCnpj: d.document, email: d.email, mobilePhone: d.phone });
@@ -193,6 +196,15 @@ export async function onPanelPayment(orgId: string, p: AsaasPayment, ref?: Retur
   if (ref?.kind === "plan" && isPlanTier(ref.tier) && (!org.paidAt || !org.planTier)) await applyPlan(orgId, ref.tier, org.keysIncluded, ref.sector === "geral" ? "" : ref.sector);
   const plan: Plan = org.plan === "anual" ? "anual" : "mensal";
   const first = !org.paidAt;
+  // Oferta de entrada: pagou o 1º mês com desconto → as próximas cobranças da assinatura já vêm no valor cheio
+  let promoLine = "";
+  if (first && ref && "promo" in ref && ref.promo && org.asaasSubId) {
+    try {
+      await withOrg(MASTER_ORG_ID, () => updateSubscriptionValue(org.asaasSubId, PROMO.then));
+      promoLine = `\nA partir do próximo mês a mensalidade é ${brl(PROMO.then)}, com a IA já ligada. Sem fidelidade.`;
+      await logActivity("admin", `Oferta do 1º mês: assinatura de ${org.name} passou para ${brl(PROMO.then)} nas próximas cobranças`);
+    } catch (e) { await logActivity("admin", `⚠️ Não consegui mudar a assinatura de ${org.name} para ${brl(PROMO.then)}: ${(e as Error).message}. Mude o valor no Asaas.`, "warn"); }
+  }
   const { expiresAt } = await withSystem(() => renewClient(orgId, plan, `pagamento Asaas ${p.id}`));
   await withSystem(() => prisma.organization.update({
     where: { id: orgId },
@@ -204,7 +216,7 @@ export async function onPanelPayment(orgId: string, p: AsaasPayment, ref?: Retur
   const login = `${appUrl()}/login`;
   const planLine = `${org.planTier || (ref?.kind === "plan" && isPlanTier(ref.tier)) ? `Seu plano: ${PLAN_BY_ID[(org.planTier || ref!.tier) as PlanTier].name} (${plan})` : `Seu plano: ${plan}`}, válido até ${fmtDate(expiresAt)}. Login: o e-mail do cadastro.`;
   const text = first
-    ? (await import("./panel-purchase")).welcomeText(org.contactName, `${planLine}\n${guaranteeShort()}`)
+    ? (await import("./panel-purchase")).welcomeText(org.contactName, `${planLine}${promoLine}\n${guaranteeShort()}`)
     : `✅ Pagamento confirmado! Sua assinatura do painel Scala AI (${org.name}) foi renovada até ${fmtDate(expiresAt)}. A nota fiscal chega no seu WhatsApp e e-mail assim que for emitida.${org.blockedReason === "expired" ? "\nSeu acesso já está liberado novamente." : ""}\n\nAcesse: ${login}`;
   // Funil: no parabéns do 1º pagamento já vai a oferta dos Prompts de Vendas Premium (order bump do painel)
   let bump = "";

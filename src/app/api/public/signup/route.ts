@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma, logActivity } from "@/lib/db";
 import { withSystem, withOrg } from "@/lib/context";
 import { MASTER_ORG_ID } from "@/lib/auth";
-import { ALL_MODULES, PLAN_BY_ID, SECTORS, isPlanTier, planModules, type PlanTier } from "@/lib/modules";
+import { ALL_MODULES, PLAN_BY_ID, PROMO, SECTORS, isPlanTier, planModules, type PlanTier } from "@/lib/modules";
 import { getMasterConfig } from "@/lib/settings";
 import { PLAN_DAYS } from "@/lib/subscription";
 import { panelBilling, planPrices, startPanelCheckout, startTrialCheckout, trialInfo, TRIAL_DAYS, TRIAL_TIER } from "@/lib/billing";
@@ -40,8 +40,10 @@ export async function POST(req: Request) {
     const bought = await findPendingPurchase(email, phone).catch(() => null);
     const plan = bought ? bought.cycle : b.plano === "anual" || b.ciclo === "anual" ? "anual" : "mensal";
     // Plano oficial (Essencial, Negócio, Empresa, Agência) + chaves inclusas + setor
-    const tier: PlanTier | null = bought ? bought.tier : isPlanTier(b.tier) ? (b.tier as PlanTier) : null;
-    const keys = bought ? Boolean(bought.keys && PLAN_BY_ID[bought.tier].keysOption) : Boolean(tier && b.keys && PLAN_BY_ID[tier].keysOption);
+    // Oferta de entrada (/primeiro-mes): Autônomo com a IA já ligada (chave da Matriz), R$ 37 no 1º mês e R$ 97 depois
+    const promo = !bought && Boolean(b.promo);
+    const tier: PlanTier | null = bought ? bought.tier : promo ? PROMO.tier : isPlanTier(b.tier) ? (b.tier as PlanTier) : null;
+    const keys = promo || (bought ? Boolean(bought.keys && PLAN_BY_ID[bought.tier].keysOption) : Boolean(tier && b.keys && PLAN_BY_ID[tier].keysOption));
     const sector = typeof b.setor === "string" && SECTORS[b.setor] ? b.setor : "";
     // Indicação do vendedor/afiliado (?ref=CODIGO) → comissão e split automático
     const seller = b.ref ? await sellerByRef(String(b.ref)).catch(() => null) : null;
@@ -114,7 +116,7 @@ export async function POST(req: Request) {
     });
     let invoiceUrl = "";
     if (pay) {
-      try { invoiceUrl = (await startPanelCheckout(user.orgId, plan, { name, company, email, phone, document }, tier ? { tier, keys, sector, method: normMethod(b.metodo) } : { method: normMethod(b.metodo) })).invoiceUrl; }
+      try { invoiceUrl = (await startPanelCheckout(user.orgId, plan, { name, company, email, phone, document }, tier ? { tier, keys, sector, method: normMethod(b.metodo), promo } : { method: normMethod(b.metodo) })).invoiceUrl; }
       catch (e) {
         await withSystem(() => prisma.organization.delete({ where: { id: user.orgId } })).catch(() => {}); // não deixa cadastro pela metade
         return NextResponse.json({ error: `Não foi possível gerar a cobrança: ${(e as Error).message}` }, { status: 400 });
