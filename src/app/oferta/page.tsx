@@ -206,10 +206,10 @@ function Offer() {
   const link = (id: string, keysOk: boolean) => `/assinar/${id}?ciclo=${ciclo}${keys && keysOk ? "&chaves=1" : ""}${setor ? `&setor=${setor}` : ""}${ref ? `&ref=${ref}` : ""}${sp.get("de") ? `&de=${encodeURIComponent(sp.get("de")!)}` : ""}`;
   const goPlans = () => document.getElementById("planos")?.scrollIntoView({ behavior: "smooth" });
 
-  // Downsell: quem vai sair sem escolher plano vê o Start (R$ 143,40), só uma vez por visita
+  // Downsell do Start desligado: o Autônomo (R$ 97) já é o plano de entrada
   const [down, setDown] = useState(false);
   useEffect(() => {
-    if (!revealed) return;
+    if (!revealed || true) return;
     let shown = false;
     try { shown = sessionStorage.getItem("scala_down") === "1"; } catch { /* ignore */ }
     if (shown) return;
