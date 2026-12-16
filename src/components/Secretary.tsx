@@ -1,12 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Send, Volume2, VolumeX, X, Globe, BellRing, BellOff, Loader2, Keyboard, Settings2, Zap, PhoneOff } from "lucide-react";
-import { apiFetch, Input, Switch, useToast } from "./ui";
+import { Send, Volume2, VolumeX, X, Globe, BellRing, BellOff, Loader2, Settings2, Zap, Mic, Sparkles } from "lucide-react";
+import { apiFetch, Switch, useToast } from "./ui";
 import { cn } from "@/lib/format";
-import { type FaceLevels } from "./AiFace";
-import { BrainHologram } from "./BrainHologram";
+import { clickThrough } from "./ClickNav";
 import { useRouter } from "next/navigation";
-import { alfredGreeting, guessTratamento, tratamentoWord, type Tratamento } from "@/lib/honorific";
+import { guessTratamento, tratamentoWord, type Tratamento } from "@/lib/honorific";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Turn = { role: "user" | "assistant"; text: string; web?: boolean; actions?: string[] };
@@ -314,59 +313,13 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
   const [trat, setTrat] = useState<Tratamento>(() => guessTratamento(userName));
   const tratRef = useRef<Tratamento>(trat);
   tratRef.current = trat;
-  const [greeting, setGreeting] = useState("");
-  const [holoSize, setHoloSize] = useState(132);
   const [manual, setManual] = useState(false); // medidor do microfone mudo: toque no Alfred para enviar
 
   useEffect(() => {
     try { const v = localStorage.getItem("alfred-trat"); if (v === "patrao" || v === "patroa") setTrat(v); } catch { /* */ }
-    const fit = () => setHoloSize(window.innerWidth < 768 ? 40 : 132);
-    fit(); window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
   }, []);
-  // Ao abrir o painel: "Bem-vindo, patrão Diego. Como posso te ajudar hoje?" (uma vez por sessão do navegador)
-  useEffect(() => {
-    let t: Tratamento = guessTratamento(userName);
-    try { const v = localStorage.getItem("alfred-trat"); if (v === "patrao" || v === "patroa") t = v; } catch { /* */ }
-    const text = alfredGreeting(userName, t);
-    setGreeting(text);
-    let first = true;
-    let recent = false;
-    try {
-      const at = Number(sessionStorage.getItem("alfred-greeted") || 0);
-      first = !at; recent = Date.now() - at < 30000;
-      if (first) sessionStorage.setItem("alfred-greeted", String(Date.now()));
-    } catch { /* */ }
-    if (first || recent) { setBubble(true); if (window.innerWidth < 640) setTimeout(() => setBubble((b) => (turnsRef.current.length ? b : false)), 7000); }
-    if (!first) return;
-    // Fala a saudação já ao abrir. Se o navegador bloquear o som (sem clique ainda), fala no primeiro toque/tecla.
-    const cancelled = false;
-    const waitGesture = (fn: () => void) => {
-      const once = () => { window.removeEventListener("pointerdown", once, true); window.removeEventListener("keydown", once, true); if (!cancelled) fn(); };
-      window.addEventListener("pointerdown", once, true); window.addEventListener("keydown", once, true);
-    };
-    (async () => {
-      let blob: Blob | null = null;
-      try {
-        const r = await fetch("/api/secretary/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
-        if (r.status === 200) blob = await r.blob();
-      } catch { /* usa a voz do navegador */ }
-      if (cancelled) return;
-      if (blob) {
-        const url = URL.createObjectURL(blob);
-        const play = () => new Audio(url).play();
-        try { await play(); } catch { waitGesture(() => { play().catch(() => {}); }); }
-        return;
-      }
-      const browserSay = () => { try { const u = new SpeechSynthesisUtterance(text); u.lang = "pt-BR"; const v = window.speechSynthesis.getVoices().find((x) => x.lang?.toLowerCase().startsWith("pt")); if (v) u.voice = v; window.speechSynthesis.speak(u); } catch { /* */ } };
-      if ((navigator as any).userActivation?.hasBeenActive) browserSay(); else waitGesture(browserSay);
-    })();
-  }, [userName]);
 
-  const getLevels = useCallback((): FaceLevels => {
-    const e = engineRef.current;
-    return { state: stateRef.current, mic: e?.level ?? 0, out: e?.outLevel ?? 0, simulate: Boolean(e?.simulate) || !e };
-  }, []);
+
   prefsRef.current = prefs;
   voiceOnRef.current = voiceOn;
 
@@ -397,8 +350,8 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
       }
       if (!r) throw new Error("Sem resposta.");
       setTurns((t) => [...t, { role: "assistant", text: r.answer, web: r.web, actions: r.actions }]);
-      if (r.actions?.length) toast(`✅ Alfred: ${r.answer.slice(0, 140)}`);
-      if (r.nav) router.push(r.nav);
+      if (r.actions?.length) toast(`✅ ${r.answer.slice(0, 140)}`);
+      if (r.nav) clickThrough(r.nav, (p) => router.push(p)).catch(() => router.push(r.nav!));
       if (voiceOnRef.current) { setState("speaking"); await speakWith(engineRef.current, r.answer); }
     } catch (e) {
       const msg = (e as Error).message;
@@ -546,67 +499,78 @@ export function SecretaryBar({ userName = "" }: { userName?: string }) {
     } catch (e) { toast((e as Error).message, "bad"); }
   }
 
-  const lastAssistant = [...turns].reverse().find((t) => t.role === "assistant");
-  const caption = lastAssistant ? (lastAssistant.text.length > 260 ? lastAssistant.text.slice(0, 260) + "…" : lastAssistant.text) : greeting;
-  const lastActions = lastAssistant?.actions?.length ? [...new Set(lastAssistant.actions)] : [];
-  const hint = !active ? "toque em mim para falar" : state === "hearing" ? (manual ? "ouvindo · toque em mim ao terminar" : "ouvindo") : state === "listening" ? "pode falar" : state === "thinking" ? "pensando" : state === "speaking" ? "falando (toque para interromper)" : "pronto";
 
   return (
     <>
       {node}
-      {/* Alfred: holograma flutuante, sem fundo e sem moldura. Toque nele para falar por voz. */}
-      <div className="pointer-events-none fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] right-1 z-[45] flex items-end gap-1 md:bottom-2 md:right-3">
-        <div className="pointer-events-auto mb-12 flex max-w-[min(80vw,320px)] flex-col items-end gap-2 md:mb-16">
-          {prefsOpen && prefs && (
-            <div className="glass-strong w-[min(86vw,320px)] space-y-2 rounded-2xl p-3 text-sm shadow-2xl">
-              <div className="flex items-center justify-between gap-2">
-                <span>Me chamar de</span>
-                <select value={trat} onChange={(e) => { const v = e.target.value as Tratamento; setTrat(v); try { localStorage.setItem("alfred-trat", v); } catch { /* */ } }} className="rounded-lg border border-line bg-panel px-2 py-1 text-xs">
-                  <option value="patrao">Patrão</option>
-                  <option value="patroa">Patroa</option>
-                </select>
-              </div>
-              <PrefRow label={<span className="flex items-center gap-1.5">{prefs.voiceAlerts ? <BellRing className="h-3.5 w-3.5 text-accent" /> : <BellOff className="h-3.5 w-3.5" />} Avisos falados (leads, agenda)</span>} checked={prefs.voiceAlerts} onChange={(v) => savePrefs({ voiceAlerts: v })} />
-              <div className={cn("space-y-2", !prefs.voiceAlerts && "pointer-events-none opacity-50")}>
-                <PrefRow label="Anunciar novos leads" checked={prefs.leads} onChange={(v) => savePrefs({ leads: v })} />
-                <PrefRow label="Falar o nome do lead" checked={prefs.leadName} onChange={(v) => savePrefs({ leadName: v })} />
-                <PrefRow label="Anunciar agendamentos" checked={prefs.agenda} onChange={(v) => savePrefs({ agenda: v })} />
-              </div>
-              <div className="flex items-center justify-between gap-2 border-t border-line pt-2">
-                <span>Voz</span>
-                <select value={prefs.voice} onChange={(e) => savePrefs({ voice: e.target.value as Prefs["voice"] })} className="rounded-lg border border-line bg-panel px-2 py-1 text-xs">
-                  <option value="elevenlabs">ElevenLabs{prefs.hasElevenLabs ? "" : " (não configurado)"}</option>
-                  <option value="openai">Voz do ChatGPT</option>
-                </select>
-              </div>
-              {!prefs.hasOpenAI && <p className="text-[11px] text-warn">Cadastre a chave da OpenAI em Configurações de IA para o Alfred conversar.</p>}
+      {/* Assistente só de voz: uma barra que brilha com a sua voz. Fala, ele responde falando e abre o que você pedir. */}
+      <style>{`@keyframes aiGlow{0%{background-position:0% 50%}100%{background-position:200% 50%}}@keyframes aiBar{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}`}</style>
+      <div className="pointer-events-none fixed inset-x-2 bottom-[max(0.6rem,env(safe-area-inset-bottom))] z-[45] flex flex-col items-end gap-2 sm:inset-x-auto sm:right-4 sm:w-[min(92vw,460px)]">
+        {prefsOpen && prefs && (
+          <div className="pointer-events-auto w-full space-y-2 rounded-2xl border border-white/10 bg-[#0b0d12]/95 p-3 text-sm text-white shadow-2xl backdrop-blur">
+            <div className="flex items-center justify-between gap-2">
+              <span>Me chamar de</span>
+              <select value={trat} onChange={(e) => { const v = e.target.value as Tratamento; setTrat(v); try { localStorage.setItem("alfred-trat", v); } catch { /* */ } }} className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-xs">
+                <option value="patrao">Patrão</option>
+                <option value="patroa">Patroa</option>
+              </select>
             </div>
-          )}
-          {bubble && (
-            <div className="alfred-bubble rounded-2xl rounded-br-sm px-3.5 py-2.5 text-sm shadow-2xl">
-              <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold text-emerald-300">
-                <span className={cn("h-1.5 w-1.5 rounded-full", state === "hearing" ? "animate-pulse bg-emerald-400" : active ? "bg-emerald-300" : "bg-emerald-500/60")} />
-                Alfred{active ? ` · ${hint.toLowerCase()}` : ""}
-                <div className="ml-auto flex items-center gap-2 text-emerald-100/70">
-                  <button onClick={() => { setVoiceOn(!voiceOn); engineRef.current?.stopPlayback(); }} className="hover:text-white" title={voiceOn ? "Silenciar" : "Falar as respostas"}>{voiceOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}</button>
-                  <button onClick={() => setPanel(true)} className="hover:text-white" title="Digitar um comando (Ctrl+K)"><Keyboard className="h-3.5 w-3.5" /></button>
-                  <button onClick={() => setPrefsOpen(!prefsOpen)} className={cn("hover:text-white", prefsOpen && "text-white")} title="Preferências"><Settings2 className="h-3.5 w-3.5" /></button>
-                  <button onClick={() => { setBubble(false); setPrefsOpen(false); }} className="hover:text-white" title="Esconder"><X className="h-3.5 w-3.5" /></button>
+            <PrefRow label={<span className="flex items-center gap-1.5">{prefs.voiceAlerts ? <BellRing className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />} Avisos falados (leads, agenda)</span>} checked={prefs.voiceAlerts} onChange={(v) => savePrefs({ voiceAlerts: v })} />
+            <div className={cn("space-y-2", !prefs.voiceAlerts && "pointer-events-none opacity-50")}>
+              <PrefRow label="Anunciar novos leads" checked={prefs.leads} onChange={(v) => savePrefs({ leads: v })} />
+              <PrefRow label="Falar o nome do lead" checked={prefs.leadName} onChange={(v) => savePrefs({ leadName: v })} />
+              <PrefRow label="Anunciar agendamentos" checked={prefs.agenda} onChange={(v) => savePrefs({ agenda: v })} />
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
+              <span>Voz</span>
+              <select value={prefs.voice} onChange={(e) => savePrefs({ voice: e.target.value as Prefs["voice"] })} className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-xs">
+                <option value="elevenlabs">ElevenLabs{prefs.hasElevenLabs ? "" : " (não configurado)"}</option>
+                <option value="openai">Voz do ChatGPT</option>
+              </select>
+            </div>
+            {!prefs.hasOpenAI && <p className="text-[11px] text-amber-300">Cadastre a chave da OpenAI em Configurações de IA para o assistente conversar.</p>}
+          </div>
+        )}
+        {bubble && (turns.length > 0 || active) && (
+          <div className="pointer-events-auto max-h-[42vh] w-full overflow-y-auto rounded-3xl border border-white/10 bg-[#0b0d12]/92 px-4 py-3 text-[15px] text-white shadow-2xl backdrop-blur">
+            <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold text-white/50">
+              <span>{state === "hearing" ? "Ouvindo…" : state === "listening" ? "Pode falar" : state === "thinking" ? "Pensando…" : state === "speaking" ? "Falando…" : "Assistente"}</span>
+              <button onClick={() => { setVoiceOn(!voiceOn); engineRef.current?.stopPlayback(); }} className="ml-auto hover:text-white" title={voiceOn ? "Silenciar" : "Falar as respostas"}>{voiceOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}</button>
+              <button onClick={() => setPrefsOpen(!prefsOpen)} className="hover:text-white" title="Preferências"><Settings2 className="h-3.5 w-3.5" /></button>
+              <button onClick={() => { setBubble(false); setPrefsOpen(false); }} className="hover:text-white" title="Esconder"><X className="h-3.5 w-3.5" /></button>
+            </div>
+            <div className="space-y-2.5">
+              {turns.slice(-6).map((t, i) => (
+                <div key={i} className={cn("flex", t.role === "user" ? "justify-end" : "justify-start")}>
+                  {t.role === "user"
+                    ? <span className="max-w-[85%] rounded-2xl bg-white/10 px-3.5 py-2">{t.text}</span>
+                    : <span className="max-w-[95%] whitespace-pre-wrap leading-snug">{t.text}{!!t.actions?.length && <span className="mt-1 flex flex-wrap gap-1">{[...new Set(t.actions)].map((a) => <span key={a} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px]"><Zap className="h-3 w-3" />{ACTION_LABEL[a] ?? a}</span>)}</span>}</span>}
                 </div>
-              </div>
-              <div className="leading-snug text-white">
-                {state === "thinking" ? <span className="flex items-center gap-1.5 text-emerald-100"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Um momento…</span> : caption}
-              </div>
-              {lastActions.length > 0 && state !== "thinking" && <div className="mt-1.5 flex flex-wrap gap-1">{lastActions.map((a) => <span key={a} className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] text-emerald-300"><Zap className="h-2.5 w-2.5" />{ACTION_LABEL[a] ?? a}</span>)}</div>}
-              {active && (state === "listening" || state === "hearing") && <button onClick={() => { if (engineRef.current?.sendNow()) setState("thinking"); }} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-400/90 py-1.5 text-[12px] font-bold text-[#03301c] hover:bg-emerald-300"><Send className="h-3 w-3" /> Terminei de falar · enviar</button>}
-              {active && <button onClick={endSession} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-red-400/30 py-1 text-[11px] text-red-300 hover:bg-red-500/10"><PhoneOff className="h-3 w-3" /> Encerrar conversa por voz</button>}
+              ))}
+              {state === "thinking" && <span className="flex items-center gap-1.5 text-white/60"><Loader2 className="h-4 w-4 animate-spin" /> Pensando…</span>}
+              <div ref={endRef} />
             </div>
-          )}
+          </div>
+        )}
+        {/* A barra */}
+        <div className="pointer-events-auto relative w-full">
+          <div aria-hidden className="absolute -inset-[3px] rounded-full opacity-90 blur-md transition-all duration-150"
+            style={{ background: "linear-gradient(90deg,#1d4ed8,#22d3ee,#a855f7,#22c55e,#1d4ed8)", backgroundSize: "200% 100%", animation: `aiGlow ${active ? 2.2 : 6}s linear infinite`, transform: `scale(${1 + (active ? Math.min(level, 1) * 0.06 : 0)})`, opacity: active ? 0.95 : 0.55 }} />
+          <div className="relative flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0b0d12] py-1.5 pl-4 pr-1.5 text-white shadow-2xl">
+            <Sparkles className="h-4 w-4 shrink-0 text-cyan-300" />
+            <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && input.trim()) { setBubble(true); ask(input); } }} onFocus={() => setBubble(true)}
+              placeholder={active ? (state === "speaking" ? "Falando… toque no microfone para interromper" : state === "thinking" ? "Pensando…" : "Ouvindo… pode falar") : "Peça qualquer coisa ao assistente"}
+              className="min-w-0 flex-1 bg-transparent py-1.5 text-[16px] outline-none placeholder:text-white/45" />
+            {input.trim() && <button onClick={() => { setBubble(true); ask(input); }} className="flex h-9 w-9 items-center justify-center rounded-full text-white/80 hover:bg-white/10" title="Enviar"><Send className="h-4 w-4" /></button>}
+            <button onClick={() => { setBubble(true); onOrbTap(); }} aria-label="Alfred" title={active ? "Toque para enviar o que você falou" : "Falar por voz"}
+              className={cn("flex h-10 w-10 items-center justify-center rounded-full transition", active ? "bg-white text-black" : "bg-white/10 hover:bg-white/20")}>
+              {active && (state === "hearing" || state === "listening")
+                ? <span className="flex h-4 items-end gap-[3px]">{[0, 1, 2, 3].map((k) => <span key={k} className="w-[3px] origin-bottom rounded-full bg-black" style={{ height: "100%", animation: `aiBar ${0.7 + k * 0.12}s ease-in-out ${k * 0.08}s infinite` }} />)}</span>
+                : state === "thinking" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
+            </button>
+            {active && <button onClick={endSession} className="flex h-9 w-9 items-center justify-center rounded-full text-white/70 hover:bg-white/10" title="Encerrar conversa por voz"><X className="h-4 w-4" /></button>}
+          </div>
         </div>
-        <button onClick={() => { if (!bubble) setBubble(true); onOrbTap(); }} aria-label="Alfred" title={active ? "Alfred está ouvindo: toque para enviar o que você falou" : "Toque no Alfred para falar com ele"} className={cn("pointer-events-auto relative -mb-1 block", active && "alfred-live")}>
-          <BrainHologram getLevels={getLevels} width={Math.round(holoSize * 1.45)} height={Math.round(holoSize * 1.45)} />
-          {active && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 rounded-full bg-emerald-300/90 px-2 py-px text-[10px] font-extrabold text-[#03301c] shadow">{state === "speaking" ? "falando" : state === "thinking" ? "pensando" : "ouvindo"}</span>}
-        </button>
       </div>
 
       {/* Conversa completa por texto (opcional) */}

@@ -22,6 +22,8 @@ export const SCREENS: Record<string, string> = {
   prospeccao: "/prospeccao?captar=google", disparo: "/prospeccao?canal=whatsapp", sms: "/prospeccao?canal=sms", email_marketing: "/email-marketing",
   trafego: "/trafego", espiao: "/espiao", vitrine: "/vitrine", sites: "/sites", funis: "/funis", financeiro: "/financeiro", integracoes: "/integracoes",
   configuracoes: "/configuracoes", whatsapp: "/whatsapp", instagram: "/instagram", equipe: "/equipe", plano: "/assinatura",
+  metricas: "/metricas", marketing: "/marketing", escritorio: "/escritorio", treinamento: "/treinamento", ligacoes: "/ligacoes", contabil: "/contabil",
+  prospeccao_cnae: "/prospeccao?captar=cnae", importar_leads: "/prospeccao?captar=file", linkedin: "/linkedin", reels: "/reels", tutoriais: "/tutoriais", facebook: "/facebook",
 };
 
 const phoneBR = (v: unknown) => { let w = String(v ?? "").replace(/\D/g, ""); if (w.length === 10 || w.length === 11) w = `55${w}`; return w; };
@@ -45,7 +47,7 @@ export function alfredTools(app: AppContext): AlfredTool[] {
   const list: AlfredTool[] = [
     {
       name: "abrir_tela",
-      description: `Abre uma tela do painel para o usuário. Telas: ${Object.keys(SCREENS).join(", ")}.`,
+      description: `Abre uma tela ou função do painel para o usuário (o cursor anda e clica no menu na frente dele). Use SEMPRE que ele pedir para abrir, mostrar, ver ou ir para alguma tela. Telas: ${Object.keys(SCREENS).join(", ")}.`,
       parameters: S({ tela: str("nome da tela") }, ["tela"]),
       run: async (a: any) => { const nav = SCREENS[String(a.tela).toLowerCase().replace(/[\s-]+/g, "_")]; if (!nav) throw new Error("Tela não encontrada."); return { ok: true, nav }; },
     },

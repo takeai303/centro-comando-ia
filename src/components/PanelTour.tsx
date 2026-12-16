@@ -39,7 +39,7 @@ const STEPS: Step[] = [
   { path: "/tutoriais", sel: side("/tutoriais"), title: "Tutoriais & Chaves", body: "Vídeos curtos de cada função e o passo a passo de cada chave. Se travar em algo, comece por aqui. O botão para refazer este tour também fica aqui." },
   { path: "/integracoes", sel: side("/integracoes"), title: "Integrações", body: "Conecte outras ferramentas, como o Claude: você pede em português e ele faz no seu painel." },
   { path: "/assinatura", sel: side("/assinatura"), owner: true, title: "Meu Plano", body: "Veja o seu plano, os dias restantes, faça upgrade ou cancele. No teste grátis, é aqui que você acompanha os 7 dias." },
-  { path: "/", sel: 'button[aria-label="Alfred"]', module: "secretario", title: "Alfred, seu assistente", body: "Toque no Alfred e fale ou escreva o que precisa: ele navega pelo painel e faz tarefas para você." },
+  { path: "/", sel: 'button[aria-label="Alfred"]', module: "secretario", title: "Assistente de voz", body: "Toque no microfone desta barra e fale o que precisa (ou escreva). Ele responde falando, abre a função no painel clicando na sua frente e faz as tarefas para você." },
   { path: "/", title: "Pronto! 🚀", body: "Agora é com você: 1) conecte o WhatsApp, 2) conte sobre a sua empresa em Treinamento e gere o prompt, 3) conecte a Agenda. A IA começa a vender. Quer ver de novo? Tutoriais → Fazer o tour do painel." },
 ];
 

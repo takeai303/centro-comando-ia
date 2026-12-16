@@ -274,7 +274,7 @@ export async function askSecretary(app: AppContext, question: string, history: {
     let previous: string | undefined;
     let forced = false;
     for (let step = 0; step < 8; step++) {
-      const res = await fetch("https://api.openai.com/v1/responses", {
+      const res = await fetch(`${process.env.DRB_TEST_OPENAI_URL || "https://api.openai.com"}/v1/responses`, {
         method: "POST",
         headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}`, "Content-Type": "application/json" },
         body: JSON.stringify({ model: cfg.OPENAI_TEXT_MODEL || "gpt-4o", instructions: sys, input, tools: toolDefs, ...(forced && !actions.length ? { tool_choice: "required" } : {}), ...(previous ? { previous_response_id: previous } : {}) }),

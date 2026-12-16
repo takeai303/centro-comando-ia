@@ -2,11 +2,11 @@
 // Funis de Vendas: lista + criar novo com a IA (modelo → dados do produto → a IA monta as páginas)
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ExternalLink, Filter, Loader2, Plus, Sparkles, Trash2, Workflow } from "lucide-react";
+import { ExternalLink, Filter, Loader2, Plus, Sparkles, Trash2, Workflow } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Textarea, useApi, useToast } from "@/components/ui";
 import { brl, cn, dateTimeBR } from "@/lib/format";
-import { TEMPLATES, KIND_NAME, type TemplateId } from "@/lib/funnel-blocks";
+import { TEMPLATES, type TemplateId } from "@/lib/funnel-blocks";
 import { FunnelCanvas } from "@/components/FunnelCanvas";
 import { PageThumb, PreviewModal } from "@/components/FunnelPreview";
 import { isChatNode, pageName, type FlowNode } from "@/lib/funnel-flow";
@@ -14,20 +14,6 @@ import { templateFlow } from "@/lib/funnel-flow";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type List = { templates: typeof TEMPLATES; products: { id: string; name: string; price: number; billing: string }[]; funnels: any[] };
-const STEP_LABEL = (s: string) => (s === "checkout" ? "Checkout" : KIND_NAME[s as keyof typeof KIND_NAME].replace("Página de ", "").replace("Página ", ""));
-
-function Flow({ steps }: { steps: string[] }) {
-  return (
-    <div className="flex flex-wrap items-center gap-1 text-[11px]">
-      {steps.map((s, i) => (
-        <span key={i} className="flex items-center gap-1">
-          <span className={cn("rounded-md border px-1.5 py-0.5", s === "checkout" ? "border-ok/40 bg-ok/10 text-ok" : "border-line bg-panel-2")}>{STEP_LABEL(s)}</span>
-          {i < steps.length - 1 && <ArrowRight className="h-3 w-3 text-muted" />}
-        </span>
-      ))}
-    </div>
-  );
-}
 
 function CreateModal({ data, onClose }: { data: List; onClose: () => void }) {
   const router = useRouter();
