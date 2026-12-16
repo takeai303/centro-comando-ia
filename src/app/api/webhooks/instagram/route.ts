@@ -70,12 +70,13 @@ const COMMENT_TAGS = ["Prospecção", "Comentou no Instagram"];
 async function processComment(v: any) {
   const cfg = await getConfig();
   const mode = cfg.IG_COMMENT_DM || "all";
-  if (mode === "off" || cfg.AGENT_ENABLED === "off") return;
+  await logActivity("instagram", `Comentário recebido de @${v?.from?.username ?? v?.from?.id ?? "?"}: "${String(v?.text ?? "").slice(0, 80)}"`);
+  if (mode === "off" || cfg.AGENT_ENABLED === "off") { await logActivity("instagram", "Comentário ignorado: chamar no Direct quem comenta está desligado (Configurações → Instagram) ou a IA está pausada", "warn"); return; }
   const commentId = String(v?.id ?? ""); const fromId = String(v?.from?.id ?? ""); const text = String(v?.text ?? "").trim();
-  if (!commentId || !fromId || fromId === cfg.INSTAGRAM_BUSINESS_ID || (cfg.IG_USERNAME && v?.from?.username === cfg.IG_USERNAME)) return;
+  if (!commentId || !fromId || fromId === cfg.INSTAGRAM_BUSINESS_ID || (cfg.IG_USERNAME && v?.from?.username === cfg.IG_USERNAME)) { await logActivity("instagram", "Comentário ignorado: foi feito pela própria conta da empresa (teste com outro perfil)", "warn"); return; }
   if (mode === "keyword") {
     const keys = String(cfg.IG_COMMENT_KEYWORDS || "").split(",").map((k) => k.trim().toLowerCase()).filter(Boolean);
-    if (!keys.length || !keys.some((k) => text.toLowerCase().includes(k))) return;
+    if (!keys.length || !keys.some((k) => text.toLowerCase().includes(k))) { await logActivity("instagram", "Comentário ignorado: não tem a palavra-chave configurada", "warn"); return; }
   }
   const organizationId = currentOrgId();
   // A Meta pode mandar o mesmo comentário mais de uma vez: chama só uma vez
@@ -83,7 +84,7 @@ async function processComment(v: any) {
   await prisma.webhookEvent.create({ data: { organizationId, source: "INSTAGRAM", event: `comment:${commentId}`, payload: v } });
   // Quem já conversa no Direct não recebe de novo a abordagem
   const existing = await prisma.contact.findFirst({ where: { organizationId, channel: "instagram", externalId: fromId } });
-  if (existing && await prisma.chatMessage.findFirst({ where: { contactId: existing.id, createdAt: { gte: new Date(Date.now() - 7 * 86400_000) } } })) return;
+  if (existing && await prisma.chatMessage.findFirst({ where: { contactId: existing.id, createdAt: { gte: new Date(Date.now() - 7 * 86400_000) } } })) { await logActivity("instagram", `Comentário ignorado: @${v?.from?.username ?? fromId} já conversou no Direct nos últimos 7 dias`, "warn"); return; }
   const username = String(v?.from?.username ?? "");
   const name = (await instagramProfileName(fromId).catch(() => null)) || username;
   const first = (name || "").split(/\s+/)[0] || "";
