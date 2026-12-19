@@ -10,8 +10,8 @@ import {
   Package,
   PhoneCall,
 } from "lucide-react";
-import { PLANS, PROMO, CHECKOUT_LINKS, type PlanPrices, type PlanTier } from "@/lib/modules";
-import { PlanChannels } from "@/components/BrandLogos";
+import { PROMO, CHECKOUT_LINKS, type PlanPrices, type PlanTier } from "@/lib/modules";
+import { PlanCard } from "@/components/PlanCard";
 import { GoogleReviews } from "@/components/GoogleReviews";
 import { PLAN_SAVINGS, savingTotal, money0 } from "@/lib/plan-savings";
 
@@ -153,10 +153,7 @@ const SEGMENTS = [
     wins: ["Prospecção ativa no Google, por CNAE e no LinkedIn, mais e-mail marketing em sequência", "Tráfego pago com IA e espião de anúncios dos concorrentes", "Sites para vender aos seus clientes, com mensalidade recorrente", "Time de especialistas IA: copywriter, tráfego, web designer, social media, jurídico e contábil"] },
 ];
 
-// O que cada plano substitui (valores médios de mercado)
-const SAVINGS = ([["essencial", "Autônomo", "R$ 29,90 no 1º mês"], ["negocio", "Pequena e Média Empresa", "R$ 397/mês"], ["agencia", "Grande Empresa & Agência", "R$ 1.197/mês"]] as const).map(([id, plan, price]) => ({
-  plan, price, top: id === "negocio", total: money0(savingTotal(id)), items: PLAN_SAVINGS[id].items.map(([t, v]) => [t, money0(v)] as [string, string]),
-}));
+
 
 const FAQ = [
   ["Isso é só mais uma IA de WhatsApp?", "Não. A IA de WhatsApp é uma parte. A Scala AI é uma plataforma de marketing e vendas que reúne atendimento em todos os canais, prospecção ativa, agendamentos, disparos por WhatsApp, e-mail e SMS, tráfego pago com IA, sites, gestão financeira e gestão de time num painel só."],
@@ -185,7 +182,7 @@ function Offer() {
   const [info, setInfo] = useState<{ plans: PlanPrices; vsl: { url: string; poster?: string; revealSeconds: number }; tour?: { url: string; poster?: string } } | null>(null);
   const [revealed, setRevealed] = useState(false);
   const ciclo = "mensal" as "mensal" | "anual"; // só plano mensal
-  const [keys, setKeys] = useState(false);
+  const keys = false;
   const [open, setOpen] = useState<number | null>(0);
   const offerRef = useRef<HTMLDivElement>(null);
 
@@ -233,7 +230,7 @@ function Offer() {
           <img src="/brand/scala-logo.png" alt="Scala AI" className="h-14 w-auto" />
           <div className="flex items-center gap-3">
             <Link href="/login" className="text-sm font-semibold text-slate-500 hover:text-[#16a34a]">Já sou cliente</Link>
-            {revealed && <button onClick={goPlans} className={`rounded-full px-4 py-2 text-sm font-bold text-white shadow-lg ${GRAD}`}>Ver planos</button>}
+            {revealed && <button onClick={goPlans} className={`rounded-full px-4 py-2 text-sm font-bold text-white shadow-lg ${GRAD}`}>Quero por {brl(PROMO.first)}</button>}
           </div>
         </div>
       </header>
@@ -258,7 +255,7 @@ function Offer() {
           </div>
           <p className="mx-auto mt-4 max-w-2xl text-base text-slate-600 md:text-lg">Assista ao vídeo até o final e veja como trocar contratações, agência e ferramentas soltas por um só sistema que vende, agenda, cobra e prospecta 24 horas por dia, enquanto você ganha tempo para viver e para pensar em crescer.</p>
           <div className="mt-8"><Vsl url={info?.vsl.url ?? ""} poster={info?.vsl.poster} onEnd={reveal} lock /></div>
-          {!revealed && <p className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-slate-500"><Lock className="h-4 w-4" /> As condições e os planos aparecem aqui embaixo assim que o vídeo terminar.</p>}
+          {!revealed && <p className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-slate-500"><Lock className="h-4 w-4" /> A condição especial aparece aqui embaixo assim que o vídeo terminar.</p>}
           </div>
         </div>
       </section>
@@ -512,31 +509,6 @@ function Offer() {
             </div>
           </section>
 
-          {/* Economia: o que cada plano substitui */}
-          <section className="relative overflow-hidden bg-[#0b2342] py-16 text-white">
-            <div className="mx-auto max-w-6xl px-4">
-              <div className="text-center">
-                <p className="text-sm font-bold uppercase tracking-widest text-[#7dffb8]">Faça a conta</p>
-                <h2 className="mt-2 text-2xl font-black md:text-4xl">Quanto você deixa de gastar <span className="bg-gradient-to-r from-[#5fb3ff] to-[#7dffb8] bg-clip-text text-transparent">em cada plano</span></h2>
-                <p className="mx-auto mt-3 max-w-3xl text-white/75">O dinheiro que hoje vai para salários, agência, ferramentas e retrabalho fica no caixa para você investir em quem faz a operação crescer.</p>
-              </div>
-              <div className="mt-10 grid gap-4 lg:grid-cols-3">
-                {SAVINGS.map((x) => (
-                  <div key={x.plan} className={`flex flex-col rounded-3xl border p-6 ${x.top ? "border-[#7dffb8]/60 bg-white/10" : "border-white/15 bg-white/5"}`}>
-                    <div className="text-sm font-black uppercase tracking-wider text-[#7dffb8]">{x.plan}</div>
-                    <ul className="mt-4 flex-1 space-y-2 text-sm">{x.items.map(([t, v]) => <li key={t} className="flex items-start justify-between gap-3 border-b border-white/10 pb-2"><span className="text-white/85">{t}</span><b className="shrink-0 text-white">{v}</b></li>)}</ul>
-                    <div className="mt-4 rounded-2xl bg-[#22c55e]/15 p-4 text-center">
-                      <div className="text-xs font-bold uppercase tracking-wider text-white/70">Você economiza por mês</div>
-                      <div className="text-3xl font-black text-[#7dffb8]">{x.total}</div>
-                      <div className="text-xs text-white/70">pagando {x.price}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <p className="mt-6 text-center text-xs text-white/50">Valores médios de mercado no Brasil, com salário e encargos. Variam conforme a cidade e o tamanho da empresa.</p>
-            </div>
-          </section>
-
           {/* Como funciona */}
           <section className="bg-slate-50 py-16">
             <div className="mx-auto max-w-5xl px-4">
@@ -554,44 +526,13 @@ function Offer() {
           <section id="planos" className="scroll-mt-20 py-16">
             <div className="mx-auto max-w-6xl px-4">
               <div className="text-center">
-                <h2 className="text-2xl font-black md:text-4xl">Escolha o tamanho do seu crescimento. <span className={TEXT_GRAD}>A economia começa no primeiro mês.</span></h2>
-                <p className="mt-2 text-slate-600">Liberação automática após o pagamento · Pix Automático ou cartão · garantia de 7 dias · sem fidelidade</p>
-                <TrialButton className="mt-6" />
-                <div className="mt-5 flex flex-wrap justify-center gap-3">
-                  {null}
-                </div>
+                <p className="text-sm font-black uppercase tracking-widest text-emerald-600">🎁 Condição liberada para quem assistiu o vídeo</p>
+                <h2 className="mt-2 text-2xl font-black md:text-4xl">Comece hoje por <span className={TEXT_GRAD}>{brl(PROMO.first)} no 1º mês</span></h2>
+                <p className="mx-auto mt-3 max-w-2xl text-slate-600">Por menos de R$ 1 por dia você coloca um vendedor de IA atendendo o seu WhatsApp 24 horas, respondendo em segundos, mandando áudio, agendando e fechando venda enquanto você dorme. Só a secretária que ele substitui custaria R$ 2.500 por mês.</p>
+                <p className="mt-2 text-sm text-slate-500">Acesso na hora · Pix ou cartão · garantia de 7 dias · sem fidelidade</p>
               </div>
-              <div className="mt-10 grid gap-4 md:grid-cols-3">
-                {PLANS.map((p) => {
-                  const pr = info?.plans[p.id];
-                  const k = keys && p.keysOption;
-                  const v = pr ? (ciclo === "anual" ? (k ? pr.yearlyKeys : pr.yearly) : (k ? pr.monthlyKeys : pr.monthly)) : null;
-                  const top = p.id === "negocio";
-                  return (
-                    <div key={p.id} className={`relative flex flex-col rounded-3xl bg-white p-6 ${top ? `shadow-[0_24px_60px_rgba(21,101,192,0.25)] ring-2 ring-[#16a34a]` : "border border-slate-200"}`}>
-                      {top && <span className={`absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-[11px] font-bold text-white ${GRAD}`}>Mais escolhido</span>}
-                      <div className={`text-sm font-black uppercase tracking-wider ${TEXT_GRAD}`}>{p.name}</div>
-                      <div className="text-xs text-slate-500">{p.tagline}</div>
-                      {p.id === PROMO.tier
-                        ? <><div className="mt-3 text-3xl font-black">{brl(PROMO.first)}<span className="text-sm font-semibold text-slate-400"> no 1º mês</span></div><div className="text-[11px] font-semibold text-[#16a34a]">depois {brl(PROMO.then)}/mês · IA já ligada, sem configurar chave</div></>
-                        : <><div className="mt-3 text-3xl font-black">{v === null ? "…" : brl(v)}<span className="text-sm font-semibold text-slate-400">/{ciclo === "anual" ? "ano" : "mês"}</span></div>
-                          {!p.keysOption && <div className="text-[11px] text-slate-400">usa a sua própria chave de IA</div>}</>}
-                      <PlanChannels wa={p.wa} social={p.modules.includes("instagram")} />
-                      <div className="mt-3 rounded-2xl border border-[#22c55e]/30 bg-[#22c55e]/5 p-3">
-                        <div className="text-[11px] font-black uppercase tracking-wider text-[#12965a]">O que você deixa de pagar por mês</div>
-                        <ul className="mt-1.5 space-y-1 text-xs text-slate-600">{(PLAN_SAVINGS[p.id]?.items ?? []).map(([t, val]) => <li key={t} className="flex justify-between gap-2"><span>{t}</span><b className="shrink-0 text-slate-500 line-through decoration-red-400/70">{money0(val)}</b></li>)}</ul>
-                        <div className="mt-2 flex items-end justify-between border-t border-[#22c55e]/30 pt-2"><span className="text-xs font-bold text-slate-700">Total que você economiza</span><b className="text-lg font-black text-[#12965a]">{money0(savingTotal(p.id))}<span className="text-xs">/mês</span></b></div>
-                        {v !== null && ciclo === "mensal" && <div className="mt-1 text-[11px] text-slate-500">Você paga {brl(v)} e fica com <b className="text-[#12965a]">{money0(savingTotal(p.id) - v)}</b> a mais no caixa todo mês.</div>}
-                      </div>
-                      <ul className="mt-4 space-y-1.5 text-sm">{p.highlights.map((h) => <li key={h} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#22c55e]" />{h}</li>)}</ul>
-                      <div className="mt-4 flex-1 rounded-2xl bg-slate-50 p-3">
-                        <div className="text-[11px] font-black uppercase tracking-wider text-[#16a34a]">Ideal para</div>
-                        <ul className="mt-1 space-y-0.5 text-xs text-slate-600">{p.segments.map((x) => <li key={x}>• {x}</li>)}</ul>
-                      </div>
-                      <Link href={link(p.id, p.keysOption)} className={`mt-5 flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black ${top ? `${GRAD} text-white shadow-lg` : "border-2 border-[#16a34a] text-[#16a34a] hover:bg-[#16a34a]/5"}`}><Rocket className="h-4 w-4" /> Quero o {p.name}</Link>
-                    </div>
-                  );
-                })}
+              <div className="mx-auto mt-10 max-w-md">
+                <PlanCard tier={PROMO.tier} price={PROMO.first} href={link(PROMO.tier, true)} cta={`Quero começar por ${brl(PROMO.first)}`} badge="🎁 Oferta de boas-vindas" />
               </div>
             </div>
           </section>
