@@ -258,8 +258,9 @@ ${media.length ? `MÍDIAS disponíveis (use enviar_midia com o id):\n${media.map
     if (run.handoff) await handoffToHuman(contact.id, cfg, msg.channel);
     const audioOn2 = (on(cfg.AUDIO_ENABLED) || on(cfg.AGENT_AUDIO_REPLY)) && msg.channel === "whatsapp" && !msg.collect;
     const mode2 = on(cfg.AGENT_AUDIO_REPLY) && !on(cfg.AUDIO_ENABLED) ? "replace" : cfg.AUDIO_MODE || "smart";
-    const useAudio2 = audioOn2 && (mode2 === "replace" || (mode2 === "smart" && isAudio));
-    const hasLink = Boolean(run.meetLink || run.paymentLink);
+    const preferAudio = run.preferAudio ?? (Array.isArray(contact.tags) && (contact.tags as string[]).includes("Prefere áudio"));
+    const useAudio2 = (audioOn2 && (mode2 === "replace" || (mode2 === "smart" && isAudio))) || (preferAudio && msg.channel === "whatsapp" && !msg.collect);
+    const hasLink = Boolean(run.meetLink || run.paymentLink) || /https?:\/\//.test(run.reply);
     if (run.reply) {
       if (useAudio2) await say(run.reply, { audio: true, alsoText: hasLink });
       else for (const part of hasLink ? [run.reply] : splitReply(run.reply, on(cfg.RESP_SINGLE_MESSAGE))) await say(part);

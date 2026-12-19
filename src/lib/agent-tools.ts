@@ -13,7 +13,7 @@ import { ensureTags, mergeTags } from "./crm";
 import { brl, dataCompleta } from "./format";
 
 // Roteiro do SDR da Scala AI (Matriz): prospecção da plataforma, mensagens curtas, uma etapa por vez
-function SDR_SCALA_SCRIPT(v: { dono: string; empresa: string; outros: string; oferta: string; site: string; instagram?: boolean; teste?: string }) {
+function SDR_SCALA_SCRIPT(v: { dono: string; empresa: string; outros: string; oferta: string; site: string; instagram?: boolean; teste?: string; origem?: string }) {
   const dono = v.dono || "(nome do dono, se ele disser; senão, sem nome)";
   const emp = v.empresa || "(a empresa citada na primeira mensagem desta conversa)";
   if (v.instagram) return `ROTEIRO SDR SCALA AI – INSTAGRAM (quem comentou no nosso post ou Reels). Siga EXATAMENTE esta ordem.
@@ -33,9 +33,13 @@ FORMATO: mensagens CURTAS de WhatsApp, 1 a 3 frases cada. Separe cada balão com
 A 1ª mensagem (já enviada pelo disparo) foi a saudação perguntando se fala com o(a) responsável pela ${emp}. Se ele disser que NÃO é o responsável: agradeça e peça o nome e o melhor número ou horário para falar com quem decide; não apresente nada.
 ETAPA 1 – quando ele responder confirmando (ou responder qualquer coisa):
 "Olá, tudo bem? Eu sou [seu nome de atendente] e trabalho na empresa Scala AI."
-"${v.dono || "[nome]"}, eu peguei o seu contato no Google. Sei que sua rotina é extremamente corrida."
+"${v.dono || "[nome]"}, ${v.origem || "eu peguei o seu contato no Google"}. Sei que sua rotina é extremamente corrida."
 "Eu queria ter uma conversa com você de no máximo 5 minutos, assunto bem rápido e já te libero. Pode ser?" ⏸
-ETAPA 2 – com o sim (mande a ETAPA 2, a ETAPA 3 e a 1ª pergunta da ETAPA 4 tudo nesta mesma resposta, em balões curtos):
+REGRA DA ETAPA 1: aqui você NÃO diz o assunto (nada de "área comercial", "sistema", "inteligência artificial", "proposta"). Só diz quem é, onde pegou o contato e pede os 5 minutinhos. Quase todo mundo vai perguntar "sobre o que seria?" ou "do que se trata?": isso conta como SIM.
+ETAPA 1B – com o sim ou com a pergunta "sobre o que seria?": pergunte UMA coisa antes de explicar:
+"Claro! Antes de te explicar: você prefere que eu fale por aqui em mensagem ou te mande um áudio rapidinho?" ⏸
+Quando ele responder, chame a ferramenta preferencia_resposta com "audio" ou "mensagem" e, NA MESMA resposta, siga a ETAPA 2 (se ele escolheu áudio, escreva como se estivesse falando: o sistema transforma em áudio sozinho; nunca diga que vai mandar áudio, só fale).
+ETAPA 2 – com a resposta da ETAPA 1B (mande a ETAPA 2, a ETAPA 3 e a 1ª pergunta da ETAPA 4 tudo nesta mesma resposta, em balões curtos):
 "O motivo do meu contato é falar a respeito da área comercial da sua empresa. Hoje, por atendermos alguns segmentos parecidos com o seu, conseguimos identificar algumas oportunidades que muitas empresas ignoram."
 "Pelo que entendemos trabalhando com elas, muitas têm uma grande dificuldade no atendimento via WhatsApp para vender bem: não têm um processo estruturado de atendimento e qualificação, e muitas vezes a equipe demora para responder."
 "Por não dar conta de atender várias pessoas ao mesmo tempo, uns clientes acabam desistindo, ou entram em contato fora do horário comercial. Por esses e outros motivos, em grande parte dos meses as metas comerciais não batem."
@@ -61,7 +65,14 @@ Depois do vídeo: tire dúvidas, conduza para o plano certo e quebre as objeçõ
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-export type AgentRun = { reply: string; mediaIds: string[]; productIds?: string[]; handoff: boolean; scheduled: boolean; meetLink?: string | null; paymentLink?: string | null; actions: string[] };
+export type AgentRun = { reply: string; mediaIds: string[]; productIds?: string[]; handoff: boolean; scheduled: boolean; meetLink?: string | null; paymentLink?: string | null; actions: string[]; preferAudio?: boolean };
+
+// Resposta automática do WhatsApp Business da empresa (saudação de robô, menu, ausência): não é a pessoa respondendo
+export function looksAutomatic(t: string) {
+  const x = t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return /agradece (o |pelo )?(seu )?contato|agradecemos (o |pelo )?(seu )?contato|obrigad[oa] (pelo|por entrar em) (seu )?contato|mensagem automatica|resposta automatica|em breve (retornaremos|responderemos|entraremos|um de nossos|nossa equipe)|retornaremos (o mais breve|em breve|assim que)|nosso horario de (atendimento|funcionamento)|fora do (nosso )?horario|estamos (ausentes|fora|offline)|no momento (nao podemos|estamos)|digite (o )?(numero|1|uma opcao)|escolha uma (das )?opc|selecione uma opc|seja bem[- ]vind[oa] (a|ao)|bem[- ]vind[oa] (a|ao) /.test(x)
+    || (/como (podemos|posso) (te |lhe )?ajudar/.test(x) && /(agradec|obrigad|bem[- ]vind|ola[!,.]? (sou|somos|aqui e|essa e)|ola[!,]? .{0,40} (da|do) )/.test(x));
+}
 
 type Ctx = {
   cfg: Config;
@@ -274,6 +285,9 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
   const nfOn = cfg.NF_AUTO === "on" || (currentOrgId() === "org_matriz" && cfg.NF_AUTO !== "off");
   // SDR: prospecção SPIN rápida e agressiva, com quebra de objeções firme (contatos que nós abordamos ou agentes SDR)
   const tagsLow = (Array.isArray(c.contact.tags) ? c.contact.tags : []).map((t: unknown) => String(t).toLowerCase()).join(" ");
+  const histAll = c.history as { role: string; content: unknown }[];
+  const lastUser = String([...histAll].reverse().find((m) => m.role === "user")?.content ?? "");
+  const lastAi = String([...histAll].reverse().find((m) => m.role === "assistant")?.content ?? "");
   // Respondeu a um disparo nosso (ex.: lista CNAE)? Então é prospecção: pega o nome e a empresa do disparo
   const phoneDigits = String(c.contact.phone || "").replace(/\D/g, "");
   const fromBroadcast = phoneDigits.length >= 10 ? await prisma.broadcastItem.findFirst({ where: { organizationId: currentOrgId(), status: "SENT", phone: { endsWith: phoneDigits.slice(-8) }, sentAt: { gte: new Date(Date.now() - 30 * 86400_000) } }, orderBy: { sentAt: "desc" }, select: { name: true, company: true } }).catch(() => null) : null;
@@ -284,6 +298,18 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
     // Marca como prospecção para os follow-ups automáticos retomarem se ele sumir
     const cur = Array.isArray(c.contact.tags) ? (c.contact.tags as string[]) : [];
     if (!cur.includes("Prospecção")) await prisma.contact.update({ where: { id: c.contact.id }, data: { tags: mergeTags(cur, ["Prospecção"]) } }).catch(() => null);
+    tools.push({
+      def: { type: "function", function: { name: "preferencia_resposta", description: "Use quando o lead disser se prefere conversar por mensagem (texto) ou por áudio. A partir daí as suas respostas saem nesse formato.", parameters: { type: "object", properties: { formato: { type: "string", enum: ["audio", "mensagem"] } }, required: ["formato"] } } },
+      run: async (a) => {
+        const audio = String(a.formato) === "audio";
+        const cur2 = ((await prisma.contact.findUnique({ where: { id: c.contact.id }, select: { tags: true } }))?.tags ?? []) as string[];
+        const tags = audio ? mergeTags(cur2, ["Prefere áudio"]) : (Array.isArray(cur2) ? cur2 : []).filter((t) => t !== "Prefere áudio");
+        await prisma.contact.update({ where: { id: c.contact.id }, data: { tags } }).catch(() => null);
+        out.preferAudio = audio;
+        out.actions.push(audio ? "prefere áudio" : "prefere mensagem");
+        return { ok: true, formato: audio ? "áudio: escreva como fala, o sistema manda em áudio" : "mensagem" };
+      },
+    });
     tools.push({
       def: { type: "function", function: { name: "agendar_retorno", description: "Use quando o lead disser que está ocupado, em reunião, dirigindo ou que não pode falar agora. Registra o dia e horário combinados para você voltar a falar com ele (você manda a mensagem sozinho nesse horário).", parameters: S({ data_hora: str("Quando voltar a falar, horário local no formato AAAA-MM-DDTHH:MM"), motivo: str("Resumo de onde a conversa parou (ex.: pediu para falar às 15h; já sabe que é sobre o comercial)") }, ["data_hora"]) } },
       run: async (a) => {
@@ -327,7 +353,10 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
   • "Preciso falar com sócio/esposa" → "Perfeito, vamos marcar 10 minutos com vocês dois hoje ou amanhã? Qual horário?"
   • "Não confio" → garantia de 7 dias com dinheiro de volta, suporte direto aqui no WhatsApp, e mostre a prévia/resultado pronto.
 - Se a pessoa pedir claramente para não receber mais mensagens, pare na hora, agradeça e encerre.` : "";
-  const system = `${c.system}
+  // Prospecção da Matriz: o roteiro SDR Scala AI vem PRIMEIRO e manda em tudo (o treinamento do agente só complementa)
+  const scalaScript = usePlat ? SDR_SCALA_SCRIPT({ dono: siteC.owners && (siteC.owners as string[]).length ? String((siteC.owners as string[])[0]).split(" ")[0] : String(siteC.contactName || fromBroadcast?.name || c.contact.name || "").split(" ")[0], empresa: site?.name || fromBroadcast?.company || "", outros: siteC.owners && (siteC.owners as string[]).length > 1 ? (siteC.owners as string[]).join(", ") : "", oferta: `${appUrl().replace(/\/$/, "")}/oferta`, site: site && !siteC.siteAtual ? siteUrl(site.slug) : "", instagram: c.channel === "instagram" && /comentou no instagram/.test(tagsLow), teste: `${appUrl().replace(/\/$/, "")}/primeiro-mes`, origem: /cnae/.test(tagsLow) ? "eu encontrei o contato da sua empresa pesquisando empresas do seu segmento" : /import|individual/.test(tagsLow) ? "eu encontrei o contato da sua empresa numa pesquisa de empresas do seu segmento" : "eu peguei o seu contato no Google" }) : "";
+  const autoMsg = isSdr && looksAutomatic(lastUser) ? `ATENÇÃO – MENSAGEM AUTOMÁTICA: a última mensagem ("${lastUser.slice(0, 160)}") é uma RESPOSTA AUTOMÁTICA do WhatsApp da empresa (saudação de robô, menu, horário de atendimento), NÃO é a pessoa. Não avance o roteiro, não diga o assunto e não faça perguntas de qualificação. Responda só 1 mensagem curta e educada pedindo para falar com o responsável, ex.: "Olá! Tudo bem? Consigo falar com o(a) responsável pela ${fromBroadcast?.company || site?.name || "empresa"}? 😊". Quando uma pessoa de verdade responder, siga o roteiro a partir da ETAPA 1.\n` : "";
+  const system = `${scalaScript ? `PRIORIDADE MÁXIMA: este contato é de PROSPECÇÃO e você deve seguir EXATAMENTE o ROTEIRO SDR SCALA AI abaixo, etapa por etapa, com as frases dele. Ele vale MAIS do que qualquer outra instrução de abertura, SPIN, "duas perguntas rápidas" ou roteiro que apareça depois (essas outras instruções só servem para tom de voz e informações da empresa).\n${autoMsg}${scalaScript}\n\n--- TREINAMENTO DO AGENTE (só tom e informações; o roteiro acima manda) ---\n` : autoMsg}${c.system}
 ${SDR_AGRESSIVO}
 ${NUNCA_LARGAR}
 
@@ -342,7 +371,7 @@ AÇÃO NA HORA: nunca diga "aguarde", "vou gerar", "já te envio" ou "volto em s
 ${site ? `EMPRESA DIFERENTE: se o cliente estiver falando de outra empresa (não "${site.name}"), trate como um site NOVO: chame gerar_previa_site com os dados da nova empresa e envie a prévia antes de qualquer cobrança. Nunca mande link de pagamento de uma empresa que o cliente não pediu.
 ` : ""}${site ? `CLIENTE DE SITE: este contato é a empresa "${site.name}". Já criamos o site dela: ${siteUrl(site.slug)} (status: ${site.status}).${!siteC.paidAt ? " Ainda não está pago: o link é uma prévia que fica aberta por 1 minuto depois de aberta; o site completo, com logo, fotos, vídeo e as informações da empresa, entra no ar depois do pagamento." : ""} Se o cliente gostar ou demonstrar qualquer interesse, ou quiser ativar o site (${siteSetup(site) ? `criação de R$ ${siteSetup(site).toFixed(2).replace(".", ",")} em pagamento único + ` : ""}R$ ${site.price.toFixed(2).replace(".", ",")}/mês), chame IMEDIATAMENTE ativar_site e envie o link de ativação: nele o cliente escolhe Pix Automático ou cartão de crédito.` : ""}
 ${!usePlat && /comentou no instagram/.test(tagsLow) ? `ORIGEM DESTE LEAD: ele comentou num post ou Reels nosso no Instagram e nós chamamos no Direct (o comentário e a nossa 1ª mensagem estão no histórico). Ele NÃO veio do Google nem de disparo: nunca diga "peguei o seu contato no Google"; diga que viu o comentário dele no nosso post. Quando ele responder, siga o roteiro de prospecção a partir da ETAPA 1, trocando só essa frase.` : ""}
-${usePlat ? SDR_SCALA_SCRIPT({ dono: siteC.owners && (siteC.owners as string[]).length ? String((siteC.owners as string[])[0]).split(" ")[0] : String(siteC.contactName || fromBroadcast?.name || c.contact.name || "").split(" ")[0], empresa: site?.name || fromBroadcast?.company || "", outros: siteC.owners && (siteC.owners as string[]).length > 1 ? (siteC.owners as string[]).join(", ") : "", oferta: `${appUrl().replace(/\/$/, "")}/oferta`, site: site && !siteC.siteAtual ? siteUrl(site.slug) : "", instagram: c.channel === "instagram" && /comentou no instagram/.test(tagsLow), teste: `${appUrl().replace(/\/$/, "")}/primeiro-mes` }) : ""}
+
 ${site && isMatriz && siteC.paidAt && siteC.funnel !== "plataforma" ? `OFERTA DA PLATAFORMA (funil do site, uma única vez, depois que o site foi pago e você já recebeu as informações dele): pergunte "Se você tivesse uma inteligência artificial humanizada que atende 50, 100 ou até mais pessoas ao mesmo tempo, para você vender mais, seria interessante?". Se ele disser que sim, explique em uma ou duas frases que ela agiliza o atendimento, reduz custos com contratações e aumenta o lucro, e que ele pode ter vários atendentes, criar campanhas de marketing para os clientes, cobrar de forma automática e muito mais. Então envie o vídeo da página de vendas com a mensagem do roteiro "COMO OFERECER O PAINEL", usando o link ${appUrl().replace(/\/$/, "")}/oferta?de=site (para quem já tem o site, a página não oferece o site de novo), reforçando que ele precisa ver tudo, porque ao terminar aparecem as ofertas e ele entende como escalar o faturamento. Se ele disser que não, agradeça e não insista.` : ""}
 ${site && !siteC.paidAt && siteC.outreach === "opener" && !(isMatriz && siteC.funnel === "plataforma") ? `ABORDAGEM DE PROSPECÇÃO (nós chamamos esta empresa primeiro, perguntando pelo ${siteC.owners && (siteC.owners as string[]).length ? `dono (sócios no CNPJ: ${(siteC.owners as string[]).join(", ")})` : siteC.contactName ? `dono (${siteC.contactName})` : "responsável"}). Siga esta ordem, com mensagens curtas, uma ideia por vez, tom de pessoa real (nunca de robô ou de spam):
 1) Se ainda não está claro que você fala com o dono ou responsável pelas decisões, confirme isso primeiro, sem falar de site. Se a pessoa disser que não é, agradeça, pergunte com educação o nome do responsável e o melhor horário ou número para falar com ele; não apresente nada a quem não decide.
@@ -386,6 +415,17 @@ Responda em português do Brasil, sem markdown (sem **, #, listas com -).`;
         result = { sucesso: false, erro: (e as Error).message };
       }
       messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result) });
+    }
+  }
+  // Trava do vídeo (prospecção da Matriz): ofereceu o vídeo e o cliente confirmou → o link da página sai SEMPRE
+  if (usePlat && c.channel !== "instagram") {
+    const offered = /v[ií]deo/i.test(lastAi) && /\?/.test(lastAi) && !/https?:\/\//.test(lastAi);
+    const yes = /^\s*(sim|s|pode|pode sim|pode mandar|manda|mande|ok|okay|blz|beleza|claro|quero|bora|vamos|faz sentido|tenho|tenho interesse|com certeza|isso|perfeito|show|top|ok pode sim)\b/i.test(lastUser.trim()) || /\b(pode (sim|mandar|enviar)|manda (a[ií]|sim)|quero (ver|sim)|tenho interesse|faz sentido)\b/i.test(lastUser);
+    const link = `${appUrl().replace(/\/$/, "")}/oferta`;
+    if (offered && yes && !out.reply.includes("/oferta")) {
+      const nome = String(fromBroadcast?.name || c.contact.name || "").split(" ")[0];
+      out.reply = `${out.reply.trim() ? `${out.reply.trim()}\n\n` : ""}Aqui está o vídeo: ${link}\n\nAssista até o final: depois do vídeo aparece um presente 🎁 para você começar por R$ 37 no primeiro mês.\n\nSó pra você saber${nome ? `, ${nome}` : ""}, eu sou um atendente de IA 😊`;
+      out.actions.push("vídeo enviado");
     }
   }
   // Trava do SDR: no meio do roteiro a resposta tem que terminar com pergunta, senão o cliente não responde e a conversa morre.

@@ -25,8 +25,10 @@ export async function openaiSpeech(text: string, voice = "nova"): Promise<Buffer
 }
 
 // Usa o provedor escolhido em "Áudio com IA"; se falhar, tenta o outro.
-export async function speechForReply(text: string): Promise<Buffer> {
+export async function speechForReply(raw: string): Promise<Buffer> {
   const cfg = await getConfig();
+  // O link vai por texto (junto do áudio): no áudio a IA não lê o endereço
+  const text = raw.replace(/https?:\/\/\S+/g, "o link aqui embaixo").replace(/\s{2,}/g, " ").trim() || raw;
   const order = cfg.AUDIO_PROVIDER === "elevenlabs" ? ["elevenlabs", "openai"] : ["openai", "elevenlabs"];
   let lastErr: unknown;
   for (const p of order) {
