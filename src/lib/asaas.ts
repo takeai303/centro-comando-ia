@@ -269,8 +269,13 @@ export async function createSubscription(s: SubscriptionInput) {
   // se o Asaas recusar, cria a assinatura sem a volta automática para não perder a venda)
   if (s.successUrl) {
     const { successUrl, ...rest } = s;
-    try { return await createSubscriptionRaw(rest, { successUrl, autoRedirect: true }); }
-    catch (e) { if (!/callback|successurl|dom[ií]nio|url/i.test(String((e as Error).message))) throw e; console.warn("[asaas] volta automática recusada:", (e as Error).message); }
+    // O Asaas só aceita a volta para o domínio cadastrado na conta: tenta o domínio novo e, se recusar, o endereço antigo
+    // da Railway (que redireciona para o domínio novo em /pagamento-ok)
+    const alt = process.env.RAILWAY_PUBLIC_DOMAIN ? successUrl.replace(/^https?:\/\/[^/]+/, `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`) : "";
+    for (const url of [successUrl, alt].filter((x, i, a) => x && a.indexOf(x) === i)) {
+      try { return await createSubscriptionRaw(rest, { successUrl: url, autoRedirect: true }); }
+      catch (e) { if (!/callback|successurl|dom[ií]nio|url/i.test(String((e as Error).message))) throw e; console.warn("[asaas] volta automática recusada:", url, (e as Error).message); }
+    }
     return createSubscriptionRaw(rest);
   }
   return createSubscriptionRaw(s);
@@ -300,7 +305,12 @@ export async function ownWalletId() {
 }
 export const cancelSubscription = (id: string) => asaas(`/subscriptions/${id}`, { method: "DELETE" });
 // Estorno total de uma cobrança recebida/confirmada (precisa de saldo na conta Asaas)
-export const refundPayment = (id: string, description = "Garantia de 7 dias") => asaas(`/payments/${id}/refund`, { method: "POST", body: { description } });
+// Todo estorno pedido pelo painel fica registrado: a validação de saque via webhook aprova sozinha (sem token no app do banco)
+export async function refundPayment(id: string, description = "Garantia de 7 dias") {
+  const orgId = currentOrgId();
+  await prisma.webhookEvent.create({ data: { organizationId: orgId, source: "PANEL", event: "REFUND_REQ", payload: { payment: id, description } } }).catch(() => {});
+  return asaas(`/payments/${id}/refund`, { method: "POST", body: { description } });
+}
 
 // ---------------- Links de pagamento ----------------
 export type PaymentLinkInput = { name: string; description?: string; value?: number; billingType: string; chargeType: "DETACHED" | "RECURRENT" | "INSTALLMENT"; dueDateLimitDays?: number; maxInstallmentCount?: number; subscriptionCycle?: string };

@@ -325,7 +325,7 @@ export async function startUpgrade(orgId: string, tier: PlanTier, plan: Plan, ke
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const r = await withOrg(MASTER_ORG_ID, async () => {
     const customer = await findOrCreateCustomer({ name: org.name, cpfCnpj: document, email, mobilePhone: org.phone });
-    const sub = await subscriptionWithSplit(orgId, { successUrl: `${appUrl().replace(/\/$/, "")}/pagamento-ok?next=${encodeURIComponent("/assinatura")}`,
+    const sub = await subscriptionWithSplit(orgId, { successUrl: `${appUrl().replace(/\/$/, "")}/pagamento-ok?next=${encodeURIComponent("/f/scala-ai-entrada/thanks")}`,
       customerId: customer.id, billingType: d.method ?? "PIX", value, nextDueDate: today, cycle: plan === "anual" ? "YEARLY" : "MONTHLY",
       description: `Scala AI – upgrade para o plano ${PLAN_BY_ID[tier].name}${k ? " (chaves inclusas)" : ""}${promo ? ` – 1º mês ${brl(PROMO_UP.first)}, depois ${brl(PROMO_UP.then)}/mês` : ""} – ${plan} – ${org.name}. Sem pagamento até o vencimento, o acesso ao painel é suspenso automaticamente.`, externalReference: `UPGRADE_${tier}_${orgId}`,
     });

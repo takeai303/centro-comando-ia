@@ -30,7 +30,13 @@ export async function POST(req: Request) {
     const payId = idOf(r.payment);
     const value = Number(r.value ?? 0);
     const org = payId ? await withSystem(() => prisma.organization.findFirst({ where: { lastPaymentId: payId, refundStatus: { in: ["refunded", "requested"] }, refundAt: { gte: new Date(Date.now() - DAY) } }, select: { name: true, lastPaymentValue: true } })) : null;
-    if (!org) return refuse("Estorno não solicitado pelo painel.");
+    if (!org) {
+      // Outros estornos pedidos pelo próprio painel (site, página de vendas, adicionais, vendas da Vitrine)
+      const req2 = payId ? await withSystem(() => prisma.webhookEvent.findFirst({ where: { organizationId: orgId, source: "PANEL", event: "REFUND_REQ", createdAt: { gte: new Date(Date.now() - DAY) }, payload: { path: ["payment"], equals: payId } } })).catch(() => null) : null;
+      if (!req2) return refuse("Estorno não solicitado pelo painel.");
+      await withOrg(orgId, () => logActivity("financeiro", `✅ Estorno Pix aprovado automaticamente: cobrança ${payId} – R$ ${value.toFixed(2).replace(".", ",")}`)).catch(() => {});
+      return NextResponse.json({ status: "APPROVED" });
+    }
     if (!(value > 0) || value > (org.lastPaymentValue ?? 0) + 0.01) return refuse("Valor do estorno diferente do pago.");
     await withOrg(orgId, () => logActivity("financeiro", `✅ Estorno Pix aprovado automaticamente (garantia 7 dias): ${org.name} – R$ ${value.toFixed(2).replace(".", ",")}`)).catch(() => {});
     return NextResponse.json({ status: "APPROVED" });

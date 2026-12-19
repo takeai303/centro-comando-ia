@@ -25,6 +25,11 @@ function Checkout({ tier }: { tier: PlanTier }) {
   const [step, setStep] = useState(0); // oferta da mentoria após o pagamento: 0 = a mais completa, 1 = Online
   const [payUrl, setPayUrl] = useState("");
   const [paid, setPaid] = useState(false);
+  const [pix, setPix] = useState<{ image: string; code: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  // Depois de pagar vai para as próximas ofertas: no Autônomo, o funil de upgrade; senão o "next" do link
+  const nextRaw = sp.get("next") ?? "";
+  const nextUrl = /^\/f\/[\w-]+(\/[\w-]+)?$/.test(nextRaw) ? nextRaw : tier === PROMO.tier ? "/f/scala-ai-entrada/upsell" : "";
   const [f, setF] = useState({ name: "", company: "", email: "", phone: "", document: "", password: "", website: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -38,26 +43,32 @@ function Checkout({ tier }: { tier: PlanTier }) {
       if (r?.status === "active") {
         setPaid(true); clearInterval(t);
         // Comprou pelo funil: segue direto para a oferta seguinte (upsell)
-        const nx = sp.get("next") ?? "";
-        if (/^\/f\/[\w-]+(\/[\w-]+)?$/.test(nx)) setTimeout(() => { window.location.href = nx; }, 1200);
+        if (nextUrl) setTimeout(() => { window.location.href = nextUrl; }, 1200);
       }
-    }, 5000);
+    }, 4000);
     return () => clearInterval(t);
   }, [payUrl]);
   const p = info?.plans[tier];
   const price = promo ? PROMO.first : p ? (ciclo === "anual" ? (keys ? p.yearlyKeys : p.yearly) : (keys ? p.monthlyKeys : p.monthly)) : 0;
+  // Total com os adicionais marcados (hoje e nos próximos meses)
+  const chosen = (info?.bumps ?? []).filter((b) => picked.includes(b.id));
+  const extrasToday = chosen.reduce((t, b) => t + b.price, 0);
+  const extrasMonthly = chosen.filter((b) => b.billing === "monthly").reduce((t, b) => t + b.price, 0);
+  const planLater = promo ? PROMO.then : price;
+  const totalToday = price + extrasToday;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true); setError("");
-    const res = await fetch("/api/public/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, tier, ciclo, keys: promo || keys, promo, next: sp.get("next") ?? "", setor, metodo, bumps: picked, de: sp.get("de") ?? "", ref: sp.get("ref") ?? "" }) });
+    const res = await fetch("/api/public/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, tier, ciclo, keys: promo || keys, promo, next: nextUrl, setor, metodo, bumps: picked, de: sp.get("de") ?? "", ref: sp.get("ref") ?? "" }) });
     const data = await res.json().catch(() => ({}));
     setLoading(false);
     if (!res.ok) return setError(data.error || "Não foi possível concluir a assinatura.");
     if (data.pay) {
       setPayUrl(data.invoiceUrl || "#"); setExtras(data.extras ?? []);
-      // Com adicionais, fica na tela com um botão para cada pagamento; sem adicionais, vai direto para a fatura
-      if (data.invoiceUrl && !(data.extras ?? []).length) window.location.href = data.invoiceUrl;
+      // Fica nesta tela: no Pix o QR Code aparece aqui mesmo (paga sem sair do site); no cartão a fatura abre em outra aba.
+      // Assim que o Asaas confirmar, a tela segue sozinha para a próxima oferta.
+      if (metodo === "pix") fetch("/api/public/signup/pix").then((x) => (x.ok ? x.json() : null)).then((d) => d?.code && setPix(d)).catch(() => {});
       return;
     }
     window.location.href = "/";
@@ -105,10 +116,17 @@ function Checkout({ tier }: { tier: PlanTier }) {
               <CreditCard className="h-14 w-14 rounded-full bg-accent/15 p-3 text-accent" />
               <h1 className="text-xl font-black">Falta só o pagamento</h1>
               <p className="max-w-sm text-sm text-muted">{promo ? <>Plano {plan.name} com a IA já ligada: <b className="text-ink">{brl(PROMO.first)} no 1º mês</b>, depois {brl(PROMO.then)}/mês.</> : <>Plano {plan.name} {ciclo} de <b className="text-ink">{brl(price)}</b>.</>} Assim que o Asaas confirmar, o painel é liberado automaticamente.</p>
-              <a href={payUrl} target="_blank" rel="noreferrer" className="w-full max-w-xs rounded-xl bg-gradient-to-r from-[#1565c0] to-[#22c55e] px-5 py-3 font-bold text-white shadow-lg">{extras.length ? `1. Pagar o plano ${plan.name}` : "Pagar agora"}</a>
+              {pix && (
+                <div className="w-full max-w-xs rounded-2xl border border-line bg-white p-3">
+                  <p className="text-xs font-bold text-ink">{extras.length ? `1. Plano ${plan.name}: ` : ""}Pague com Pix aqui mesmo</p>
+                  <img src={`data:image/png;base64,${pix.image}`} alt="QR Code Pix" className="mx-auto my-2 h-48 w-48" />
+                  <button type="button" onClick={() => { navigator.clipboard?.writeText(pix.code).then(() => setCopied(true)).catch(() => {}); }} className="w-full rounded-xl bg-gradient-to-r from-[#1565c0] to-[#22c55e] px-4 py-2.5 text-sm font-bold text-white">{copied ? "✅ Código copiado! Cole no app do banco" : "Copiar código Pix (copia e cola)"}</button>
+                </div>
+              )}
+              <a href={payUrl} target="_blank" rel="noreferrer" className={pix ? "text-xs text-accent underline" : "w-full max-w-xs rounded-xl bg-gradient-to-r from-[#1565c0] to-[#22c55e] px-5 py-3 font-bold text-white shadow-lg"}>{pix ? "ou abrir a fatura (cartão de crédito)" : extras.length ? `1. Pagar o plano ${plan.name}` : metodo === "cartao" ? "Pagar com cartão (abre em outra aba)" : "Pagar agora"}</a>
               {extras.map((x, i) => <a key={x.invoiceUrl} href={x.invoiceUrl} target="_blank" rel="noreferrer" className="w-full max-w-xs rounded-xl border-2 border-[#f5b301] px-5 py-3 text-sm font-bold text-[#b07d00]">{i + 2}. Pagar {x.name}</a>)}
               {extras.length > 0 && <p className="max-w-xs text-[11px] text-muted">Cada item é uma cobrança separada. Os links também chegam no seu e-mail e WhatsApp.</p>}
-              <p className="flex items-center gap-2 text-xs text-muted"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Aguardando a confirmação do pagamento…</p>
+              <p className="flex items-center gap-2 text-xs text-muted"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Aguardando o pagamento… esta tela avança sozinha quando o pagamento cair</p>
             </>}
           </div>
         ) : info && !info.open ? (
@@ -172,8 +190,16 @@ function Checkout({ tier }: { tier: PlanTier }) {
                 </label>
               );
             })}
+            {chosen.length > 0 && (
+              <div className="rounded-2xl border border-line bg-panel-2/60 p-3 text-sm">
+                <div className="flex justify-between"><span>Plano {plan.name}{promo ? " (1º mês)" : ""}</span><b>{brl(price)}</b></div>
+                {chosen.map((b) => <div key={b.id} className="flex justify-between text-muted"><span className="truncate pr-2">+ {b.name}</span><span>{brl(b.price)}{b.billing === "monthly" ? "/mês" : ""}</span></div>)}
+                <div className="mt-1.5 flex justify-between border-t border-line pt-1.5 text-base"><b>Total hoje</b><b className="text-ok">{brl(totalToday)}</b></div>
+                {p && ciclo !== "anual" && <div className="text-right text-[11px] text-muted">depois {brl(planLater + extrasMonthly)}/mês</div>}
+              </div>
+            )}
             {error && <p className="text-sm text-bad">{error}</p>}
-            <Button type="submit" loading={loading} className="w-full py-3"><Rocket className="h-4 w-4" /> Assinar Agora {promo ? `· ${brl(PROMO.first)} no 1º mês` : p ? `· ${brl(price)}/${ciclo === "anual" ? "ano" : "mês"}` : ""}</Button>
+            <Button type="submit" loading={loading} className="w-full py-3"><Rocket className="h-4 w-4" /> Assinar Agora {chosen.length ? `· ${brl(totalToday)} hoje` : promo ? `· ${brl(PROMO.first)} no 1º mês` : p ? `· ${brl(price)}/${ciclo === "anual" ? "ano" : "mês"}` : ""}</Button>
             <p className="flex items-start gap-1.5 text-[11px] text-muted"><ShieldCheck className="h-4 w-4 shrink-0 text-ok" /> Garantia de 7 dias: não gostou, pede o estorno pelo próprio painel. No Pix o valor volta para a conta de origem; no cartão vira crédito na fatura em até 10 dias úteis.</p>
             <p className="text-center text-xs text-muted">Já tem conta? <Link href="/login" className="text-accent hover:underline">Entrar</Link></p>
           </form>
