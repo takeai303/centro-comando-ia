@@ -88,6 +88,8 @@ export function planModules(tier: PlanTier, keys: boolean, sector = ""): ModuleI
 // Preços padrão (editáveis no Super Admin). "keys" = com as chaves de IA da Matriz inclusas
 // Oferta de entrada: plano Autônomo com a IA já ligada (chave da Matriz) por R$ 37 no 1º mês e R$ 97/mês depois
 export const PROMO = { tier: "essencial" as const, first: 37, then: 97, path: "/primeiro-mes" };
+// Downsell do funil: upgrade para o Pequena e Média Empresa (chave própria) por R$ 197 no 1º mês e R$ 397 depois
+export const PROMO_UP = { tier: "negocio" as const, first: 197, then: 397 };
 
 export type PlanPrices = Record<PlanTier, { monthly: number; yearly: number; monthlyKeys: number; yearlyKeys: number }>;
 export const DEFAULT_PLAN_PRICES: PlanPrices = {

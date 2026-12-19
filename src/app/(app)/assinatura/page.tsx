@@ -5,7 +5,7 @@ import { BadgeCheck, CalendarClock, CreditCard, ShieldCheck, Undo2, Sparkles, Lo
 import { PageHeader } from "@/components/PageHeader";
 import { PremiumOffer } from "@/components/PremiumOffer";
 import { apiFetch, Badge, Button, Card, ErrorBox, Input, Label, Loading, useApi, useToast } from "@/components/ui";
-import { MODULES, PLANS, PLAN_BY_ID, planFor, planRank, type PlanTier } from "@/lib/modules";
+import { MODULES, PLANS, PLAN_BY_ID, PROMO_UP, planFor, planRank, type PlanTier } from "@/lib/modules";
 import { brl, dateBR } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -17,7 +17,9 @@ function Upgrade({ data, toast, reload }: { data: any; toast: (t: string, tone?:
   const need = recurso ? planFor(recurso) : null;
   const wanted = (sp.get("plano") as PlanTier) || need?.id || "";
   const ciclo = "mensal" as "mensal" | "anual"; // upgrade só no mensal
-  const [keys, setKeys] = useState<boolean>(Boolean(data.keysIncluded));
+  // Vindo do funil: ?plano=negocio&chaves=0 (upsell R$ 397) ou &oferta=197 (downsell: R$ 197 no 1º mês)
+  const [keys, setKeys] = useState<boolean>(sp.get("chaves") === "0" ? false : Boolean(data.keysIncluded));
+  const promoUp = sp.get("oferta") === String(PROMO_UP.first);
   const [doc, setDoc] = useState("");
   const [metodo, setMetodo] = useState<"pix" | "cartao">("pix");
   const [busy, setBusy] = useState("");
@@ -40,7 +42,7 @@ function Upgrade({ data, toast, reload }: { data: any; toast: (t: string, tone?:
     setBusy(tier);
     const win = window.open("", "_blank");
     try {
-      const init = { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include" as const, body: JSON.stringify({ tier, ciclo, keys, document: doc, metodo }) };
+      const init = { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include" as const, body: JSON.stringify({ tier, ciclo, keys, document: doc, metodo, promo: promoUp && tier === PROMO_UP.tier && !keys }) };
       let res = await fetch("/.netlify/functions/asaas-upgrade-plan", init);
       if (res.status === 404) res = await fetch("/api/billing/upgrade", init); // ambiente local
       const r = await res.json().catch(() => ({}));
@@ -67,7 +69,9 @@ function Upgrade({ data, toast, reload }: { data: any; toast: (t: string, tone?:
           {options.filter((p) => p.id !== current || keys).map((p) => (
             <div key={p.id} className={`flex flex-col rounded-2xl border p-4 ${p.id === wanted ? "border-accent bg-accent/5 shadow-lg" : "border-line"}`}>
               <div className="text-sm font-black uppercase tracking-wider text-accent">{p.name}</div>
-              <div className="text-2xl font-black">{brl(price(p.id))}<span className="text-xs font-medium text-muted">/{ciclo === "anual" ? "ano" : "mês"}</span></div>
+              {promoUp && p.id === PROMO_UP.tier && !keys
+                ? <><div className="text-2xl font-black">{brl(PROMO_UP.first)}<span className="text-xs font-medium text-muted"> no 1º mês</span></div><div className="text-[11px] text-muted">depois {brl(PROMO_UP.then)}/mês · oferta só desta página</div></>
+                : <div className="text-2xl font-black">{brl(price(p.id))}<span className="text-xs font-medium text-muted">/{ciclo === "anual" ? "ano" : "mês"}</span></div>}
               {keys && !p.keysOption && <div className="text-[11px] text-muted">neste plano você usa a sua chave</div>}
               <ul className="mt-2 space-y-1 text-xs">{p.highlights.map((h) => <li key={h} className="flex gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-ok" /> {h}</li>)}</ul>
               <p className="mt-2 flex-1 text-[11px] text-muted"><b className="text-ink">Ideal para:</b> {p.segments.join(" · ")}</p>

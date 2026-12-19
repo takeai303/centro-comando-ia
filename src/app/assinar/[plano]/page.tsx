@@ -35,7 +35,12 @@ function Checkout({ tier }: { tier: PlanTier }) {
     if (!payUrl) return;
     const t = setInterval(async () => {
       const r = await fetch("/api/public/signup/status").then((x) => x.json()).catch(() => null);
-      if (r?.status === "active") { setPaid(true); clearInterval(t); }
+      if (r?.status === "active") {
+        setPaid(true); clearInterval(t);
+        // Comprou pelo funil: segue direto para a oferta seguinte (upsell)
+        const nx = sp.get("next") ?? "";
+        if (/^\/f\/[\w-]+(\/[\w-]+)?$/.test(nx)) setTimeout(() => { window.location.href = nx; }, 1200);
+      }
     }, 5000);
     return () => clearInterval(t);
   }, [payUrl]);

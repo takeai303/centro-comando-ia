@@ -5,6 +5,6 @@ import { PROMO } from "@/lib/modules";
 export default async function PrimeiroMes({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const keep = new URLSearchParams({ promo: "1" });
-  for (const k of ["ref", "setor", "metodo", "utm_source", "utm_campaign", "de"]) if (sp[k]) keep.set(k, String(sp[k]));
+  for (const k of ["ref", "setor", "metodo", "utm_source", "utm_campaign", "de", "next"]) if (sp[k]) keep.set(k, String(sp[k]));
   redirect(`/assinar/${PROMO.tier}?${keep.toString()}`);
 }

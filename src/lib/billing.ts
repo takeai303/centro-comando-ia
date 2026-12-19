@@ -9,7 +9,7 @@ import { renewClient, PLAN_DAYS, type Plan } from "./subscription";
 import { sendText } from "./whatsapp";
 import { splitForOrg } from "./affiliates";
 import type { PayMethod } from "./checkout";
-import { DEFAULT_PLAN_PRICES, PLAN_BY_ID, PROMO, isPlanTier, planModules, planRank, type PlanPrices, type PlanTier } from "./modules";
+import { DEFAULT_PLAN_PRICES, PLAN_BY_ID, PROMO, PROMO_UP, isPlanTier, planModules, planRank, type PlanPrices, type PlanTier } from "./modules";
 
 export const GUARANTEE_DAYS = 7;
 
@@ -308,7 +308,7 @@ export async function runBillingNotices() {
 export const planDays = (plan: string) => PLAN_DAYS[plan] ?? 30;
 
 // ===================== Upgrade de plano pelo próprio painel =====================
-export async function startUpgrade(orgId: string, tier: PlanTier, plan: Plan, keys: boolean, d: { document?: string; email?: string; method?: PayMethod } = {}) {
+export async function startUpgrade(orgId: string, tier: PlanTier, plan: Plan, keys: boolean, d: { document?: string; email?: string; method?: PayMethod; promo?: boolean } = {}) {
   const org = await withSystem(() => prisma.organization.findUnique({ where: { id: orgId }, include: { users: { orderBy: { createdAt: "asc" }, take: 1 } } }));
   if (!org || org.isMaster) throw new Error("Conta não encontrada.");
   const k = keys && PLAN_BY_ID[tier].keysOption;
@@ -320,13 +320,14 @@ export async function startUpgrade(orgId: string, tier: PlanTier, plan: Plan, ke
   const document = (d.document || org.document).replace(/\D/g, "");
   const email = (d.email || org.users[0]?.email || "").trim();
   if (document.length !== 11 && document.length !== 14) throw new Error("Informe o CPF ou CNPJ para emitir a cobrança.");
-  const value = await priceOf(tier, plan, k);
+  const promo = Boolean(d.promo && tier === PROMO_UP.tier && !k && plan === "mensal");
+  const value = promo ? PROMO_UP.first : await priceOf(tier, plan, k);
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const r = await withOrg(MASTER_ORG_ID, async () => {
     const customer = await findOrCreateCustomer({ name: org.name, cpfCnpj: document, email, mobilePhone: org.phone });
     const sub = await subscriptionWithSplit(orgId, {
       customerId: customer.id, billingType: d.method ?? "PIX", value, nextDueDate: today, cycle: plan === "anual" ? "YEARLY" : "MONTHLY",
-      description: `Scala AI – upgrade para o plano ${PLAN_BY_ID[tier].name}${k ? " (chaves inclusas)" : ""} – ${plan} – ${org.name}. Sem pagamento até o vencimento, o acesso ao painel é suspenso automaticamente.`, externalReference: `UPGRADE_${tier}_${orgId}`,
+      description: `Scala AI – upgrade para o plano ${PLAN_BY_ID[tier].name}${k ? " (chaves inclusas)" : ""}${promo ? ` – 1º mês ${brl(PROMO_UP.first)}, depois ${brl(PROMO_UP.then)}/mês` : ""} – ${plan} – ${org.name}. Sem pagamento até o vencimento, o acesso ao painel é suspenso automaticamente.`, externalReference: `UPGRADE_${tier}_${orgId}`,
     });
     let invoiceUrl = "";
     for (let i = 0; i < 4 && !invoiceUrl; i++) {
@@ -338,7 +339,7 @@ export async function startUpgrade(orgId: string, tier: PlanTier, plan: Plan, ke
   });
   await withSystem(() => prisma.organization.update({
     where: { id: orgId },
-    data: { document, asaasCustomerId: r.customerId, pendingUpgrade: { tier, plan, keys: k, subId: r.subId, invoiceUrl: r.invoiceUrl, at: new Date().toISOString() } },
+    data: { document, asaasCustomerId: r.customerId, pendingUpgrade: { tier, plan, keys: k, subId: r.subId, invoiceUrl: r.invoiceUrl, at: new Date().toISOString(), ...(promo ? { promo: true } : {}) } },
   }));
   return { invoiceUrl: r.invoiceUrl, value };
 }
@@ -347,7 +348,7 @@ export async function startUpgrade(orgId: string, tier: PlanTier, plan: Plan, ke
 export async function onUpgradePayment(orgId: string, tier: string, p: AsaasPayment & { subscription?: string }) {
   const org = await withSystem(() => prisma.organization.findUnique({ where: { id: orgId } }));
   if (!org || org.isMaster || !isPlanTier(tier)) return "";
-  const pend = (org.pendingUpgrade ?? {}) as { tier?: string; plan?: string; keys?: boolean; subId?: string };
+  const pend = (org.pendingUpgrade ?? {}) as { tier?: string; plan?: string; keys?: boolean; subId?: string; promo?: boolean };
   const subId = p.subscription ?? "";
   // Renovação mensal/anual de uma assinatura que já virou a principal: só renova
   if (subId && subId === org.asaasSubId && pend.subId !== subId) return onPanelPayment(orgId, p);
@@ -355,6 +356,8 @@ export async function onUpgradePayment(orgId: string, tier: string, p: AsaasPaym
   if (done.includes(p.id)) return "";
   const plan: Plan = pend.plan === "anual" ? "anual" : "mensal";
   const keys = Boolean(pend.keys);
+  // Downsell do funil (R$ 197 no 1º mês): as próximas cobranças já vêm no valor cheio
+  if (pend.promo && subId) await withOrg(MASTER_ORG_ID, () => updateSubscriptionValue(subId, PROMO_UP.then)).catch((e) => logActivity("admin", `⚠️ Não consegui mudar a assinatura de ${org.name} para ${brl(PROMO_UP.then)}: ${(e as Error).message}. Mude o valor no Asaas.`, "warn"));
   await applyPlan(orgId, tier, keys, org.sector);
   if (org.asaasSubId && org.asaasSubId !== subId) await withOrg(MASTER_ORG_ID, () => cancelSubscription(org.asaasSubId)).catch(() => {}); // encerra a assinatura antiga
   const expiresAt = new Date(Date.now() + PLAN_DAYS[plan] * 86400_000);
