@@ -1,6 +1,7 @@
 "use client";
-// Botão da oferta de entrada (R$ 37 no 1º mês): grande, pulsando e com brilho (páginas de venda e de planos)
+// Botão da oferta de entrada (R$ 29,90 no 1º mês): grande, pulsando e com brilho (páginas de venda e de planos)
 import { PROMO } from "@/lib/modules";
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 export function TrialButton({ className = "" }: { className?: string }) {
   return (
     <div className={`flex flex-col items-center ${className}`}>
@@ -13,9 +14,9 @@ export function TrialButton({ className = "" }: { className?: string }) {
       >
         <span aria-hidden className="pointer-events-none absolute top-0 h-full w-1/3 -skew-x-12 bg-white/35" style={{ animation: "trialShine 2.4s ease-in-out infinite" }} />
         <span className="relative text-2xl md:text-3xl">🎁</span>
-        <span className="relative">Comece por R$ {PROMO.first} no 1º mês</span>
+        <span className="relative">Comece por {brl(PROMO.first)} no 1º mês</span>
       </a>
-      <p className="mt-3 text-center text-sm font-semibold text-slate-600">Plano Autônomo com a IA já ligada: você só conecta seu WhatsApp. Depois R$ {PROMO.then}/mês, sem fidelidade.</p>
+      <p className="mt-3 text-center text-sm font-semibold text-slate-600">Plano Autônomo com a IA já ligada: você só conecta seu WhatsApp. Depois {brl(PROMO.then)}/mês, sem fidelidade.</p>
     </div>
   );
 }

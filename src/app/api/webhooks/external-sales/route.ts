@@ -44,10 +44,42 @@ export async function POST(req: Request) {
           await logActivity("admin", `Compra do plano ${plan.tier} (${plan.cycle}) por ${p.buyerEmail} sem conta ainda: plano guardado para o cadastro ${tag}`);
         }
       }
-      if (client && !client.organization.isMaster) {
+      const { detectPlan } = await import("@/lib/panel-purchase");
+      const bought = detectPlan(p.product, p.value);
+      if (client && !client.organization.isMaster && bought) {
         const plan = /anual|annual|12\s*meses|1\s*ano|yearly/i.test(p.product) ? "anual" : "mensal";
         await withSystem(() => renewClient(client.organizationId, plan, `${p.platform} ${p.product}`));
+        // Upsell/downsell comprado depois (Agência R$ 497, PME R$ 397): sobe o plano na hora
+        const { planRank } = await import("@/lib/modules");
+        if (planRank(bought.tier) > planRank(client.organization.planTier || "")) {
+          const { applyPlan } = await import("@/lib/billing");
+          await applyPlan(client.organizationId, bought.tier, bought.keys, client.organization.sector || "");
+          await logActivity("admin", `Plano de ${client.organization.name} atualizado para ${bought.tier} pela compra ${tag}`);
+        }
         await logActivity("admin", `Assinatura renovada automaticamente: ${client.organization.name} (${plan}) ${tag}`);
+      }
+      // Order bump comprado na PerfectPay (Site, Página de Vendas, Scripts de Vendas): entrega na hora
+      if (!done && !bought) {
+        const n = p.product.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        const key = /pagina de vendas/.test(n) ? "site_order_vendas" : /link na bio/.test(n) ? "site_order_bio" : /\bsite\b/.test(n) ? "site_order" : /script|prompt/.test(n) ? "prompts_premium" : "";
+        if (key) {
+          const { deliverUnlocks, sendWa } = await import("@/lib/funnel");
+          const notes = await deliverUnlocks({ id: p.externalId, email: p.buyerEmail, phone: p.buyerPhone, name: p.buyerName, buyerOrgId: client?.organizationId ?? "" }, [{ unlockKey: key, name: p.product }]).catch(() => [] as string[]);
+          if (notes.length) await sendWa(p.buyerPhone, `🎉 Seu adicional *${p.product}* foi confirmado!\n\n${notes.join("\n")}`).catch(() => false);
+          await logActivity("admin", `Order bump entregue: ${p.product} para ${p.buyerEmail} ${tag}`);
+        }
+      }
+    }
+    // Estorno, chargeback ou cancelamento do PLANO na PerfectPay/Hotmart: bloqueia o painel do cliente na hora
+    if (org.isMaster && p.refunded && p.buyerEmail) {
+      const { detectPlan, removePendingFor } = await import("@/lib/panel-purchase");
+      if (detectPlan(p.product, p.value)) {
+        await removePendingFor(p.buyerEmail, p.buyerPhone || "").catch(() => {});
+        const u = await withSystem(() => prisma.user.findUnique({ where: { email: p.buyerEmail }, include: { organization: true } }));
+        if (u && !u.organization.isMaster && u.organization.status === "ACTIVE") {
+          await withSystem(() => prisma.organization.update({ where: { id: u.organizationId }, data: { status: "BLOCKED", blockedReason: "refunded" } }));
+          await logActivity("admin", `🚫 Painel bloqueado: ${u.organization.name} teve estorno/cancelamento na ${p.platform} (${p.product})`, "warn");
+        }
       }
     }
     return NextResponse.json(result);

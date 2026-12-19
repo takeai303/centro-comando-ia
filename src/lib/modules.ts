@@ -53,7 +53,7 @@ export const PLANS_ALL: (PlanDef & { legacy?: boolean })[] = [
   { id: "essencial", name: "Autônomo", tagline: "Para quem atende e vende sozinho", wa: 1, agents: 1, modules: ESSENCIAL, keysOption: true,
     highlights: ["1 WhatsApp + 1 vendedor de IA 24h", "IA com texto e áudio, que atende e agenda", "CRM com todas as conversas", "Agendamento no Google Agenda com lembretes"],
     segments: ["Manicures, cabeleireiras e esteticistas", "Psicólogos, nutricionistas e terapeutas", "Personal trainers e professores particulares", "Barbeiros e autônomos de serviços"] },
-  { id: "negocio", name: "Pequena e Média Empresa", tagline: "O mais escolhido por clínicas, salões e lojas", wa: 2, agents: 2, modules: NEGOCIO, keysOption: true,
+  { id: "negocio", name: "Pequena e Média Empresa", tagline: "O mais escolhido por clínicas, salões e lojas", wa: 2, agents: 2, modules: NEGOCIO, keysOption: false,
     highlights: ["2 WhatsApps + 2 vendedores de IA (1 por número: receptivo ou SDR)", "Gestão financeira completa: Pix, cartão, nota fiscal e contador", "1 site profissional grátis, com 2 atualizações por mês (sem pagar domínio nem hospedagem)", "Disparos em massa no WhatsApp e SMS", "Equipe, comissões e escritório virtual", "A mesma IA atende no Instagram Direct e no Messenger (conecta em 1 clique)", "Vitrine: a IA envia foto, preço e link de pagamento", "Em breve: ligações por IA humanizada (adicional por conexão)", "Tudo do Autônomo"],
     segments: ["Clínicas de estética, odontologia e saúde", "Salões de beleza e barbearias com equipe", "Lojas, delivery e comércio local", "Academias, escolas e cursos", "Imobiliárias e corretores"] },
   { id: "empresa", name: "Empresa", tagline: "Plano anterior", wa: 3, agents: 3, modules: EMPRESA, keysOption: true, legacy: true,
@@ -86,16 +86,22 @@ export function planModules(tier: PlanTier, keys: boolean, sector = ""): ModuleI
 }
 
 // Preços padrão (editáveis no Super Admin). "keys" = com as chaves de IA da Matriz inclusas
-// Oferta de entrada: plano Autônomo com a IA já ligada (chave da Matriz) por R$ 37 no 1º mês e R$ 97/mês depois
-export const PROMO = { tier: "essencial" as const, first: 37, then: 97, path: "/primeiro-mes" };
+// Oferta de entrada: plano Autônomo com a IA já ligada (chave da Matriz) por R$ 29,90 no 1º mês e R$ 49,90/mês depois
+export const PROMO = { tier: "essencial" as const, first: 29.9, then: 49.9, path: "/primeiro-mes" };
+// Checkout de cada plano na PerfectPay (a venda aprovada chega pelo webhook e libera o painel)
+export const CHECKOUT_LINKS: Partial<Record<PlanTier, string>> = {
+  essencial: "https://go.perfectpay.com.br/PPU38CQIJ9K",
+  negocio: "https://go.perfectpay.com.br/PPU38CQICKA",
+  agencia: "https://go.perfectpay.com.br/PPU38CQICKB",
+};
 // Downsell do funil: upgrade para o Pequena e Média Empresa (chave própria) por R$ 197 no 1º mês e R$ 397 depois
 export const PROMO_UP = { tier: "negocio" as const, first: 197, then: 397 };
 
 export type PlanPrices = Record<PlanTier, { monthly: number; yearly: number; monthlyKeys: number; yearlyKeys: number }>;
 export const DEFAULT_PLAN_PRICES: PlanPrices = {
   start: { monthly: 143.4, yearly: 1434, monthlyKeys: 0, yearlyKeys: 0 },
-  essencial: { monthly: 97, yearly: 970, monthlyKeys: 497, yearlyKeys: 4970 },
-  negocio: { monthly: 397, yearly: 3970, monthlyKeys: 794, yearlyKeys: 7940 },
+  essencial: { monthly: 49.9, yearly: 499, monthlyKeys: 49.9, yearlyKeys: 499 }, // IA da Matriz já inclusa
+  negocio: { monthly: 397, yearly: 3970, monthlyKeys: 0, yearlyKeys: 0 },
   empresa: { monthly: 497, yearly: 4970, monthlyKeys: 697, yearlyKeys: 6970 },
-  agencia: { monthly: 1197, yearly: 11970, monthlyKeys: 0, yearlyKeys: 0 },
+  agencia: { monthly: 497, yearly: 4970, monthlyKeys: 0, yearlyKeys: 0 },
 };

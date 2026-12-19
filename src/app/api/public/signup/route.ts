@@ -36,7 +36,7 @@ export async function POST(req: Request) {
     if (phone.length < 10) return NextResponse.json({ error: "Informe o WhatsApp com DDD." }, { status: 400 });
     if (password.length < 6) return NextResponse.json({ error: "A senha precisa ter pelo menos 6 caracteres." }, { status: 400 });
     // Já comprou o painel antes de criar a conta (Hotmart, PerfectPay...): entrega o plano comprado, sem nova cobrança
-    const { findPendingPurchase, removePendingPurchase } = await import("@/lib/panel-purchase");
+    const { findPendingPurchase, removePendingFor } = await import("@/lib/panel-purchase");
     const bought = await findPendingPurchase(email, phone).catch(() => null);
     const plan = bought ? bought.cycle : b.plano === "anual" || b.ciclo === "anual" ? "anual" : "mensal";
     // Plano oficial (Essencial, Negócio, Empresa, Agência) + chaves inclusas + setor
@@ -132,7 +132,7 @@ export async function POST(req: Request) {
         if (r?.invoiceUrl) extras.push({ name: allowed.get(id) ?? "Adicional", invoiceUrl: r.invoiceUrl });
       }
     }
-    if (bought) await removePendingPurchase(bought.ref).catch(() => {});
+    if (bought) await removePendingFor(email, phone).catch(() => {});
     await withOrg(MASTER_ORG_ID, () => logActivity("admin", bought ? `🆕 Cadastro de quem já comprou (${bought.ref}): ${company} (${email}) – plano ${PLAN_BY_ID[bought.tier].name} ${plan} liberado` : `🆕 Novo cliente pelo link universal: ${company} (${email}) – plano ${plan}`)).catch(() => {});
 
     const token = await signSession({ sub: user.id, email: user.email, name: user.name });

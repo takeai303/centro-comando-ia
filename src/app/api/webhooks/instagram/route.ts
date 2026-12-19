@@ -91,7 +91,7 @@ async function processComment(v: any) {
   let dm = String(cfg.IG_COMMENT_DM_TEXT || "").trim().replace(/\{nome\}/gi, first).replace(/\s+([,!?.])/g, "$1");
   // Matriz (venda da Scala AI): a 1ª mensagem é a abertura do roteiro de prospecção do Instagram
   if (!dm && organizationId === "org_matriz") {
-    dm = `Olá${first ? `, ${first}` : ""}! Vi que você comentou no nosso post 😊 Estamos liberando uma condição especial na nossa plataforma: o primeiro mês por R$ 37, com a inteligência artificial já ligada.\n\nEu tenho um vídeo de 7 minutinhos explicando bem rápido tudo do sistema. Também após o vídeo vai aparecer um presente 🎁: um botão verde para liberar o sistema por R$ 37 no primeiro mês.\n\nO número de empresários que conseguimos liberar nessa condição é limitado, por isso só tenho uma vaga. O link expira se não usar.\n\nSe você me confirmar que tem interesse, posso te enviar agora! Faz sentido?`;
+    dm = `Olá${first ? `, ${first}` : ""}! Vi que você comentou no nosso post 😊 Estamos liberando uma condição especial na nossa plataforma: o primeiro mês por R$ 29,90, com a inteligência artificial já ligada.\n\nEu tenho um vídeo de 7 minutinhos explicando bem rápido tudo do sistema. Também após o vídeo vai aparecer um presente 🎁: um botão verde para liberar o sistema por R$ 29,90 no primeiro mês.\n\nO número de empresários que conseguimos liberar nessa condição é limitado, por isso só tenho uma vaga. O link expira se não usar.\n\nSe você me confirmar que tem interesse, posso te enviar agora! Faz sentido?`;
   }
   if (!dm) {
     dm = await generateText({

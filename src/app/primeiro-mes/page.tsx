@@ -1,9 +1,17 @@
 import { redirect } from "next/navigation";
-import { PROMO } from "@/lib/modules";
+import { PROMO, CHECKOUT_LINKS } from "@/lib/modules";
 
-// Link curto da oferta de entrada (anúncios, SDR, atendimento): Autônomo com a IA já ligada, R$ 37 no 1º mês e R$ 97 depois
+// Link curto da oferta de entrada (anúncios, SDR, atendimento): Autônomo com a IA já ligada, R$ 29,90 no 1º mês e R$ 49,90 depois.
+// Vai direto para o checkout da PerfectPay (mantém as UTMs); sem link cadastrado, usa o cadastro antigo do painel.
 export default async function PrimeiroMes({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
+  const pp = CHECKOUT_LINKS[PROMO.tier];
+  if (pp) {
+    const q = new URLSearchParams();
+    for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "src"]) if (sp[k]) q.set(k, String(sp[k]));
+    if (sp.ref && !q.get("src")) q.set("src", String(sp.ref));
+    redirect(`${pp}${q.size ? `?${q}` : ""}`);
+  }
   const keep = new URLSearchParams({ promo: "1" });
   for (const k of ["ref", "setor", "metodo", "utm_source", "utm_campaign", "de", "next"]) if (sp[k]) keep.set(k, String(sp[k]));
   redirect(`/assinar/${PROMO.tier}?${keep.toString()}`);

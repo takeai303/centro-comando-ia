@@ -100,7 +100,7 @@ export async function createProductOrder(organizationId: string, d: { productId:
 }
 
 // Libera o que a compra dá direito: prompts premium no painel do comprador e pedido de site (coleta de dados pela IA)
-async function deliverUnlocks(o: { id: string; email: string; phone: string; name: string; buyerOrgId: string }, products: { unlockKey: string; name: string }[], subscriptionId?: string) {
+export async function deliverUnlocks(o: { id: string; email: string; phone: string; name: string; buyerOrgId: string }, products: { unlockKey: string; name: string }[], subscriptionId?: string) {
   const notes: string[] = [];
   const keys = [...new Set(products.map((p) => p.unlockKey).filter(Boolean))];
   // Mentoria Black Arkan: agendamento pela equipe e, na Lancha, os 12 meses do painel
@@ -124,10 +124,10 @@ async function deliverUnlocks(o: { id: string; email: string; phone: string; nam
         });
         notes.push("✅ Os Prompts de Vendas Premium já estão liberados no seu painel: Agentes de IA → “Usar modelo pronto”.");
       }
-      const { PROMPT_RECEPTIVO, PROMPT_SDR } = await import("./agent-templates");
-      await sendOrgEmail(o.email, o.name, "Seus Prompts de Vendas Premium (IA Receptiva e IA SDR)",
-        `Olá${first(o.name) ? `, ${first(o.name)}` : ""}! Aqui estão os seus 2 prompts. Copie, troque os trechos entre colchetes pelos dados da sua empresa e cole no seu agente de IA.\n\n===== PROMPT DA IA RECEPTIVA =====\n\n${PROMPT_RECEPTIVO}\n\n===== PROMPT DA IA SDR =====\n\n${PROMPT_SDR}`);
-      notes.push("📧 Enviamos os 2 prompts completos (Receptiva e SDR) para o seu e-mail.");
+      const { PROMPT_RECEPTIVO, PROMPT_SDR, PROMPT_FOLLOWUP } = await import("./agent-templates");
+      await sendOrgEmail(o.email, o.name, "Seus 3 Scripts de Vendas para WhatsApp (Receptivo, SDR e Follow-up)",
+        `Olá${first(o.name) ? `, ${first(o.name)}` : ""}! Aqui estão os seus 3 scripts. Copie, troque os trechos entre colchetes pelos dados da sua empresa e cole no seu agente de IA.\n\n===== PROMPT DA IA RECEPTIVA =====\n\n${PROMPT_RECEPTIVO}\n\n===== PROMPT DA IA SDR =====\n\n${PROMPT_SDR}\n\n===== SCRIPT DE FOLLOW-UP =====\n\n${PROMPT_FOLLOWUP}`);
+      notes.push("📧 Enviamos os 3 scripts completos (Receptivo, SDR e Follow-up) para o seu e-mail.");
     }
     if (key === "site_order" || key.startsWith("site_order_")) {
       const fmt = key === "site_order_bio" ? "bio" : key === "site_order_vendas" ? "vendas" : "site";

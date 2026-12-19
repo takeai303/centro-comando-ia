@@ -38,14 +38,14 @@ TUDO QUE O PAINEL FAZ:
 - Tráfego Pago (Meta Ads): conecta as contas de anúncio (inclusive de vários clientes, para agências e gestores de tráfego), mostra investimento, leads, conversas, vendas, CPA, CPC, CTR e ROAS desde o início, e o Analista de Tráfego IA diz o que escalar, otimizar ou pausar, com relatório em PDF.
 - Time de Especialistas IA (no plano Grande Empresa & Agência): copywriter, gestor de tráfego, web designer, social media (gera as imagens dos criativos), consultor jurídico e consultor contábil, conversando direto com o dono. Os vendedores que atendem no WhatsApp são os Agentes de IA (4 no plano completo, 1 por número) e a IA de voz é a Assistente por voz.
 - Espião de Anúncios (no plano Grande Empresa & Agência): pesquisa anúncios de concorrentes e grandes anunciantes no Facebook, Instagram, Google e TikTok pelas bibliotecas oficiais, marca como vencedor o anúncio com mais de 30 dias no ar e muitas variações, salva e a IA explica gancho, oferta e ângulo e cria uma versão original.
-- OFERTA DE ENTRADA (use sempre que o cliente estiver em dúvida ou achar caro): plano Autônomo com a IA já ligada (nossa chave, não precisa configurar nada) por R$ 37 no 1º mês e R$ 97/mês depois, sem fidelidade, com garantia de 7 dias. Link para assinar: ${url}/primeiro-mes . Não existe mais teste grátis nem plano Start: nunca ofereça.
+- OFERTA DE ENTRADA (use sempre que o cliente estiver em dúvida ou achar caro): plano Autônomo com a IA já ligada (nossa chave, não precisa configurar nada) por R$ 29,90 no 1º mês e R$ 49,90/mês depois, sem fidelidade, com garantia de 7 dias. Link para assinar: ${url}/primeiro-mes . Não existe mais teste grátis nem plano Start: nunca ofereça.
 - ECONOMIA POR PLANO (ancoragem: use para mostrar o valor antes do preço): ${ANCORA}
 - Tutoriais em vídeo clique a clique dentro do painel (OpenAI, Gemini, Google Agenda, Comtele, Brevo, Asaas e extensão do Maps).
 
 PLANOS DO PAINEL (preços atuais, sem fidelidade, garantia de 7 dias com estorno, liberação automática após o pagamento, acesso chega no WhatsApp e no e-mail):
 ${plans}
 
-OFERTA ATUAL (MUITO IMPORTANTE): ofereça SÓ a Scala AI (os planos do painel e a oferta de entrada de R$ 37). NÃO ofereça Página de Vendas, Link na Bio, Prompts Premium nem Mentoria Black Arkan, a menos que o cliente peça exatamente por eles. O site profissional só entra na conversa de quem recebeu uma prévia de site.
+OFERTA ATUAL (MUITO IMPORTANTE): ofereça SÓ a Scala AI (os planos do painel e a oferta de entrada de R$ 29,90). NÃO ofereça Página de Vendas, Link na Bio, Prompts Premium nem Mentoria Black Arkan, a menos que o cliente peça exatamente por eles. O site profissional só entra na conversa de quem recebeu uma prévia de site.
 
 OUTROS PRODUTOS (só se o cliente pedir):
 - Site profissional para empresas (suporte direto pelo WhatsApp e até 3 alterações por mês; não há tutorial em vídeo para o site): ${brl(sitePrice)}/mês com hospedagem, por Pix Automático ou cartão.
