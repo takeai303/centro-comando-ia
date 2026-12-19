@@ -89,10 +89,11 @@ export function planModules(tier: PlanTier, keys: boolean, sector = ""): ModuleI
 // Oferta de entrada: plano Autônomo com a IA já ligada (chave da Matriz) por R$ 29,90 no 1º mês e R$ 49,90/mês depois
 export const PROMO = { tier: "essencial" as const, first: 29.9, then: 49.9, path: "/primeiro-mes" };
 // Checkout de cada plano na PerfectPay (a venda aprovada chega pelo webhook e libera o painel)
-export const CHECKOUT_LINKS: Partial<Record<PlanTier, string>> = {
+export const CHECKOUT_LINKS: Partial<Record<PlanTier | "scripts", string>> = {
   essencial: "https://go.perfectpay.com.br/PPU38CQIJ9K",
   negocio: "https://go.perfectpay.com.br/PPU38CQICKA",
   agencia: "https://go.perfectpay.com.br/PPU38CQICKB",
+  scripts: "", // link do produto "Script de Vendas para WhatsApp" na PerfectPay
 };
 // Downsell do funil: upgrade para o Pequena e Média Empresa (chave própria) por R$ 197 no 1º mês e R$ 397 depois
 export const PROMO_UP = { tier: "negocio" as const, first: 197, then: 397 };
