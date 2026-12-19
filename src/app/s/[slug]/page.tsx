@@ -122,12 +122,13 @@ function ctx(s: Site, live: string[] = []) {
   // Fotos do cliente primeiro; depois fotos do ramo numa combinação própria deste site (Pexels ao vivo + banco fixo),
   // sem repetir a mesma foto (o fundo em degradê aparece se alguma não carregar)
   const images = [...new Set([...uploaded, ...live, ...nichePhotos(niche.id, 1600, Number((s.content as { photoShift?: number } | null)?.photoShift ?? 0), seed)])];
-  const wa = (msg?: string) => (s.whatsapp ? `https://wa.me/${s.whatsapp}?text=${encodeURIComponent(msg ?? `Olá ${s.name}! Vi o site de vocês e gostaria de mais informações.`)}` : null);
+  const waNum = s.whatsapp || (() => { const d = String(s.phone ?? "").replace(/\D/g, "").replace(/^0+/, ""); return d.length >= 10 ? (d.startsWith("55") && d.length >= 12 ? d : `55${d}`) : ""; })();
+  const wa = (msg?: string) => (waNum ? `https://wa.me/${waNum}?text=${encodeURIComponent(msg ?? `Olá ${s.name}! Vi o site de vocês e gostaria de mais informações.`)}` : null);
   const maps = s.placeId ? `https://www.google.com/maps/place/?q=place_id:${s.placeId}` : s.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.name} ${s.address}`)}` : null;
   const hours = (Array.isArray(s.hours) ? s.hours : []) as string[];
   const initials = s.name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
   const pay = c.offer.checkoutUrl || s.paymentLink || null;
-  return { c, niche, seed, images, uploaded, wa, maps, hours, initials, pay, P: c.palette.primary, S: c.palette.secondary, A: c.palette.accent };
+  return { c, niche, seed, images, uploaded, wa, waNum, maps, hours, initials, pay, P: c.palette.primary, S: c.palette.secondary, A: c.palette.accent };
 }
 type Ctx = ReturnType<typeof ctx>;
 
@@ -680,7 +681,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
                     <span className="shrink-0 pt-1 text-sm font-bold" style={{ color: HL }}>{x.price}</span>
                   </div>
                   {x.description && <p className="mt-2 text-sm mut">{x.description}</p>}
-                  {s.whatsapp && <a href={k.wa(kind === "food" ? `Olá, ${s.name}! Quero pedir: ${x.name}.` : `Olá, ${s.name}! Quero agendar: ${x.name}.`) ?? "#"} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:brightness-110" style={{ background: P }}><WaIcon className="h-4 w-4" /> {kind === "food" ? "Pedir este" : "Agendar"}</a>}
+                  {k.waNum && <a href={k.wa(kind === "food" ? `Olá, ${s.name}! Quero pedir: ${x.name}.` : `Olá, ${s.name}! Quero agendar: ${x.name}.`) ?? "#"} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:brightness-110" style={{ background: P }}><WaIcon className="h-4 w-4" /> {kind === "food" ? "Pedir este" : "Agendar"}</a>}
                 </div>
               </article></div>
             ))}
@@ -759,7 +760,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
       <VideoBlock s={s} dark={!light} />
 
       {/* pedido / agendamento */}
-      {s.whatsapp && (
+      {k.waNum && (
         <section id="pedido" className="relative overflow-hidden py-24" style={{ background: light ? "#1b1916" : "rgba(255,255,255,.03)", color: "#fff" }}>
           <div className="absolute inset-0 opacity-20"><Photo src={img(3)} k={k} className="h-full w-full blur-sm" /></div>
           <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 md:grid-cols-2">
@@ -770,7 +771,7 @@ function PremiumSite({ s, k, vids = [] }: { s: Site; k: Ctx; vids?: StockVideo[]
               <p className="mt-8 mb-2 text-[11px] font-bold uppercase tracking-widest text-white/50">Formas de pagamento</p>
               <PayBadges />
             </div>
-            <div className="pm-rv"><OrderCard kind={kind} name={s.name} whatsapp={s.whatsapp} services={svc.map((x) => ({ name: x.name, price: x.price }))} primary={P} display={display} /></div>
+            <div className="pm-rv"><OrderCard kind={kind} name={s.name} whatsapp={k.waNum} services={svc.map((x) => ({ name: x.name, price: x.price }))} primary={P} display={display} /></div>
           </div>
         </section>
       )}

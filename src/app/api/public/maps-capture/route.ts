@@ -4,7 +4,7 @@ import { prisma, logActivity } from "@/lib/db";
 import { withOrg, currentOrgId } from "@/lib/context";
 import { getConfig } from "@/lib/settings";
 import { createSiteFromPlace, attachPlacePhotos, enrichSite, siteUrl } from "@/lib/sites";
-import { opportunity, toWhatsapp, type PlaceResult } from "@/lib/places";
+import { opportunity, type PlaceResult } from "@/lib/places";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -34,11 +34,14 @@ export async function POST(req: Request) {
     const organizationId = currentOrgId();
     let leads = 0, sites = 0;
     const started = Date.now();
-    for (const it of items) {
+    // Confere no WhatsApp quais telefones existem de verdade (celular ou fixo com WhatsApp Business)
+    const { resolveWhatsappMany } = await import("@/lib/sites");
+    const waList = await resolveWhatsappMany(items.map((it) => [String(it.phone ?? "")]));
+    for (const [idx, it] of items.entries()) {
       const name = String(it.name ?? "").trim().slice(0, 120);
       if (!name) continue;
       const phone = String(it.phone ?? "");
-      const whatsapp = toWhatsapp("", phone);
+      const whatsapp = waList[idx] || "";
       const website = String(it.website ?? "").trim();
       const p: PlaceResult = {
         placeId: String(it.placeId ?? ""), name, address: String(it.address ?? "").slice(0, 200), phone, whatsapp, website,
@@ -56,7 +59,7 @@ export async function POST(req: Request) {
       if (canSites && (p.semSite || p.socialOnly) && whatsapp) {
         const ex = !p.placeId ? await prisma.siteClient.findFirst({ where: { organizationId, whatsapp } }) : null;
         if (Date.now() - started > 40000) { p.photo = ""; p.photos = []; } // perto do limite de tempo: cria sem fotos
-        const r = ex ? { site: ex, created: false } : await createSiteFromPlace(p, city, { batch }).catch(() => null);
+        const r = ex ? { site: ex, created: false } : await createSiteFromPlace(p, city, { batch, verified: true }).catch(() => null);
         if (r && !r.created && p.photos?.length && Date.now() - started < 40000) await attachPlacePhotos(r.site, p.photos).catch(() => 0);
         if (r && !r.created) await enrichSite(r.site, p).catch(() => null);
         if (r) { link = siteUrl(r.site.slug); siteId = r.site.id; if (r.created) sites++; }

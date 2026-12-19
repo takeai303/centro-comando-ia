@@ -202,7 +202,7 @@ export function SiteBatches({ sites, toast, reload, onEdit, initialBatch }: { si
   if (!active) return <Card><Empty>Nenhuma remessa ainda. Use o Radar para criar vários sites de uma vez.</Empty></Card>;
   const [name, list] = active;
   const sent = list.filter((s) => s.contactedAt).length;
-  const toSend = list.filter((s) => /^55[1-9]{2}9\d{8}$/.test(String(s.whatsapp ?? "").replace(/\D/g, "")) && !s.contactedAt && s.status !== "active").length;
+  const toSend = list.filter((s) => (/^55[1-9]{2}9\d{8}$/.test(String(s.whatsapp ?? "").replace(/\D/g, "")) || Boolean((s.content as { waOk?: boolean } | null)?.waOk && s.whatsapp)) && !s.contactedAt && s.status !== "active").length;
   const open = list.filter((s) => s.status !== "active");
   const plat = list.some((s) => s.funnel === "plataforma");
   const inPlay = open.reduce((t, s) => t + (s.setup || 0), 0);

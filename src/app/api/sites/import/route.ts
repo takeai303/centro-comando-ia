@@ -13,13 +13,16 @@ export const POST = api(async (req) => {
   const organizationId = currentOrgId();
   const city = String(cidade ?? "").replace(/\s+[A-Z]{2}$/, "").trim();
   const batchName = (batch ?? "").trim() || `${city || "Remessa"} · ${new Date().toLocaleDateString("pt-BR")}`;
-  let created = 0;
+  let created = 0, skipped = 0;
   const out: { id: string; name: string; url: string }[] = [];
   const started = Date.now();
-  const one = async (p: PlaceResult) => {
+  const one = async (place: PlaceResult) => {
+    let p = place;
     // perto do limite de tempo da função: cria sem baixar a foto do Google
     const r = await createSiteFromPlace(Date.now() - started > 15000 ? { ...p, photo: "" } : p, city, { niche, batch: batchName })
-      .catch(() => createSiteFromPlace({ ...p, photo: "" }, city, { niche, batch: batchName }));
+      .catch((e) => (/não tem WhatsApp/.test((e as Error).message) ? null : createSiteFromPlace({ ...p, photo: "" }, city, { niche, batch: batchName }).catch(() => null)));
+    if (!r) { skipped++; return; }
+    p = { ...p, whatsapp: r.site.whatsapp || p.whatsapp };
     if (r.created) created++;
     const url = siteUrl(r.site.slug);
     if (p.whatsapp) {
@@ -34,5 +37,5 @@ export const POST = api(async (req) => {
   };
   const list = places.slice(0, 60);
   for (let i = 0; i < list.length; i += 5) await Promise.all(list.slice(i, i + 5).map(one));
-  return { created, total: out.length, sites: out, batch: batchName };
+  return { created, total: out.length, sites: out, batch: batchName, semWhatsapp: skipped };
 }, { module: ["sites", "prospeccao"] });

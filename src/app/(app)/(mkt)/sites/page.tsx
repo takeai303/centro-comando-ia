@@ -123,7 +123,7 @@ export default function Page() {
   const toEdit = (s: any) => ({ ...s, hoursText: (s.hours ?? []).join("\n") });
   async function post(id: string, json: any) { return apiFetch<any>(`/api/sites/${id}`, { method: "POST", json }); }
 
-  const massList = list.filter((s) => /^55[1-9]{2}9\d{8}$/.test(String(s.whatsapp ?? "").replace(/\D/g, "")) && !s.contactedAt && s.status !== "active");
+  const massList = list.filter((s) => (/^55[1-9]{2}9\d{8}$/.test(String(s.whatsapp ?? "").replace(/\D/g, "")) || Boolean((s.content as { waOk?: boolean } | null)?.waOk && s.whatsapp)) && !s.contactedAt && s.status !== "active");
   async function massSend() {
     setBusy("mass");
     try {

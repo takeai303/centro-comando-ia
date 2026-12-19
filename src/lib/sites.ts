@@ -6,7 +6,7 @@ import { getConfig, appUrl } from "./settings";
 import { findOrCreateCustomer, createSubscription, subscriptionPayments, createPaymentLink, cancelSubscription, createCharge, cancelCharge } from "./asaas";
 import { guessNiche, NICHE_BY_ID, siteVariant, isLightFormat, formatMonthly } from "./site-niches";
 import { downloadPlacePhoto } from "./places";
-import { ensureStages, stageFor, ensureTags, mergeTags } from "./crm";
+import { ensureStages, stageFor, ensureTags, mergeTags, addMessage } from "./crm";
 import { sendText } from "./whatsapp";
 import { defaultContent, generateSiteContent, nicheOf } from "./site-ai";
 import type { PlaceResult } from "./places";
@@ -56,8 +56,41 @@ export function defaultCopy(name: string, category: string, city: string) {
   return { description, services };
 }
 
-export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { niche?: string; batch?: string; contactName?: string; owners?: string[]; funnel?: string } = {}) {
+// Variações de um telefone brasileiro para conferir no WhatsApp (com e sem o 9; fixo com WhatsApp Business também vale)
+function waVariants(raw?: string | null) {
+  let d = String(raw ?? "").replace(/\D/g, "").replace(/^0+/, "");
+  if (d.length < 10) return [];
+  if (!d.startsWith("55") || d.length <= 11) d = `55${d}`;
+  const out = new Set<string>([d]);
+  if (d.length === 12 && /^[6-9]$/.test(d[4])) out.add(`${d.slice(0, 4)}9${d.slice(4)}`);
+  if (d.length === 13 && d[4] === "9") out.add(`${d.slice(0, 4)}${d.slice(5)}`);
+  return [...out];
+}
+// Para cada empresa (lista de telefones), devolve o número que REALMENTE tem WhatsApp ("" = não tem). Confere em lotes no WhatsApp conectado.
+export async function resolveWhatsappMany(groups: (string | null | undefined)[][]): Promise<string[]> {
+  const vars = groups.map((g) => g.flatMap((n) => waVariants(n)));
+  const all = [...new Set(vars.flat())];
+  if (!all.length) return groups.map(() => "");
+  try {
+    const { checkWhatsappNumbers } = await import("./whatsapp");
+    const res = await checkWhatsappNumbers(all);
+    const ok = new Set(res.filter((r) => r.exists).map((r) => r.number));
+    return vars.map((v) => v.find((n) => ok.has(n)) ?? "");
+  } catch {
+    // WhatsApp desconectado: sem como conferir, aceita só celular (fixo não recebe)
+    const { isMobileBR } = await import("./places");
+    return vars.map((v) => v.find((n) => isMobileBR(n)) ?? "");
+  }
+}
+
+export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { niche?: string; batch?: string; contactName?: string; owners?: string[]; funnel?: string; verified?: boolean } = {}) {
   const organizationId = currentOrgId();
+  // Só cria o site se a empresa tiver WhatsApp de verdade (senão a prévia nunca chega ao dono)
+  if (!opts.verified) {
+    const [wa] = await resolveWhatsappMany([[p.whatsapp, p.phone]]);
+    if (!wa) throw new Error("Este número não tem WhatsApp: o site não foi criado.");
+    p = { ...p, whatsapp: wa };
+  }
   if (p.placeId) {
     const ex = await prisma.siteClient.findFirst({ where: { organizationId, placeId: p.placeId } });
     if (ex) return { site: ex, created: false };
@@ -65,7 +98,7 @@ export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { nic
   const cfg = await getConfig();
   const niche = (opts.niche && NICHE_BY_ID[opts.niche]) || guessNiche(`${p.category} ${p.name}`);
   const vr = siteVariant(niche, city);
-  const content = { ...defaultContent(niche, p.name, city), palette: vr.palette, headline: vr.headline, photoShift: vr.photoShift, variant: vr.variant, ...(p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : {}), ...(p.website ? { siteAtual: p.website } : {}), ...(opts.contactName ? { contactName: opts.contactName } : {}), ...(opts.owners?.length ? { owners: opts.owners } : {}), ...(opts.funnel ? { funnel: opts.funnel } : {}) };
+  const content = { ...defaultContent(niche, p.name, city), waOk: true, palette: vr.palette, headline: vr.headline, photoShift: vr.photoShift, variant: vr.variant, ...(p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : {}), ...(p.website ? { siteAtual: p.website } : {}), ...(opts.contactName ? { contactName: opts.contactName } : {}), ...(opts.owners?.length ? { owners: opts.owners } : {}), ...(opts.funnel ? { funnel: opts.funnel } : {}) };
   // Capa com a foto real da empresa no Google (quando houver)
   // Fotos reais da empresa no Google (até 4): capa, sobre e galeria
   const images = await storePlacePhotos(organizationId, (p.photo ? (p.photos?.length ? p.photos : [p.photo]) : []), p.placeId);
@@ -248,11 +281,16 @@ export async function markContacted(siteId: string) {
 export async function sendPreview(siteId: string, text?: string) {
   const site = await prisma.siteClient.findUniqueOrThrow({ where: { id: siteId } });
   if (!site.whatsapp) throw new Error("Esta empresa não tem WhatsApp cadastrado.");
-  await sendText(site.whatsapp, text?.trim() || previewMessage(site));
+  const msg = text?.trim() || previewMessage(site);
+  await sendText(site.whatsapp, msg);
   // Prévia reenviada: o cliente ganha mais 1 minuto para ver
   const c = (site.content ?? {}) as Record<string, unknown>;
   if (c.previewSeenAt && !c.paidAt) await prisma.siteClient.update({ where: { id: siteId }, data: { content: { ...c, previewSeenAt: null } as never } });
-  return markContacted(siteId);
+  const done = await markContacted(siteId);
+  // A mensagem enviada aparece na conversa do CRM
+  const ct = await prisma.contact.findFirst({ where: { organizationId: currentOrgId(), channel: "whatsapp", OR: [{ phone: site.whatsapp }, { externalId: `${site.whatsapp}@s.whatsapp.net` }] } });
+  if (ct) await addMessage(ct.id, { direction: "out", author: "human", text: msg }).catch(() => null);
+  return done;
 }
 
 // ===== Abordagem estratégica em massa (remessa) =====
@@ -305,8 +343,8 @@ export async function dispatchSites(o: { batch?: string; siteIds?: string[]; min
   const where = o.siteIds?.length ? { organizationId, id: { in: o.siteIds } } : { organizationId, batch: o.batch ?? "" };
   const all = await prisma.siteClient.findMany({ where, orderBy: { score: "desc" } });
   const { isMobileBR } = await import("./places");
-  const list = all.filter((s) => s.whatsapp && isMobileBR(s.whatsapp) && (o.resend || !s.contactedAt) && s.status !== "active");
-  if (!list.length) throw new Error("Nenhuma empresa para disparar: todas já foram contatadas ou não têm WhatsApp de celular (telefone fixo não recebe).");
+  const list = all.filter((s) => s.whatsapp && (isMobileBR(s.whatsapp) || (s.content as { waOk?: boolean } | null)?.waOk) && (o.resend || !s.contactedAt) && s.status !== "active");
+  if (!list.length) throw new Error("Nenhuma empresa para disparar: todas já foram contatadas ou não têm WhatsApp.");
   const { createCampaign } = await import("./broadcast");
   const agentName = await activeAgentName().catch(() => "");
   // Com a prévia junto: pergunta pelo proprietário (pelo nome da loja), diz que viu que não tem site e já manda o link
