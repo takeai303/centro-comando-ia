@@ -5,7 +5,7 @@ import { getConfig } from "./settings";
 import { deletePaymentLink } from "./asaas";
 import { productPayUrl } from "./checkout";
 
-export type ProductInput = { name: string; description?: string; price: number; imageUrl?: string; paymentLink?: string; billing?: "single" | "monthly"; active?: boolean; keywords?: string; accessUrl?: string; salesUrl?: string; upsellProductId?: string; upsellDays?: number; bumpProductId?: string; bump2ProductId?: string; downsellProductId?: string; meetingOnly?: boolean; featured?: boolean; trackStock?: boolean; stock?: number; stockMin?: number };
+export type ProductInput = { name: string; description?: string; price: number; imageUrl?: string; paymentLink?: string; billing?: "single" | "monthly"; active?: boolean; keywords?: string; accessUrl?: string; salesUrl?: string; upsellProductId?: string; upsellDays?: number; bumpProductId?: string; bump2ProductId?: string; bump3ProductId?: string; downsellProductId?: string; meetingOnly?: boolean; featured?: boolean; trackStock?: boolean; stock?: number; stockMin?: number };
 
 async function canCharge(price: number) {
   const cfg = await getConfig();
@@ -32,7 +32,7 @@ export async function updateProduct(id: string, b: Partial<ProductInput> & { reg
   if (b.accessUrl !== undefined) data.accessUrl = String(b.accessUrl).trim();
   if (b.salesUrl !== undefined) data.salesUrl = String(b.salesUrl).trim();
   if (b.upsellProductId !== undefined) data.upsellProductId = b.upsellProductId === id ? "" : String(b.upsellProductId);
-  for (const k of ["bumpProductId", "bump2ProductId", "downsellProductId"] as const) if (b[k] !== undefined) data[k] = b[k] === id ? "" : String(b[k]);
+  for (const k of ["bumpProductId", "bump2ProductId", "bump3ProductId", "downsellProductId"] as const) if (b[k] !== undefined) data[k] = b[k] === id ? "" : String(b[k]);
   if (b.meetingOnly !== undefined) data.meetingOnly = Boolean(b.meetingOnly);
   if (b.featured !== undefined) data.featured = Boolean(b.featured);
   if (b.trackStock !== undefined) data.trackStock = Boolean(b.trackStock);

@@ -258,15 +258,26 @@ export const receiveInCash = (id: string, value: number, paymentDate: string) =>
 export const restoreCharge = (id: string) => asaas(`/payments/${id}/restore`, { method: "POST" });
 
 // ---------------- Assinaturas ----------------
-export type SubscriptionInput = { customerId: string; billingType: ChargeInput["billingType"]; value: number; nextDueDate: string; cycle: string; description?: string; externalReference?: string; split?: AsaasSplit[]; creditCardToken?: string; remoteIp?: string };
+export type SubscriptionInput = { customerId: string; billingType: ChargeInput["billingType"]; value: number; nextDueDate: string; cycle: string; description?: string; externalReference?: string; split?: AsaasSplit[]; creditCardToken?: string; remoteIp?: string; successUrl?: string };
 export async function listSubscriptions() {
   return ((await asaas("/subscriptions", { query: { limit: 100 } })).data ?? []) as any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 // Assinatura no Pix sempre com Pix Automático (o cliente autoriza uma vez e o débito é mensal, sem esquecer de pagar).
 // Se a conta ou a assinatura não estiverem aptas, o Asaas recusa o modo explícito: cria de novo sem ele para não perder a venda.
 export async function createSubscription(s: SubscriptionInput) {
+  // Depois de pagar, o Asaas volta o cliente sozinho para o nosso site (só funciona se o domínio for o mesmo cadastrado na conta Asaas;
+  // se o Asaas recusar, cria a assinatura sem a volta automática para não perder a venda)
+  if (s.successUrl) {
+    const { successUrl, ...rest } = s;
+    try { return await createSubscriptionRaw(rest, { successUrl, autoRedirect: true }); }
+    catch (e) { if (!/callback|successurl|dom[ií]nio|url/i.test(String((e as Error).message))) throw e; console.warn("[asaas] volta automática recusada:", (e as Error).message); }
+    return createSubscriptionRaw(rest);
+  }
+  return createSubscriptionRaw(s);
+}
+async function createSubscriptionRaw(s: SubscriptionInput, callback?: { successUrl: string; autoRedirect: boolean }) {
   const billingType = onlyPixCard(s.billingType);
-  const body = { customer: s.customerId, billingType, value: s.value, nextDueDate: s.nextDueDate, cycle: s.cycle, description: s.description, externalReference: s.externalReference, ...(s.split?.length ? { split: s.split } : {}), ...(s.creditCardToken ? { creditCardToken: s.creditCardToken, remoteIp: s.remoteIp } : {}) };
+  const body = { ...(callback ? { callback } : {}), customer: s.customerId, billingType, value: s.value, nextDueDate: s.nextDueDate, cycle: s.cycle, description: s.description, externalReference: s.externalReference, ...(s.split?.length ? { split: s.split } : {}), ...(s.creditCardToken ? { creditCardToken: s.creditCardToken, remoteIp: s.remoteIp } : {}) };
   if (billingType !== "PIX") return asaas("/subscriptions", { method: "POST", body });
   try {
     return await asaas("/subscriptions", { method: "POST", body: { ...body, pixAutomaticAuthorizationMode: "OPTIONAL" } });

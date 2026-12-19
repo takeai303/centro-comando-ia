@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CheckCircle2, Sparkles } from "lucide-react";
 import { Button, useApi } from "./ui";
 
-// Oferta dos Prompts de Vendas Premium (IA Receptiva + IA SDR) — disponível em todos os planos
+// Oferta dos Scripts de Vendas para WhatsApp (Receptivo + SDR + Follow-up) — disponível em todos os planos
 export function PremiumOffer() {
   const { data } = useApi<{ unlocked: boolean; product: { name: string; price: number; imageUrl: string; description: string; buyUrl: string } | null }>("/api/premium-prompts");
   if (!data?.product) return null;
@@ -17,7 +17,7 @@ export function PremiumOffer() {
         <p className="mt-1 text-sm text-muted">{p.description}</p>
         {data.unlocked
           ? <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-ok"><CheckCircle2 className="h-4 w-4" /> Liberado na sua conta: use em <Link href="/agentes" className="underline">Agentes de IA → Usar Prompt Premium</Link>.</p>
-          : <a href={p.buyUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block"><Button><Sparkles className="h-4 w-4" /> Quero os 2 prompts por {p.price.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</Button></a>}
+          : <a href={p.buyUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block"><Button><Sparkles className="h-4 w-4" /> Quero os 3 scripts por {p.price.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</Button></a>}
       </div>
     </div>
   );

@@ -100,7 +100,7 @@ export async function notifyOrg(orgId: string, subject: string, text: string) {
 }
 
 // Cria a assinatura (mensal/anual) no Asaas da Matriz e devolve o link da 1ª cobrança
-export async function startPanelCheckout(orgId: string, plan: Plan, d: { name: string; company: string; email: string; phone: string; document: string }, o: { tier?: PlanTier; keys?: boolean; sector?: string; method?: PayMethod; promo?: boolean } = {}) {
+export async function startPanelCheckout(orgId: string, plan: Plan, d: { name: string; company: string; email: string; phone: string; document: string }, o: { tier?: PlanTier; keys?: boolean; sector?: string; method?: PayMethod; promo?: boolean; next?: string } = {}) {
   const { prices, ready } = await panelBilling();
   if (!ready) throw new Error("Pagamentos ainda não configurados. Fale com o suporte.");
   const promo = Boolean(o.promo && o.tier === PROMO.tier);
@@ -110,7 +110,7 @@ export async function startPanelCheckout(orgId: string, plan: Plan, d: { name: s
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const r = await withOrg(MASTER_ORG_ID, async () => {
     const customer = await findOrCreateCustomer({ name: d.company || d.name, cpfCnpj: d.document, email: d.email, mobilePhone: d.phone });
-    const sub = await subscriptionWithSplit(orgId, {
+    const sub = await subscriptionWithSplit(orgId, { successUrl: `${appUrl().replace(/\/$/, "")}/pagamento-ok${o.next && /^\/f\/[\w-]+(\/[\w-]+)?$/.test(o.next) ? `?next=${encodeURIComponent(o.next)}` : ""}`,
       customerId: customer.id, billingType: o.method ?? "PIX", value, nextDueDate: today, cycle: plan === "anual" ? "YEARLY" : "MONTHLY", // Pix (com Pix Automático) ou cartão
       description: `Scala AI – ${label} – ${plan} – ${d.company}. Sem pagamento até o vencimento, o acesso ao painel é suspenso automaticamente.`, externalReference: ref,
     });
@@ -325,7 +325,7 @@ export async function startUpgrade(orgId: string, tier: PlanTier, plan: Plan, ke
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const r = await withOrg(MASTER_ORG_ID, async () => {
     const customer = await findOrCreateCustomer({ name: org.name, cpfCnpj: document, email, mobilePhone: org.phone });
-    const sub = await subscriptionWithSplit(orgId, {
+    const sub = await subscriptionWithSplit(orgId, { successUrl: `${appUrl().replace(/\/$/, "")}/pagamento-ok?next=${encodeURIComponent("/assinatura")}`,
       customerId: customer.id, billingType: d.method ?? "PIX", value, nextDueDate: today, cycle: plan === "anual" ? "YEARLY" : "MONTHLY",
       description: `Scala AI – upgrade para o plano ${PLAN_BY_ID[tier].name}${k ? " (chaves inclusas)" : ""}${promo ? ` – 1º mês ${brl(PROMO_UP.first)}, depois ${brl(PROMO_UP.then)}/mês` : ""} – ${plan} – ${org.name}. Sem pagamento até o vencimento, o acesso ao painel é suspenso automaticamente.`, externalReference: `UPGRADE_${tier}_${orgId}`,
     });

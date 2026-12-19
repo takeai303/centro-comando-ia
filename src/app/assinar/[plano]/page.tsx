@@ -50,7 +50,7 @@ function Checkout({ tier }: { tier: PlanTier }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true); setError("");
-    const res = await fetch("/api/public/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, tier, ciclo, keys: promo || keys, promo, setor, metodo, bumps: picked, de: sp.get("de") ?? "", ref: sp.get("ref") ?? "" }) });
+    const res = await fetch("/api/public/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, tier, ciclo, keys: promo || keys, promo, next: sp.get("next") ?? "", setor, metodo, bumps: picked, de: sp.get("de") ?? "", ref: sp.get("ref") ?? "" }) });
     const data = await res.json().catch(() => ({}));
     setLoading(false);
     if (!res.ok) return setError(data.error || "Não foi possível concluir a assinatura.");

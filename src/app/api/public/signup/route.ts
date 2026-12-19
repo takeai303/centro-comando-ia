@@ -116,7 +116,7 @@ export async function POST(req: Request) {
     });
     let invoiceUrl = "";
     if (pay) {
-      try { invoiceUrl = (await startPanelCheckout(user.orgId, plan, { name, company, email, phone, document }, tier ? { tier, keys, sector, method: normMethod(b.metodo), promo } : { method: normMethod(b.metodo) })).invoiceUrl; }
+      try { invoiceUrl = (await startPanelCheckout(user.orgId, plan, { name, company, email, phone, document }, tier ? { tier, keys, sector, method: normMethod(b.metodo), promo, next: String(b.next ?? "") } : { method: normMethod(b.metodo), next: String(b.next ?? "") })).invoiceUrl; }
       catch (e) {
         await withSystem(() => prisma.organization.delete({ where: { id: user.orgId } })).catch(() => {}); // não deixa cadastro pela metade
         return NextResponse.json({ error: `Não foi possível gerar a cobrança: ${(e as Error).message}` }, { status: 400 });
@@ -127,7 +127,7 @@ export async function POST(req: Request) {
     if (pay && Array.isArray(b.bumps) && b.bumps.length) {
       const offer = await resolveCheckout("p", MAIN_PRODUCT, { hideSite: b.de === "site" }).catch(() => null);
       const allowed = new Map((offer?.bumps ?? []).map((x) => [x.id, x.name]));
-      for (const id of (b.bumps as unknown[]).map(String).filter((x) => allowed.has(x)).slice(0, 2)) {
+      for (const id of (b.bumps as unknown[]).map(String).filter((x) => allowed.has(x)).slice(0, 3)) {
         const r = await withOrg(MASTER_ORG_ID, () => buyProduct({ productId: id, buyer: { name, document, email, phone }, method: normMethod(b.metodo), kind: "bump", buyerOrgId: user.orgId, ref: b.ref ? String(b.ref) : undefined })).catch(() => null);
         if (r?.invoiceUrl) extras.push({ name: allowed.get(id) ?? "Adicional", invoiceUrl: r.invoiceUrl });
       }

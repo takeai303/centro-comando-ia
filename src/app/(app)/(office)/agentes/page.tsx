@@ -33,7 +33,7 @@ function shrinkPhoto(file: File): Promise<string> {
 export default function Page() {
   const { data, loading, error, reload: reloadList } = useApi<any[]>("/api/agents");
   const lim = useApi<{ limit: number; used: number; nextPlan: string | null }>("/api/agents/limit");
-  const prem = useApi<{ unlocked: boolean; prompts: { receptivo: string; sdr: string } | null; product: { name: string; price: number; buyUrl: string } | null }>("/api/premium-prompts");
+  const prem = useApi<{ unlocked: boolean; prompts: { receptivo: string; sdr: string; followup?: string } | null; product: { name: string; price: number; buyUrl: string } | null }>("/api/premium-prompts");
   const reload = () => { reloadList(); lim.reload(); };
   const full = Boolean(lim.data?.limit && lim.data.used >= lim.data.limit);
   const [cur, setCur] = useState<any>(null);
@@ -160,8 +160,16 @@ export default function Page() {
                       setCur({ ...cur, prompt: cur.type === "sdr" ? prem.data!.prompts!.sdr : prem.data!.prompts!.receptivo });
                       toast("Prompt Premium carregado: troque os trechos entre colchetes pelos dados da sua empresa.");
                     }}><Sparkles className="h-4 w-4" /> Usar Prompt Premium ({TYPES[cur.type]?.label ?? "Receptivo"})</Button>
-                  ) : prem.data?.product ? (
-                    <a href={prem.data.product.buyUrl} target="_blank" rel="noreferrer"><Button variant="ghost" title="IA Receptiva + IA SDR com SPIN Selling e quebra de objeções"><Lock className="h-4 w-4" /> Prompts de Vendas Premium – {prem.data.product.price.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} (os 2)</Button></a>
+                  ) : null}
+                  {prem.data?.unlocked && prem.data.prompts?.followup ? (
+                    <Button variant="ghost" title="Script de follow-up: recupera quem sumiu, pediu para pensar ou deixou o pagamento pendente" onClick={() => {
+                      if (cur.prompt.trim() && !confirm("Substituir o prompt atual pelo script de Follow-up?")) return;
+                      setCur({ ...cur, type: "receptivo", prompt: prem.data!.prompts!.followup! });
+                      toast("Script de Follow-up carregado: troque os trechos entre colchetes pelos dados da sua empresa.");
+                    }}><Sparkles className="h-4 w-4" /> Usar Script de Follow-up</Button>
+                  ) : null}
+                  {prem.data?.unlocked && prem.data.prompts ? null : prem.data?.product ? (
+                    <a href={prem.data.product.buyUrl} target="_blank" rel="noreferrer"><Button variant="ghost" title="IA Receptiva + IA SDR com SPIN Selling e quebra de objeções"><Lock className="h-4 w-4" /> Scripts de Vendas (3) – {prem.data.product.price.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} (os 2)</Button></a>
                   ) : null}
                   <Button className="ml-auto" onClick={generate} loading={busy === "gen"} disabled={!gen.product.trim()}><Wand2 className="h-4 w-4" /> Gerar Prompt Profissional com IA</Button>
                 </div>

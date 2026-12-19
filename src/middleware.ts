@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/jwt";
 
-const PUBLIC = ["/login", "/pagar", "/pedido", "/oferta", "/mentoria", "/cadastro", "/planos", "/assinar", "/sw.js", "/manifest.webmanifest", "/sounds/", "/videos/", "/reels/", "/api/auth/login", "/api/webhooks/", "/api/mcp/", "/.netlify/functions/", "/api/oauth/", "/api/health", "/api/cron", "/api/public/", "/s/", "/conectar/", "/api/meta-ads/callback", "/privacidade", "/termos", "/exclusao-de-dados", "/primeiro-acesso", "/redefinir-senha", "/teste-gratis", "/primeiro-mes", "/notif/", "/f/", "/fm/"];
+const PUBLIC = ["/login", "/pagar", "/pedido", "/oferta", "/mentoria", "/cadastro", "/planos", "/assinar", "/sw.js", "/manifest.webmanifest", "/sounds/", "/videos/", "/reels/", "/api/auth/login", "/api/webhooks/", "/api/mcp/", "/.netlify/functions/", "/api/oauth/", "/api/health", "/api/cron", "/api/public/", "/s/", "/conectar/", "/api/meta-ads/callback", "/privacidade", "/termos", "/exclusao-de-dados", "/primeiro-acesso", "/redefinir-senha", "/teste-gratis", "/primeiro-mes", "/pagamento-ok", "/notif/", "/f/", "/fm/"];
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

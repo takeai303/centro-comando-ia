@@ -51,9 +51,9 @@ export async function buyProduct(d: BuyInput): Promise<{ id: string; invoiceUrl:
   if (!p) throw new Error("Produto não encontrado ou inativo.");
   if (!(p.price > 0) || p.meetingOnly) throw new Error("Este produto é sob consulta: fale com a gente pelo WhatsApp para marcarmos uma conversa.");
   if (p.trackStock && p.stock <= 0) throw new Error("Produto esgotado no momento. Fale com a gente pelo WhatsApp para saber quando chega.");
-  // Order bumps escolhidos no checkout (até 2). O 1º avulso entra na mesma cobrança; os demais viram pedidos separados.
-  const allowed = [p.bumpProductId, (p as unknown as { bump2ProductId?: string }).bump2ProductId ?? ""].filter(Boolean);
-  const wanted = (d.bumps?.length ? d.bumps.filter((x) => allowed.includes(x)) : d.bump && p.bumpProductId ? [p.bumpProductId] : []).slice(0, 2);
+  // Order bumps escolhidos no checkout (até 3). O 1º avulso entra na mesma cobrança; os demais viram pedidos separados.
+  const allowed = [p.bumpProductId, (p as unknown as { bump2ProductId?: string }).bump2ProductId ?? "", (p as unknown as { bump3ProductId?: string }).bump3ProductId ?? ""].filter(Boolean);
+  const wanted = (d.bumps?.length ? d.bumps.filter((x) => allowed.includes(x)) : d.bump && p.bumpProductId ? [p.bumpProductId] : []).slice(0, 3);
   const bumpList = wanted.length ? (await prisma.product.findMany({ where: { id: { in: wanted }, active: true, price: { gt: 0 }, meetingOnly: false } })).filter((x) => !(x.trackStock && x.stock <= 0)).sort((a, b) => wanted.indexOf(a.id) - wanted.indexOf(b.id)) : [];
   const cycle = p.billing === "monthly" ? "MONTHLY" : "";
   const bumpP = bumpList.find((x) => !cycle && x.billing !== "monthly") ?? bumpList[0] ?? null;
