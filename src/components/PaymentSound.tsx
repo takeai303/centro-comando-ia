@@ -28,6 +28,7 @@ const saleText = (m: string) => { const t = m.replace(/^💰\s*/, "").replace(/^
 // Notificação do sistema (aparece no PC, celular e tablet, inclusive com a janela minimizada)
 async function systemNotify(message: string, tag: string) {
   try {
+    if (document.visibilityState === "visible") return; // painel na tela: só o aviso verde com o som
     if (!("Notification" in window) || Notification.permission !== "granted") return;
     const opts = { body: saleText(message), tag, icon: "/notif/venda.png", badge: "/notif/badge.png", renotify: true, vibrate: [180, 80, 180, 80, 420], data: { url: "/financeiro" } } as NotificationOptions;
     const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
@@ -83,6 +84,19 @@ export function PaymentSound() {
       show(d.message, false);
     };
     const onSw = (e: MessageEvent) => { if (e.data?.type === "sale") show(e.data.message, true, e.data.tag); };
+    // Avisa o servidor que o painel está aberto neste aparelho: assim a venda aparece só no aviso verde (sem a notificação do sistema)
+    const beat = async (active: boolean) => {
+      try {
+        const reg = await navigator.serviceWorker?.getRegistration();
+        const sub = await reg?.pushManager?.getSubscription();
+        if (sub) await fetch("/api/push/subscribe", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint, active }), keepalive: true });
+      } catch { /* sem push */ }
+    };
+    const onVis = () => beat(document.visibilityState === "visible");
+    onVis();
+    const hb = setInterval(() => { if (document.visibilityState === "visible") beat(true); }, 30000);
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("pagehide", () => beat(false));
     window.addEventListener("drb:sale", onLocal);
     navigator.serviceWorker?.addEventListener("message", onSw);
     let after = new Date().toISOString();
@@ -101,6 +115,7 @@ export function PaymentSound() {
     const onVisible = () => { if (document.visibilityState === "visible") { poll(); clearBadge(); } };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
+      clearInterval(hb); document.removeEventListener("visibilitychange", onVis);
       clearInterval(t);
       window.removeEventListener("drb:sale", onLocal);
       navigator.serviceWorker?.removeEventListener("message", onSw);
@@ -145,7 +160,7 @@ export function PaymentSound() {
               <BadgeDollarSign className="h-7 w-7 shrink-0" />
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-semibold uppercase tracking-wider text-white/85">Venda aprovada</div>
-                <div className="truncate text-base font-bold">{saleText(s.message)}</div>
+                <div className="whitespace-normal break-words text-base font-bold leading-snug">{saleText(s.message)}</div>
               </div>
               <button onClick={() => setSales((x) => x.filter((y) => y.id !== s.id))} className="text-white/80 hover:text-white"><X className="h-4 w-4" /></button>
             </div>

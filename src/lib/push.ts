@@ -48,7 +48,8 @@ async function sendOne(endpoint: string, v: Vapid) {
 
 // Dispara o aviso para todos os aparelhos da empresa atual (PC, celular, tablet)
 export async function pushToOrg() {
-  const subs = await prisma.pushSubscription.findMany({ where: { organizationId: currentOrgId() } });
+  // Aparelho com o painel aberto agora (sinal nos últimos 70 s) já vê o aviso verde com o som: não manda a notificação do sistema
+  const subs = await prisma.pushSubscription.findMany({ where: { organizationId: currentOrgId(), OR: [{ activeAt: null }, { activeAt: { lt: new Date(Date.now() - 70_000) } }] } });
   if (!subs.length) return;
   const v = await getVapid();
   await Promise.all(subs.map(async (s) => {

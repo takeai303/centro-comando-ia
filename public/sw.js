@@ -1,4 +1,4 @@
-// v3 · Service worker do Scala AI: notificações de venda (push) mesmo com o app fechado + app instalável
+// v4 · Service worker do Scala AI: notificações de venda (push) mesmo com o app fechado + app instalável
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", () => {}); // necessário para alguns navegadores oferecerem "Instalar app"
@@ -12,6 +12,8 @@ self.addEventListener("push", (event) => {
     const tag = (d && d.tag) || "venda";
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     wins.forEach((w) => w.postMessage({ type: "sale", message: body, tag }));
+    // Painel aberto na tela: o aviso verde com o som já aparece lá dentro
+    if (wins.some((w) => w.visibilityState === "visible")) return;
     await self.registration.showNotification(title, {
       body, tag, renotify: true, silent: false, requireInteraction: false, icon: "/notif/venda.png", badge: "/notif/badge.png",
       vibrate: [180, 80, 180, 80, 420], data: { url: "/financeiro" },

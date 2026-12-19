@@ -16,6 +16,13 @@ export const POST = api(async (req, _ctx, app) => {
   return { ok: true };
 });
 
+// Painel aberto neste aparelho (a cada 30 s enquanto a tela está visível)
+export const PATCH = api(async (req) => {
+  const b = await body<{ endpoint?: string; active?: boolean }>(req);
+  if (b.endpoint) await prisma.pushSubscription.updateMany({ where: { endpoint: b.endpoint }, data: { activeAt: b.active === false ? null : new Date() } });
+  return { ok: true };
+});
+
 export const DELETE = api(async (req) => {
   const b = await body<{ endpoint?: string }>(req);
   if (b.endpoint) await prisma.pushSubscription.deleteMany({ where: { endpoint: b.endpoint } });

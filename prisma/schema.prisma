@@ -656,6 +656,7 @@ model PushSubscription {
   auth           String   @default("")
   userAgent      String   @default("")
   createdAt      DateTime @default(now())
+  activeAt       DateTime?
 
   @@index([organizationId], map: "PushSubscription_org_idx")
 }
