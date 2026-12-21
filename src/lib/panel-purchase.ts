@@ -27,7 +27,7 @@ export function detectPlan(product: string, value: number): { tier: PlanTier; ke
   }
   if (!(value > 0)) return null;
   // Mentoria Black Arkan Lancha: vem com 12 meses do painel completo
-  if (/lancha|yacht/i.test(product)) return { tier: "agencia", keys: false, cycle: "anual" };
+  if (/lancha|yacht/i.test(product) || Math.abs(value - 10846) < 1) return { tier: "agencia", keys: false, cycle: "anual" };
   if (Math.abs(value - PROMO.first) < 0.5 || Math.abs(value - PROMO.then) < 0.5) return { tier: "essencial", keys: true, cycle: "mensal" };
   for (const t of ["start", "essencial", "negocio", "agencia"] as PlanTier[]) {
     const p = DEFAULT_PLAN_PRICES[t];

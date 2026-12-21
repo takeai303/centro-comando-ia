@@ -107,12 +107,15 @@ export function parseGenericSale(b: any, platform: string): ParsedSale | null {
     if (num2) { const ddd = Object.entries(num2.parent).find(([k]) => /^(ddd|area_?code|area)$/i.test(k)); buyerPhone = digits(ddd?.[1]) + digits(num2.value); }
   }
   const prod = pick(/^(product_name|productname|nome_produto|offer_name|plan_name)$/) ?? pick(/^(name|nome|title|titulo|description|descricao)$/, PRODUCT);
+  // Plano dentro do produto (Kiwify: Subscription.plan.name / oferta): junta ao nome para o painel saber qual plano foi comprado
+  const plan = pick(/^(name|nome|plan_name|offer_name)$/, /(^|\.)(plan|plano|offer|oferta)(\.|$)/i);
+  const prodName = [prod ? String(prod.value) : "", plan && plan !== prod && String(plan.value) !== String(prod?.value) ? String(plan.value) : ""].filter(Boolean).join(" · ");
   const id = pick(/^(transaction|transaction_id|trans_cod|trans_key|order_id|orderid|sale_id|sale_code|invoice_id|codigo|code|hash|order_number|id)$/);
   const src = pick(/^(src|sck|utm_source|utm_campaign|source)$/);
   if (!id && !email && !value) return null;
   return {
     platform, externalId: String(id?.value ?? crypto.randomUUID()), approved, refunded, value: Math.round(value * 100) / 100,
-    product: prod ? String(prod.value) : "", buyerName: buyerName.trim(), buyerEmail: String(email?.value ?? "").trim().toLowerCase(), buyerPhone, src: src ? String(src.value) : "",
+    product: prodName, buyerName: buyerName.trim(), buyerEmail: String(email?.value ?? "").trim().toLowerCase(), buyerPhone, src: src ? String(src.value) : "",
   };
 }
 
