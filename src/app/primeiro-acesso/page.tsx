@@ -5,9 +5,9 @@ import { ScalaLogo } from "@/components/Brand";
 import { Button, Input, Label } from "@/components/ui";
 
 // Quem comprou a Scala AI (Hotmart, PerfectPay ou outro checkout) cria aqui as credenciais.
-// O plano comprado é reconhecido pelo e-mail ou WhatsApp da compra e liberado na hora.
+// O plano comprado é reconhecido pelo e-mail da compra e travado no CPF/CNPJ do comprador.
 export default function PrimeiroAcesso() {
-  const [f, setF] = useState({ name: "", company: "", email: "", phone: "", password: "" });
+  const [f, setF] = useState({ name: "", company: "", email: "", document: "", phone: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
@@ -26,12 +26,13 @@ export default function PrimeiroAcesso() {
         <div className="mb-6 flex flex-col items-center text-center">
           <ScalaLogo className="mb-3 h-28" />
           <h1 className="text-lg font-bold">Crie suas credenciais de acesso</h1>
-          <p className="mt-1 text-xs text-muted">Use o mesmo e-mail ou WhatsApp da compra. O seu plano é liberado na hora.</p>
+          <p className="mt-1 text-xs text-muted">Use o mesmo e-mail e o mesmo CPF/CNPJ da compra. O seu plano é liberado na hora.</p>
         </div>
         <div className="space-y-3">
           <div><Label>Seu nome</Label><Input value={f.name} onChange={set("name")} required /></div>
           <div><Label>Nome da empresa</Label><Input value={f.company} onChange={set("company")} required /></div>
           <div><Label>E-mail da compra</Label><Input type="email" autoComplete="username" value={f.email} onChange={set("email")} required /></div>
+          <div><Label>CPF ou CNPJ da compra</Label><Input value={f.document} onChange={set("document")} inputMode="numeric" placeholder="000.000.000-00" required /></div>
           <div><Label>WhatsApp com DDD</Label><Input value={f.phone} onChange={set("phone")} placeholder="71 99999-9999" required /></div>
           <div><Label>Crie uma senha</Label><Input type="password" autoComplete="new-password" value={f.password} onChange={set("password")} minLength={6} required /></div>
           {error && <p className="text-sm text-bad">{error}</p>}

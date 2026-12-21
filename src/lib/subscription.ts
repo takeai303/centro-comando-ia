@@ -22,7 +22,7 @@ export async function enforceExpiry<T extends OrgLike>(org: T): Promise<T> {
 
 export function blockedMessage(org: { blockedReason: string; expiresAt: Date | null }) {
   if (org.blockedReason === "awaiting_payment") return "Seu cadastro aguarda o pagamento. Assim que o Asaas confirmar, o painel é liberado automaticamente.";
-  if (org.blockedReason === "refunded") return "Esta assinatura foi cancelada com estorno (garantia de 7 dias).";
+  if (org.blockedReason === "refunded") return "Sua assinatura foi cancelada ou estornada. Para voltar a usar o painel, assine novamente.";
   if (org.blockedReason === "expired" && org.expiresAt)
     return `Sua assinatura venceu em ${org.expiresAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. Renove para reativar o acesso.`;
   return "Acesso suspenso. Fale com o administrador.";

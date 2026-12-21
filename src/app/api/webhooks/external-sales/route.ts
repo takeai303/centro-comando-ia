@@ -32,11 +32,11 @@ export async function POST(req: Request) {
     if (org.isMaster && p.approved && p.buyerEmail) {
       const tag = `[venda ${p.platform} ${p.externalId}]`;
       const done = await prisma.activityLog.findFirst({ where: { organizationId: org.id, message: { contains: tag } } });
-      const client = done ? null : await withSystem(() => prisma.user.findUnique({ where: { email: p.buyerEmail }, include: { organization: true } }));
+      const client = done ? null : await findClient(p.buyerEmail, p.buyerDoc);
       if (!done && !client) {
         const { detectPlan, addPendingPurchase, welcomeText } = await import("@/lib/panel-purchase");
         const plan = detectPlan(p.product, p.value);
-        if (plan && await addPendingPurchase({ email: p.buyerEmail, phone: p.buyerPhone, name: p.buyerName, ...plan, product: p.product, value: p.value, at: new Date().toISOString(), ref: `${p.platform}:${p.externalId}` })) {
+        if (plan && await addPendingPurchase({ email: p.buyerEmail, phone: p.buyerPhone, name: p.buyerName, ...plan, product: p.product, value: p.value, at: new Date().toISOString(), ref: `${p.platform}:${p.externalId}`, doc: p.buyerDoc || "" })) {
           const { sendOrgEmail, sendWa } = await import("@/lib/funnel");
           const text = welcomeText(p.buyerName);
           await sendWa(p.buyerPhone, text).catch(() => false);
@@ -70,12 +70,15 @@ export async function POST(req: Request) {
         }
       }
     }
-    // Estorno, chargeback ou cancelamento do PLANO na PerfectPay/Hotmart: bloqueia o painel do cliente na hora
-    if (org.isMaster && p.refunded && p.buyerEmail) {
+    // Estorno, chargeback ou cancelamento da assinatura do PLANO (Kiwify, PerfectPay, Hotmart…): bloqueia o painel na hora
+    if (org.isMaster && p.refunded && (p.buyerEmail || p.buyerDoc)) {
       const { detectPlan, removePendingFor } = await import("@/lib/panel-purchase");
-      if (detectPlan(p.product, p.value)) {
-        await removePendingFor(p.buyerEmail, p.buyerPhone || "").catch(() => {});
-        const u = await withSystem(() => prisma.user.findUnique({ where: { email: p.buyerEmail }, include: { organization: true } }));
+      const n = p.product.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const isBump = /script|prompt|site premium|site completo|pagina de vendas|link na bio/.test(n) && !/scala ai/.test(n);
+      const isPanel = !isBump && (Boolean(detectPlan(p.product, p.value)) || /scala ai|scala|lancha|yacht/.test(n));
+      if (isPanel) {
+        await removePendingFor(p.buyerEmail, p.buyerPhone || "", p.buyerDoc || "").catch(() => {});
+        const u = await findClient(p.buyerEmail, p.buyerDoc);
         if (u && !u.organization.isMaster && u.organization.status === "ACTIVE") {
           await withSystem(() => prisma.organization.update({ where: { id: u.organizationId }, data: { status: "BLOCKED", blockedReason: "refunded" } }));
           await logActivity("admin", `🚫 Painel bloqueado: ${u.organization.name} teve estorno/cancelamento na ${p.platform} (${p.product})`, "warn");
@@ -84,4 +87,13 @@ export async function POST(req: Request) {
     }
     return NextResponse.json(result);
   });
+}
+
+// Cliente do painel pelo e-mail da compra ou, se não achar, pelo CPF/CNPJ do comprador
+async function findClient(email: string, doc?: string) {
+  const byEmail = email ? await withSystem(() => prisma.user.findUnique({ where: { email }, include: { organization: true } })) : null;
+  if (byEmail) return byEmail;
+  const d = (doc ?? "").replace(/\D/g, "");
+  if (d.length < 11) return null;
+  return withSystem(() => prisma.user.findFirst({ where: { organization: { document: d, isMaster: false } }, include: { organization: true }, orderBy: { createdAt: "asc" } }));
 }

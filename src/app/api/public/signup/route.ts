@@ -36,8 +36,16 @@ export async function POST(req: Request) {
     if (phone.length < 10) return NextResponse.json({ error: "Informe o WhatsApp com DDD." }, { status: 400 });
     if (password.length < 6) return NextResponse.json({ error: "A senha precisa ter pelo menos 6 caracteres." }, { status: 400 });
     // Já comprou o painel antes de criar a conta (Hotmart, PerfectPay...): entrega o plano comprado, sem nova cobrança
-    const { findPendingPurchase, removePendingFor } = await import("@/lib/panel-purchase");
-    const bought = await findPendingPurchase(email, phone).catch(() => null);
+    const { findPendingPurchase, removePendingFor, validDoc, maskEmail } = await import("@/lib/panel-purchase");
+    // Primeiro acesso de quem comprou fora (Kiwify, PerfectPay…): libera pelo e-mail da compra e trava no CPF/CNPJ do comprador
+    if (b.primeiroAcesso && !validDoc(document)) return NextResponse.json({ error: "Informe um CPF ou CNPJ válido (o mesmo da compra)." }, { status: 400 });
+    const bought = await findPendingPurchase(email, phone, b.primeiroAcesso ? document : "").catch(() => null);
+    if (b.primeiroAcesso && bought?.doc && bought.doc !== document) return NextResponse.json({ error: "O CPF/CNPJ não confere com o da compra. Use o mesmo documento que você informou no pagamento." }, { status: 400 });
+    if (b.primeiroAcesso && bought && bought.email !== email && !bought.doc) return NextResponse.json({ error: "Use o mesmo e-mail que você usou na compra." }, { status: 400 });
+    if (b.primeiroAcesso) {
+      const sameDoc = await withSystem(() => prisma.organization.findFirst({ where: { document, isMaster: false }, select: { users: { select: { email: true }, take: 1 } } }));
+      if (sameDoc) return NextResponse.json({ error: `Este CPF/CNPJ já tem acesso ao painel. Entre pelo login com o e-mail ${maskEmail(sameDoc.users[0]?.email ?? "")}.` }, { status: 400 });
+    }
     const plan = bought ? bought.cycle : b.plano === "anual" || b.ciclo === "anual" ? "anual" : "mensal";
     // Plano oficial (Essencial, Negócio, Empresa, Agência) + chaves inclusas + setor
     // Oferta de entrada (/primeiro-mes): Autônomo com a IA já ligada (chave da Matriz), R$ 37 no 1º mês e R$ 97 depois
@@ -50,7 +58,7 @@ export async function POST(req: Request) {
     // Cadastro pago: o painel só é liberado quando o Asaas confirmar o pagamento (mensal ou anual)
     const billing = await panelBilling();
     if (b.primeiroAcesso && !bought && email && (await withSystem(() => prisma.user.findUnique({ where: { email: String(email).trim().toLowerCase() }, select: { id: true } })))) return NextResponse.json({ error: "Este e-mail já tem acesso ao painel. Entre pelo login ou use \"Esqueci minha senha\"." }, { status: 400 });
-    if (b.primeiroAcesso && !bought) return NextResponse.json({ error: "Não encontramos uma compra com este e-mail ou WhatsApp. Use os mesmos dados da compra ou fale com o suporte." }, { status: 400 });
+    if (b.primeiroAcesso && !bought) return NextResponse.json({ error: "Não encontramos uma compra com este e-mail ou CPF. Use o mesmo e-mail e CPF da compra ou fale com o suporte." }, { status: 400 });
     // Teste grátis de 7 dias: cartão obrigatório (guardado no Asaas), cobrança só no 8º dia; 1 teste por CPF/CNPJ
     if (b.trial && !bought) {
       const ti = await trialInfo();
@@ -132,7 +140,7 @@ export async function POST(req: Request) {
         if (r?.invoiceUrl) extras.push({ name: allowed.get(id) ?? "Adicional", invoiceUrl: r.invoiceUrl });
       }
     }
-    if (bought) await removePendingFor(email, phone).catch(() => {});
+    if (bought) await removePendingFor(bought.email, phone, bought.doc || (b.primeiroAcesso ? document : "")).catch(() => {});
     await withOrg(MASTER_ORG_ID, () => logActivity("admin", bought ? `🆕 Cadastro de quem já comprou (${bought.ref}): ${company} (${email}) – plano ${PLAN_BY_ID[bought.tier].name} ${plan} liberado` : `🆕 Novo cliente pelo link universal: ${company} (${email}) – plano ${plan}`)).catch(() => {});
 
     const token = await signSession({ sub: user.id, email: user.email, name: user.name });

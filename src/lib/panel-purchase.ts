@@ -5,7 +5,7 @@ import { MASTER_ORG_ID } from "./auth";
 import { getConfig, saveSettings, appUrl } from "./settings";
 import { DEFAULT_PLAN_PRICES, PROMO, planRank, type PlanTier } from "./modules";
 
-export type PendingPurchase = { email: string; phone: string; name: string; tier: PlanTier; keys: boolean; cycle: "mensal" | "anual"; product: string; value: number; at: string; ref: string };
+export type PendingPurchase = { email: string; phone: string; name: string; tier: PlanTier; keys: boolean; cycle: "mensal" | "anual"; product: string; value: number; at: string; ref: string; doc?: string };
 
 const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -51,16 +51,34 @@ export async function addPendingPurchase(p: PendingPurchase) {
 }
 
 // Usado no cadastro: acha a compra pelo e-mail (ou pelo WhatsApp); remove só depois que a conta for criada
-export async function findPendingPurchase(email: string, phone: string) {
-  const ph = phone.replace(/\D/g, "").slice(-11);
+// CPF (11) ou CNPJ (14) com dígitos verificadores corretos
+export function validDoc(raw: string) {
+  const d = raw.replace(/\D/g, "");
+  if (d.length === 11) {
+    if (/^(\d)\1+$/.test(d)) return false;
+    const dv = (n: number) => { let s = 0; for (let i = 0; i < n; i++) s += Number(d[i]) * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
+    return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
+  }
+  if (d.length === 14) {
+    if (/^(\d)\1+$/.test(d)) return false;
+    const dv = (n: number) => { const w = n === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]; let s = 0; for (let i = 0; i < n; i++) s += Number(d[i]) * w[i]; const r = s % 11; return r < 2 ? 0 : 11 - r; };
+    return dv(12) === Number(d[12]) && dv(13) === Number(d[13]);
+  }
+  return false;
+}
+export const maskEmail = (e: string) => e.replace(/^(.{2}).*(@.*)$/, "$1•••$2");
+
+// Acha a compra pelo e-mail da compra ou pelo CPF/CNPJ do comprador (o WhatsApp não libera sozinho)
+export async function findPendingPurchase(email: string, _phone: string, doc = "") {
+  const d = doc.replace(/\D/g, "");
   // Comprou mais de um plano (entrada + upsell/downsell): vale o maior
-  const all = (await list()).filter((x) => x.email === email.toLowerCase() || (ph.length >= 10 && x.phone.replace(/\D/g, "").slice(-11) === ph));
+  const all = (await list()).filter((x) => x.email === email.toLowerCase() || (d.length >= 11 && (x.doc ?? "") === d));
   return all.sort((a, b) => planRank(b.tier) - planRank(a.tier))[0] ?? null;
 }
 // Depois do cadastro: tira todas as compras guardadas desse e-mail/WhatsApp
-export async function removePendingFor(email: string, phone: string) {
-  const ph = phone.replace(/\D/g, "").slice(-11);
-  await write((await list()).filter((x) => !(x.email === email.toLowerCase() || (ph.length >= 10 && x.phone.replace(/\D/g, "").slice(-11) === ph))));
+export async function removePendingFor(email: string, _phone: string, doc = "") {
+  const d = doc.replace(/\D/g, "");
+  await write((await list()).filter((x) => !(x.email === email.toLowerCase() || (d.length >= 11 && (x.doc ?? "") === d))));
 }
 export async function removePendingPurchase(ref: string) { await write((await list()).filter((x) => x.ref !== ref)); }
 
