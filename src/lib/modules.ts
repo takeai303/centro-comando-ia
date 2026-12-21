@@ -93,7 +93,7 @@ export const CHECKOUT_LINKS: Partial<Record<PlanTier | "scripts" | "online" | "l
   essencial: "https://pay.kiwify.com.br/oB2utfp", // Kiwify: R$ 29,90 no 1º mês, depois R$ 97
   negocio: "https://pay.kiwify.com.br/mA0U96i", // Kiwify: Pequena e Média Empresa R$ 497 (downsell)
   agencia: "https://pay.kiwify.com.br/tK9nbey", // Kiwify: Grande Empresa & Agência R$ 797 (upsell)
-  online: "https://go.perfectpay.com.br/PPU38CQIKCS", // Mentoria Black Arkan Online R$ 3.997
+  online: "https://pay.kiwify.com.br/gRjXQs9", // Kiwify: Mentoria Black Arkan Online R$ 3.997
   lancha: "https://go.perfectpay.com.br/PPU38CQIKCT", // Mentoria Black Arkan Lancha R$ 10.846
   scripts: "https://pay.kiwify.com.br/91M5gxg", // produto "Script de Vendas para WhatsApp" na Kiwify
 };
