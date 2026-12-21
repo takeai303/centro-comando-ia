@@ -91,8 +91,8 @@ export const PROMO = { tier: "essencial" as const, first: 29.9, then: 97, path: 
 // Checkout de cada plano na PerfectPay (a venda aprovada chega pelo webhook e libera o painel)
 export const CHECKOUT_LINKS: Partial<Record<PlanTier | "scripts" | "online" | "lancha", string>> = {
   essencial: "https://pay.kiwify.com.br/oB2utfp", // Kiwify: R$ 29,90 no 1º mês, depois R$ 97
-  negocio: "https://go.perfectpay.com.br/PPU38CQICKA",
-  agencia: "https://go.perfectpay.com.br/PPU38CQICKB",
+  negocio: "https://pay.kiwify.com.br/mA0U96i", // Kiwify: Pequena e Média Empresa R$ 497 (downsell)
+  agencia: "https://pay.kiwify.com.br/tK9nbey", // Kiwify: Grande Empresa & Agência R$ 797 (upsell)
   online: "https://go.perfectpay.com.br/PPU38CQIKCS", // Mentoria Black Arkan Online R$ 3.997
   lancha: "https://go.perfectpay.com.br/PPU38CQIKCT", // Mentoria Black Arkan Lancha R$ 10.846
   scripts: "https://pay.kiwify.com.br/91M5gxg", // produto "Script de Vendas para WhatsApp" na Kiwify
@@ -104,7 +104,7 @@ export type PlanPrices = Record<PlanTier, { monthly: number; yearly: number; mon
 export const DEFAULT_PLAN_PRICES: PlanPrices = {
   start: { monthly: 143.4, yearly: 1434, monthlyKeys: 0, yearlyKeys: 0 },
   essencial: { monthly: 97, yearly: 970, monthlyKeys: 97, yearlyKeys: 970 }, // IA da Matriz já inclusa
-  negocio: { monthly: 397, yearly: 3970, monthlyKeys: 0, yearlyKeys: 0 },
+  negocio: { monthly: 497, yearly: 4970, monthlyKeys: 0, yearlyKeys: 0 },
   empresa: { monthly: 497, yearly: 4970, monthlyKeys: 697, yearlyKeys: 6970 },
-  agencia: { monthly: 497, yearly: 4970, monthlyKeys: 0, yearlyKeys: 0 },
+  agencia: { monthly: 797, yearly: 7970, monthlyKeys: 0, yearlyKeys: 0 },
 };

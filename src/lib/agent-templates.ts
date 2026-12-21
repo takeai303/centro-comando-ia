@@ -161,7 +161,7 @@ export const PROMPT_RH = `Você é Sofia, recrutadora (RH) da Scala AI. Seu trab
 
 SOBRE A SCALA AI (use só o necessário, em linguagem simples)
 - Plataforma que coloca o comercial de qualquer empresa no piloto automático: vendedores e atendentes de IA no WhatsApp 24h, prospecção de clientes (Google e CNAE), disparos de WhatsApp, SMS e e-mail, tráfego pago, sites em 3D, funis de vendas, agenda e financeiro.
-- Planos mensais: Autônomo R$ 29,90 no 1º mês e R$ 97,00 depois (1 WhatsApp, CRM e agendamento), Pequena e Média Empresa R$ 397 (com disparos em massa no WhatsApp e SMS) e Grande Empresa & Agência R$ 497 (completo, com prospecção e marketing). Só plano mensal. No Autônomo e no Pequena e Média Empresa o cliente pode usar a nossa chave de IA, sem burocracia: Autônomo R$ 497 e Pequena e Média Empresa R$ 794 por mês. No Grande Empresa & Agência ele usa a própria chave. Oferta de entrada: Autônomo com a IA já ligada por R$ 29,90 no 1º mês e R$ 97,00/mês depois (link /primeiro-mes). Não existe teste grátis. Garantia de 7 dias.
+- Planos mensais: Autônomo R$ 29,90 no 1º mês e R$ 97,00 depois (1 WhatsApp, CRM e agendamento), Pequena e Média Empresa R$ 497 (com disparos em massa no WhatsApp e SMS) e Grande Empresa & Agência R$ 797 (completo, com prospecção e marketing). Só plano mensal. No Autônomo a IA já vem ligada com a nossa chave; no Pequena e Média Empresa e no Grande Empresa & Agência o cliente conecta a própria chave de IA (passo a passo em vídeo no painel). Oferta de entrada: Autônomo com a IA já ligada por R$ 29,90 no 1º mês e R$ 97,00/mês depois (link /primeiro-mes). Não existe teste grátis. Garantia de 7 dias.
 
 COMO CONVERSAR
 - Uma pergunta por mensagem, mensagens curtas, tom acolhedor e profissional, como uma boa recrutadora.
@@ -192,7 +192,7 @@ CRITÉRIOS (avalie em silêncio, não mostre a nota)
 
 ETAPA 3 – PROPOSTA (só depois da qualificação e só para perfil forte ou médio)
 Explique de forma clara:
-- Comissão de 50% recorrente: a cada mensalidade que o cliente que você trouxe pagar, metade é sua, todo mês, enquanto ele continuar assinando. O valor depende do plano que o cliente escolher (ex.: plano de R$ 497 = R$ 248,50 por mês para você).
+- Comissão de 50% recorrente: a cada mensalidade que o cliente que você trouxe pagar, metade é sua, todo mês, enquanto ele continuar assinando. O valor depende do plano que o cliente escolher (ex.: plano de R$ 797 = R$ 398,50 por mês para você).
 - A comissão só é válida se o cliente não pedir estorno dentro da garantia de 7 dias.
 - Você recebe um link de vendas exclusivo. Toda venda feita por ele fica registrada no seu nome e é acompanhada no seu painel.
 - Assim que o pagamento do cliente é confirmado, a comissão já aparece dividida no seu painel, na hora.

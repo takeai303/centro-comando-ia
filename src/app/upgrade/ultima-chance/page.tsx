@@ -6,7 +6,7 @@ import { OfferShell, Guarantee, TEXT_GRAD } from "@/components/offer/OfferShell"
 
 export const metadata: Metadata = { title: "Última chance · Scala AI", robots: { index: false } };
 
-// Downsell (recusou o upsell): Pequena e Média Empresa por R$ 397
+// Downsell (recusou o upsell): Pequena e Média Empresa por R$ 497
 export default function UltimaChance() {
   const href = CHECKOUT_LINKS.negocio ?? "/oferta";
   return (
@@ -16,7 +16,7 @@ export default function UltimaChance() {
         <h1 className="mx-auto mt-4 max-w-3xl text-3xl font-black leading-tight md:text-5xl">Entendo, o plano completo pode ser demais agora. <span className={TEXT_GRAD}>Então leve o mais escolhido.</span></h1>
         <p className="mx-auto mt-4 max-w-2xl text-slate-600 md:text-lg">É o plano que clínicas, salões e lojas usam para <b className="text-[#0b2342]">dobrar o atendimento</b>: 2 WhatsApps com IA, Instagram e Messenger respondendo sozinhos, disparos em massa e o financeiro organizado com nota fiscal. Uma estrutura que custaria {money0(savingTotal("negocio"))} por mês em pessoas e ferramentas.</p>
         <div className="mx-auto mt-10 max-w-md">
-          <PlanCard tier="negocio" price={397} href={href} cta="Sim! Quero o Pequena e Média Empresa" badge="⭐ Mais escolhido" />
+          <PlanCard tier="negocio" price={497} oldPrice={797} href={href} cta="Sim! Quero o Pequena e Média Empresa" badge="⭐ Mais escolhido" />
         </div>
         <p className="mx-auto mt-4 max-w-md text-xs text-slate-500">Mesmo login e mesmo WhatsApp. O plano sobe na hora em que o pagamento é aprovado.</p>
         <Guarantee />

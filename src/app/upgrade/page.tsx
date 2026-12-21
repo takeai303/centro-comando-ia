@@ -7,7 +7,7 @@ import { OfferShell, Guarantee, TEXT_GRAD } from "@/components/offer/OfferShell"
 
 export const metadata: Metadata = { title: "Oferta especial · Scala AI", robots: { index: false } };
 
-// Upsell (logo depois da compra de R$ 29,90): Grande Empresa & Agência por R$ 497
+// Upsell (logo depois da compra de R$ 29,90): Grande Empresa & Agência por R$ 797
 export default function Upgrade() {
   const href = CHECKOUT_LINKS.agencia ?? "/oferta";
   return (
@@ -15,7 +15,7 @@ export default function Upgrade() {
       <section className="mx-auto max-w-5xl px-4 py-12 text-center md:py-16">
         <p className="inline-flex rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-black uppercase tracking-widest text-red-600">Oferta única · só aparece agora</p>
         <h1 className="mx-auto mt-4 max-w-3xl text-3xl font-black leading-tight md:text-5xl">Você acabou de contratar <span className={TEXT_GRAD}>1 vendedor de IA</span>. Que tal ter <span className={TEXT_GRAD}>um time comercial inteiro</span>?</h1>
-        <p className="mx-auto mt-4 max-w-2xl text-slate-600 md:text-lg">O Autônomo atende. O plano completo <b className="text-[#0b2342]">vai atrás do cliente</b>: prospecta empresas no Google, dispara no WhatsApp, cria anúncios, funis e sites, e coloca 4 vendedores de IA trabalhando ao mesmo tempo. Tudo o que uma equipe de {money0(savingTotal("agencia"))} por mês faria, por {money0(497)}.</p>
+        <p className="mx-auto mt-4 max-w-2xl text-slate-600 md:text-lg">O Autônomo atende. O plano completo <b className="text-[#0b2342]">vai atrás do cliente</b>: prospecta empresas no Google, dispara no WhatsApp, cria anúncios, funis e sites, e coloca 4 vendedores de IA trabalhando ao mesmo tempo. Tudo o que uma equipe de {money0(savingTotal("agencia"))} por mês faria, por {money0(797)}.</p>
         <div className="mx-auto mt-10 grid max-w-4xl gap-4 text-left md:grid-cols-3">
           {[
             [Users, "4x mais atendimento", "4 WhatsApps com 4 vendedores de IA: nenhum cliente fica esperando, nem em dia de pico."],
@@ -27,7 +27,7 @@ export default function Upgrade() {
           })}
         </div>
         <div className="mx-auto mt-12 max-w-md">
-          <PlanCard tier="agencia" price={497} oldPrice={1197} href={href} cta="Sim! Quero o plano completo por R$ 497" badge="🔥 Desconto só nesta página" />
+          <PlanCard tier="agencia" price={797} oldPrice={1497} href={href} cta="Sim! Quero o plano completo por R$ 797" badge="🔥 Desconto só nesta página" />
         </div>
         <p className="mx-auto mt-4 max-w-md text-xs text-slate-500">Mesmo login, mesmo WhatsApp, nada do que você já configurou se perde. O plano sobe na hora em que o pagamento é aprovado.</p>
         <Guarantee />
