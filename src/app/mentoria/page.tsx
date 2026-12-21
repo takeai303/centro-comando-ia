@@ -1,9 +1,10 @@
 "use client";
 // Página de vendas da Mentoria Black Arkan (funil 2): Online (porta de entrada) e Lancha (imersão completa).
-// Os botões levam ao checkout próprio (/pagar/p/...), que mostra o bump; depois do pagamento vêm upsell e downsell.
+// Os botões levam ao checkout da PerfectPay. Vindo do funil da Scala AI (?de=funil), é o upsell 2: mostra o aviso e o "Não, obrigado".
 import { useEffect, useRef, useState } from "react";
 import { Check, CreditCard, Plus, Minus } from "lucide-react";
 import { GoogleReviews } from "@/components/GoogleReviews";
+import { CHECKOUT_LINKS } from "@/lib/modules";
 
 /* eslint-disable @next/next/no-img-element */
 const ONLINE = "prod_ba_online";
@@ -236,12 +237,15 @@ function Faq() {
 
 export default function Mentoria() {
   const [qs, setQs] = useState("");
+  const [funil, setFunil] = useState(false); // veio do funil da Scala AI (depois do upsell/downsell)
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const ref = p.get("ref") || p.get("src") || p.get("utm_source") || "";
-    setQs(ref ? `?ref=${encodeURIComponent(ref)}` : "");
+    setQs(ref ? `?src=${encodeURIComponent(ref)}` : "");
+    setFunil(p.get("de") === "funil");
   }, []);
-  const buy = (id: string) => `/pagar/p/${id}${qs}`;
+  // Checkout na PerfectPay
+  const buy = (id: string) => `${id === LANCHA ? CHECKOUT_LINKS.lancha : CHECKOUT_LINKS.online}${qs}`;
   const [shift, setShift] = useState(0);
   useEffect(() => {
     const els = document.querySelectorAll(".ba .reveal");
@@ -259,6 +263,11 @@ export default function Mentoria() {
       <style>{CSS}</style>
       <img src="/mentoria/relogio.jpg" alt="" aria-hidden className="bgwatch" style={{ opacity: shift < 500 ? 0.95 : 0.3 }} />
       <div className="relative z-[1]">
+        {funil && (
+          <div className="sticky top-0 z-50 bg-[#1f9d6b] px-4 py-2.5 text-center text-[13px] font-bold text-white">
+            ✅ Seu pedido da Scala AI está confirmado. Uma última oferta, só para quem acabou de entrar: <a href="#investimento" className="underline">ver valores</a>
+          </div>
+        )}
 
       {/* Topo */}
       <header className="sticky top-0 z-40 border-b border-[#1c1e21] bg-[#060708]" style={{ paddingTop: "env(safe-area-inset-top)" }}>
@@ -571,6 +580,7 @@ export default function Mentoria() {
           <span className="flex items-center gap-2 border border-[#2c3035] bg-[#0d0e10] px-5 py-3 text-[14px]"><CreditCard className="h-4 w-4 green" />Cartão de crédito</span>
           <span className="flex items-center gap-2 border border-[#2c3035] bg-[#0d0e10] px-5 py-3 text-[14px]"><Check className="h-4 w-4 green" />Pix</span>
         </div>
+        {funil && <div className="mt-8 text-center"><a href="/obrigado" className="text-[13px] text-[#8d949b] underline hover:text-white">Não, obrigado. Quero ir para o meu acesso</a></div>}
         <p className="mx-auto mt-6 max-w-2xl text-center text-[13px] leading-6 text-[#8d949b]">Assim que o pagamento é confirmado, você recebe a confirmação por WhatsApp e e-mail e a nossa equipe te chama para agendar o dia e o horário. Bebidas alcoólicas apenas para maiores de 18 anos; beba com moderação. Os resultados dependem da sua aplicação da técnica e não há garantia de ganhos.</p>
       </section>
 

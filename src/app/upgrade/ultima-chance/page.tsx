@@ -20,7 +20,7 @@ export default function UltimaChance() {
         </div>
         <p className="mx-auto mt-4 max-w-md text-xs text-slate-500">Mesmo login e mesmo WhatsApp. O plano sobe na hora em que o pagamento é aprovado.</p>
         <Guarantee />
-        <a href="/obrigado" className="mt-8 inline-block text-sm text-slate-400 underline hover:text-slate-600">Não, obrigado. Quero continuar só no Autônomo</a>
+        <a href="/mentoria?de=funil" className="mt-8 inline-block text-sm text-slate-400 underline hover:text-slate-600">Não, obrigado. Quero continuar só no Autônomo</a>
       </section>
     </OfferShell>
   );

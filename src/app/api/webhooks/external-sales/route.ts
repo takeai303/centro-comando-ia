@@ -47,7 +47,7 @@ export async function POST(req: Request) {
       const { detectPlan } = await import("@/lib/panel-purchase");
       const bought = detectPlan(p.product, p.value);
       if (client && !client.organization.isMaster && bought) {
-        const plan = /anual|annual|12\s*meses|1\s*ano|yearly/i.test(p.product) ? "anual" : "mensal";
+        const plan = bought.cycle === "anual" || /anual|annual|12\s*meses|1\s*ano|yearly/i.test(p.product) ? "anual" : "mensal";
         await withSystem(() => renewClient(client.organizationId, plan, `${p.platform} ${p.product}`));
         // Upsell/downsell comprado depois (Agência R$ 497, PME R$ 397): sobe o plano na hora
         const { planRank } = await import("@/lib/modules");
