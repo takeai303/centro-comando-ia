@@ -101,6 +101,9 @@ async function weeklyStrategy(cfg: Config) {
 // Roda pelo cron (várias vezes por hora): cada trabalho sai 1 vez no dia/semana, no horário escolhido
 export async function runAutopilotForOrg(cfg?: Config) {
   const c = cfg ?? (await getConfig());
+  // Só no plano com o Time de Especialistas (Grande Empresa & Agência) ou na Matriz
+  const org = await prisma.organization.findUnique({ where: { id: currentOrgId() }, select: { isMaster: true, modules: true } });
+  if (!org?.isMaster && !(Array.isArray(org?.modules) && (org!.modules as string[]).includes("especialistas"))) return 0;
   const jobs = { social: on(c.AUTOPILOT_SOCIAL), trafego: on(c.AUTOPILOT_TRAFEGO), copy: on(c.AUTOPILOT_COPY), estrategista: on(c.AUTOPILOT_ESTRATEGISTA) };
   if (!Object.values(jobs).some(Boolean)) return 0;
   const { day, hour, weekday } = localNow(c.TIMEZONE || "America/Sao_Paulo");
