@@ -1,0 +1,53 @@
+"use client";
+// Piloto automático dos especialistas (fica na tela de Especialistas): liga cada um e define o WhatsApp das aprovações
+import { useEffect, useState } from "react";
+import { Bot } from "lucide-react";
+import { apiFetch, Button, Card, Input, Label, Select, Switch } from "@/components/ui";
+
+const JOBS = [
+  ["AUTOPILOT_SOCIAL", "📸 Social Media", "1 post por dia (imagem + legenda). Você aprova e ele publica no Instagram."],
+  ["AUTOPILOT_COPY", "✍️ Copywriter", "Toda segunda: 3 textos de anúncio + 1 texto de disparo para aprovar."],
+  ["AUTOPILOT_TRAFEGO", "📊 Gestor de tráfego", "Todo dia: relatório das campanhas da Meta com recomendações (não mexe em nada)."],
+  ["AUTOPILOT_ESTRATEGISTA", "🧭 Estrategista", "Toda segunda: resumo da semana com 3 ações práticas."],
+] as const;
+
+export function AutopilotCard() {
+  const [v, setV] = useState<Record<string, string> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  useEffect(() => {
+    apiFetch<any>("/api/settings?page=especialistas").then((r) => {
+      const o: Record<string, string> = {};
+      for (const d of r.defs ?? []) o[d.key] = r.values?.[d.key]?.value ?? d.default ?? "";
+      setV(o);
+    }).catch(() => setV({}));
+  }, []);
+  if (!v) return null;
+  const set = (k: string, val: string) => setV({ ...v, [k]: val });
+  const save = async () => {
+    setBusy(true); setMsg("");
+    try {
+      await apiFetch("/api/settings", { method: "POST", json: { values: Object.fromEntries(["AUTOPILOT_PHONE", "AUTOPILOT_HOUR", ...JOBS.map((j) => j[0])].map((k) => [k, v[k] ?? ""])) } });
+      setMsg(JOBS.some((j) => v[j[0]] === "on") ? "Salvo! Os especialistas ligados começam no próximo horário de envio (se o horário de hoje já passou, em alguns minutos)." : "Salvo.");
+    } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <Card title="Piloto automático dos especialistas" icon={<Bot className="h-4 w-4" />}>
+      <p className="mb-3 text-xs text-muted">Eles trabalham sozinhos e mandam para você <b>aprovar no WhatsApp</b> antes de publicar. Nada vai para o ar sem o seu clique.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div><Label hint="Com 55 e DDD. Mais de um: separe por vírgula">WhatsApp que recebe as aprovações</Label><Input value={v.AUTOPILOT_PHONE ?? ""} onChange={(e) => set("AUTOPILOT_PHONE", e.target.value)} placeholder="5571999999999" /></div>
+        <div><Label>Horário de envio</Label><Select value={v.AUTOPILOT_HOUR || "9"} onChange={(e) => set("AUTOPILOT_HOUR", e.target.value)}>{[7, 8, 9, 10, 11, 12, 14, 16, 18].map((h) => <option key={h} value={String(h)}>{h}h</option>)}</Select></div>
+      </div>
+      <div className="mt-4 space-y-2">
+        {JOBS.map(([k, t, d]) => (
+          <div key={k} className="flex items-center justify-between gap-3 rounded-xl border border-line p-3">
+            <div><p className="text-sm font-semibold">{t}</p><p className="text-xs text-muted">{d}</p></div>
+            <Switch checked={v[k] === "on"} onChange={(x) => set(k, x ? "on" : "off")} />
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3"><Button onClick={save} loading={busy}>Salvar</Button>{msg && <span className="text-xs text-muted">{msg}</span>}</div>
+      <p className="mt-2 text-[11px] text-muted">O Social Media precisa do Instagram conectado. O Gestor de tráfego precisa da conta de anúncios da Meta conectada em Tráfego Pago. Os envios saem entre 7h e 21h.</p>
+    </Card>
+  );
+}

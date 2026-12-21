@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Send, ImageIcon, Copy, Check, Trash2, Download, Instagram } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { IgPostModal } from "@/components/IgPostModal";
+import { AutopilotCard } from "@/components/AutopilotCard";
 import { apiFetch, Button, Card, ErrorBox, Loading, Textarea } from "@/components/ui";
 import { cn } from "@/lib/format";
 
@@ -62,6 +63,7 @@ export default function Especialistas() {
       {err && <ErrorBox error={err} />}
       {okMsg && <div className="rounded-xl border border-ok/40 bg-ok/10 px-3 py-2 text-sm text-ok">{okMsg}</div>}
       <IgPostModal item={igItem} onClose={() => setIgItem(null)} toast={toast} />
+      <AutopilotCard />
       {!list ? <Loading /> : (
         <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
           <div className="space-y-2">

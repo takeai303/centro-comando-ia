@@ -21,7 +21,7 @@ export type GroupDef = {
   description: string;
   module?: ModuleId | ModuleId[];
   superAdminOnly?: boolean; // só o Super Admin vê e edita (ex.: Evolution API)
-  page?: "treinamento" | "interno"; // grupos que não aparecem na tela de Configurações
+  page?: "treinamento" | "interno" | "especialistas"; // grupos que não aparecem na tela de Configurações
 };
 
 export const GROUPS: GroupDef[] = [
@@ -39,7 +39,7 @@ export const GROUPS: GroupDef[] = [
   { id: "places", title: "Google Meu Negócio Oficial (Google Places API)", description: "Busca empresas no Google Maps/Meu Negócio por nicho e cidade e identifica as que não têm site. Crie a chave em console.cloud.google.com → APIs → Places API (New).", module: ["radar", "sites"] },
   { id: "waoficial", title: "WhatsApp API Oficial (Meta)", description: "Disparos pela API oficial da Meta (WhatsApp Cloud API) com modelos aprovados. Os dados ficam em Meta for Developers → seu app → WhatsApp → Configuração da API.", module: ["prospeccao", "disparo"] },
   { id: "comtele", title: "Disparo de SMS Brasil (Comtele)", description: "SMS para números brasileiros pela Comtele. A Auth-Key fica em comtele.com.br → Integrações/API.", module: "sms" },
-  { id: "autopilot", title: "Piloto automático dos especialistas", description: "Os especialistas trabalham sozinhos e mandam para você APROVAR no WhatsApp antes de publicar. Social Media: 1 post por dia para o Instagram. Copywriter: copys da semana (toda segunda). Gestor de tráfego: relatório diário das campanhas (não mexe em nada). Estrategista: resumo da semana com 3 ações (toda segunda).", module: "marketing" },
+  { id: "autopilot", title: "Piloto automático dos especialistas", description: "Os especialistas trabalham sozinhos e mandam para você APROVAR no WhatsApp antes de publicar. Social Media: 1 post por dia para o Instagram. Copywriter: copys da semana (toda segunda). Gestor de tráfego: relatório diário das campanhas (não mexe em nada). Estrategista: resumo da semana com 3 ações (toda segunda).", page: "especialistas" },
   { id: "kiwify", title: "Kiwify (reembolso automático do painel)", description: "Liga o botão \"Solicitar estorno\" do painel dos clientes à Kiwify: o reembolso é pedido na hora pela API. Na Kiwify: Apps → API → Criar API Key (marque a permissão de reembolso); copie o Client ID, o Client Secret e o Account ID.", superAdminOnly: true },
   { id: "snovio", title: "LinkedIn automático (Snov.io)", description: "Manda as pessoas do LinkedIn (cadência) para uma lista do Snov.io; a campanha de lá envia convite e mensagens sozinha. Chaves em app.snov.io/account/api.", module: "marketing" },
   { id: "brevo", title: "E-mail Marketing (Brevo)", description: "Envio de e-mails em massa pela Brevo. Crie a chave em Brevo → SMTP & API → API Keys (xkeysib-...).", module: "marketing" },
