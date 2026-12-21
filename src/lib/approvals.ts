@@ -7,7 +7,7 @@ import { sendEmail, type Account } from "./email";
 import { chargeEmailHtml } from "./templates";
 import { brl, dateBR } from "./format";
 
-export type ApprovalType = "EMAIL" | "CHARGE" | "IG_REPLY";
+export type ApprovalType = "EMAIL" | "CHARGE" | "IG_REPLY" | "IG_POST" | "COPY";
 
 export type EmailPayload = { to: string; subject: string; text: string; account?: Account; inReplyTo?: string; originalFrom?: string; originalSubject?: string; originalSnippet?: string };
 export type ChargePayload = {
@@ -66,6 +66,13 @@ export async function approve(id: string, override?: Record<string, unknown>) {
     } else if (a.type === "IG_REPLY") {
       const p = payload as IgPayload;
       result = await sendDirect(p.targetId, p.text);
+    } else if (a.type === "IG_POST") {
+      // Post do piloto automático (Social Media): publica no Instagram
+      const p = payload as { imageId: string; caption: string };
+      const { createIgPost } = await import("./ig-publish");
+      result = await createIgPost({ imageId: p.imageId, caption: String(p.caption), title: a.title, at: null, by: "Social Media (aprovado)" });
+    } else if (a.type === "COPY") {
+      result = { saved: true }; // copys aprovadas ficam salvas aqui para usar em anúncios e disparos
     }
     const updated = await prisma.approval.update({
       where: { id },

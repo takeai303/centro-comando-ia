@@ -1,0 +1,133 @@
+// Piloto automático dos especialistas: trabalham sozinhos e mandam para o dono APROVAR no WhatsApp.
+// - Social Media (todo dia): cria o post (imagem + legenda) → aprovação → publica no Instagram
+// - Copywriter (toda segunda): 3 textos de anúncio + 1 texto de disparo → aprovação → fica salvo
+// - Gestor de tráfego (todo dia): relatório das campanhas da Meta (só leitura, nada é mexido sozinho)
+// - Estrategista (toda segunda): resumo da semana com 3 ações
+import { createHmac } from "node:crypto";
+import { prisma, logActivity } from "./db";
+import { currentOrgId } from "./context";
+import { getConfig, saveSettings, appUrl, type Config } from "./settings";
+import { generateJSON, generateText } from "./ai";
+import { specialistImage } from "./specialists";
+import { sendText } from "./whatsapp";
+
+const on = (v?: string) => v === "on" || v === "true";
+const secret = () => process.env.AUTH_SECRET || process.env.JWT_SECRET || "drb";
+export const approvalToken = (id: string) => createHmac("sha256", secret()).update(`aprovar:${id}`).digest("hex").slice(0, 24);
+export const approvalLink = (id: string) => `${appUrl().replace(/\/$/, "")}/aprovar/${id}?t=${approvalToken(id)}`;
+
+function localNow(tz: string) {
+  const d = new Date();
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false, weekday: "short" }).formatToParts(d).map((x) => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) % 24, weekday: String(p.weekday) };
+}
+
+async function approverPhones(cfg: Config) {
+  const list = [cfg.AUTOPILOT_PHONE, cfg.HANDOFF_ALERT_NUMBERS].join(",").split(/[,;\s]+/).map((x) => x.replace(/\D/g, "")).filter((x) => x.length >= 10);
+  if (list.length) return [...new Set(list)].slice(0, 3);
+  const org = await prisma.organization.findUnique({ where: { id: currentOrgId() }, select: { phone: true } });
+  const ph = (org?.phone ?? "").replace(/\D/g, "");
+  return ph.length >= 10 ? [ph.startsWith("55") ? ph : `55${ph}`] : [];
+}
+async function notify(cfg: Config, text: string) {
+  const phones = await approverPhones(cfg);
+  for (const p of phones) await sendText(p, text).catch((e) => console.error("[autopilot] whatsapp", e?.message));
+  return phones.length;
+}
+const business = (cfg: Config) => [cfg.BUSINESS_NAME && `Empresa: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre a empresa: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n") || "Empresa sem descrição cadastrada.";
+
+// ---------- Social Media ----------
+async function socialPost(cfg: Config) {
+  const recent = await prisma.approval.findMany({ where: { organizationId: currentOrgId(), type: "IG_POST" }, orderBy: { createdAt: "desc" }, take: 7, select: { title: true } });
+  const ai = await generateJSON<{ tema: string; legenda: string; imagem: string }>({
+    system: "Você é o Social Media da empresa. Crie 1 post de feed para o Instagram que gere desejo e venda, alinhado ao negócio. Responda em JSON: {\"tema\": título curto do post, \"legenda\": legenda pronta com gancho na 1ª linha, corpo curto, CTA claro (chamar no WhatsApp/Direct ou link da bio) e 5 a 8 hashtags, \"imagem\": descrição visual da imagem em português (sem texto escrito, sem logos)}. Português do Brasil, sem markdown.",
+    prompt: `${business(cfg)}\n\nNão repita estes temas recentes: ${recent.map((r) => r.title).join("; ") || "nenhum"}.`,
+    temperature: 0.9,
+  });
+  const dataUrl = await specialistImage(String(ai.imagem || ai.tema));
+  const m = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+  if (!m) throw new Error("Não consegui gerar a imagem.");
+  const img = await prisma.storedImage.create({ data: { organizationId: currentOrgId(), data: m[2], mimeType: m[1], prompt: `autopilot:social:${String(ai.tema).slice(0, 200)}` } });
+  const a = await prisma.approval.create({ data: { organizationId: currentOrgId(), type: "IG_POST", title: String(ai.tema || "Post do dia").slice(0, 120), summary: String(ai.legenda).slice(0, 2000), payload: { imageId: img.id, caption: String(ai.legenda) }, createdBy: "Social Media (piloto automático)" } });
+  await notify(cfg, `📸 *Social Media* criou o post de hoje: *${a.title}*\n\n${String(ai.legenda).slice(0, 700)}\n\n👉 Veja a imagem e aprove para publicar no Instagram:\n${approvalLink(a.id)}`);
+  return a.id;
+}
+
+// ---------- Copywriter ----------
+async function copyWeek(cfg: Config) {
+  const ai = await generateJSON<{ anuncios: { titulo: string; texto: string }[]; disparo: string }>({
+    system: "Você é o Copywriter da empresa. Crie para esta semana: 3 textos de anúncio (Meta Ads) com ângulos diferentes (dor, desejo, prova) e 1 texto curto de disparo no WhatsApp para a base de clientes, com CTA. Responda em JSON: {\"anuncios\": [{\"titulo\": título curto, \"texto\": texto do anúncio}], \"disparo\": texto do disparo (use {nome} para o nome)}. Português do Brasil, sem markdown, sem inventar números ou depoimentos.",
+    prompt: business(cfg), temperature: 0.85,
+  });
+  const anuncios = (ai.anuncios ?? []).slice(0, 3).map((x) => ({ titulo: String(x.titulo), texto: String(x.texto) }));
+  const summary = [...anuncios.map((x, i) => `ANÚNCIO ${i + 1} – ${x.titulo}\n${x.texto}`), `DISPARO NO WHATSAPP\n${String(ai.disparo ?? "")}`].join("\n\n");
+  const a = await prisma.approval.create({ data: { organizationId: currentOrgId(), type: "COPY", title: "Copys da semana", summary: summary.slice(0, 6000), payload: { anuncios, disparo: String(ai.disparo ?? "") }, createdBy: "Copywriter (piloto automático)" } });
+  await notify(cfg, `✍️ *Copywriter* preparou as copys da semana (3 anúncios + 1 disparo).\n\n👉 Leia e aprove:\n${approvalLink(a.id)}`);
+  return a.id;
+}
+
+// ---------- Gestor de tráfego ----------
+async function trafficReport(cfg: Config) {
+  if (!cfg.META_ADS_TOKEN && !cfg.META_ACCESS_TOKEN) return null;
+  const { metaAnalyze } = await import("./meta-ads-ai");
+  const r = await metaAnalyze("Relatório diário curto para o dono: como foram as campanhas ontem e nos últimos 7 dias, o que está bom, o que está ruim e o que você recomenda fazer hoje (pausar, manter ou aumentar orçamento), com números.", "last_7d").catch(() => null);
+  if (!r) return null;
+  const an = r.analysis;
+  const text = `📊 *Gestor de tráfego* – relatório do dia (nota ${an.nota}/10)\n\n${an.resumo}\n\n${an.alertas.length ? `⚠️ ${an.alertas.slice(0, 3).join("\n⚠️ ")}\n\n` : ""}✅ Recomendações:\n${an.proximos_passos.slice(0, 4).map((x) => `• ${x}`).join("\n")}\n\nNada foi alterado nas campanhas. Para aplicar, abra Tráfego Pago no painel:\n${appUrl().replace(/\/$/, "")}/trafego`;
+  await notify(cfg, text.slice(0, 3500));
+  return true;
+}
+
+// ---------- Estrategista ----------
+async function weeklyStrategy(cfg: Config) {
+  const org = currentOrgId();
+  const since = new Date(Date.now() - 7 * 86400_000);
+  const [leads, msgsIn, sales, sum, scheduled] = await Promise.all([
+    prisma.contact.count({ where: { organizationId: org, createdAt: { gte: since } } }),
+    prisma.chatMessage.count({ where: { organizationId: org, direction: "in", createdAt: { gte: since } } }),
+    prisma.sale.count({ where: { organizationId: org, createdAt: { gte: since }, status: "approved" } }),
+    prisma.sale.aggregate({ where: { organizationId: org, createdAt: { gte: since }, status: "approved" }, _sum: { value: true } }),
+    prisma.contact.count({ where: { organizationId: org, stage: { systemKey: "scheduled" } } }).catch(() => 0),
+  ]);
+  const dados = `Últimos 7 dias: ${leads} leads novos, ${msgsIn} mensagens recebidas, ${sales} vendas aprovadas somando R$ ${(sum._sum.value ?? 0).toFixed(2)}, ${scheduled} contatos na etapa Agendado.`;
+  const text = await generateText({
+    system: "Você é o Estrategista de negócios da empresa. Escreva para o dono, no WhatsApp, um resumo da semana em até 8 linhas: leitura dos números (sem inventar dados) e 3 ações práticas e específicas para esta semana, numeradas. Português do Brasil, sem markdown.",
+    prompt: `${business(cfg)}\n\n${dados}`, temperature: 0.6,
+  });
+  await notify(cfg, `🧭 *Estrategista* – resumo da semana\n\n${dados}\n\n${text}`.slice(0, 3500));
+  return true;
+}
+
+// Roda pelo cron (várias vezes por hora): cada trabalho sai 1 vez no dia/semana, no horário escolhido
+export async function runAutopilotForOrg(cfg?: Config) {
+  const c = cfg ?? (await getConfig());
+  const jobs = { social: on(c.AUTOPILOT_SOCIAL), trafego: on(c.AUTOPILOT_TRAFEGO), copy: on(c.AUTOPILOT_COPY), estrategista: on(c.AUTOPILOT_ESTRATEGISTA) };
+  if (!Object.values(jobs).some(Boolean)) return 0;
+  const { day, hour, weekday } = localNow(c.TIMEZONE || "America/Sao_Paulo");
+  const at = Math.min(21, Math.max(7, Number(c.AUTOPILOT_HOUR) || 9));
+  if (hour < at || hour >= 21) return 0;
+  let done = 0;
+  const run = async (key: string, weekly: boolean, fn: () => Promise<unknown>) => {
+    if (weekly && weekday !== "Mon") return;
+    const mark = `AUTOPILOT_LAST_${key.toUpperCase()}`;
+    if (c[mark as keyof Config] === day) return;
+    await saveSettings({ [mark]: day }); // marca antes: se falhar, não repete o dia inteiro
+    try { await fn(); done++; await logActivity("especialistas", `Piloto automático: ${key} executado`); }
+    catch (e) { await logActivity("especialistas", `Piloto automático (${key}) falhou: ${(e as Error).message}`, "warn"); }
+  };
+  if (jobs.social) await run("social", false, () => socialPost(c));
+  if (jobs.trafego) await run("trafego", false, () => trafficReport(c));
+  if (jobs.copy) await run("copy", true, () => copyWeek(c));
+  if (jobs.estrategista) await run("estrategista", true, () => weeklyStrategy(c));
+  return done;
+}
+
+// Teste: gera agora um trabalho (botão "Testar agora" nas configurações)
+export async function runAutopilotNow(key: "social" | "copy" | "trafego" | "estrategista") {
+  const c = await getConfig();
+  if (!(await approverPhones(c)).length) throw new Error("Informe o WhatsApp que recebe as aprovações.");
+  if (key === "social") return socialPost(c);
+  if (key === "copy") return copyWeek(c);
+  if (key === "trafego") { const r = await trafficReport(c); if (!r) throw new Error("Conecte a conta de anúncios da Meta em Tráfego Pago para receber o relatório."); return r; }
+  return weeklyStrategy(c);
+}

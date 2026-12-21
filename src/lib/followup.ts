@@ -190,6 +190,7 @@ export async function runCron() {
       const followups = on(cfg.FOLLOWUP_ENABLED) && cfg.AGENT_ENABLED !== "off" ? await runFollowupsForOrg(cfg).catch(() => 0) : 0;
       const posts = await runPostsForOrg(cfg).catch(() => 0);
       if (cfg.AGENT_ENABLED !== "off") await runSdrForOrg(cfg).catch((e) => console.error("[sdr-followup]", e?.message));
+      await import("./autopilot").then((m) => m.runAutopilotForOrg(cfg)).catch((e) => console.error("[autopilot]", e?.message));
       report[o.id] = { followups, posts };
     });
   }
