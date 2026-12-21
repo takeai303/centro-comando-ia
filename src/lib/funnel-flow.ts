@@ -26,8 +26,11 @@ export type FlowNode = {
   channels?: string[];
   // automação (só informativo no quadro)
   parent?: string; title?: string;
+  // funil do site (páginas reais): rótulos das linhas "comprou" / "não quis"
+  nextLabel?: string; elseLabel?: string;
 };
-export type Flow = { nodes: FlowNode[]; mode?: "chat" | "pages" };
+// "site": funil montado com as páginas reais do site (upsell, downsell, obrigado) e checkout externo
+export type Flow = { nodes: FlowNode[]; mode?: "chat" | "pages" | "site" };
 
 export const NODE_META: Record<FlowNodeType, { label: string; hint: string }> = {
   source: { label: "Fontes de tráfego", hint: "De onde as pessoas chegam" },
@@ -63,7 +66,8 @@ export function flowEdges(f: Flow): FlowEdge[] {
       if (n.elseNext && ids.has(n.elseNext)) out.push({ from: n.id, to: n.elseNext, label: `menos de ${n.threshold ?? 0}` });
       continue;
     }
-    if (n.next && ids.has(n.next) && !(n.type === "question" && n.branch)) out.push({ from: n.id, to: n.next });
+    if (n.type !== "question" && n.elseNext && ids.has(n.elseNext)) out.push({ from: n.id, to: n.elseNext, label: n.elseLabel, dashed: true });
+    if (n.next && ids.has(n.next) && !(n.type === "question" && n.branch)) out.push({ from: n.id, to: n.next, label: n.nextLabel });
   }
   return out;
 }
@@ -215,8 +219,10 @@ export function cleanFlow(f: unknown): Flow | undefined {
     pageId: str(n.pageId, 20), threshold: n.threshold !== undefined ? num(n.threshold) : undefined, elseNext: str(n.elseNext, 20),
     action: (["whatsapp", "page", "checkout", "url"] as const).find((x) => x === n.action), button: str(n.button, 60), url: str(n.url, 400), waText: str(n.waText, 600),
     channels: Array.isArray(n.channels) ? n.channels.slice(0, 8).map((c) => String(c).slice(0, 30)) : undefined, parent: str(n.parent, 20), title: str(n.title, 60),
+    nextLabel: str(n.nextLabel, 30), elseLabel: str(n.elseLabel, 30),
   }));
-  return { nodes, mode: (f as Flow).mode === "pages" ? "pages" : "chat" };
+  const mode = (f as Flow).mode;
+  return { nodes, mode: mode === "pages" || mode === "site" ? mode : "chat" };
 }
 
 export const pageName = (kind?: string) => (kind && kind in KIND_NAME ? KIND_NAME[kind as PageKind] : "Página");

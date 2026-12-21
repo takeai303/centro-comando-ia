@@ -9,7 +9,7 @@ import { brl, cn, dateTimeBR } from "@/lib/format";
 import { TEMPLATES, type TemplateId } from "@/lib/funnel-blocks";
 import { FunnelCanvas } from "@/components/FunnelCanvas";
 import { PageThumb, PreviewModal } from "@/components/FunnelPreview";
-import { isChatNode, pageName, type FlowNode } from "@/lib/funnel-flow";
+import { isChatNode, pageName, type Flow, type FlowNode } from "@/lib/funnel-flow";
 import { templateFlow } from "@/lib/funnel-flow";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -130,7 +130,7 @@ export default function FunisPage() {
                 <a href={`/funis/${f.id}`} className="min-w-0 flex-1"><b className="block truncate hover:text-accent">{f.name}</b><span className="text-xs text-muted">{TEMPLATES.find((t) => t.id === f.template)?.name} · {f.pages} páginas · {dateTimeBR(f.updatedAt)}</span></a>
                 <Badge tone={f.status === "published" ? "ok" : "warn"}>{f.status === "published" ? "No ar" : "Rascunho"}</Badge>
               </div>
-              <a href={`/funis/${f.id}`} className="mt-3 block"><FunnelCanvas flow={templateFlow(f.template)} compact height={140} /></a>
+              <a href={`/funis/${f.id}`} className="mt-3 block"><FunnelCanvas flow={(f as { flow?: Flow }).flow ?? templateFlow(f.template)} compact height={140} /></a>
               {f.product && <p className="mt-2 text-xs text-muted">Produto: {f.product.name} · {brl(f.product.price)}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
                 <a href={`/funis/${f.id}`}><Button size="sm"><Workflow className="h-3.5 w-3.5" /> Abrir funil</Button></a>

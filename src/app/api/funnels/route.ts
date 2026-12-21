@@ -14,7 +14,7 @@ export const GET = api(async () => {
   return {
     templates: TEMPLATES,
     products,
-    funnels: list.map((f) => ({ id: f.id, name: f.name, template: f.template, status: f.status, slug: f.slug, url: funnelUrl(f.slug), pages: ((f.pages ?? []) as FunnelPage[]).length, product: prods.find((p) => p.id === f.productId) ?? null, updatedAt: f.updatedAt })),
+    funnels: list.map((f) => ({ id: f.id, name: f.name, template: f.template, status: f.status, slug: f.slug, url: funnelUrl(f.slug), pages: ((f.pages ?? []) as FunnelPage[]).length, product: prods.find((p) => p.id === f.productId) ?? null, updatedAt: f.updatedAt, flow: ((f.settings ?? {}) as { flow?: { mode?: string } }).flow?.mode === "site" ? (f.settings as { flow: unknown }).flow : undefined })),
   };
 }, { module: "funis" });
 

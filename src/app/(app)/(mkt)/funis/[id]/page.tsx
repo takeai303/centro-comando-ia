@@ -106,7 +106,8 @@ export default function FunnelBoard({ params }: { params: Promise<{ id: string }
   const f = q.data?.funnel;
   const s = (f?.settings ?? {}) as FunnelSettings;
   const chat = s.flow?.mode === "chat";
-  const flow: Flow | null = useMemo(() => (q.data ? local ?? (chat ? s.flow! : pagesFlow(q.data.steps, s.layout)) : null), [q.data, local, chat, s.flow, s.layout]);
+  const site = s.flow?.mode === "site"; // funil com as páginas reais do site (checkout externo)
+  const flow: Flow | null = useMemo(() => (q.data ? local ?? (chat || site ? s.flow! : pagesFlow(q.data.steps, s.layout)) : null), [q.data, local, chat, site, s.flow, s.layout]);
 
   if (q.loading && !q.data) return <Loading />;
   if (q.error || !q.data || !flow) return <ErrorBox error={q.error || "Funil não encontrado."} />;
@@ -120,7 +121,7 @@ export default function FunnelBoard({ params }: { params: Promise<{ id: string }
   function saveFlow(next: Flow, msg?: string) {
     setLocal(next);
     if (saving.current) clearTimeout(saving.current);
-    saving.current = setTimeout(() => patch(chat ? { settings: { flow: next } } : { settings: { layout: Object.fromEntries(next.nodes.map((n) => [n.id, { x: n.x, y: n.y }])) } }, msg, false), msg ? 0 : 600);
+    saving.current = setTimeout(() => patch(chat || site ? { settings: { flow: next } } : { settings: { layout: Object.fromEntries(next.nodes.map((n) => [n.id, { x: n.x, y: n.y }])) } }, msg, false), msg ? 0 : 600);
   }
   const productOf = (k: string) => (k === "upsell" ? products.upsell : k === "downsell" ? products.downsell : products.main);
 
@@ -133,8 +134,9 @@ export default function FunnelBoard({ params }: { params: Promise<{ id: string }
     setOpen(n);
   }
 
-  const thumb = (n: FlowNode) => (n.type === "page" && n.pageId && pages.some((p) => p.id === n.pageId) ? <PageThumb src={`/f/${f.slug}/${n.pageId}?preview=1`} /> : undefined);
+  const thumb = (n: FlowNode) => (n.type === "page" && n.url ? <PageThumb src={n.url} /> : n.type === "page" && n.pageId && pages.some((p) => p.id === n.pageId) ? <PageThumb src={`/f/${f.slug}/${n.pageId}?preview=1`} /> : undefined);
   const info = (n: FlowNode) => {
+    if (site) return null;
     if (n.type === "checkout") { const pm = products.main; return pm ? <span className="mt-1 block truncate text-[11px] font-semibold text-slate-700">{pm.name} · {brl(pm.price)}{pm.billing === "monthly" ? "/mês" : ""}</span> : null; }
     if (n.type === "page" && (n.pageId === "upsell" || n.pageId === "downsell")) { const pr = productOf(n.pageId); return pr ? <span className="text-[11px]">{pr.name}</span> : null; }
     return null;
@@ -152,7 +154,7 @@ export default function FunnelBoard({ params }: { params: Promise<{ id: string }
         <Badge tone={f.status === "published" ? "ok" : "warn"}>{f.status === "published" ? "No ar" : "Rascunho"}</Badge>
         <div className="ml-auto flex flex-wrap gap-2">
           {chat && firstChat && <a href={`/f/${f.slug}/conversa?n=${firstChat.id}&preview=1`} target="_blank" rel="noreferrer"><Button size="sm" variant="ghost"><MessagesSquare className="h-3.5 w-3.5" /> Testar conversa</Button></a>}
-          <Button size="sm" variant="ghost" onClick={() => { navigator.clipboard.writeText(f.url); toast("Link copiado"); }}><Copy className="h-3.5 w-3.5" /> Copiar link</Button>
+          <Button size="sm" variant="ghost" onClick={() => { const first = site ? flow.nodes.find((n) => n.type === "page" && n.url)?.url : ""; navigator.clipboard.writeText(first ? new URL(first, window.location.origin).href : f.url); toast("Link copiado"); }}><Copy className="h-3.5 w-3.5" /> Copiar link</Button>
           {f.status === "published"
             ? <Button size="sm" variant="ghost" loading={busy} onClick={() => patch({ status: "draft" }, "Funil tirado do ar")}>Tirar do ar</Button>
             : <Button size="sm" loading={busy} onClick={() => patch({ status: "published" }, "Funil publicado 🚀")}><Rocket className="h-3.5 w-3.5" /> Publicar</Button>}
@@ -171,13 +173,22 @@ export default function FunnelBoard({ params }: { params: Promise<{ id: string }
         toolbar={chat ? ADD.map(([t, l, I]) => <button key={t} onClick={() => addNode(t)} className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100" title={NODE_META[t].hint}><I className="h-3.5 w-3.5" /><span className="hidden sm:inline">{l}</span></button>) : undefined} />
       <p className="text-xs text-muted">Clique numa página para ver a prévia{chat ? " e numa etapa da conversa para editar" : ""}. Arraste o fundo para andar pelo quadro e arraste as etapas para organizar. Ctrl + rolagem dá zoom.</p>
 
+      {site && opened?.type === "page" && opened.url && <PreviewModal title={opened.title || "Página"} src={opened.url} onClose={() => setOpen(null)} />}
+      {site && opened?.type === "checkout" && (
+        <Modal open title={opened.title || "Checkout"} onClose={() => setOpen(null)}>
+          <div className="space-y-3 text-sm"><p className="text-muted">{opened.text}</p>{opened.url && <a href={opened.url} target="_blank" rel="noreferrer"><Button size="sm" variant="ghost"><CreditCard className="h-3.5 w-3.5" /> Ver checkout</Button></a>}</div>
+        </Modal>
+      )}
+      {site && opened?.type === "auto" && (
+        <Modal open title={opened.title || "Automático"} onClose={() => setOpen(null)}><p className="text-sm text-muted">{opened.text}</p></Modal>
+      )}
       {openedPage && <PreviewModal title={openedPage.name || pageName(openedPage.kind)} src={`/f/${f.slug}/${openedPage.id}?preview=1`} onClose={() => setOpen(null)} onEdit={() => { window.location.href = `/funis/${id}/editar/${openedPage.id}`; }} />}
       {opened && isChatNode(opened) && chat && (
         <NodeEditor node={opened} flow={flow} pages={pages} onClose={() => setOpen(null)}
           onApply={(n) => { saveFlow({ ...flow, nodes: flow.nodes.map((x) => (x.id === n.id ? n : x)) }, "Etapa salva"); setOpen(null); }}
           onRemove={() => { saveFlow({ ...flow, nodes: flow.nodes.filter((x) => x.id !== opened.id).map((x) => ({ ...x, next: x.next === opened.id ? undefined : x.next, elseNext: x.elseNext === opened.id ? undefined : x.elseNext, options: x.options?.map((o) => (o.next === opened.id ? { ...o, next: undefined } : o)) })) }, "Etapa removida"); setOpen(null); }} />
       )}
-      {opened && (opened.type === "checkout" || (opened.type === "auto" && /comprou|recupera/i.test(`${opened.title} ${opened.text}`))) && (
+      {!site && opened && (opened.type === "checkout" || (opened.type === "auto" && /comprou|recupera/i.test(`${opened.title} ${opened.text}`))) && (
         <Modal open title={opened.type === "checkout" ? "Checkout" : opened.title || "Automático"} onClose={() => setOpen(null)}>
           <div className="space-y-3 text-sm">
             {products.main && <div className="rounded-xl border border-line p-3"><b>{products.main.name}</b><p className="text-muted">{brl(products.main.price)}{products.main.billing === "monthly" ? "/mês" : ""} · Pix e cartão · order bump da Vitrine</p>

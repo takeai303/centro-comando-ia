@@ -8,7 +8,7 @@ import { flowEdges, NODE_META, pageName, type Flow, type FlowNode, type FlowNode
 const SIZE: Record<FlowNodeType, [number, number]> = {
   page: [230, 196], checkout: [230, 104], source: [230, 128], message: [270, 92], question: [270, 100], capture: [270, 92], score: [270, 84], end: [270, 96], auto: [230, 80],
 };
-export const nodeSize = (n: FlowNode) => SIZE[n.type] ?? [260, 90];
+export const nodeSize = (n: FlowNode) => (n.type === "page" && n.text ? [230, 224] : SIZE[n.type] ?? [260, 90]) as [number, number];
 const ICON: Record<FlowNodeType, React.ElementType> = { page: Globe, checkout: CreditCard, source: Globe, message: MessageSquare, question: CircleHelp, capture: UserRound, score: Sigma, end: Flag, auto: Zap };
 
 // Miniatura cinza de uma página (quando não há a página real, como nos modelos)
@@ -34,8 +34,9 @@ function Body({ n, thumb, info }: { n: FlowNode; thumb?: React.ReactNode; info?:
   if (n.type === "page") {
     return (
       <>
-        <div className="flex items-center gap-1.5 border-b border-slate-200 px-3 py-2 text-[12px] font-bold text-slate-700"><I className="h-3.5 w-3.5 text-slate-400" /><span className="truncate">{pageName(n.pageId)}</span></div>
+        <div className="flex items-center gap-1.5 border-b border-slate-200 px-3 py-2 text-[12px] font-bold text-slate-700"><I className="h-3.5 w-3.5 text-slate-400" /><span className="truncate">{n.title || pageName(n.pageId)}</span></div>
         <div className="relative h-[156px] overflow-hidden bg-slate-100">{thumb ?? <WireThumb kind={n.pageId} />}</div>
+        {n.text && <div className="truncate border-t border-slate-200 px-3 py-1.5 text-[11px] font-semibold text-slate-600">{n.text}</div>}
       </>
     );
   }
@@ -46,9 +47,10 @@ function Body({ n, thumb, info }: { n: FlowNode; thumb?: React.ReactNode; info?:
     : n.type === "end" ? (n.action === "whatsapp" ? "Abre o WhatsApp" : n.action === "checkout" ? "Vai para o checkout" : n.action === "url" ? "Abre um link" : `Vai para: ${pageName(n.pageId)}`)
     : n.type === "source" ? (n.channels ?? []).join(" · ")
     : n.type === "checkout" ? "Pix e cartão · order bump"
+    : n.type === "auto" ? ""
     : n.text ?? "";
-  const title = n.type === "auto" ? n.title || meta.label : meta.label;
-  const text = n.type === "source" ? "Links com rastreio para cada canal" : n.type === "score" ? "Soma os pontos das respostas" : n.type === "checkout" ? "Pagamento" : n.text;
+  const title = n.type === "auto" || (n.type === "checkout" && n.title) ? n.title || meta.label : meta.label;
+  const text = n.type === "source" ? "Links com rastreio para cada canal" : n.type === "score" ? "Soma os pontos das respostas" : n.type === "checkout" ? n.text || "Pagamento" : n.text;
   return (
     <div className="flex h-full items-start gap-2.5 px-3 py-2.5">
       <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-500"><I className="h-4 w-4" /></span>
