@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { PROMO, CHECKOUT_LINKS, type PlanPrices, type PlanTier } from "@/lib/modules";
 import { PlanCard } from "@/components/PlanCard";
+import { SitePixel, sitePixelTrack } from "@/components/SitePixel";
 import { GoogleReviews } from "@/components/GoogleReviews";
 import { PLAN_SAVINGS, savingTotal, money0 } from "@/lib/plan-savings";
 
@@ -175,6 +176,12 @@ const FAQ = [
 
 const noop = () => {};
 
+// Oferta apareceu depois da VSL: marca ViewContent uma vez
+function RevealPixel({ on }: { on: boolean }) {
+  useEffect(() => { if (on) setTimeout(() => sitePixelTrack("ViewContent", { content_name: "Oferta Autônomo R$ 29,90" }), 600); }, [on]);
+  return null;
+}
+
 function Offer() {
   const sp = useSearchParams();
   const ref = (sp.get("ref") ?? "").replace(/[^\w-]/g, "");
@@ -224,6 +231,8 @@ function Offer() {
 
   return (
     <main className="min-h-screen bg-white text-[#0b2342] [font-family:Inter,system-ui,sans-serif]">
+      <SitePixel />
+      <RevealPixel on={revealed} />
       {/* Topo */}
       <header className="sticky top-0 z-40 border-b border-slate-100 bg-white" style={{ paddingTop: "env(safe-area-inset-top)" }}>
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">

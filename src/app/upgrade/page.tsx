@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SitePixel } from "@/components/SitePixel";
 import { TrendingUp, Users, Zap } from "lucide-react";
 import { CHECKOUT_LINKS } from "@/lib/modules";
 import { PlanCard } from "@/components/PlanCard";
@@ -12,6 +13,7 @@ export default function Upgrade() {
   const href = CHECKOUT_LINKS.agencia ?? "/oferta";
   return (
     <OfferShell step={2}>
+      <SitePixel event="ViewContent" data={{ content_name: "Upsell Agência R$ 797" }} />
       <section className="mx-auto max-w-5xl px-4 py-12 text-center md:py-16">
         <p className="inline-flex rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-black uppercase tracking-widest text-red-600">Oferta única · só aparece agora</p>
         <h1 className="mx-auto mt-4 max-w-3xl text-3xl font-black leading-tight md:text-5xl">Você acabou de contratar <span className={TEXT_GRAD}>1 vendedor de IA</span>. Que tal ter <span className={TEXT_GRAD}>um time comercial inteiro</span>?</h1>

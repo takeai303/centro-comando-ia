@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, CreditCard, Plus, Minus } from "lucide-react";
 import { GoogleReviews } from "@/components/GoogleReviews";
 import { CHECKOUT_LINKS } from "@/lib/modules";
+import { SitePixel } from "@/components/SitePixel";
 
 /* eslint-disable @next/next/no-img-element */
 const ONLINE = "prod_ba_online";
@@ -261,6 +262,7 @@ export default function Mentoria() {
   return (
     <div className="ba carbon min-h-screen">
       <style>{CSS}</style>
+      <SitePixel event="ViewContent" data={{ content_name: "Mentoria Black Arkan" }} />
       <img src="/mentoria/relogio.jpg" alt="" aria-hidden className="bgwatch" style={{ opacity: shift < 500 ? 0.95 : 0.3 }} />
       <div className="relative z-[1]">
         {funil && (

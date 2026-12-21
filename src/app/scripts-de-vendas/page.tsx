@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SitePixel } from "@/components/SitePixel";
 import { Check, Clock, Copy, FileText, MessageCircle, RefreshCw, ShieldCheck, Target, X } from "lucide-react";
 import { ScalaLogo } from "@/components/Brand";
 import { CHECKOUT_LINKS } from "@/lib/modules";
@@ -17,6 +18,7 @@ export default function ScriptsDeVendas() {
   );
   return (
     <main className="min-h-screen bg-white text-[#0b2342]" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
+      <SitePixel event="ViewContent" data={{ content_name: "Scripts de Vendas" }} />
       <header className="border-b border-slate-100"><div className="mx-auto flex max-w-5xl items-center px-4 py-3"><ScalaLogo className="h-11" variant="light" /></div></header>
 
       <section className="bg-gradient-to-b from-emerald-50 via-white to-white">

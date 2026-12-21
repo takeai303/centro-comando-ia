@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SitePixel } from "@/components/SitePixel";
 import { CHECKOUT_LINKS } from "@/lib/modules";
 import { PlanCard } from "@/components/PlanCard";
 import { savingTotal, money0 } from "@/lib/plan-savings";
@@ -11,6 +12,7 @@ export default function UltimaChance() {
   const href = CHECKOUT_LINKS.negocio ?? "/oferta";
   return (
     <OfferShell step={2}>
+      <SitePixel event="ViewContent" data={{ content_name: "Downsell PME R$ 497" }} />
       <section className="mx-auto max-w-5xl px-4 py-12 text-center md:py-16">
         <p className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-black uppercase tracking-widest text-amber-700">Espera! Última chance</p>
         <h1 className="mx-auto mt-4 max-w-3xl text-3xl font-black leading-tight md:text-5xl">Entendo, o plano completo pode ser demais agora. <span className={TEXT_GRAD}>Então leve o mais escolhido.</span></h1>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SitePixel } from "@/components/SitePixel";
 import { CheckCircle2, KeyRound, QrCode, Sparkles } from "lucide-react";
 import { OfferShell, GRAD, TEXT_GRAD } from "@/components/offer/OfferShell";
 
@@ -8,6 +9,7 @@ export const metadata: Metadata = { title: "Bem-vindo à Scala AI", robots: { in
 export default function Obrigado() {
   return (
     <OfferShell step={3}>
+      <SitePixel event="CompleteRegistration" data={{ content_name: "Obrigado" }} />
       <section className="mx-auto max-w-3xl px-4 py-14 text-center md:py-20">
         <CheckCircle2 className="mx-auto h-16 w-16 text-[#16a34a]" />
         <h1 className="mt-4 text-3xl font-black md:text-5xl">Bem-vindo à <span className={TEXT_GRAD}>Scala AI</span>! 🎉</h1>
