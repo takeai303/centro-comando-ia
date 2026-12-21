@@ -95,7 +95,7 @@ export const CHECKOUT_LINKS: Partial<Record<PlanTier | "scripts" | "online" | "l
   agencia: "https://go.perfectpay.com.br/PPU38CQICKB",
   online: "https://go.perfectpay.com.br/PPU38CQIKCS", // Mentoria Black Arkan Online R$ 3.997
   lancha: "https://go.perfectpay.com.br/PPU38CQIKCT", // Mentoria Black Arkan Lancha R$ 10.846
-  scripts: "https://pay.kiwify.com.br/OcdutIS", // produto "Script de Vendas para WhatsApp" na Kiwify
+  scripts: "https://pay.kiwify.com.br/91M5gxg", // produto "Script de Vendas para WhatsApp" na Kiwify
 };
 // Downsell do funil: upgrade para o Pequena e Média Empresa (chave própria) por R$ 197 no 1º mês e R$ 397 depois
 export const PROMO_UP = { tier: "negocio" as const, first: 197, then: 397 };
