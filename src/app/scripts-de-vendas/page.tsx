@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Scripts de Vendas para WhatsApp · S
 
 const GRAD = "bg-gradient-to-r from-[#22c55e] to-[#38bdf8]";
 const TEXT_GRAD = "bg-gradient-to-r from-[#16a34a] via-[#22c55e] to-[#0ea5e9] bg-clip-text text-transparent";
-const PRICE = "R$ 19,90";
+const PRICE = "R$ 15,00";
 
 // Página de vendas rápida do produto "Scripts de Vendas para WhatsApp" (vendido na PerfectPay)
 export default function ScriptsDeVendas() {
