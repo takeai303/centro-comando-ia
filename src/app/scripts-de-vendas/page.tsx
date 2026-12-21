@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Scripts de Vendas para WhatsApp · S
 
 const GRAD = "bg-gradient-to-r from-[#22c55e] to-[#38bdf8]";
 const TEXT_GRAD = "bg-gradient-to-r from-[#16a34a] via-[#22c55e] to-[#0ea5e9] bg-clip-text text-transparent";
-const PRICE = "R$ 15,00";
+const PRICE = "R$ 9,90";
 
 // Página de vendas rápida do produto "Scripts de Vendas para WhatsApp" (vendido na PerfectPay)
 export default function ScriptsDeVendas() {
@@ -89,7 +89,7 @@ export default function ScriptsDeVendas() {
           <div className="mt-6 flex items-start gap-3 rounded-2xl border border-[#22c55e]/40 bg-white p-4 text-sm text-slate-600"><ShieldCheck className="h-6 w-6 shrink-0 text-[#16a34a]" /><p><b className="text-[#0b2342]">Garantia de 7 dias.</b> Se não gostar, pede o reembolso e devolvemos 100% do valor.</p></div>
         </div>
       </section>
-      <footer className="border-t border-slate-100 py-6 text-center text-xs text-slate-400">Scala AI · Pagamento processado com segurança pela PerfectPay</footer>
+      <footer className="border-t border-slate-100 py-6 text-center text-xs text-slate-400">Scala AI · Pagamento processado com segurança pela Kiwify</footer>
     </main>
   );
 }
