@@ -49,6 +49,8 @@ export async function POST(req: Request) {
       if (client && !client.organization.isMaster && bought) {
         const plan = bought.cycle === "anual" || /anual|annual|12\s*meses|1\s*ano|yearly/i.test(p.product) ? "anual" : "mensal";
         await withSystem(() => renewClient(client.organizationId, plan, `${p.platform} ${p.product}`));
+        // Guarda o pagamento (para o botão de reembolso da garantia achar a venda na plataforma)
+        await withSystem(() => prisma.organization.update({ where: { id: client.organizationId }, data: { lastPaymentId: p.externalId, lastPaymentMethod: p.platform, lastPaymentValue: p.value, refundStatus: "", ...(client.organization.paidAt ? {} : { paidAt: new Date() }), ...(p.buyerDoc && !client.organization.document ? { document: p.buyerDoc } : {}) } }));
         // Upsell/downsell comprado depois (Agência R$ 497, PME R$ 397): sobe o plano na hora
         const { planRank } = await import("@/lib/modules");
         if (planRank(bought.tier) > planRank(client.organization.planTier || "")) {

@@ -39,6 +39,7 @@ export const GROUPS: GroupDef[] = [
   { id: "places", title: "Google Meu Negócio Oficial (Google Places API)", description: "Busca empresas no Google Maps/Meu Negócio por nicho e cidade e identifica as que não têm site. Crie a chave em console.cloud.google.com → APIs → Places API (New).", module: ["radar", "sites"] },
   { id: "waoficial", title: "WhatsApp API Oficial (Meta)", description: "Disparos pela API oficial da Meta (WhatsApp Cloud API) com modelos aprovados. Os dados ficam em Meta for Developers → seu app → WhatsApp → Configuração da API.", module: ["prospeccao", "disparo"] },
   { id: "comtele", title: "Disparo de SMS Brasil (Comtele)", description: "SMS para números brasileiros pela Comtele. A Auth-Key fica em comtele.com.br → Integrações/API.", module: "sms" },
+  { id: "kiwify", title: "Kiwify (reembolso automático do painel)", description: "Liga o botão \"Solicitar estorno\" do painel dos clientes à Kiwify: o reembolso é pedido na hora pela API. Na Kiwify: Apps → API → Criar API Key (marque a permissão de reembolso); copie o Client ID, o Client Secret e o Account ID.", superAdminOnly: true },
   { id: "snovio", title: "LinkedIn automático (Snov.io)", description: "Manda as pessoas do LinkedIn (cadência) para uma lista do Snov.io; a campanha de lá envia convite e mensagens sozinha. Chaves em app.snov.io/account/api.", module: "marketing" },
   { id: "brevo", title: "E-mail Marketing (Brevo)", description: "Envio de e-mails em massa pela Brevo. Crie a chave em Brevo → SMTP & API → API Keys (xkeysib-...).", module: "marketing" },
   { id: "agent", title: "Prompt e modelo", description: "Instruções do atendimento automático.", page: "treinamento" },
@@ -291,6 +292,9 @@ SETTINGS.push(
   { key: "COMTELE_TEST_NUMBER", label: "Número de Teste", group: "comtele", placeholder: "71936195887", help: "Apenas DDD + número." },
 
   // E-mail Marketing (Brevo)
+  { key: "KIWIFY_CLIENT_ID", label: "Kiwify – Client ID", group: "kiwify", placeholder: "ex.: be161f42-1d05-..." },
+  { key: "KIWIFY_CLIENT_SECRET", label: "Kiwify – Client Secret", group: "kiwify", type: "password" },
+  { key: "KIWIFY_ACCOUNT_ID", label: "Kiwify – Account ID", group: "kiwify", placeholder: "ID da conta (x-kiwify-account-id)" },
   { key: "SNOVIO_CLIENT_ID", label: "Snov.io – User ID (client_id)", group: "snovio", placeholder: "ex.: 1a2b3c..." },
   { key: "SNOVIO_CLIENT_SECRET", label: "Snov.io – Secret (client_secret)", group: "snovio", type: "password" },
   { key: "SNOVIO_LIST_ID", label: "Snov.io – ID da lista da campanha", group: "snovio", placeholder: "escolha na tela do LinkedIn (cadência)", help: "A lista que a sua campanha do Snov.io usa. Dá para escolher direto na tela LinkedIn (cadência)." },

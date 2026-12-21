@@ -241,7 +241,7 @@ export async function onPanelRefund(orgId: string, p: AsaasPayment) {
 }
 
 // Botão "Solicitar estorno" (garantia de 7 dias) no painel do cliente
-export async function requestGuaranteeRefund(orgId: string) {
+export async function requestGuaranteeRefund(orgId: string, pixKey = "") {
   const org = await withSystem(() => prisma.organization.findUnique({ where: { id: orgId } }));
   if (!org || org.isMaster) throw new Error("Assinatura não encontrada.");
   if (!org.paidAt || !org.lastPaymentId) throw new Error("Não encontramos pagamento desta assinatura.");
@@ -250,17 +250,32 @@ export async function requestGuaranteeRefund(orgId: string) {
   const method = org.lastPaymentMethod;
   let ok = true;
   let why = "";
-  try { await withOrg(MASTER_ORG_ID, () => refundPayment(org.lastPaymentId, `Garantia de ${GUARANTEE_DAYS} dias – ${org.name}`)); }
-  catch (e) { ok = false; why = (e as Error).message; }
+  // Comprou pela Kiwify: pede o reembolso direto na Kiwify (todas as compras do painel feitas na garantia)
+  const kiwify = /kiwify/i.test(method);
+  if (kiwify) {
+    try {
+      const { kiwifySalesOf, kiwifyRefund } = await import("./kiwify");
+      const email = (await withSystem(() => prisma.user.findFirst({ where: { organizationId: orgId }, orderBy: { createdAt: "asc" }, select: { email: true } })))?.email ?? "";
+      const since = org.paidAt.getTime() - 86400_000;
+      const sales = (await kiwifySalesOf(email, org.document, GUARANTEE_DAYS + 3)).filter((s) => new Date(String(s.created_at)).getTime() >= since && /scala|lancha|yacht/i.test(s.product?.name ?? ""));
+      const ids = sales.length ? sales.map((s) => s.id) : [org.lastPaymentId];
+      for (const id of ids) await kiwifyRefund(id, pixKey);
+    } catch (e) { ok = false; why = (e as Error).message; }
+  } else {
+    try { await withOrg(MASTER_ORG_ID, () => refundPayment(org.lastPaymentId, `Garantia de ${GUARANTEE_DAYS} dias – ${org.name}`)); }
+    catch (e) { ok = false; why = (e as Error).message; }
+  }
   if (org.asaasSubId) await withOrg(MASTER_ORG_ID, () => cancelSubscription(org.asaasSubId)).catch(() => {});
   await withSystem(() => prisma.organization.update({ where: { id: orgId }, data: { status: "BLOCKED", blockedReason: "refunded", refundStatus: ok ? "refunded" : "requested", refundAt: new Date() } }));
   const value = brl(org.lastPaymentValue);
   await notifyOrg(orgId, "Solicitação de estorno – Scala AI", ok
-    ? `Recebemos seu pedido de garantia e o estorno de ${value} já foi aprovado. ${/PIX/i.test(method) ? "O valor volta para a conta de onde saiu o Pix em até 1 hora." : refundInfo(method)}\n\nA assinatura do painel (${org.name}) foi cancelada.`
-    : `Recebemos seu pedido de garantia para a assinatura do painel (${org.name}). Nossa equipe vai concluir o estorno de ${value} em até 2 dias úteis.\n\n${refundInfo(method)}`);
+    ? (kiwify
+      ? `Recebemos seu pedido de garantia e o reembolso já foi solicitado na Kiwify. No cartão, o estorno aparece na fatura em até 2 faturas; no Pix, o valor volta pela Kiwify (normalmente em até 7 dias úteis). Você também recebe a confirmação da Kiwify por e-mail.\n\nA assinatura do painel (${org.name}) foi cancelada.`
+      : `Recebemos seu pedido de garantia e o estorno de ${value} já foi aprovado. ${/PIX/i.test(method) ? "O valor volta para a conta de onde saiu o Pix em até 1 hora." : refundInfo(method)}\n\nA assinatura do painel (${org.name}) foi cancelada.`)
+    : `Recebemos seu pedido de garantia para a assinatura do painel (${org.name}). Nossa equipe vai concluir o estorno de ${value} em até 2 dias úteis.${kiwify ? "" : `\n\n${refundInfo(method)}`}`);
   await withOrg(MASTER_ORG_ID, async () => {
     const { alert } = await import("./crm");
-    const msg = ok ? `↩️ Estorno automático (garantia 7 dias): ${org.name} – ${value}` : `⚠️ Estorno PENDENTE (garantia 7 dias): ${org.name} – ${value}. Faça manualmente no Asaas: Cobranças → cobrança ${org.lastPaymentId} → Estornar (autorize no app). Motivo: ${why}`;
+    const msg = ok ? `↩️ Estorno automático (garantia 7 dias): ${org.name} – ${value}` : `⚠️ Estorno PENDENTE (garantia 7 dias): ${org.name} – ${value}. ${kiwify ? `Faça manualmente na Kiwify: Vendas → venda ${org.lastPaymentId} → Reembolsar.` : `Faça manualmente no Asaas: Cobranças → cobrança ${org.lastPaymentId} → Estornar (autorize no app).`} Motivo: ${why}`;
     await logActivity("financeiro", msg, ok ? "info" : "warn");
     await alert(msg, "geral").catch(() => {});
   });

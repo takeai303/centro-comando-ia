@@ -115,7 +115,7 @@ export async function POST(req: Request) {
         data: {
           name: company, contactName: name, status: pay ? "BLOCKED" : "ACTIVE", blockedReason: pay ? "awaiting_payment" : "", modules, ...limits,
           plan, expiresAt: pay ? null : new Date(Date.now() + PLAN_DAYS[plan] * 86400_000), autoBlock: cfg.SIGNUP_AUTOBLOCK !== "0",
-          source: "link", phone, document, ...(bought ? { paidAt: new Date(), lastPaymentValue: bought.value, lastPaymentMethod: bought.ref.split(":")[0] } : {}), ...(seller ? { referredBy: seller.id, referralCode: seller.code } : {}),
+          source: "link", phone, document, ...(bought ? { paidAt: new Date(), lastPaymentValue: bought.value, lastPaymentMethod: bought.ref.split(":")[0], lastPaymentId: bought.ref.split(":").slice(1).join(":") } : {}), ...(seller ? { referredBy: seller.id, referralCode: seller.code } : {}),
           users: { create: { email, name, role: "cliente", passwordHash: await bcrypt.hash(password, 10) } },
         },
         include: { users: true },

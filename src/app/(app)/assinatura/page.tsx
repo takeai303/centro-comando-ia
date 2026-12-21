@@ -89,18 +89,20 @@ export default function Page() {
   const { data, error, loading, reload } = useApi<any>("/api/billing/me");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<any>(null);
+  const [pixKey, setPixKey] = useState("");
+  const kiwify = /kiwify/i.test(data?.lastPaymentMethod ?? "");
   const { toast, node } = useToast();
 
   async function refund() {
     if (!confirm(`Confirmar o pedido de estorno pela garantia de ${data.guaranteeDays} dias?\n\nO valor é devolvido, a assinatura é cancelada e o acesso ao painel é encerrado.`)) return;
     setBusy(true);
-    try { const r = await apiFetch<any>("/api/billing/refund", { method: "POST" }); setDone(r); }
+    try { const r = await apiFetch<any>("/api/billing/refund", { method: "POST", json: { pixKey } }); setDone(r); }
     catch (e) { toast((e as Error).message, "bad"); reload(); } finally { setBusy(false); }
   }
 
   if (done) return (
     <Card title="Pedido de estorno recebido" icon={<Undo2 className="h-4 w-4" />}>
-      <p className="text-sm">{done.ok ? "O estorno foi feito no Asaas e a assinatura foi cancelada." : "Recebemos seu pedido. Nossa equipe conclui o estorno em até 2 dias úteis."}</p>
+      <p className="text-sm">{done.ok ? (kiwify ? "O reembolso foi solicitado na Kiwify e a assinatura foi cancelada. A Kiwify também te envia a confirmação por e-mail." : "O estorno foi feito no Asaas e a assinatura foi cancelada.") : "Recebemos seu pedido. Nossa equipe conclui o estorno em até 2 dias úteis."}</p>
       <p className="mt-2 text-sm text-muted">{done.info}</p>
       <p className="mt-2 text-xs text-muted">Enviamos estas informações também para o seu WhatsApp e e-mail.</p>
       <Button className="mt-4" onClick={() => { window.location.href = "/login"; }}>Sair</Button>
@@ -172,6 +174,7 @@ export default function Page() {
                 </tbody>
               </table>
             </div>
+            {data.canRefund && kiwify && <div className="mt-4 max-w-sm"><Label hint="Só se você pagou no Pix: a Kiwify devolve o valor nessa chave">Chave Pix para a devolução</Label><Input value={pixKey} onChange={(e) => setPixKey(e.target.value)} placeholder="CPF, e-mail, celular ou chave aleatória" /></div>}
             {data.canRefund && <Button variant="danger" className="mt-4" onClick={refund} loading={busy}><Undo2 className="h-4 w-4" /> Solicitar estorno (garantia)</Button>}
           </Card>
         </div>
