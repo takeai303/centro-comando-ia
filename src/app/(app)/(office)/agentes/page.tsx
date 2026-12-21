@@ -128,7 +128,7 @@ export default function Page() {
                   <div className="min-w-0 flex-1">
                     <Label>Rosto do agente</Label>
                     <div className="mt-1 flex flex-wrap gap-1.5">
-                      {FACES.map((_, i) => (
+                      {FACES.slice(0, 4).map((_, i) => (
                         <button key={i} type="button" title={`Rosto ${i + 1}`} onClick={() => setCur({ ...cur, avatarUrl: `face:${i}` })}
                           className={cn("rounded-full transition hover:scale-110", (cur.avatarUrl || `face:${faceIndex("", cur.name)}`) === `face:${i}` ? "ring-2 ring-accent ring-offset-2" : "")}>
                           <AgentFace avatarUrl={`face:${i}`} size={34} ring={false} badge={false} />

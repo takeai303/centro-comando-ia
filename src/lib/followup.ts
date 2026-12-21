@@ -178,6 +178,7 @@ async function runPostsForOrg(cfg: Config) {
 }
 
 export async function runCron() {
+  await import("./stock-faces").then((m) => m.ensureStockFaces()).catch((e) => console.error("[stock-faces]", e?.message));
   const orgs = await prisma.organization.findMany({ where: { status: "ACTIVE" }, select: { id: true } });
   const report: Record<string, { followups: number; posts: number }> = {};
   for (const o of orgs) {
