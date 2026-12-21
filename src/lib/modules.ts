@@ -86,11 +86,11 @@ export function planModules(tier: PlanTier, keys: boolean, sector = ""): ModuleI
 }
 
 // Preços padrão (editáveis no Super Admin). "keys" = com as chaves de IA da Matriz inclusas
-// Oferta de entrada: plano Autônomo com a IA já ligada (chave da Matriz) por R$ 29,90 no 1º mês e R$ 49,90/mês depois
-export const PROMO = { tier: "essencial" as const, first: 29.9, then: 49.9, path: "/primeiro-mes" };
+// Oferta de entrada: plano Autônomo com a IA já ligada (chave da Matriz) por R$ 29,90 no 1º mês e R$ 97,00/mês depois
+export const PROMO = { tier: "essencial" as const, first: 29.9, then: 97, path: "/primeiro-mes" };
 // Checkout de cada plano na PerfectPay (a venda aprovada chega pelo webhook e libera o painel)
 export const CHECKOUT_LINKS: Partial<Record<PlanTier | "scripts" | "online" | "lancha", string>> = {
-  essencial: "https://go.perfectpay.com.br/PPU38CQIJ9K",
+  essencial: "https://pay.kiwify.com.br/oB2utfp", // Kiwify: R$ 29,90 no 1º mês, depois R$ 97
   negocio: "https://go.perfectpay.com.br/PPU38CQICKA",
   agencia: "https://go.perfectpay.com.br/PPU38CQICKB",
   online: "https://go.perfectpay.com.br/PPU38CQIKCS", // Mentoria Black Arkan Online R$ 3.997
@@ -103,7 +103,7 @@ export const PROMO_UP = { tier: "negocio" as const, first: 197, then: 397 };
 export type PlanPrices = Record<PlanTier, { monthly: number; yearly: number; monthlyKeys: number; yearlyKeys: number }>;
 export const DEFAULT_PLAN_PRICES: PlanPrices = {
   start: { monthly: 143.4, yearly: 1434, monthlyKeys: 0, yearlyKeys: 0 },
-  essencial: { monthly: 49.9, yearly: 499, monthlyKeys: 49.9, yearlyKeys: 499 }, // IA da Matriz já inclusa
+  essencial: { monthly: 97, yearly: 970, monthlyKeys: 97, yearlyKeys: 970 }, // IA da Matriz já inclusa
   negocio: { monthly: 397, yearly: 3970, monthlyKeys: 0, yearlyKeys: 0 },
   empresa: { monthly: 497, yearly: 4970, monthlyKeys: 697, yearlyKeys: 6970 },
   agencia: { monthly: 497, yearly: 4970, monthlyKeys: 0, yearlyKeys: 0 },

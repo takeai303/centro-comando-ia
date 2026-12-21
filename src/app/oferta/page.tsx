@@ -158,8 +158,8 @@ const SEGMENTS = [
 const FAQ = [
   ["Isso é só mais uma IA de WhatsApp?", "Não. A IA de WhatsApp é uma parte. A Scala AI é uma plataforma de marketing e vendas que reúne atendimento em todos os canais, prospecção ativa, agendamentos, disparos por WhatsApp, e-mail e SMS, tráfego pago com IA, sites, gestão financeira e gestão de time num painel só."],
   ["Qual plano é para mim?", "Se você atende e vende sozinho (manicure, psicóloga, personal, barbeiro), o Autônomo. Se você tem equipe e precisa organizar vendas e dinheiro (clínicas, salões, lojas), a Pequena e Média Empresa, que é o mais escolhido. Se você quer escalar sem contratar agência, gestor de tráfego, designer, advogado e contador, ou é uma agência, o Grande Empresa & Agência: ele vem com 4 vendedores de IA, um time de especialistas IA, prospecção no Google, CNAE e LinkedIn e e-mail marketing."],
-  ["Posso começar pagando pouco?", "Sim. O plano Autônomo começa por R$ 29,90 no primeiro mês, com a inteligência artificial já ligada (você não precisa configurar chave nenhuma). A partir do segundo mês fica R$ 49,90/mês, sem fidelidade: cancele quando quiser. E ainda tem a garantia de 7 dias."],
-  ["Preciso ter chave da OpenAI?", "Não precisa. Na oferta do Autônomo (R$ 29,90 no 1º mês e R$ 49,90 depois) a IA já vem ligada com a nossa chave. No Pequena e Média Empresa você pode escolher \"Use a nossa chave\" (R$ 794/mês) ou conectar a sua própria chave e pagar R$ 397/mês. No Grande Empresa & Agência você usa a sua chave, com passo a passo em vídeo no painel."],
+  ["Posso começar pagando pouco?", "Sim. O plano Autônomo começa por R$ 29,90 no primeiro mês, com a inteligência artificial já ligada (você não precisa configurar chave nenhuma). A partir do segundo mês fica R$ 97,00/mês, sem fidelidade: cancele quando quiser. E ainda tem a garantia de 7 dias."],
+  ["Preciso ter chave da OpenAI?", "Não precisa. Na oferta do Autônomo (R$ 29,90 no 1º mês e R$ 97,00 depois) a IA já vem ligada com a nossa chave. No Pequena e Média Empresa você pode escolher \"Use a nossa chave\" (R$ 794/mês) ou conectar a sua própria chave e pagar R$ 397/mês. No Grande Empresa & Agência você usa a sua chave, com passo a passo em vídeo no painel."],
   ["Dá para controlar estoque?", "Sim. Na vitrine, produtos digitais e serviços são ilimitados. Para produto físico, cada venda paga baixa o estoque sozinha, você recebe alerta de estoque baixo e, quando esgota, a IA e o checkout param de vender aquele item."],
   ["Como funciona o site grátis?", "No plano Pequena e Média Empresa você ganha 1 site profissional para a sua empresa, com 2 atualizações por mês. Você não paga criação, domínio nem hospedagem: é só enviar a logo e as informações pelo WhatsApp do suporte."],
   ["Serve para o meu tipo de negócio?", "Serve para qualquer negócio que vende e atende clientes: clínicas, imobiliárias, lojas, prestadores de serviço, infoprodutores, empresas B2B e agências. Do pequeno, que ainda não pode contratar, ao grande, que quer escalar sem inchar a equipe."],
@@ -205,7 +205,7 @@ function Offer() {
   const link = (id: string, keysOk: boolean) => CHECKOUT_LINKS[id as PlanTier] ? `${CHECKOUT_LINKS[id as PlanTier]}${utm}` : `/assinar/${id}?ciclo=${ciclo}${keys && keysOk ? "&chaves=1" : ""}${setor ? `&setor=${setor}` : ""}${ref ? `&ref=${ref}` : ""}${sp.get("de") ? `&de=${encodeURIComponent(sp.get("de")!)}` : ""}`;
   const goPlans = () => document.getElementById("planos")?.scrollIntoView({ behavior: "smooth" });
 
-  // Downsell do Start desligado: o Autônomo (R$ 49,90) já é o plano de entrada
+  // Downsell do Start desligado: o Autônomo (R$ 97,00) já é o plano de entrada
   const [down, setDown] = useState(false);
   useEffect(() => {
     if (!revealed || true) return;
@@ -270,7 +270,7 @@ function Offer() {
               <div className="inline-block text-6xl md:text-7xl" style={{ animation: "giftHop 1.4s ease-in-out infinite" }}>🎁</div>
               <p className="mt-3 text-sm font-black uppercase tracking-widest text-emerald-600">Seu presente foi liberado</p>
               <h2 className="mt-2 text-3xl font-black md:text-5xl">Seu primeiro mês por R$ 29,90</h2>
-              <p className="mx-auto mt-3 max-w-xl text-slate-600 md:text-lg">Plano Autônomo com a IA já ligada: 1 WhatsApp, vendedor de IA 24h, CRM e agenda. Você só conecta o seu WhatsApp. Depois R$ 49,90/mês, sem fidelidade. Vagas limitadas: garanta a sua agora.</p>
+              <p className="mx-auto mt-3 max-w-xl text-slate-600 md:text-lg">Plano Autônomo com a IA já ligada: 1 WhatsApp, vendedor de IA 24h, CRM e agenda. Você só conecta o seu WhatsApp. Depois R$ 97,00/mês, sem fidelidade. Vagas limitadas: garanta a sua agora.</p>
               <TrialButton className="mt-7" />
             </div>
           </section>

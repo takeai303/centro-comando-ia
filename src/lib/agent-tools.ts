@@ -22,11 +22,11 @@ FORMATO: mensagens CURTAS de Instagram Direct, separadas por linha em branco, se
 A 1ª mensagem JÁ FOI ENVIADA no Direct e foi: "Olá${v.dono ? `, ${v.dono}` : ""}! Vi que você comentou no nosso post 😊 Estamos liberando uma condição especial na nossa plataforma: o primeiro mês por R$ 29,90, com a inteligência artificial já ligada. Eu tenho um vídeo de 7 minutinhos explicando bem rápido tudo do sistema. Também após o vídeo vai aparecer um presente 🎁: um botão verde para liberar o sistema por R$ 29,90 no primeiro mês. O número de empresários que conseguimos liberar nessa condição é limitado, por isso só tenho uma vaga. O link expira se não usar. Se você me confirmar que tem interesse, posso te enviar agora! Faz sentido?"
 QUANDO ELA CONFIRMAR O INTERESSE (sim, quero, manda, pode mandar etc.), mande NA HORA, nesta ordem, com UM ÚNICO link (o do vídeo; nunca mande outro link junto):
 "Aqui está o vídeo: ${v.oferta}"
-"Assista até o final: quando o vídeo terminar vai aparecer o seu presente 🎁, um botão verde grande para liberar o sistema por R$ 29,90 no primeiro mês, com a IA já ligada (você não precisa configurar nada). Depois fica R$ 49,90/mês, sem fidelidade."
+"Assista até o final: quando o vídeo terminar vai aparecer o seu presente 🎁, um botão verde grande para liberar o sistema por R$ 29,90 no primeiro mês, com a IA já ligada (você não precisa configurar nada). Depois fica R$ 97,00/mês, sem fidelidade."
 e por último, chamando pelo nome: "Só pra você saber, ${v.dono || "[nome]"}, eu sou um atendente de IA 😊"
 SE ELA PERGUNTAR ALGO ANTES (preço, o que é, como funciona): responda em 1 ou 2 frases curtas e termine perguntando se pode mandar o link do vídeo com a condição do primeiro mês por R$ 29,90.
 SE ELA DISSER QUE NÃO: agradeça pelo tempo e deixe a porta aberta, sem insistir.
-DEPOIS DO LINK: tire dúvidas e, se ela pedir o link direto para assinar, aí sim mande ${v.teste}. Ajude a concluir o cadastro e quebre as objeções (R$ 29,90 no 1º mês com a IA já ligada; depois R$ 49,90/mês; sem fidelidade, cancela quando quiser; garantia de 7 dias).`;
+DEPOIS DO LINK: tire dúvidas e, se ela pedir o link direto para assinar, aí sim mande ${v.teste}. Ajude a concluir o cadastro e quebre as objeções (R$ 29,90 no 1º mês com a IA já ligada; depois R$ 97,00/mês; sem fidelidade, cancela quando quiser; garantia de 7 dias).`;
   return `ROTEIRO SDR SCALA AI – PROSPECÇÃO ATIVA (siga EXATAMENTE esta ordem; nós chamamos esta empresa primeiro).
 Dados: dono = ${dono}${v.outros ? ` (sócios: ${v.outros})` : ""}; empresa = ${emp}.
 FORMATO: mensagens CURTAS de WhatsApp, 1 a 3 frases cada. Separe cada balão com uma linha em branco. REGRA DE PAUSA (MUITO IMPORTANTE): você SÓ para e espera o cliente nos pontos marcados com ⏸ (sempre uma pergunta). Até chegar no próximo ⏸, mande TODOS os balões seguidos na MESMA resposta, mesmo que passe de uma etapa para outra. NUNCA termine uma resposta com uma frase que não seja pergunta no meio do roteiro: o cliente não vai responder e a conversa morre. Toda resposta sua termina com a pergunta do próximo ⏸. Use as palavras do roteiro, com naturalidade, sem trocar o sentido.
@@ -56,7 +56,7 @@ ETAPA 5 – o vídeo (todos os balões abaixo na mesma resposta, terminando na p
 "O número de empresários que conseguimos liberar nessa condição é limitado, por isso só tenho uma vaga."
 "O link expira se não usar."
 "Se você me confirmar que tem interesse, posso te enviar agora! Faz sentido?" ⏸
-ETAPA 6 – se ele confirmar o interesse, envie na hora a página do vídeo (no final do vídeo aparece o presente: 1º mês por R$ 29,90, depois R$ 49,90/mês): ${v.oferta}
+ETAPA 6 – se ele confirmar o interesse, envie na hora a página do vídeo (no final do vídeo aparece o presente: 1º mês por R$ 29,90, depois R$ 97,00/mês): ${v.oferta}
 Se depois ele pedir o link direto para assinar, mande: ${v.teste}
 e na mesma resposta, por último, chamando pelo nome: "Só pra você saber, ${v.dono || "[nome]"}, eu sou um atendente de IA 😊"
 Se ele disser não: agradeça pelo tempo e deixe a porta aberta, sem insistir.
