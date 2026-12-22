@@ -53,6 +53,14 @@ export async function instagramProfileName(userId: string): Promise<string | nul
 }
 
 // Resposta privada a um comentário: 1 mensagem no Direct de quem comentou (até 7 dias depois do comentário)
+// Legenda do post/Reels comentado (para a IA responder de acordo com o conteúdo)
+export async function mediaCaption(mediaId: string) {
+  if (!mediaId) return "";
+  const cfg = await getConfig();
+  const d = await graph(cfg, mediaId, "GET", { fields: "caption" }).catch(() => null);
+  return String(d?.caption ?? "").slice(0, 1500);
+}
+
 export async function sendPrivateReply(commentId: string, text: string) {
   const cfg = await igCfg();
   return graph(cfg, `${sender(cfg)}/messages`, "POST", { recipient: { comment_id: commentId }, message: { text } });

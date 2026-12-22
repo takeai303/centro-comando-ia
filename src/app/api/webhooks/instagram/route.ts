@@ -6,9 +6,9 @@ import { withOrg, currentOrgId } from "@/lib/context";
 import { orgByInstagramId, orgByVerifyToken, orgByFacebookPageId } from "@/lib/webhook-org";
 import { messengerProfileName } from "@/lib/facebook";
 import { handleInbound } from "@/lib/attendant";
-import { instagramProfileName, sendPrivateReply, replyComment } from "@/lib/meta";
+import { instagramProfileName, sendPrivateReply, replyComment, mediaCaption } from "@/lib/meta";
 import { addMessage, ensureTags, mergeTags, ensureStages, stageFor } from "@/lib/crm";
-import { generateText } from "@/lib/ai";
+import { generateText, generateJSON } from "@/lib/ai";
 import { igAppCreds } from "@/lib/instagram-login";
 
 export const maxDuration = 60;
@@ -96,9 +96,35 @@ async function processComment(v: any) {
   const username = String(v?.from?.username ?? "");
   const name = (await instagramProfileName(fromId).catch(() => null)) || username;
   const first = (name || "").split(/\s+/)[0] || "";
-  let dm = String(cfg.IG_COMMENT_DM_TEXT || "").trim().replace(/\{nome\}/gi, first).replace(/\s+([,!?.])/g, "$1");
+  // Modo "A IA decide": lê o post e o comentário, responde em público de acordo com o conteúdo e a pergunta,
+  // e só chama no Direct (SDR) quem demonstrar interesse de compra ou perguntar sobre o produto/preço.
+  let aiDmText = "";
+  let aiPublicText = "";
+  if (mode === "ai") {
+    const caption = await mediaCaption(String(v?.media?.id ?? ""));
+    const r = await generateJSON<{ intencao: string; resposta_publica: string; dm: string }>({
+      system: `${cfg.AGENT_PROMPT || ""}\n\nVocê cuida dos comentários do Instagram da empresa. Leia a legenda do post e o comentário e responda em JSON:
+{"intencao": "compra" (quer comprar, pergunta preço, como funciona, como contratar, pede informação do produto/serviço) | "duvida" (pergunta sobre o assunto do post, sem sinal de compra) | "elogio" | "amigo" (brincadeira, conversa pessoal, marcação de amigos, emoji solto) | "outro",
+ "resposta_publica": resposta curta e natural para o comentário em público (1 frase, máx. 140 caracteres), de acordo com o conteúdo do post e com o que a pessoa disse: responda a dúvida de forma objetiva, agradeça o elogio, brinque de volta com amigo. Se a intenção for "compra", termine com algo como "te chamei no Direct 😉". Nunca passe preço em público.
+ "dm": só se a intenção for "compra": mensagem de Direct (2 a 3 frases) puxando do que a pessoa comentou e do assunto do post, mostrando que pode ajudar e terminando com UMA pergunta simples${organizationId === "org_matriz" ? " oferecendo enviar o vídeo de 7 minutos que explica o sistema (com a condição de R$ 29,90 no 1º mês no final)" : ""}. Senão, "".}
+Português do Brasil, sem markdown. Nunca diga que é resposta automática.`,
+      prompt: `Legenda do post: ${caption || "(sem legenda)"}\nNome: ${first || "(sem nome)"}\nComentário: ${text || "(sem texto)"}`,
+    }).catch(() => null);
+    if (!r) { await logActivity("instagram", "Comentário sem resposta: a IA não respondeu agora", "warn"); return; }
+    const intent = String(r.intencao || "outro");
+    const pub = String(r.resposta_publica || "").trim();
+    if (intent !== "compra") {
+      if (cfg.IG_COMMENT_PUBLIC !== "off" && pub) await replyComment(commentId, pub).catch(() => {});
+      await logActivity("instagram", `Comentário de @${username || fromId} respondido em público (${intent}, sem interesse de compra: não chamou no Direct)`);
+      return;
+    }
+    const aiDm = String(r.dm || "").trim();
+    aiDmText = aiDm;
+    aiPublicText = pub;
+  }
+  let dm = String(aiDmText || cfg.IG_COMMENT_DM_TEXT || "").trim().replace(/\{nome\}/gi, first).replace(/\s+([,!?.])/g, "$1");
   // Matriz (venda da Scala AI): a 1ª mensagem é a abertura do roteiro de prospecção do Instagram
-  if (!dm && organizationId === "org_matriz") {
+  if (!dm && organizationId === "org_matriz" && mode !== "ai") {
     dm = `Olá${first ? `, ${first}` : ""}! Vi que você comentou no nosso post 😊 Estamos liberando uma condição especial na nossa plataforma: o primeiro mês por R$ 29,90, com a inteligência artificial já ligada.\n\nEu tenho um vídeo de 7 minutinhos explicando bem rápido tudo do sistema. Também após o vídeo vai aparecer um presente 🎁: um botão verde para liberar o sistema por R$ 29,90 no primeiro mês.\n\nO número de empresários que conseguimos liberar nessa condição é limitado, por isso só tenho uma vaga. O link expira se não usar.\n\nSe você me confirmar que tem interesse, posso te enviar agora! Faz sentido?`;
   }
   if (!dm) {
@@ -114,7 +140,7 @@ async function processComment(v: any) {
     await logActivity("instagram", `Não consegui chamar no Direct quem comentou (@${username}): ${e instanceof Error ? e.message : e}`, "warn");
     return;
   }
-  if (cfg.IG_COMMENT_PUBLIC !== "off") await replyComment(commentId, cfg.IG_COMMENT_PUBLIC_TEXT || "Te chamei no Direct! 😉").catch(() => {});
+  if (cfg.IG_COMMENT_PUBLIC !== "off") await replyComment(commentId, aiPublicText || cfg.IG_COMMENT_PUBLIC_TEXT || "Te chamei no Direct! 😉").catch(() => {});
   // Entra no CRM como lead de prospecção, com o comentário e a mensagem no histórico
   await ensureTags(COMMENT_TAGS).catch(() => {});
   let contact = existing;
