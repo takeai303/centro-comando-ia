@@ -50,9 +50,17 @@ async function evo(path: string, init: { method?: string; body?: unknown } = {},
     try {
       return await evoOnce(path, init, allow404);
     } catch (e2) {
-      if (/connection closed/i.test((e2 as Error).message))
-        throw new Error("O WhatsApp caiu no servidor e não reconectou sozinho. Abra 'Conexão WhatsApp', desconecte e leia o QR Code de novo.");
-      throw e2;
+      if (!/connection closed/i.test((e2 as Error).message)) throw e2;
+      // A conexão principal continua morta: envia por outra conexão do painel que esteja conectada (Conexão 2, 3 ou 4)
+      if (!connStore.getStore() && /^\/(message|chat)\//.test(path)) {
+        const others = await prisma.waConnection.findMany({ where: { organizationId: currentOrgId(), status: "open", instance: { not: instance } }, orderBy: { slot: "asc" } }).catch(() => []);
+        for (const o of others as WaConnRow[]) {
+          try {
+            return await withConnection(connCtx(o), () => evoOnce(path.replace(`/${instance}`, `/${o.instance}`), init, allow404));
+          } catch { /* tenta a próxima */ }
+        }
+      }
+      throw new Error("O WhatsApp caiu no servidor e não reconectou sozinho. Abra 'Conexão WhatsApp', desconecte e leia o QR Code de novo.");
     }
   }
 }
@@ -153,6 +161,12 @@ export async function disconnect() {
   const cfg = await getConfig();
   if (!cfg.WA_INSTANCE) return;
   await evo(`/instance/logout/${cfg.WA_INSTANCE}`, { method: "DELETE" }, true).catch(() => {});
+  // Sessão morta às vezes continua "conectada" na Evolution: reinicia para liberar um QR Code novo (não apaga a instância)
+  const s = await evoServer().catch(() => null);
+  if (s) for (const method of ["POST", "PUT"]) {
+    const r = await fetch(`${s.url}/instance/restart/${encodeURIComponent(cfg.WA_INSTANCE)}`, { method, headers: { apikey: s.key }, cache: "no-store" }).catch(() => null);
+    if (r && r.status !== 404 && r.status !== 405) break;
+  }
   await logActivity("whatsapp", "WhatsApp desconectado");
 }
 
