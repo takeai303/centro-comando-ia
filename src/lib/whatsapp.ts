@@ -28,7 +28,36 @@ async function evoServer() {
   return { url: m.EVOLUTION_API_URL.replace(/\/+$/, ""), key: m.EVOLUTION_API_KEY };
 }
 
-async function evo(path: string, init: { method?: string; body?: unknown } = {}, allow404 = false) {
+// "Connection Closed": a sessão do WhatsApp caiu no servidor, mas o número continua pareado.
+// Reinicia a instância (reconecta com a sessão salva, sem QR Code) e tenta de novo 1 vez.
+const lastRestart = new Map<string, number>();
+async function evo(path: string, init: { method?: string; body?: unknown } = {}, allow404 = false): Promise<{ status: number; data: any }> {
+  try {
+    return await evoOnce(path, init, allow404);
+  } catch (e) {
+    const instance = path.startsWith("/instance/") ? "" : decodeURIComponent(path.split("/")[3] ?? "").split("?")[0];
+    if (!instance || !/connection closed/i.test((e as Error).message)) throw e;
+    const last = lastRestart.get(instance) ?? 0;
+    if (Date.now() - last > 60_000) {
+      lastRestart.set(instance, Date.now());
+      const s = await evoServer();
+      for (const method of ["POST", "PUT"]) {
+        const r = await fetch(`${s.url}/instance/restart/${encodeURIComponent(instance)}`, { method, headers: { apikey: s.key }, cache: "no-store" }).catch(() => null);
+        if (r && r.status !== 404 && r.status !== 405) break;
+      }
+      await new Promise((r) => setTimeout(r, 8000));
+    }
+    try {
+      return await evoOnce(path, init, allow404);
+    } catch (e2) {
+      if (/connection closed/i.test((e2 as Error).message))
+        throw new Error("O WhatsApp caiu no servidor e não reconectou sozinho. Abra 'Conexão WhatsApp', desconecte e leia o QR Code de novo.");
+      throw e2;
+    }
+  }
+}
+
+async function evoOnce(path: string, init: { method?: string; body?: unknown } = {}, allow404 = false) {
   const s = await evoServer();
   const res = await fetch(`${s.url}${path}`, {
     method: init.method ?? "GET",
