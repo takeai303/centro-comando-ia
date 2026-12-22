@@ -273,7 +273,16 @@ export async function checkWhatsappNumbers(numbers: string[]) {
     throw new Error("Seu WhatsApp está desconectado do painel. Abra 'Conexão WhatsApp', leia o QR Code de novo e depois verifique os números.");
   for (let i = 0; i < clean.length; i += 50) await check(clean.slice(i, i + 50));
   // Se nenhuma verificação passou, o problema não é o número: mostra o erro real em vez de "sem WhatsApp"
-  if (clean.length && okCalls === 0 && lastErr) throw lastErr;
+  // Se a Evolution recusou TODAS as consultas com 400 (alguns servidores/versões não aceitam essa checagem),
+  // não trava o disparo: celular brasileiro (55 + DDD + 9 dígitos começando com 9) conta como WhatsApp provável.
+  if (clean.length && okCalls === 0 && lastErr) {
+    if (!/400|bad request/i.test((lastErr as Error).message)) throw lastErr;
+    const mobile = (n: string) => n.length === 13 && n[4] === "9";
+    return numbers.map((n) => {
+      const d = String(n).replace(/\D/g, "");
+      return { number: n, exists: mobile(d), unverified: true };
+    });
+  }
   return out;
 }
 
