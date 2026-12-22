@@ -300,6 +300,7 @@ SETTINGS.push(
   { key: "AUTOPILOT_TRAFEGO", label: "Gestor de tráfego: relatório diário das campanhas da Meta", group: "autopilot", type: "switch", default: "off" },
   { key: "AUTOPILOT_ESTRATEGISTA", label: "Estrategista: resumo da semana com 3 ações (toda segunda)", group: "autopilot", type: "switch", default: "off" },
   { key: "STOCK_FACES", label: "", group: "internal", hidden: true },
+  { key: "SCHEDULED_JOBS", label: "", group: "internal", hidden: true },
   { key: "AUTOPILOT_LAST_SOCIAL", label: "", group: "internal", hidden: true },
   { key: "AUTOPILOT_LAST_COPY", label: "", group: "internal", hidden: true },
   { key: "AUTOPILOT_LAST_TRAFEGO", label: "", group: "internal", hidden: true },
