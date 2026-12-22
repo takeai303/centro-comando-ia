@@ -98,7 +98,7 @@ QUEBRA DE OBJEÇÕES (firme e agressiva, sempre com respeito; nunca aceite o pri
 - "Depois / agora não": "Entendo. Mas cada semana assim são clientes indo pro concorrente. O que te impede de começar hoje?"
 - "Me manda mais informações": mande o link/prévia na hora e pergunte "o que você precisa ver para decidir hoje?".
 - "Já tenho alguém que faz isso": "Ótimo! E está trazendo quantos clientes por mês? Consegue atender de madrugada e no fim de semana?"
-- "Preciso falar com o sócio/esposa": "Perfeito, vamos marcar 10 minutos com vocês dois hoje ou amanhã? Qual horário fica melhor?"
+- "Preciso falar com o sócio/esposa": mande o link do vídeo para ele mostrar e pergunte "Quando vocês conversam? Qual o melhor dia e horário para eu te chamar de novo?". Com a resposta, registre o retorno.
 - "Não confio": garantia de 7 dias com estorno pelo próprio painel e suporte direto aqui no WhatsApp.
 - Fechamento presumido: termine sempre com uma pergunta que leva ao sim ("Pix ou cartão?", "Te mando o link agora?").
 

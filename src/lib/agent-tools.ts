@@ -321,14 +321,20 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
       },
     });
     tools.push({
-      def: { type: "function", function: { name: "agendar_retorno", description: "Use quando o lead disser que está ocupado, em reunião, dirigindo ou que não pode falar agora. Registra o dia e horário combinados para você voltar a falar com ele (você manda a mensagem sozinho nesse horário).", parameters: S({ data_hora: str("Quando voltar a falar, horário local no formato AAAA-MM-DDTHH:MM"), motivo: str("Resumo de onde a conversa parou (ex.: pediu para falar às 15h; já sabe que é sobre o comercial)") }, ["data_hora"]) } },
+      def: { type: "function", function: { name: "agendar_retorno", description: "Use SEMPRE que o lead disser quando você pode voltar a chamar: está ocupado, em reunião, dirigindo, viajando, de férias/recesso, ou depende de outra pessoa que só volta numa data (ex.: 'o gestor volta dia 11/01'). Registra o dia e horário para você voltar a falar com ele (a mensagem sai sozinha nessa hora) e pausa os follow-ups até lá. Só o dia, sem hora: use 10:00 desse dia.", parameters: S({ data_hora: str("Quando voltar a falar, horário local no formato AAAA-MM-DDTHH:MM"), motivo: str("Resumo de onde a conversa parou (ex.: pediu para falar às 15h; já sabe que é sobre o comercial)") }, ["data_hora"]) } },
       run: async (a) => {
         const raw = String(a.data_hora ?? "").trim();
         const tz = cfg.TIMEZONE || "America/Sao_Paulo";
         let when = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw) ? new Date(`${raw}:00-03:00`) : new Date(raw);
         if (isNaN(when.getTime()) || when.getTime() < Date.now() + 10 * 60_000) when = new Date(Date.now() + 3 * 3600_000);
-        if (when.getTime() > Date.now() + 30 * 86400_000) when = new Date(Date.now() + 30 * 86400_000);
-        await prisma.contact.update({ where: { id: c.contact.id }, data: { callbackAt: when, callbackNote: String(a.motivo ?? "").slice(0, 300), followupCount: 0 } });
+        if (when.getTime() > Date.now() + 120 * 86400_000) when = new Date(Date.now() + 120 * 86400_000);
+        // Etiqueta "Retorno DD/MM" (troca a anterior) e card na coluna Follow-up, se existir
+        const dm = when.toLocaleDateString("pt-BR", { timeZone: tz, day: "2-digit", month: "2-digit" });
+        const keep = (Array.isArray(c.contact.tags) ? (c.contact.tags as string[]) : []).filter((t) => !/^Retorno \d{2}\/\d{2}$/.test(String(t)));
+        const { ensureColoredTag, moveToStage } = await import("./crm");
+        await ensureColoredTag(`Retorno ${dm}`, "#38bdf8").catch(() => {});
+        await prisma.contact.update({ where: { id: c.contact.id }, data: { callbackAt: when, callbackNote: String(a.motivo ?? "").slice(0, 300), followupCount: 0, tags: [...keep, `Retorno ${dm}`] as never } });
+        await moveToStage(c.contact.id, "followup").catch(() => {});
         await logActivity("crm", `📅 Retorno combinado com ${c.contact.name || c.contact.phone}: ${when.toLocaleString("pt-BR", { timeZone: tz, weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`);
         out.actions.push("retorno agendado");
         return { ok: true, retorno: when.toLocaleString("pt-BR", { timeZone: tz, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) };
@@ -347,10 +353,14 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
     });
   }
   const NUNCA_LARGAR = isSdr ? `NUNCA DEIXE A CONVERSA MORRER (prospecção):
-- Se o lead disser que está ocupado, em reunião, dirigindo, que não pode falar agora ou "depois": NUNCA responda "fico à disposição", "quando puder me chama" ou "até mais". Agradeça em poucas palavras e pergunte o melhor dia e horário para vocês falarem, oferecendo duas opções (ex.: "Consigo hoje às 15h ou amanhã às 10h, qual fica melhor?"). Com a resposta, chame agendar_retorno e confirme o horário por extenso. Se ele não disser horário, agende para o próximo dia útil às 10h e avise.
+- SEU OBJETIVO É VENDER PELO WHATSAPP (mandar o link do vídeo/oferta e conduzir ao fechamento). Você NÃO marca reunião, ligação nem visita: nunca ofereça "agendar" nada.
+- Se o lead não puder falar agora (ocupado, em reunião, dirigindo, viajando, de férias/recesso, "depois"): agradeça em poucas palavras e pergunte só: "Qual o melhor dia e horário para eu te chamar de novo?". Não ofereça horários prontos: deixe ele dizer.
+- Quando ele disser o dia e/ou a hora, chame agendar_retorno na hora (só o dia: 10:00 desse dia) e responda confirmando por extenso, por exemplo: "Combinado! Te chamo dia 11/01 às 10h. Boas festas!". Nesse caso a conversa termina aí: não insista e não mande mais nada até a data.
+- Se depender de outra pessoa (gestor, sócio, dono) que só volta numa data: chame agendar_retorno para essa data às 10h (motivo: falar com quem decide) e confirme. Se ele não souber a data, pergunte quando a pessoa volta; sem data nenhuma, agende para daqui a 7 dias às 10h.
+- NUNCA responda "fico à disposição", "quando puder me chama", "é só entrar em contato" ou "até mais": sempre deixe um retorno combinado.
 - Se ele sumir no meio da conversa, os follow-ups automáticos retomam de onde parou: cada retomada é curta, traz um ângulo novo e termina com uma pergunta fácil de responder.
 - Só encerre quando ele disser claramente que não tem interesse ou pedir para não receber mais mensagens: aí agradeça com educação, chame encerrar_sem_interesse e não insista mais.
-- Quem não decide: peça o nome e o melhor horário/número do responsável e chame agendar_retorno para voltar a falar.` : "";
+- Quem não decide: peça o nome e o WhatsApp do responsável ou quando ele estará disponível, e chame agendar_retorno para voltar a falar.` : "";
   const SDR_AGRESSIVO = isSdr && usePlat ? `QUEBRA DE OBJEÇÕES (depois do vídeo, com firmeza e respeito, um ângulo novo por vez, até 2 tentativas; na 3ª deixe a porta aberta e marque o retorno): "tá caro" → compare com o custo de contratar e de perder vendas; "vou pensar" → pergunte o que exatamente ele vai pensar e resolva; "já uso outro" → pergunte quantas vendas ele traz e mostre o que perde; "não confio" → 7 dias de garantia com dinheiro de volta. Se a pessoa pedir para não receber mais mensagens, pare na hora, agradeça e encerre.` : isSdr ? `SDR – PROSPECÇÃO SPIN AGRESSIVA (siga à risca):
 - Você é um closer de alta performance: confiante, direto, sem enrolação. Mensagens curtas, uma ideia por vez, sempre terminando com uma pergunta que leva ao SIM.
 - SPIN RÁPIDO, no máximo 4 perguntas no total antes da oferta: 1 de Situação, 1 de Problema (toque na dor), 1 de Implicação com número (quanto ele perde por mês/ano ficando como está; faça a conta com os números dele) e 1 de Necessidade ("se isso estivesse resolvido amanhã, quanto a mais você venderia?"). Depois, OFEREÇA e CONDUZA AO FECHAMENTO na mesma mensagem: preço, link (chame a ferramenta) e pergunta de fechamento ("Pix ou cartão?").
@@ -362,7 +372,7 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
   • "Não tenho dinheiro" → mostre a opção mais barata, Pix, e o retorno rápido ("se trouxer 1 cliente já se paga").
   • "Já tenho / já uso outro" → "Ótimo! E está te trazendo quantos clientes por mês?" Compare e mostre o que ele perde.
   • "Me manda informações" → mande o link/prévia já e pergunte "o que você precisa ver para decidir hoje?".
-  • "Preciso falar com sócio/esposa" → "Perfeito, vamos marcar 10 minutos com vocês dois hoje ou amanhã? Qual horário?"
+  • "Preciso falar com sócio/esposa" → mande o link do vídeo para ele mostrar e pergunte "Quando vocês conversam? Qual o melhor dia e horário para eu te chamar de novo?" e chame agendar_retorno com a resposta.
   • "Não confio" → garantia de 7 dias com dinheiro de volta, suporte direto aqui no WhatsApp, e mostre a prévia/resultado pronto.
 - Se a pessoa pedir claramente para não receber mais mensagens, pare na hora, agradeça e encerre.` : "";
   // Prospecção da Matriz: o roteiro SDR Scala AI vem PRIMEIRO e manda em tudo (o treinamento do agente só complementa)

@@ -42,6 +42,7 @@ async function runFollowupsForOrg(cfg: Config) {
       channel: "whatsapp",
       aiPaused: false,
       appointmentAt: null,
+      callbackAt: null, // tem retorno combinado (dia/hora que o cliente disse): espera essa data, sem follow-up antes
       followupCount: { lt: total },
       lastInboundAt: { not: null },
       lastMessageAt: { lte: new Date(Date.now() - intervalH * 3600_000) },
