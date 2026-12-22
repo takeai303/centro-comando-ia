@@ -49,8 +49,14 @@ async function runCnae(j: CnaeJob) {
 // Mensagem única agendada para um contato do CRM (entra na conversa e no Follow-up)
 async function runMsg(j: MsgJob) {
   const d = j.phone.replace(/\D/g, "");
-  const c = await prisma.contact.findFirst({ where: { organizationId: currentOrgId(), channel: "whatsapp", phone: { endsWith: d.slice(-10) } } });
-  if (!c) throw new Error("contato não encontrado no CRM");
+  let c = await prisma.contact.findFirst({ where: { organizationId: currentOrgId(), channel: "whatsapp", phone: { endsWith: d.slice(-10) } } });
+  // Contato apagado do CRM: recria (com a etiqueta Prospecção) para a conversa e o SDR continuarem
+  if (!c) {
+    const phone = d.length <= 11 ? `55${d}` : d;
+    const { ensureTags, stageFor } = await import("./crm");
+    const st = await stageFor("ai");
+    c = await prisma.contact.create({ data: { organizationId: currentOrgId(), name: (j as MsgJob & { name?: string }).name ?? "", phone, channel: "whatsapp", externalId: `${phone}@s.whatsapp.net`, tags: (await ensureTags(["Prospecção"])) as never, stageId: st?.id, origin: "Prospecção" } });
+  }
   const { deliver } = await import("./attendant");
   const { moveToStage } = await import("./crm");
   await deliver("whatsapp", c.phone || c.externalId, c.id, j.text, { kind: "followup" });
