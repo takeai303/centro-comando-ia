@@ -88,7 +88,7 @@ function FaceSvg({ f, size }: { f: Face; size: number }) {
   );
 }
 
-export function AgentFace({ name = "", seed, avatarUrl, size = 40, ring = true, badge = true }: { name?: string; seed?: string; avatarUrl?: string; size?: number; ring?: boolean; badge?: boolean }) {
+export function AgentFace({ name = "", seed, avatarUrl, realSrc, size = 40, ring = true, badge = true }: { name?: string; seed?: string; avatarUrl?: string; realSrc?: string; size?: number; ring?: boolean; badge?: boolean }) {
   const photo = avatarUrl?.startsWith("data:image/") || avatarUrl?.startsWith("http") || avatarUrl?.startsWith("/");
   const idx = faceIndex(avatarUrl, seed || name);
   const [noReal, setNoReal] = useState(false); // foto realista da galeria ainda não gerada: usa o rosto ilustrado
@@ -100,7 +100,7 @@ export function AgentFace({ name = "", seed, avatarUrl, size = 40, ring = true, 
           ? <img src={avatarUrl} alt={name} width={size} height={size} className="h-full w-full object-cover" />
           : noReal ? <FaceSvg f={FACES[idx]} size={size} />
           // eslint-disable-next-line @next/next/no-img-element
-          : <img src={`/api/public/face/${idx}`} alt={name} width={size} height={size} className="h-full w-full object-cover" onError={() => setNoReal(true)} />}
+          : <img src={realSrc ?? `/api/public/face/${idx}`} alt={name} width={size} height={size} className="h-full w-full object-cover" onError={() => setNoReal(true)} />}
       </span>
       {badge && size >= 32 && (
         <span className="absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full bg-accent font-black text-on-accent ring-2 ring-white" style={{ width: Math.round(size * 0.34), height: Math.round(size * 0.34), fontSize: Math.max(7, Math.round(size * 0.18)) }}>IA</span>

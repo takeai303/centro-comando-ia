@@ -69,7 +69,7 @@ export default function Especialistas() {
           <div className="space-y-2">
             {list.map((s) => (
               <button key={s.id} onClick={() => setSel(s.id)} className={cn("flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition", sel === s.id ? "border-accent bg-accent/10 shadow" : "border-line bg-panel hover:border-accent/40")}>
-                <AgentFace name={s.person} avatarUrl={`face:${s.face}`} size={46} badge={false} />
+                <AgentFace name={s.person} avatarUrl={`face:${s.face}`} realSrc={`/api/public/face/spec-${s.id}`} size={46} badge={false} />
                 <span className="min-w-0"><b className="block text-sm">{s.name}</b><span className="text-xs text-muted">{s.role}</span></span>
               </button>
             ))}
