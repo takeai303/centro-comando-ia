@@ -172,7 +172,12 @@ export function CommandMap() {
   const [data, setData] = useState<Data | null>(null);
   const [layer, setLayer] = useState<Layer>("leads");
   const [sel, setSel] = useState("");
-  const [style, setStyle] = useState<keyof typeof TILES>("colorido");
+  // Automático: de dia (6h às 18h) o mapa fica claro, à noite fica escuro
+  const [style, setStyle] = useState<keyof typeof TILES | "auto">("auto");
+  const isDay = () => { const h = new Date().getHours(); return h >= 6 && h < 18; };
+  const [day, setDay] = useState(isDay());
+  useEffect(() => { const t = setInterval(() => setDay(isDay()), 60_000); return () => clearInterval(t); }, []);
+  const tile: keyof typeof TILES = style === "auto" ? (day ? "colorido" : "escuro") : style;
   useEffect(() => {
     const load = () => apiFetch<Data>("/api/dashboard/live-map").then(setData).catch(() => {});
     load();
@@ -208,9 +213,9 @@ export function CommandMap() {
         <Panel title="Mapa em tempo real">
           <div className="mb-2 flex flex-wrap items-center gap-1">
             {layers.map((l) => <button key={l.id} onClick={() => setLayer(l.id)} className="rounded-full border px-2.5 py-1 text-[11px] font-semibold transition" style={layer === l.id ? { background: l.color, borderColor: l.color, color: "#0a0f22" } : { borderColor: "rgba(255,255,255,.12)", color: "#cbd5e1" }}>{l.label}</button>)}
-            <span className="ml-auto flex gap-1">{(Object.keys(TILES) as (keyof typeof TILES)[]).map((k) => <button key={k} onClick={() => setStyle(k)} className={`rounded-lg px-2 py-1 text-[11px] font-semibold ${style === k ? "bg-white text-[#0a0f22]" : "text-slate-300"}`}>{TILES[k].label}</button>)}</span>
+            <span className="ml-auto flex gap-1">{(["auto", ...Object.keys(TILES)] as (keyof typeof TILES | "auto")[]).map((k) => <button key={k} onClick={() => setStyle(k)} className={`rounded-lg px-2 py-1 text-[11px] font-semibold ${style === k ? "bg-white text-[#0a0f22]" : "text-slate-300"}`}>{k === "auto" ? `Automático ${day ? "☀️" : "🌙"}` : TILES[k].label}</button>)}</span>
           </div>
-          <LiveMap data={data} layer={layer} style={style} />
+          <LiveMap data={data} layer={layer} style={tile} />
           <div className="mt-2 flex flex-wrap gap-1">
             {Object.entries(data.states).map(([uf, v]) => [uf, (v as any)[layer] as number] as const).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([uf, v]) => (
               <button key={uf} onClick={() => setSel(uf === sel ? "" : uf)} className={`rounded-lg border px-2 py-1 text-[11px] ${sel === uf ? "border-white bg-white/10 text-white" : "border-white/10 text-slate-300"}`}>{uf} · <b>{layer === "revenue" ? brl(v) : v}</b></button>
