@@ -118,8 +118,9 @@ function loadLeaflet(): Promise<any> {
   return leafletReady;
 }
 const TILES = {
-  colorido: { url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", label: "Colorido" },
-  escuro: { url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", label: "Escuro" },
+  colorido: { url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", label: "Colorido", attribution: "&copy; OpenStreetMap", sub: "" },
+  escuro: { url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", label: "Escuro", attribution: "&copy; Esri", sub: "" },
+  satelite: { url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", label: "Satélite", attribution: "&copy; Esri", sub: "" },
 } as const;
 
 function LiveMap({ data, layer, style }: { data: Data; layer: Layer; style: keyof typeof TILES }) {
@@ -136,7 +137,7 @@ function LiveMap({ data, layer, style }: { data: Data; layer: Layer; style: keyo
         map.current = L.map(box.current, { zoomControl: true, attributionControl: true, worldCopyJump: true, minZoom: 2 }).setView([-14.5, -52], 4);
       }
       if (tiles.current) map.current.removeLayer(tiles.current);
-      tiles.current = L.tileLayer(TILES[style].url, { subdomains: "abcd", maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO" }).addTo(map.current);
+      tiles.current = L.tileLayer(TILES[style].url, { maxZoom: 18, attribution: TILES[style].attribution }).addTo(map.current);
       over.current.forEach((o) => map.current.removeLayer(o)); over.current = [];
       const pts: Pt[] = (data.points?.[layer] ?? []) as Pt[];
       const max = Math.max(1, ...pts.map((p) => p.w));
