@@ -144,13 +144,47 @@ async function dailySpecialist(cfg: Config, id: "webdesigner" | "juridico" | "co
   return true;
 }
 
+// ---------- Sofia (Recrutadora / RH) ----------
+// Todo dia: candidatos que conversaram com a agente de RH (dados, perfil e se vale contratar) e quem se afiliou (virou vendedor).
+async function rhReport(cfg: Config) {
+  const org = currentOrgId();
+  const since = new Date(Date.now() - 24 * 3600_000);
+  const rh = await prisma.aiAgent.findMany({ where: { organizationId: org, type: "rh" }, select: { id: true, name: true } });
+  const rhName = (rh[0]?.name || "Sofia").split(/\s[–-]\s/)[0];
+  const conns = rh.length ? await prisma.waConnection.findMany({ where: { organizationId: org, agentId: { in: rh.map((a) => a.id) } }, select: { id: true } }).catch(() => []) : [];
+  const connIds = conns.map((c) => c.id);
+  const mainIsRh = rh.some((a) => a.id === cfg.WA_MAIN_AGENT_ID);
+  const contacts = await prisma.contact.findMany({
+    where: { organizationId: org, lastMessageAt: { gte: since }, OR: [...(connIds.length ? [{ waConnection: { in: connIds } }] : []), ...(mainIsRh ? [{ waConnection: "" }] : []), { tags: { array_contains: ["Candidato"] } }] },
+    orderBy: { lastMessageAt: "desc" }, take: 12, select: { id: true, name: true, phone: true },
+  });
+  let candidatos = "Nenhum candidato conversou com a recrutadora nas últimas 24 h.";
+  if (contacts.length) {
+    const blocos: string[] = [];
+    for (const c of contacts) {
+      const msgs = await prisma.chatMessage.findMany({ where: { contactId: c.id }, orderBy: { createdAt: "desc" }, take: 40, select: { direction: true, text: true } });
+      blocos.push(`CANDIDATO ${c.name || "(sem nome)"} · WhatsApp ${c.phone}\n${msgs.reverse().map((m) => `${m.direction === "in" ? "Candidato" : rhName}: ${m.text.slice(0, 300)}`).join("\n")}`);
+    }
+    candidatos = await generateText({
+      system: "Você é a recrutadora (RH) da empresa e faz o relatório diário para o dono no WhatsApp. Para cada candidato das conversas, escreva em poucas linhas: nome, WhatsApp, cidade/estado, experiência em vendas, tempo disponível por dia, se tem rede de empresários, meta de ganho, e-mail e chave Pix se informou, perfil (forte, médio ou fraco) e a sua recomendação: CONTRATAR, AVALIAR ou NÃO CONTRATAR, com o motivo em 1 frase. Use só o que está nas conversas; o que não foi dito, escreva \"não informou\". Comece pelos recomendados para contratar. Português do Brasil, sem markdown (pode usar *negrito* do WhatsApp nos nomes).",
+      prompt: blocos.join("\n\n---\n\n").slice(0, 24000), temperature: 0.3,
+    }).catch(() => "Não consegui resumir as conversas agora.");
+  }
+  const afiliados = await prisma.seller.findMany({ where: { organizationId: org, createdAt: { gte: since } }, orderBy: { createdAt: "desc" }, select: { name: true, whatsapp: true, email: true, commissionPct: true, pixKey: true } });
+  const af = afiliados.length
+    ? afiliados.map((x) => `• *${x.name}* · WhatsApp ${x.whatsapp || "—"} · ${x.email || "sem e-mail"} · comissão ${x.commissionPct}%${x.pixKey ? " · Pix cadastrado" : " · sem Pix"}`).join("\n")
+    : "Ninguém se afiliou nas últimas 24 h.";
+  await notify(cfg, `👩‍💼 *${rhName} · Recrutadora (RH)* – relatório do dia\n\n*Candidatos (${contacts.length})*\n${candidatos}\n\n*Novos afiliados (${afiliados.length})*\n${af}`.slice(0, 3900));
+  return true;
+}
+
 // Roda pelo cron (várias vezes por hora): cada trabalho sai 1 vez no dia/semana, no horário escolhido
 export async function runAutopilotForOrg(cfg?: Config) {
   const c = cfg ?? (await getConfig());
   // Só no plano com o Time de Especialistas (Grande Empresa & Agência) ou na Matriz
   const org = await prisma.organization.findUnique({ where: { id: currentOrgId() }, select: { isMaster: true, modules: true } });
   if (!org?.isMaster && !(Array.isArray(org?.modules) && (org!.modules as string[]).includes("especialistas"))) return 0;
-  const jobs = { social: on(c.AUTOPILOT_SOCIAL), trafego: on(c.AUTOPILOT_TRAFEGO), copy: on(c.AUTOPILOT_COPY), estrategista: on(c.AUTOPILOT_ESTRATEGISTA), web: on(c.AUTOPILOT_WEB), juridico: on(c.AUTOPILOT_JURIDICO), contabil: on(c.AUTOPILOT_CONTABIL), vendas: on(c.AUTOPILOT_VENDAS) };
+  const jobs = { social: on(c.AUTOPILOT_SOCIAL), trafego: on(c.AUTOPILOT_TRAFEGO), copy: on(c.AUTOPILOT_COPY), estrategista: on(c.AUTOPILOT_ESTRATEGISTA), web: on(c.AUTOPILOT_WEB), juridico: on(c.AUTOPILOT_JURIDICO), contabil: on(c.AUTOPILOT_CONTABIL), vendas: on(c.AUTOPILOT_VENDAS), rh: on(c.AUTOPILOT_RH) };
   if (!Object.values(jobs).some(Boolean)) return 0;
   const { day, hour, weekday } = localNow(c.TIMEZONE || "America/Sao_Paulo");
   const at = Math.min(21, Math.max(7, Number(c.AUTOPILOT_HOUR) || 9));
@@ -177,16 +211,18 @@ export async function runAutopilotForOrg(cfg?: Config) {
   if (jobs.juridico) await run("juridico", false, () => dailySpecialist(c, "juridico"));
   if (jobs.contabil) await run("contabil", false, () => dailySpecialist(c, "contabil"));
   if (jobs.vendas) await run("vendas", false, () => dailySpecialist(c, "vendas"));
+  if (jobs.rh) await run("rh", false, () => rhReport(c));
   return done;
 }
 
 // Teste: gera agora um trabalho (botão "Testar agora" nas configurações)
-export async function runAutopilotNow(key: "social" | "copy" | "trafego" | "estrategista" | "web" | "juridico" | "contabil" | "vendas") {
+export async function runAutopilotNow(key: "social" | "copy" | "trafego" | "estrategista" | "web" | "juridico" | "contabil" | "vendas" | "rh") {
   const c = await getConfig();
   if (!(await approverPhones(c)).length) throw new Error("Informe o WhatsApp que recebe as aprovações.");
   if (key === "social") return socialPost(c);
   if (key === "copy") return copyWeek(c);
   if (key === "web") return dailySpecialist(c, "webdesigner");
+  if (key === "rh") return rhReport(c);
   if (key === "juridico" || key === "contabil" || key === "vendas") return dailySpecialist(c, key);
   if (key === "trafego") { const r = await trafficReport(c); if (!r) throw new Error("Conecte a conta de anúncios da Meta em Tráfego Pago para receber o relatório."); return r; }
   return weeklyStrategy(c);

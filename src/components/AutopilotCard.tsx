@@ -12,6 +12,7 @@ const JOBS = [
   ["AUTOPILOT_WEB", "🎨 Camila · Web Designer", "Todo dia: 1 melhoria do site/página de vendas com o texto pronto."],
   ["AUTOPILOT_JURIDICO", "⚖️ Dr. Henrique · Jurídico", "Todo dia: 1 orientação jurídica prática para o negócio."],
   ["AUTOPILOT_CONTABIL", "🧮 Marcos · Contábil", "Todo dia: resumo financeiro (vendas, ticket, reembolsos) e 1 dica de imposto ou caixa."],
+  ["AUTOPILOT_RH", "👩‍💼 Sofia · Recrutadora (RH)", "Todo dia: candidatos que conversaram com ela (dados, perfil e quem vale contratar) e quem se afiliou ao produto."],
   ["AUTOPILOT_VENDAS", "🤝 Juliana · Vendas", "Todo dia: o que está travando as vendas nas conversas e 1 script pronto para usar."],
 ] as const;
 

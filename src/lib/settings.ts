@@ -304,6 +304,8 @@ SETTINGS.push(
   { key: "AUTOPILOT_JURIDICO", label: "Consultor jurídico: 1 orientação por dia", group: "autopilot", type: "switch", default: "off" },
   { key: "AUTOPILOT_CONTABIL", label: "Consultor contábil: resumo financeiro do dia", group: "autopilot", type: "switch", default: "off" },
   { key: "AUTOPILOT_VENDAS", label: "Consultora de vendas: análise das conversas e script do dia", group: "autopilot", type: "switch", default: "off" },
+  { key: "AUTOPILOT_RH", label: "Recrutadora (RH): candidatos e novos afiliados do dia", group: "autopilot", type: "switch", default: "off" },
+  { key: "AUTOPILOT_LAST_RH", label: "", group: "internal", hidden: true },
   { key: "AUTOPILOT_LAST_WEB", label: "", group: "internal", hidden: true },
   { key: "AUTOPILOT_LAST_JURIDICO", label: "", group: "internal", hidden: true },
   { key: "AUTOPILOT_LAST_CONTABIL", label: "", group: "internal", hidden: true },
