@@ -113,7 +113,12 @@ export async function searchByCnae(o: { cnae: string; uf?: string; municipio?: s
   let totalRaw = 0;
   const started = Date.now();
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  for (let page = 0; page < 6 && companies.length < want && Date.now() - started < 40000; page++) {
+  // Com filtros apertados (celular, e-mail, MEI...) lê mais páginas antes de desistir
+  const strict = Boolean(f.somenteMei || f.somenteCelular || f.comEmail || f.somenteFixo || f.comTelefone || f.ddd || f.bairro || f.cep || f.aberturaDe || f.aberturaAte);
+  const maxPages = strict ? 20 : 6;
+  const budget = strict ? 50000 : 40000;
+  let meiSeen = 0;
+  for (let page = 0; page < maxPages && companies.length < want && Date.now() - started < budget; page++) {
     if (page > 0) await wait(1500); // ritmo calmo entre páginas para a base gratuita não bloquear
     const qs = new URLSearchParams({ [f.secundaria ? "cnae" : "cnae_fiscal"]: cnae, limit: "500" });
     if (o.uf) qs.set("uf", o.uf.toUpperCase());
@@ -138,10 +143,13 @@ export async function searchByCnae(o: { cnae: string; uf?: string; municipio?: s
     totalRaw += list.length;
     let mapped = list.map(mapCompany);
     if (o.onlyActive !== false) mapped = mapped.filter((c) => c.ativa);
+    meiSeen += mapped.filter((c) => c.mei).length;
     companies = companies.concat(applyFilters(mapped, f));
     cursor = data.cursor ?? "";
     if (!cursor) break;
   }
+  if (!companies.length && f.somenteMei && totalRaw > 0 && meiSeen === 0)
+    throw new Error("Nenhuma empresa desse ramo é MEI: profissões como dentista, médico e advogado não podem ser MEI. Desmarque \"Somente MEI\" e busque de novo.");
   return { companies: companies.slice(0, want), cursor: cursor || null, totalRaw };
 }
 
