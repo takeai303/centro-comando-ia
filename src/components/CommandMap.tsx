@@ -1,7 +1,7 @@
 "use client";
 // Centro de Comando ao vivo: onda de leads e vendas, rosca de origens, barras por plano, ranking e
 // mapa do Brasil em tempo real (leads, atendimentos ao vivo, vendas, prospecção, clientes e afiliados por estado).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "@/components/ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -16,21 +16,12 @@ type Data = {
   plans: { name: string; value: number }[];
   ranking: { name: string; value: number }[];
   master: boolean;
+  points?: Record<string, { lat: number; lng: number; w: number; label?: string; maps?: string }[]>;
 };
 
 const PAL = ["#8b5cf6", "#3b82f6", "#22d3ee", "#f97316", "#facc15", "#ec4899", "#22c55e", "#a855f7"];
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: v >= 1000 ? 0 : 2 });
 
-// Posição de cada estado no mapa em colmeia (aproximação da geografia do Brasil)
-const HEX: Record<string, [number, number]> = {
-  RR: [3, 0], AP: [5, 0],
-  AM: [2, 1], PA: [4, 1], MA: [6, 1], CE: [7, 1], RN: [8, 1],
-  AC: [1, 2], RO: [2, 2], MT: [3, 2], TO: [5, 2], PI: [6, 2], PE: [7, 2], PB: [8, 2],
-  MS: [3, 3], GO: [4, 3], DF: [5, 3], BA: [6, 3], SE: [7, 3], AL: [8, 3],
-  PR: [3, 4], SP: [4, 4], MG: [5, 4], ES: [6, 4],
-  SC: [3, 5], RJ: [5, 5],
-  RS: [3, 6],
-};
 const NAME: Record<string, string> = { AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins" };
 
 const LAYERS = [
@@ -114,30 +105,65 @@ function Bars({ items, money }: { items: { name: string; value: number }[]; mone
   );
 }
 
-function BrazilMap({ data, layer, sel, onSel }: { data: Data; layer: Layer; sel: string; onSel: (uf: string) => void }) {
-  const color = LAYERS.find((l) => l.id === layer)!.color;
-  const val = (uf: string) => (data.states[uf]?.[layer] as number) ?? 0;
-  const max = Math.max(1, ...Object.keys(HEX).map(val));
-  const R = 26, w = R * Math.sqrt(3), h = R * 1.5;
-  const pos = (uf: string) => { const [c, r] = HEX[uf]; return [w / 2 + 8 + c * w + (r % 2 ? w / 2 : 0), R + 8 + r * h]; };
-  const hex = (x: number, y: number) => Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 180) * (60 * i - 30); return `${x + (R - 2) * Math.cos(a)},${y + (R - 2) * Math.sin(a)}`; }).join(" ");
-  const sales = new Set(data.recentSales.map((s) => s.uf));
+type Pt = { lat: number; lng: number; w: number; label?: string; maps?: string };
+// Carrega o Leaflet (mapa real, com zoom do mundo até a rua) e o plugin de mapa de calor, uma vez só
+let leafletReady: Promise<any> | null = null;
+function loadLeaflet(): Promise<any> {
+  if (typeof window === "undefined") return Promise.reject();
+  if ((window as any).L?.heatLayer) return Promise.resolve((window as any).L);
+  if (leafletReady) return leafletReady;
+  const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"; document.head.appendChild(css);
+  const js = (src: string) => new Promise<void>((ok, bad) => { const e = document.createElement("script"); e.src = src; e.onload = () => ok(); e.onerror = () => bad(new Error(src)); document.head.appendChild(e); });
+  leafletReady = js("https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js").then(() => js("https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js")).then(() => (window as any).L);
+  return leafletReady;
+}
+const TILES = {
+  colorido: { url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", label: "Colorido" },
+  escuro: { url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", label: "Escuro" },
+} as const;
+
+function LiveMap({ data, layer, style }: { data: Data; layer: Layer; style: keyof typeof TILES }) {
+  const box = useRef<HTMLDivElement>(null);
+  const map = useRef<any>(null);
+  const tiles = useRef<any>(null);
+  const over = useRef<any[]>([]);
+  const [ok, setOk] = useState(true);
+  useEffect(() => {
+    let dead = false;
+    loadLeaflet().then((L) => {
+      if (dead || !box.current) return;
+      if (!map.current) {
+        map.current = L.map(box.current, { zoomControl: true, attributionControl: true, worldCopyJump: true, minZoom: 2 }).setView([-14.5, -52], 4);
+      }
+      if (tiles.current) map.current.removeLayer(tiles.current);
+      tiles.current = L.tileLayer(TILES[style].url, { subdomains: "abcd", maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO" }).addTo(map.current);
+      over.current.forEach((o) => map.current.removeLayer(o)); over.current = [];
+      const pts: Pt[] = (data.points?.[layer] ?? []) as Pt[];
+      const max = Math.max(1, ...pts.map((p) => p.w));
+      if (pts.length) {
+        const heat = L.heatLayer(pts.map((p) => [p.lat, p.lng, 0.35 + 0.65 * (p.w / max)]), { radius: 28, blur: 22, maxZoom: 9, minOpacity: 0.35, gradient: { 0.15: "#3b82f6", 0.35: "#22d3ee", 0.55: "#a855f7", 0.7: "#facc15", 0.85: "#f97316", 1: "#ef4444" } }).addTo(map.current);
+        over.current.push(heat);
+      }
+      // Empresas da prospecção: clique abre o nome e o link para ver no Google Maps
+      if (layer === "prospects") for (const p of pts.slice(0, 1500)) {
+        const m = L.circleMarker([p.lat, p.lng], { radius: 4, color: "#0e7490", weight: 1, fillColor: "#22d3ee", fillOpacity: 0.9 }).addTo(map.current);
+        m.bindPopup(`<b>${(p.label || "").replace(/</g, "&lt;")}</b><br/><a href="${p.maps}" target="_blank" rel="noreferrer">📍 Ver no Google Maps</a>`);
+        over.current.push(m);
+      }
+      const pulse = (lat: number, lng: number, html: string, title: string) => { const m = L.marker([lat, lng], { icon: L.divIcon({ className: "", html, iconSize: [26, 26], iconAnchor: [13, 13] }), title }).addTo(map.current); m.bindPopup(title.replace(/</g, "&lt;")); over.current.push(m); };
+      for (const p of (data.points?.live ?? []) as Pt[]) pulse(p.lat, p.lng, '<span class="cm-pulse"></span>', `🔴 Em atendimento: ${p.label ?? ""}`);
+      for (const p of (data.points?.sales ?? []) as Pt[]) pulse(p.lat, p.lng, '<span class="cm-money">💰</span>', `💰 Venda: ${p.label ?? ""}`);
+      setTimeout(() => map.current?.invalidateSize(), 50);
+    }).catch(() => setOk(false));
+    return () => { dead = true; };
+  }, [data, layer, style]);
+  useEffect(() => () => { map.current?.remove(); map.current = null; }, []);
+  if (!ok) return <p className="py-16 text-center text-xs text-slate-500">Não consegui carregar o mapa agora.</p>;
   return (
-    <svg viewBox={`0 0 ${w * 9.6 + 16} ${h * 6 + 2 * R + 16}`} className="mx-auto w-full max-w-[560px]">
-      <defs><filter id="cmGlow"><feGaussianBlur stdDeviation="4" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter></defs>
-      {Object.keys(HEX).map((uf) => {
-        const [x, y] = pos(uf); const v = val(uf); const t = v / max;
-        return (
-          <g key={uf} onClick={() => onSel(uf)} className="cursor-pointer">
-            <polygon points={hex(x, y)} fill={v ? color : "#1a2342"} fillOpacity={v ? 0.25 + t * 0.75 : 1} stroke={sel === uf ? "#fff" : v ? color : "#26304f"} strokeWidth={sel === uf ? 2.5 : 1.2} filter={v && t > 0.5 ? "url(#cmGlow)" : undefined} />
-            <text x={x} y={y - 2} textAnchor="middle" className="select-none" fontSize="11" fontWeight="800" fill={v ? "#fff" : "#64748b"}>{uf}</text>
-            <text x={x} y={y + 11} textAnchor="middle" className="select-none" fontSize="9" fill={v ? "#e2e8f0" : "#475569"}>{layer === "revenue" ? (v ? brl(v).replace(/,\d+$/, "") : "") : v || ""}</text>
-            {data.states[uf]?.live > 0 && <circle cx={x + R * 0.55} cy={y - R * 0.55} r="4" fill="#ef4444"><animate attributeName="r" values="3;7;3" dur="1.4s" repeatCount="indefinite" /><animate attributeName="opacity" values="1;.35;1" dur="1.4s" repeatCount="indefinite" /></circle>}
-            {sales.has(uf) && <text x={x - R * 0.55} y={y - R * 0.4} fontSize="12">💰<animate attributeName="opacity" values="1;.2;1" dur="1.2s" repeatCount="indefinite" /></text>}
-          </g>
-        );
-      })}
-    </svg>
+    <>
+      <style>{`.cm-pulse{display:block;width:14px;height:14px;margin:6px;border-radius:9999px;background:#ef4444;box-shadow:0 0 0 0 rgba(239,68,68,.7);animation:cmp 1.4s infinite}@keyframes cmp{0%{box-shadow:0 0 0 0 rgba(239,68,68,.7)}70%{box-shadow:0 0 0 16px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}.cm-money{font-size:20px;animation:cmm 1.2s infinite}@keyframes cmm{50%{opacity:.25}}`}</style>
+      <div ref={box} className="h-[460px] w-full overflow-hidden rounded-xl border border-white/10" />
+    </>
   );
 }
 
@@ -145,6 +171,7 @@ export function CommandMap() {
   const [data, setData] = useState<Data | null>(null);
   const [layer, setLayer] = useState<Layer>("leads");
   const [sel, setSel] = useState("");
+  const [style, setStyle] = useState<keyof typeof TILES>("colorido");
   useEffect(() => {
     const load = () => apiFetch<Data>("/api/dashboard/live-map").then(setData).catch(() => {});
     load();
@@ -177,12 +204,18 @@ export function CommandMap() {
         </div>
       </div>
       <div className="mt-3 grid gap-3 lg:grid-cols-[1.6fr_1fr]">
-        <Panel title="Mapa do Brasil em tempo real">
-          <div className="mb-2 flex flex-wrap gap-1">
+        <Panel title="Mapa em tempo real">
+          <div className="mb-2 flex flex-wrap items-center gap-1">
             {layers.map((l) => <button key={l.id} onClick={() => setLayer(l.id)} className="rounded-full border px-2.5 py-1 text-[11px] font-semibold transition" style={layer === l.id ? { background: l.color, borderColor: l.color, color: "#0a0f22" } : { borderColor: "rgba(255,255,255,.12)", color: "#cbd5e1" }}>{l.label}</button>)}
+            <span className="ml-auto flex gap-1">{(Object.keys(TILES) as (keyof typeof TILES)[]).map((k) => <button key={k} onClick={() => setStyle(k)} className={`rounded-lg px-2 py-1 text-[11px] font-semibold ${style === k ? "bg-white text-[#0a0f22]" : "text-slate-300"}`}>{TILES[k].label}</button>)}</span>
           </div>
-          <BrazilMap data={data} layer={layer} sel={sel} onSel={(uf) => setSel(uf === sel ? "" : uf)} />
-          <p className="mt-1 text-center text-[10px] text-slate-500">Pelo DDD do telefone. <span className="text-red-400">●</span> atendimento agora · 💰 venda nas últimas 6 h · clique num estado</p>
+          <LiveMap data={data} layer={layer} style={style} />
+          <div className="mt-2 flex flex-wrap gap-1">
+            {Object.entries(data.states).map(([uf, v]) => [uf, (v as any)[layer] as number] as const).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([uf, v]) => (
+              <button key={uf} onClick={() => setSel(uf === sel ? "" : uf)} className={`rounded-lg border px-2 py-1 text-[11px] ${sel === uf ? "border-white bg-white/10 text-white" : "border-white/10 text-slate-300"}`}>{uf} · <b>{layer === "revenue" ? brl(v) : v}</b></button>
+            ))}
+          </div>
+          <p className="mt-1 text-[10px] text-slate-500">Mapa de calor pela cidade do DDD (ou o endereço exato da empresa, quando veio do Google Maps). <span className="text-red-400">●</span> atendimento agora · 💰 venda nas últimas 6 h · na Prospecção, clique no ponto para abrir a empresa no Google Maps.</p>
         </Panel>
         <div className="grid gap-3">
           {st ? (

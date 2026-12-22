@@ -26,7 +26,7 @@ export const POST = api(async (req) => {
     if (r.created) created++;
     const url = siteUrl(r.site.slug);
     if (p.whatsapp) {
-      const extra = { cidade: city, nota: p.rating ? p.rating.toLocaleString("pt-BR") : "", link_site: url, empresa: p.name, site_id: r.site.id };
+      const extra = { cidade: city, nota: p.rating ? p.rating.toLocaleString("pt-BR") : "", link_site: url, empresa: p.name, site_id: r.site.id, ...(p.lat && p.lng ? { lat: String(p.lat), lng: String(p.lng) } : {}) };
       await prisma.prospectLead.upsert({
         where: { organizationId_phone: { organizationId, phone: p.whatsapp } },
         create: { organizationId, phone: p.whatsapp, name: p.name, company: p.name, city, source: "google", extra },
