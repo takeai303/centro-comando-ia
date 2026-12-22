@@ -247,7 +247,9 @@ export async function checkWhatsappNumbers(numbers: string[]) {
   let lastErr: Error | null = null;
   const check = async (chunk: string[]): Promise<void> => {
     try {
-      const { data } = await evo(`/chat/whatsappNumbers/${instance}`, { method: "POST", body: { numbers: chunk } });
+      // Celular antigo da Receita sem o 9 (55 + DDD + 8 dígitos começando com 6-9): consulta já com o 9
+      const query = chunk.map((n) => (n.length === 12 && /[6-9]/.test(n[4]) ? n.slice(0, 4) + "9" + n.slice(4) : n));
+      const { data } = await evo(`/chat/whatsappNumbers/${instance}`, { method: "POST", body: { numbers: query } });
       const list: { exists?: boolean; number?: string; jid?: string }[] = Array.isArray(data) ? data : [];
       for (const n of chunk) {
         const hit = list.find((x) => String(x.number ?? x.jid ?? "").replace(/\D/g, "").includes(n.slice(-8)));
@@ -277,7 +279,7 @@ export async function checkWhatsappNumbers(numbers: string[]) {
   // não trava o disparo: celular brasileiro (55 + DDD + 9 dígitos começando com 9) conta como WhatsApp provável.
   if (clean.length && okCalls === 0 && lastErr) {
     if (!/400|bad request/i.test((lastErr as Error).message)) throw lastErr;
-    const mobile = (n: string) => n.length === 13 && n[4] === "9";
+    const mobile = (n: string) => (n.length === 13 && n[4] === "9") || (n.length === 12 && /[6-9]/.test(n[4]));
     return numbers.map((n) => {
       const d = String(n).replace(/\D/g, "");
       return { number: n, exists: mobile(d), unverified: true };

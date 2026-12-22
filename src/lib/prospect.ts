@@ -38,7 +38,8 @@ export type CnaeFilters = {
   somenteMatriz?: boolean; somenteFilial?: boolean; comEmail?: boolean;
 };
 
-const isMobile = (p: string) => p.length === 13 && p[4] === "9";
+// Celular: 55 + DDD + 9 dígitos começando com 9, ou o formato antigo da Receita (8 dígitos começando com 6-9)
+const isMobile = (p: string) => (p.length === 13 && p[4] === "9") || (p.length === 12 && /[6-9]/.test(p[4]));
 
 function mapCompany(d: any): CnaeCompany {
   const t1 = normalizePhone(d.ddd_telefone_1) ?? "";
