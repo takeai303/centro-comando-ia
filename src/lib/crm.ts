@@ -46,6 +46,14 @@ export async function setInterest(contactId: string, level: keyof typeof INTERES
   const others = Object.values(INTEREST_TAGS).map((x) => x[0] as string);
   const cur = (Array.isArray(c?.tags) ? (c!.tags as string[]) : []).filter((t) => !others.includes(t));
   await prisma.contact.update({ where: { id: contactId }, data: { tags: [...cur, name] as never } });
+  // Sem interesse: além da etiqueta, joga o card para a coluna vermelha de "Sem interesse" (se existir no Kanban)
+  if (level === "desinteressado") {
+    const st = await prisma.crmStage.findFirst({
+      where: { organizationId: currentOrgId(), OR: ["sem interesse", "desinteress", "perdido", "não interess", "nao interess"].map((n) => ({ name: { contains: n, mode: "insensitive" as const } })) },
+      select: { id: true },
+    });
+    if (st) await prisma.contact.update({ where: { id: contactId }, data: { stageId: st.id } });
+  }
 }
 
 export async function ensureTags(names: string[]) {
