@@ -1,8 +1,8 @@
 // Piloto automático dos especialistas: trabalham sozinhos e mandam para o dono APROVAR no WhatsApp.
 // - Social Media (todo dia): cria o post (imagem + legenda) → aprovação → publica no Instagram
-// - Copywriter (toda segunda): 3 textos de anúncio + 1 texto de disparo → aprovação → fica salvo
+// - Copywriter (todo dia): 3 textos de anúncio + 1 texto de disparo → aprovação → fica salvo
 // - Gestor de tráfego (todo dia): relatório das campanhas da Meta (só leitura, nada é mexido sozinho)
-// - Estrategista (toda segunda): resumo da semana com 3 ações
+// - Estrategista (todo dia): resumo com 3 ações para hoje
 import { createHmac } from "node:crypto";
 import { prisma, logActivity } from "./db";
 import { currentOrgId } from "./context";
@@ -31,8 +31,12 @@ async function approverPhones(cfg: Config) {
 }
 async function notify(cfg: Config, text: string) {
   const phones = await approverPhones(cfg);
-  for (const p of phones) await sendText(p, text).catch((e) => console.error("[autopilot] whatsapp", e?.message));
-  return phones.length;
+  if (!phones.length) throw new Error("Informe o WhatsApp que recebe as aprovações.");
+  let sent = 0;
+  let err = "";
+  for (const p of phones) await sendText(p, text).then(() => sent++).catch((e) => { err = e?.message ?? String(e); console.error("[autopilot] whatsapp", err); });
+  if (!sent) throw new Error(`Não consegui enviar no WhatsApp: ${err}`);
+  return sent;
 }
 const business = (cfg: Config) => [cfg.BUSINESS_NAME && `Empresa: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre a empresa: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n") || "Empresa sem descrição cadastrada.";
 
@@ -56,13 +60,13 @@ async function socialPost(cfg: Config) {
 // ---------- Copywriter ----------
 async function copyWeek(cfg: Config) {
   const ai = await generateJSON<{ anuncios: { titulo: string; texto: string }[]; disparo: string }>({
-    system: "Você é o Copywriter da empresa. Crie para esta semana: 3 textos de anúncio (Meta Ads) com ângulos diferentes (dor, desejo, prova) e 1 texto curto de disparo no WhatsApp para a base de clientes, com CTA. Responda em JSON: {\"anuncios\": [{\"titulo\": título curto, \"texto\": texto do anúncio}], \"disparo\": texto do disparo (use {nome} para o nome)}. Português do Brasil, sem markdown, sem inventar números ou depoimentos.",
+    system: "Você é o Copywriter da empresa. Crie para hoje: 3 textos de anúncio (Meta Ads) com ângulos diferentes (dor, desejo, prova) e 1 texto curto de disparo no WhatsApp para a base de clientes, com CTA. Responda em JSON: {\"anuncios\": [{\"titulo\": título curto, \"texto\": texto do anúncio}], \"disparo\": texto do disparo (use {nome} para o nome)}. Português do Brasil, sem markdown, sem inventar números ou depoimentos.",
     prompt: business(cfg), temperature: 0.85,
   });
   const anuncios = (ai.anuncios ?? []).slice(0, 3).map((x) => ({ titulo: String(x.titulo), texto: String(x.texto) }));
   const summary = [...anuncios.map((x, i) => `ANÚNCIO ${i + 1} – ${x.titulo}\n${x.texto}`), `DISPARO NO WHATSAPP\n${String(ai.disparo ?? "")}`].join("\n\n");
-  const a = await prisma.approval.create({ data: { organizationId: currentOrgId(), type: "COPY", title: "Copys da semana", summary: summary.slice(0, 6000), payload: { anuncios, disparo: String(ai.disparo ?? "") }, createdBy: "Copywriter (piloto automático)" } });
-  await notify(cfg, `✍️ *Copywriter* preparou as copys da semana (3 anúncios + 1 disparo).\n\n👉 Leia e aprove:\n${approvalLink(a.id)}`);
+  const a = await prisma.approval.create({ data: { organizationId: currentOrgId(), type: "COPY", title: "Copys do dia", summary: summary.slice(0, 6000), payload: { anuncios, disparo: String(ai.disparo ?? "") }, createdBy: "Copywriter (piloto automático)" } });
+  await notify(cfg, `✍️ *Copywriter* preparou as copys de hoje (3 anúncios + 1 disparo).\n\n👉 Leia e aprove:\n${approvalLink(a.id)}`);
   return a.id;
 }
 
@@ -91,10 +95,10 @@ async function weeklyStrategy(cfg: Config) {
   ]);
   const dados = `Últimos 7 dias: ${leads} leads novos, ${msgsIn} mensagens recebidas, ${sales} vendas aprovadas somando R$ ${(sum._sum.value ?? 0).toFixed(2)}, ${scheduled} contatos na etapa Agendado.`;
   const text = await generateText({
-    system: "Você é o Estrategista de negócios da empresa. Escreva para o dono, no WhatsApp, um resumo da semana em até 8 linhas: leitura dos números (sem inventar dados) e 3 ações práticas e específicas para esta semana, numeradas. Português do Brasil, sem markdown.",
+    system: "Você é o Estrategista de negócios da empresa. Escreva para o dono, no WhatsApp, um resumo diário em até 8 linhas: leitura dos números (sem inventar dados) e 3 ações práticas e específicas para hoje, numeradas. Português do Brasil, sem markdown.",
     prompt: `${business(cfg)}\n\n${dados}`, temperature: 0.6,
   });
-  await notify(cfg, `🧭 *Estrategista* – resumo da semana\n\n${dados}\n\n${text}`.slice(0, 3500));
+  await notify(cfg, `🧭 *Estrategista* – resumo do dia\n\n${dados}\n\n${text}`.slice(0, 3500));
   return true;
 }
 
@@ -113,15 +117,20 @@ export async function runAutopilotForOrg(cfg?: Config) {
   const run = async (key: string, weekly: boolean, fn: () => Promise<unknown>) => {
     if (weekly && weekday !== "Mon") return;
     const mark = `AUTOPILOT_LAST_${key.toUpperCase()}`;
-    if (c[mark as keyof Config] === day) return;
-    await saveSettings({ [mark]: day }); // marca antes: se falhar, não repete o dia inteiro
-    try { await fn(); done++; await logActivity("especialistas", `Piloto automático: ${key} executado`); }
-    catch (e) { await logActivity("especialistas", `Piloto automático (${key}) falhou: ${(e as Error).message}`, "warn"); }
+    const prev = String(c[mark as keyof Config] ?? "");
+    if (prev === day) return;
+    // Falhou hoje? Tenta de novo até 3 vezes, com pelo menos 20 min entre as tentativas
+    const [pDay, pTries, pAt] = prev.split("|");
+    const tries = pDay === day ? Number(pTries) || 0 : 0;
+    if (tries >= 3 || (pDay === day && Date.now() - Number(pAt || 0) < 20 * 60_000)) return;
+    await saveSettings({ [mark]: `${day}|${tries + 1}|${Date.now()}` }); // marca antes para não rodar duas vezes ao mesmo tempo
+    try { await fn(); await saveSettings({ [mark]: day }); done++; await logActivity("especialistas", `Piloto automático: ${key} executado`); }
+    catch (e) { await logActivity("especialistas", `Piloto automático (${key}) falhou (tentativa ${tries + 1}/3): ${(e as Error).message}`, "warn"); }
   };
   if (jobs.social) await run("social", false, () => socialPost(c));
   if (jobs.trafego) await run("trafego", false, () => trafficReport(c));
-  if (jobs.copy) await run("copy", true, () => copyWeek(c));
-  if (jobs.estrategista) await run("estrategista", true, () => weeklyStrategy(c));
+  if (jobs.copy) await run("copy", false, () => copyWeek(c));
+  if (jobs.estrategista) await run("estrategista", false, () => weeklyStrategy(c));
   return done;
 }
 

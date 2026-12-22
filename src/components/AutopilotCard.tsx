@@ -6,9 +6,9 @@ import { apiFetch, Button, Card, Input, Label, Select, Switch } from "@/componen
 
 const JOBS = [
   ["AUTOPILOT_SOCIAL", "📸 Social Media", "1 post por dia (imagem + legenda). Você aprova e ele publica no Instagram."],
-  ["AUTOPILOT_COPY", "✍️ Copywriter", "Toda segunda: 3 textos de anúncio + 1 texto de disparo para aprovar."],
+  ["AUTOPILOT_COPY", "✍️ Copywriter", "Todo dia: 3 textos de anúncio + 1 texto de disparo para aprovar."],
   ["AUTOPILOT_TRAFEGO", "📊 Gestor de tráfego", "Todo dia: relatório das campanhas da Meta com recomendações (não mexe em nada)."],
-  ["AUTOPILOT_ESTRATEGISTA", "🧭 Estrategista", "Toda segunda: resumo da semana com 3 ações práticas."],
+  ["AUTOPILOT_ESTRATEGISTA", "🧭 Estrategista", "Todo dia: resumo do negócio com 3 ações práticas para hoje."],
 ] as const;
 
 export function AutopilotCard() {
@@ -24,6 +24,11 @@ export function AutopilotCard() {
   }, []);
   if (!v) return null;
   const set = (k: string, val: string) => setV({ ...v, [k]: val });
+  const test = async (key: string) => {
+    setBusy(true); setMsg("Enviando teste para o seu WhatsApp...");
+    try { await apiFetch("/api/autopilot/test", { method: "POST", json: { key } }); setMsg("Teste enviado! Confira o WhatsApp das aprovações."); }
+    catch (e) { setMsg(`Não enviou: ${(e as Error).message}`); } finally { setBusy(false); }
+  };
   const save = async () => {
     setBusy(true); setMsg("");
     try {
@@ -42,7 +47,10 @@ export function AutopilotCard() {
         {JOBS.map(([k, t, d]) => (
           <div key={k} className="flex items-center justify-between gap-3 rounded-xl border border-line p-3">
             <div><p className="text-sm font-semibold">{t}</p><p className="text-xs text-muted">{d}</p></div>
-            <Switch checked={v[k] === "on"} onChange={(x) => set(k, x ? "on" : "off")} />
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="ghost" onClick={() => test(k.replace("AUTOPILOT_", "").toLowerCase())} disabled={busy}>Testar agora</Button>
+              <Switch checked={v[k] === "on"} onChange={(x) => set(k, x ? "on" : "off")} />
+            </div>
           </div>
         ))}
       </div>
