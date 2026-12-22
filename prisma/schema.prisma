@@ -90,6 +90,8 @@ model User {
   id             String       @id @default(cuid())
   email          String       @unique
   name           String       @default("Administrador")
+  title          String       @default("") // cargo exibido (ex.: CEO)
+  photoUrl       String       @default("") // foto do perfil
   passwordHash   String
   role           String       @default("cliente") // super_admin | cliente | contador
   organizationId String

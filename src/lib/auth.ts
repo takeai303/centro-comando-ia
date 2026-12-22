@@ -32,6 +32,8 @@ export type AppContext = {
   expiresAt?: string | null; // validade da assinatura (clientes do link universal)
   trialEndsAt?: string | null; // teste grátis: até quando
   planTier?: string; // plano oficial (essencial | negocio | empresa | agencia)
+  title?: string; // cargo exibido (ex.: CEO)
+  photoUrl?: string; // foto do perfil
 };
 
 function parseModules(v: unknown): ModuleId[] {
@@ -74,7 +76,7 @@ export async function getContext(): Promise<AppContext | null> {
     };
   }
   return {
-    userId: user.id, email: user.email, name: user.name,
+    userId: user.id, email: user.email, name: user.name, title: (user as { title?: string }).title || "", photoUrl: (user as { photoUrl?: string }).photoUrl || "",
     role: isSuperAdmin ? "super_admin" : "cliente", isSuperAdmin, impersonating: false,
     orgId: user.organizationId, orgName: user.organization.name,
     modules: isSuperAdmin ? ALL_MODULES : parseModules(user.organization.modules),

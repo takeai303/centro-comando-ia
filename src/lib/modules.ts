@@ -22,7 +22,7 @@ export const MODULES = [
   { id: "radar", label: "Radar Google Meu Negócio (empresas sem site)" },
   { id: "sms", label: "Disparo de SMS (Comtele)" },
   { id: "trafego", label: "Tráfego Pago (Meta Ads) e gestão de contas de anúncio" },
-  { id: "especialistas", label: "Time de Especialistas IA (copywriter, tráfego, sites, social media, jurídico e contábil)" },
+  { id: "especialistas", label: "Time de Especialistas (copywriter, tráfego, sites, social media, jurídico e contábil)" },
   { id: "funis", label: "Funis de Vendas com IA (páginas, checkout, upsell e remarketing)" },
 ] as const;
 export type ModuleId = (typeof MODULES)[number]["id"];

@@ -24,12 +24,11 @@ export const HUBS: Record<HubId, { title: string; home: string; items: HubItem[]
   escritorio: {
     title: "Escritório Virtual", home: "/escritorio",
     items: [
-      { href: "/escritorio", label: "Escritório", icon: "office", module: "escritorio", contador: true, vendedor: true, desc: "Toda a empresa num lugar só" },
+      { href: "/escritorio", label: "Escritório", icon: "office", anyModule: ["escritorio", "especialistas"], contador: true, vendedor: true, desc: "Toda a empresa e o Time de Especialistas num lugar só" },
       { href: "/vendedor", label: "Meu Painel de Vendas", icon: "trophy", vendedorOnly: true },
       { href: "/agentes", label: "Time de Vendas IA", icon: "bot", module: "agentes", desc: "Agentes SDR, atendentes e RH" },
       { href: "/treinamento", label: "Treinamento da IA", icon: "brain", anyModule: ["whatsapp", "instagram"], desc: "O que a IA sabe e como fala" },
       { href: "/ligacoes", label: "Ligações com IA (em breve)", icon: "voice", owner: true, desc: "IA humanizada que liga para os leads" },
-      { href: "/especialistas", label: "Especialistas IA", icon: "experts", module: "especialistas", desc: "Copy, tráfego, vendas, estratégia…" },
       { href: "/equipe", label: "Equipe & Comissões", icon: "team", anyModule: ["equipe", "contador"], owner: true, desc: "Vendedores, links e comissões" },
       { href: "/financeiro", label: "Financeiro Asaas", icon: "wallet", module: "financeiro", contador: true, desc: "Cobranças, saldo e extrato" },
       { href: "/contabil", label: "Relatório Contábil", icon: "sheet", module: "contador", contador: true, desc: "Relatórios para o contador" },

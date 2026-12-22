@@ -173,13 +173,17 @@ export function Sidebar({ app }: { app: AppContext }) {
         <LockedLinks app={app} />
       </nav>
       <div className="border-t border-line p-3">
-        <div className="mb-2 px-2 text-xs">
+        <div className="mb-2 flex items-center gap-2 px-2 text-xs">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {app.photoUrl && <img src={app.photoUrl} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover ring-2 ring-accent/40" />}
+          <div className="min-w-0">
           <div className="flex items-center gap-1.5 font-medium">
-            {app.name}
+            {app.name}{app.title && <span className="text-muted">· {app.title}</span>}
             {app.isSuperAdmin && <span className="rounded border border-accent-2/40 px-1 text-[9px] uppercase text-accent-2">super admin</span>}
             {app.role === "contador" && <span className="rounded border border-accent/40 px-1 text-[9px] uppercase text-accent">contador</span>}
           </div>
           <div className="truncate text-muted">{app.email}</div>
+          </div>
         </div>
         <ThemeToggle className="w-full" />
         <BlackThemeToggle className="w-full" />

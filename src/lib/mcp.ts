@@ -183,7 +183,7 @@ function extraTools(): Tool[] {
     },
     {
       name: "especialista_pedir", module: "especialistas",
-      description: "Pede um trabalho a um Especialista IA do painel (Escritório Virtual → Especialistas IA): copywriter (Lucas), trafego (Rafael, lê a conta de anúncios), webdesigner (Camila), socialmedia (Bia, também GERA IMAGENS de criativos/banners/posts com gerar_imagem=true), juridico, contabil, vendas (Juliana, SPIN/storytelling), estrategista (Thiago). Use SEMPRE esta ferramenta quando o usuário pedir algo que um especialista faz (texto, criativo, banner, imagem, plano, análise). O resultado fica salvo no painel. Na resposta ao usuário diga QUEM fez e ONDE ver (campos quem_fez e onde_ver).",
+      description: "Pede um trabalho a um Especialista IA do painel (Escritório Virtual → Time de Especialistas): copywriter (Lucas), trafego (Rafael, lê a conta de anúncios), webdesigner (Camila), socialmedia (Bia, também GERA IMAGENS de criativos/banners/posts com gerar_imagem=true), juridico, contabil, vendas (Juliana, SPIN/storytelling), estrategista (Thiago). Use SEMPRE esta ferramenta quando o usuário pedir algo que um especialista faz (texto, criativo, banner, imagem, plano, análise). O resultado fica salvo no painel. Na resposta ao usuário diga QUEM fez e ONDE ver (campos quem_fez e onde_ver).",
       inputSchema: S({
         especialista: { type: "string", enum: ["copywriter", "trafego", "webdesigner", "socialmedia", "juridico", "contabil", "vendas", "estrategista"] },
         pedido: str("o pedido completo, com todos os detalhes do usuário (para imagem: tema, textos que devem aparecer, cores, formato)"),

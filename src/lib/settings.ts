@@ -74,7 +74,7 @@ export const SETTINGS: SettingDef[] = [
   { key: "AI_TEXT_PROVIDER", label: "IA para textos, estratégias e análises", group: "ai", type: "select", options: AI_PROVIDERS, default: "openai" , advanced: true },
   { key: "AI_IMAGE_PROVIDER", label: "IA para imagens", group: "ai", type: "select", options: AI_PROVIDERS, default: "openai" , advanced: true },
   { key: "OPENAI_TEXT_MODEL", label: "Modelo de texto OpenAI", group: "ai", default: "gpt-4o" , advanced: true },
-  { key: "SPECIALIST_MODEL", label: "Modelo dos Especialistas IA (vazio = o mais avançado da sua conta)", group: "ai", default: "", advanced: true },
+  { key: "SPECIALIST_MODEL", label: "Modelo do Time de Especialistas (vazio = o mais avançado da sua conta)", group: "ai", default: "", advanced: true },
   { key: "OPENAI_IMAGE_MODEL", label: "Modelo de imagem OpenAI", group: "ai", default: "gpt-image-1" , advanced: true },
   { key: "GEMINI_TEXT_MODEL", label: "Modelo de texto Gemini", group: "ai", default: "gemini-2.5-flash", help: "Ex.: gemini-2.5-pro, gemini-2.5-flash, gemini-2.0-flash" , advanced: true },
   { key: "GEMINI_IMAGE_MODEL", label: "Modelo de imagem Gemini (Imagen)", group: "ai", default: "imagen-4.0-generate-001" , advanced: true },

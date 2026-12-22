@@ -9,9 +9,11 @@ import { useSession } from "@/components/SessionProvider";
 import { apiFetch, Button, Card, Input, Label, Select, useToast } from "@/components/ui";
 import { cn, dateTimeBR } from "@/lib/format";
 import { OfficeCanvas } from "@/components/OfficeCanvas";
+import { SpecialistsTeam } from "@/components/SpecialistsTeam";
+import { useHasModule } from "@/components/SessionProvider";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Member = { id: string; name: string; sector: "diretoria" | "comercial" | "contabilidade"; role: string; status: "online" | "atendimento" | "offline"; lastSeenAt: string | null; hasLogin: boolean; ai?: boolean; photo?: string; face?: string };
+type Member = { id: string; name: string; sector: "diretoria" | "comercial" | "contabilidade"; role: string; status: "online" | "atendimento" | "offline"; lastSeenAt: string | null; hasLogin: boolean; ai?: boolean; photo?: string; face?: string; real?: string };
 
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const HAIR = ["#2b1b12", "#5a3a22", "#0f0f14", "#c58a3b", "#8a2f1c", "#e8d08a", "#3b3b46"];
@@ -43,6 +45,9 @@ export default function Page() {
   const endRef = useRef<HTMLDivElement>(null);
   const { toast, node } = useToast();
   const isAdmin = session.role !== "vendedor" && session.role !== "contador";
+  const has = useHasModule();
+  const showSpecialists = isAdmin && (has("especialistas") || session.isMasterOrg);
+  useEffect(() => { if (showSpecialists && window.location.hash === "#especialistas") setTimeout(() => document.getElementById("especialistas")?.scrollIntoView({ behavior: "smooth" }), 400); }, [showSpecialists]);
 
   useEffect(() => {
     const load = () => apiFetch<any>("/api/team").then(setTeam).catch(() => {});
@@ -116,10 +121,13 @@ export default function Page() {
               <div className="grid gap-2 md:grid-cols-2">
                 {team.live.map((l: any) => (
                   <Link key={l.contactId} href={`/crm?view=conversas&c=${l.contactId}`} className="flex items-center gap-3 rounded-xl border border-line p-2.5 text-sm transition hover:border-accent/50">
-                    <span className="relative flex h-2.5 w-2.5 shrink-0"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-bad opacity-60" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-bad" /></span>
+                    <span className="relative shrink-0">
+                      {l.by === "ia" ? <AgentFace name={l.who} avatarUrl={l.face} size={36} badge={false} /> : l.photo ? <img src={l.photo} alt="" className="h-9 w-9 rounded-full object-cover" /> : <Sprite name={l.who} />}
+                      <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-bad opacity-60" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-bad" /></span>
+                    </span>
                     <span className="min-w-0 flex-1">
                       <b className="block truncate">{l.contact}</b>
-                      <span className="text-xs text-muted">{l.by === "ia" ? "🤖" : "🧑"} {l.who} · {l.by === "ia" ? "IA" : "Humano"} · {l.connLabel || l.channel}</span>
+                      <span className="text-xs text-muted">{l.who} · {l.by === "ia" ? "IA" : "Humano"} · {l.connLabel || l.channel}</span>
                     </span>
                     <span className="text-[11px] text-muted">{new Date(l.at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
                   </Link>
@@ -164,7 +172,7 @@ export default function Page() {
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {(team?.members ?? []).map((m) => (
                 <div key={m.id} className="flex items-center gap-2 rounded-xl border border-line p-2">
-                  {m.ai ? <AgentFace name={m.name} avatarUrl={m.face} size={44} badge={false} /> : m.photo ? <img src={m.photo} alt="" className={cn("h-11 w-11 rounded-full object-cover", m.status === "offline" && "opacity-50 grayscale")} /> : <Sprite name={m.name} off={m.status === "offline"} />}
+                  {m.ai ? <AgentFace name={m.name} avatarUrl={m.face} realSrc={m.real} size={44} badge={false} /> : m.photo ? <img src={m.photo} alt="" className={cn("h-11 w-11 rounded-full object-cover", m.status === "offline" && "opacity-50 grayscale")} /> : <Sprite name={m.name} off={m.status === "offline"} />}
                   <div className="min-w-0"><b className="block truncate text-sm">{m.name}</b><span className="flex items-center gap-1 text-[11px] text-muted"><span className="h-2 w-2 rounded-full" style={{ background: STATUS[m.status].c }} />{STATUS[m.status].l} · {m.role}</span>{m.lastSeenAt && m.status === "offline" && <span className="block text-[10px] text-muted">visto {dateTimeBR(m.lastSeenAt)}</span>}</div>
                 </div>
               ))}
@@ -211,6 +219,7 @@ export default function Page() {
           )}
         </div>
       </div>
+      {showSpecialists && <div className="mt-6"><SpecialistsTeam embedded /></div>}
     </>
   );
 }
