@@ -194,6 +194,9 @@ async function postWithDelay(path: string, body: Record<string, unknown>) {
   try {
     return await evo(path, { method: "POST", body: { ...body, delay } });
   } catch (e) {
+    // O "digitando..." usa um recurso da sessão que às vezes falha (Connection Closed) mesmo com o número recebendo:
+    // nesse caso envia direto, sem o efeito de digitação.
+    if (/connection closed|caiu no servidor/i.test((e as Error).message)) return evoOnce(path, { method: "POST", body });
     if ((e as any).status !== 400) throw e;
     try {
       return await evo(path, { method: "POST", body: { ...body, options: { delay, presence: path.includes("Audio") ? "recording" : "composing" } } });
