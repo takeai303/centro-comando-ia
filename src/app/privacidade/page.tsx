@@ -7,7 +7,7 @@ export default function Privacidade() {
     <LegalPage title="Política de Privacidade" updated="9 de dezembro de 2026">
       <p>A Scala AI é uma plataforma de tecnologia (SaaS) de marketing e vendas. Esta política explica quais dados tratamos, para quê e quais são os seus direitos, de acordo com a Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018).</p>
       <h2>1. Quem somos</h2>
-      <p>Scala AI, responsável pela plataforma disponível em centro-comando-ia-production.up.railway.app. Contato do encarregado de dados: <a className="text-[#1565c0] underline" href={`mailto:${CONTATO}`}>{CONTATO}</a>.</p>
+      <p>Scala AI, responsável pela plataforma disponível em www.drbcorporationdigital.com.br. Contato do encarregado de dados: <a className="text-[#1565c0] underline" href={`mailto:${CONTATO}`}>{CONTATO}</a>.</p>
       <h2>2. Dados que tratamos</h2>
       <ul>
         <li><b>Dados da conta:</b> nome, e-mail, telefone e dados da empresa informados no cadastro.</li>

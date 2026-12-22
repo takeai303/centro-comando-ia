@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Users, Plus, LogIn, Pencil, Ban, CheckCircle, Trash2, Save, Link2, Copy, CalendarPlus } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Stat, Switch, useApi, useToast } from "@/components/ui";
-import { MODULES, PLANS_ALL as PLANS, PLAN_BY_ID, DEFAULT_PLAN_PRICES, planModules, type ModuleId, type PlanTier, type PlanPrices } from "@/lib/modules";
+import { CHECKOUT_LINKS, MODULES, PLANS_ALL as PLANS, PLAN_BY_ID, DEFAULT_PLAN_PRICES, planModules, type ModuleId, type PlanTier, type PlanPrices } from "@/lib/modules";
 import { dateBR, dateTimeBR } from "@/lib/format";
 import { LogoUpload } from "@/components/LogoUpload";
 
@@ -181,7 +181,7 @@ function SignupCard({ toast }: { toast: (t: string, tone?: "ok" | "bad") => void
                     {(["monthly", "yearly", "monthlyKeys", "yearlyKeys"] as const).map((k) => (
                       <td key={k} className="pr-2">{k.endsWith("Keys") && !p.keysOption ? <span className="text-muted">—</span> : <Input className="w-24 py-1 text-xs" value={String(prices?.[p.id]?.[k] ?? "")} onChange={(e) => setP(p.id, k, e.target.value)} />}</td>
                     ))}
-                    <td><Button size="sm" variant="ghost" onClick={() => copy(`/assinar/${p.id}`)}><Copy className="h-3 w-3" /> /assinar/{p.id}</Button></td>
+                    <td><Button size="sm" variant="ghost" onClick={() => copy(CHECKOUT_LINKS[p.id] || `/assinar/${p.id}`)}><Copy className="h-3 w-3" /> {CHECKOUT_LINKS[p.id] ? "Checkout Kiwify" : `/assinar/${p.id}`}</Button></td>
                   </tr>
                 ))}
               </tbody>

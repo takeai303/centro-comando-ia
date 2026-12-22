@@ -11,7 +11,7 @@ import { productPayUrl, type PayMethod } from "./checkout";
 import { findOrCreateCustomer, createCharge, createSubscription, subscriptionPayments, nfAutoOn } from "./asaas";
 import { MASTER_ORG_ID } from "./auth";
 import { notifyOrg } from "./billing";
-import { PLANS, PLAN_BY_ID, MODULES, planRank, isPlanTier, type PlanTier } from "./modules";
+import { CHECKOUT_LINKS, PLANS, PLAN_BY_ID, MODULES, planRank, isPlanTier, type PlanTier } from "./modules";
 
 const brPhone = (p: string) => { const d = String(p ?? "").replace(/\D/g, ""); return d.length >= 10 && d.length <= 11 ? `55${d}` : d; };
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -251,7 +251,7 @@ function upgradeText(orgName: string, contact: string, current: PlanTier, step: 
   if (!next) return null;
   const cur = PLAN_BY_ID[current];
   const extra = next.modules.filter((m) => !cur.modules.includes(m)).map((m) => MODULES.find((x) => x.id === m)?.label).filter(Boolean).slice(0, 5);
-  const link = `${appUrl()}/assinatura?plano=${next.id}`;
+  const link = CHECKOUT_LINKS[next.id] || `${appUrl()}/assinatura?plano=${next.id}`;
   const intro = [
     `Oi${first(contact) ? `, ${first(contact)}` : ""}! Parabéns pelos primeiros dias com o Scala AI na ${orgName} 🚀`,
     `Oi${first(contact) ? `, ${first(contact)}` : ""}! Vi que a ${orgName} já está rodando no plano ${cur.name}.`,

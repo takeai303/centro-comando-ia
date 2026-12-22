@@ -250,7 +250,9 @@ async function buyerToCrm(p: ParsedSale, label: string) {
   const tags = await ensureTags([label, "Cliente"]);
   if (found) {
     const cur = (Array.isArray(found.tags) ? found.tags : []) as string[];
-    await prisma.contact.update({ where: { id: found.id }, data: { tags: [...new Set([...cur, ...tags])] as never, dealValue: found.dealValue || p.value, email: found.email || email } });
+    const done = await stageFor("done");
+    // Comprou: vai para Fechado com o valor da compra (antes ficava parado em "Em atendimento" com o valor)
+    await prisma.contact.update({ where: { id: found.id }, data: { tags: [...new Set([...cur, ...tags])] as never, dealValue: (found.dealValue || 0) + p.value, email: found.email || email, ...(done ? { stageId: done.id } : {}), followupCount: 99, callbackAt: null } });
     return;
   }
   const st = await stageFor("done");
