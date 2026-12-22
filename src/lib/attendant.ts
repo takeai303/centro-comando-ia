@@ -117,6 +117,12 @@ async function handleInboundCore(msg: Inbound, agent: Awaited<ReturnType<typeof 
     cfg.AGENT_NAME = agent.name.split(/[–-]/)[0].trim() || cfg.AGENT_NAME;
   }
   let text = (msg.text ?? "").trim();
+  // Dono respondendo "SIM"/"NÃO" a um post/copy do piloto automático dos especialistas: aprova aqui, sem passar pela IA
+  if (msg.channel === "whatsapp" && text && text.length < 40) {
+    const { handleApprovalReply } = await import("./autopilot");
+    const done = await handleApprovalReply(msg.phone || msg.replyTo || msg.externalId, text).catch(() => null);
+    if (done) { const { sendText } = await import("./whatsapp"); await sendText(msg.replyTo, done).catch(() => {}); return { handled: "aprovação" }; }
+  }
   const isAudio = !text && Boolean(msg.audioBase64);
   if (isAudio) {
     text = await transcribeAudio(msg.audioBase64!, msg.audioMime).catch(() => "");

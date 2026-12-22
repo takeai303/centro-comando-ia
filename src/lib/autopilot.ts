@@ -9,7 +9,7 @@ import { currentOrgId } from "./context";
 import { getConfig, saveSettings, appUrl, type Config } from "./settings";
 import { generateJSON, generateText } from "./ai";
 import { specialistImage } from "./specialists";
-import { sendText } from "./whatsapp";
+import { sendText, sendMedia } from "./whatsapp";
 
 const on = (v?: string) => v === "on" || v === "true";
 const secret = () => process.env.AUTH_SECRET || process.env.JWT_SECRET || "drb";
@@ -29,12 +29,16 @@ async function approverPhones(cfg: Config) {
   const ph = (org?.phone ?? "").replace(/\D/g, "");
   return ph.length >= 10 ? [ph.startsWith("55") ? ph : `55${ph}`] : [];
 }
-async function notify(cfg: Config, text: string) {
+async function notify(cfg: Config, text: string, image?: { base64: string; mime: string }) {
   const phones = await approverPhones(cfg);
   if (!phones.length) throw new Error("Informe o WhatsApp que recebe as aprovações.");
   let sent = 0;
   let err = "";
-  for (const p of phones) await sendText(p, text).then(() => sent++).catch((e) => { err = e?.message ?? String(e); console.error("[autopilot] whatsapp", err); });
+  // Tudo chega direto no WhatsApp: a imagem com a legenda (quando tem) ou o texto completo
+  const one = (p: string) => image
+    ? sendMedia(p, { mediatype: "image", mimetype: image.mime, base64: image.base64, fileName: "post.jpg", caption: text.slice(0, 1000) })
+    : sendText(p, text);
+  for (const p of phones) await one(p).then(() => sent++).catch((e) => { err = e?.message ?? String(e); console.error("[autopilot] whatsapp", err); });
   if (!sent) throw new Error(`Não consegui enviar no WhatsApp: ${err}`);
   return sent;
 }
@@ -53,7 +57,7 @@ async function socialPost(cfg: Config) {
   if (!m) throw new Error("Não consegui gerar a imagem.");
   const img = await prisma.storedImage.create({ data: { organizationId: currentOrgId(), data: m[2], mimeType: m[1], prompt: `autopilot:social:${String(ai.tema).slice(0, 200)}` } });
   const a = await prisma.approval.create({ data: { organizationId: currentOrgId(), type: "IG_POST", title: String(ai.tema || "Post do dia").slice(0, 120), summary: String(ai.legenda).slice(0, 2000), payload: { imageId: img.id, caption: String(ai.legenda) }, createdBy: "Social Media (piloto automático)" } });
-  await notify(cfg, `📸 *Social Media* criou o post de hoje: *${a.title}*\n\n${String(ai.legenda).slice(0, 700)}\n\n👉 Veja a imagem e aprove para publicar no Instagram:\n${approvalLink(a.id)}`);
+  await notify(cfg, `📸 *Bia · Social Media* – post de hoje: *${a.title}*\n\n${String(ai.legenda).slice(0, 750)}\n\n✅ Responda *SIM* para publicar no Instagram ou *NÃO* para descartar.`, { base64: m[2], mime: m[1] });
   return a.id;
 }
 
@@ -66,7 +70,7 @@ async function copyWeek(cfg: Config) {
   const anuncios = (ai.anuncios ?? []).slice(0, 3).map((x) => ({ titulo: String(x.titulo), texto: String(x.texto) }));
   const summary = [...anuncios.map((x, i) => `ANÚNCIO ${i + 1} – ${x.titulo}\n${x.texto}`), `DISPARO NO WHATSAPP\n${String(ai.disparo ?? "")}`].join("\n\n");
   const a = await prisma.approval.create({ data: { organizationId: currentOrgId(), type: "COPY", title: "Copys do dia", summary: summary.slice(0, 6000), payload: { anuncios, disparo: String(ai.disparo ?? "") }, createdBy: "Copywriter (piloto automático)" } });
-  await notify(cfg, `✍️ *Copywriter* preparou as copys de hoje (3 anúncios + 1 disparo).\n\n👉 Leia e aprove:\n${approvalLink(a.id)}`);
+  await notify(cfg, `✍️ *Lucas · Copywriter* – copys de hoje\n\n${summary.slice(0, 3200)}\n\n✅ Responda *SIM* para aprovar ou *NÃO* para descartar.`);
   return a.id;
 }
 
@@ -142,4 +146,27 @@ export async function runAutopilotNow(key: "social" | "copy" | "trafego" | "estr
   if (key === "copy") return copyWeek(c);
   if (key === "trafego") { const r = await trafficReport(c); if (!r) throw new Error("Conecte a conta de anúncios da Meta em Tráfego Pago para receber o relatório."); return r; }
   return weeklyStrategy(c);
+}
+
+// Resposta do dono no WhatsApp ("SIM" / "NÃO") aprova ou descarta o último item pendente do piloto automático.
+// Retorna a mensagem de confirmação, ou null se a mensagem não é uma resposta de aprovação.
+export async function handleApprovalReply(fromPhone: string, text: string): Promise<string | null> {
+  const t = text.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[!.\s]+$/g, "");
+  const yes = /^(sim|s|aprovar|aprovado|aprovo|pode|pode postar|pode publicar|publica|publicar|posta|ok|okay|manda|👍)$/.test(t);
+  const no = /^(nao|n|nao aprovo|descarta|descartar|recusa|recusar|rejeita|rejeitar|apaga|cancela|👎)$/.test(t);
+  if (!yes && !no) return null;
+  const cfg = await getConfig();
+  const digits = fromPhone.replace(/\D/g, "");
+  const phones = await approverPhones(cfg);
+  if (!digits || !phones.some((p) => p.slice(-8) === digits.slice(-8))) return null;
+  const a = await prisma.approval.findFirst({ where: { organizationId: currentOrgId(), status: { in: ["PENDING", "FAILED"] }, createdBy: { contains: "piloto automático" }, createdAt: { gte: new Date(Date.now() - 3 * 86400_000) } }, orderBy: { createdAt: "desc" } });
+  if (!a) return null;
+  const { approve, reject } = await import("./approvals");
+  try {
+    if (no) { await reject(a.id); return `🗑️ Descartado: *${a.title}*.`; }
+    const r = await approve(a.id);
+    return a.type === "IG_POST" ? (r.status === "DONE" || r.status === "APPROVED" ? `✅ Aprovado! *${a.title}* foi publicado no Instagram.` : `✅ Aprovado: *${a.title}*. (${r.status})`) : `✅ Aprovado: *${a.title}*.`;
+  } catch (e) {
+    return `⚠️ Não consegui concluir *${a.title}*: ${(e as Error).message}`;
+  }
 }
