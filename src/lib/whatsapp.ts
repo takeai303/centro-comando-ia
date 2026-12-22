@@ -243,6 +243,8 @@ export async function checkWhatsappNumbers(numbers: string[]) {
   const out: { number: string; exists: boolean }[] = [];
   // A Evolution recusa o lote inteiro (HTTP 400) se um número vier num formato que ela não aceita:
   // nesse caso divide o lote ao meio até achar o número ruim, que fica como "sem WhatsApp".
+  let okCalls = 0;
+  let lastErr: Error | null = null;
   const check = async (chunk: string[]): Promise<void> => {
     try {
       const { data } = await evo(`/chat/whatsappNumbers/${instance}`, { method: "POST", body: { numbers: chunk } });
@@ -251,7 +253,9 @@ export async function checkWhatsappNumbers(numbers: string[]) {
         const hit = list.find((x) => String(x.number ?? x.jid ?? "").replace(/\D/g, "").includes(n.slice(-8)));
         out.push({ number: n, exists: Boolean(hit?.exists) });
       }
+      okCalls++;
     } catch (e) {
+      lastErr = e as Error;
       const msg = (e as Error).message;
       if (!/400|bad request/i.test(msg)) throw e; // WhatsApp desconectado etc.: mostra o erro de verdade
       if (chunk.length === 1) { out.push({ number: chunk[0], exists: false }); return; }
@@ -262,7 +266,14 @@ export async function checkWhatsappNumbers(numbers: string[]) {
   };
   const clean = numbers.map((n) => String(n).replace(/\D/g, "")).filter((n) => n.length >= 12 && n.length <= 13);
   for (const n of numbers) if (!clean.includes(String(n).replace(/\D/g, ""))) out.push({ number: n, exists: false });
+  // Antes de verificar: o WhatsApp precisa estar conectado, senão a Evolution responde 400 para tudo
+  const st = await evo(`/instance/connectionState/${instance}`, {}, true).catch(() => null);
+  const state = st?.data?.instance?.state ?? st?.data?.state;
+  if (st && (st.status === 404 || (state && state !== "open")))
+    throw new Error("Seu WhatsApp está desconectado do painel. Abra 'Conexão WhatsApp', leia o QR Code de novo e depois verifique os números.");
   for (let i = 0; i < clean.length; i += 50) await check(clean.slice(i, i + 50));
+  // Se nenhuma verificação passou, o problema não é o número: mostra o erro real em vez de "sem WhatsApp"
+  if (clean.length && okCalls === 0 && lastErr) throw lastErr;
   return out;
 }
 
