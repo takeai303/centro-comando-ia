@@ -53,6 +53,14 @@ async function processEntry(entry: any, raw: string, signature: string) {
   for (const m of entry.messaging ?? []) {
     const sender = m.sender?.id;
     if (!sender || sender === ownId || m.message?.is_echo || !m.message?.text) continue;
+    // "Quem a IA responde no Direct": só quem comentou nos posts (amigos ficam de fora) ou ninguém
+    const dmMode = cfg.IG_DM_AI || "all";
+    if (dmMode === "off") continue;
+    if (dmMode === "comment") {
+      const known = await prisma.contact.findFirst({ where: { organizationId: currentOrgId(), channel: "instagram", externalId: String(sender) }, select: { tags: true } });
+      const tags = Array.isArray(known?.tags) ? (known!.tags as string[]) : [];
+      if (!tags.includes("Comentou no Instagram")) continue;
+    }
     await handleInbound({
       channel: "instagram",
       externalId: sender,
