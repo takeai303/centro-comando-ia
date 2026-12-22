@@ -106,13 +106,51 @@ async function weeklyStrategy(cfg: Config) {
   return true;
 }
 
+// ---------- Camila (Web Designer), Dr. Henrique (Jurídico), Marcos (Contábil), Juliana (Vendas) ----------
+const DAILY: Record<string, { person: string; title: string; emoji: string; ask: string }> = {
+  webdesigner: { person: "Camila", title: "Web Designer", emoji: "🎨", ask: "Me mande, em até 10 linhas, 1 melhoria prática para fazer HOJE no meu site ou página de vendas (título, oferta, prova, botão, velocidade ou celular), com o texto novo pronto para eu trocar e por que isso aumenta as vendas." },
+  juridico: { person: "Dr. Henrique", title: "Consultor Jurídico", emoji: "⚖️", ask: "Me mande, em até 10 linhas, 1 orientação jurídica prática de HOJE para o meu negócio (contratos, termos de uso, LGPD, cobrança, direito do consumidor, garantia ou reembolso), com o que eu devo fazer e um modelo de cláusula ou texto curto se couber." },
+  contabil: { person: "Marcos", title: "Consultor Contábil", emoji: "🧮", ask: "Com os números abaixo, me mande em até 10 linhas um resumo financeiro do dia (faturamento, ticket médio, reembolsos) e 1 dica prática de imposto, caixa ou precificação para HOJE. Não invente números que não estão nos dados." },
+  vendas: { person: "Juliana", title: "Consultora de Vendas", emoji: "🤝", ask: "Com os dados e trechos de conversas abaixo, me mande em até 12 linhas: o que mais está travando as vendas (objeções que apareceram) e 1 script pronto de abordagem ou de quebra de objeção para a IA e o time usarem HOJE. Não invente dados." },
+};
+async function dailySpecialist(cfg: Config, id: "webdesigner" | "juridico" | "contabil" | "vendas") {
+  const org = currentOrgId();
+  const d = DAILY[id];
+  let ctx = "";
+  if (id === "contabil") {
+    const since = new Date(Date.now() - 30 * 86400_000);
+    const [n, sum, refunds, today] = await Promise.all([
+      prisma.sale.count({ where: { organizationId: org, createdAt: { gte: since }, status: "approved" } }),
+      prisma.sale.aggregate({ where: { organizationId: org, createdAt: { gte: since }, status: "approved" }, _sum: { value: true } }),
+      prisma.sale.count({ where: { organizationId: org, createdAt: { gte: since }, status: { in: ["refunded", "chargeback"] } } }),
+      prisma.sale.aggregate({ where: { organizationId: org, createdAt: { gte: new Date(Date.now() - 86400_000) }, status: "approved" }, _sum: { value: true } }),
+    ]);
+    const total = sum._sum.value ?? 0;
+    ctx = `Últimos 30 dias: ${n} vendas aprovadas, total R$ ${total.toFixed(2)}, ticket médio R$ ${(n ? total / n : 0).toFixed(2)}, ${refunds} reembolsos/chargebacks. Últimas 24 h: R$ ${(today._sum.value ?? 0).toFixed(2)}.`;
+  }
+  if (id === "vendas") {
+    const since = new Date(Date.now() - 2 * 86400_000);
+    const [stages, msgs] = await Promise.all([
+      prisma.contact.groupBy({ by: ["stageId"], where: { organizationId: org }, _count: true }).catch(() => [] as { stageId: string | null; _count: number }[]),
+      prisma.chatMessage.findMany({ where: { organizationId: org, direction: "in", createdAt: { gte: since } }, orderBy: { createdAt: "desc" }, take: 40, select: { text: true } }),
+    ]);
+    const names = await prisma.crmStage.findMany({ where: { organizationId: org }, select: { id: true, name: true } });
+    const etapas = stages.map((x) => `${names.find((n) => n.id === x.stageId)?.name ?? "Sem etapa"}: ${x._count}`).join(", ");
+    ctx = `Leads por etapa do CRM: ${etapas || "nenhum"}.\nMensagens recebidas dos leads nas últimas 48 h (trechos):\n${msgs.map((m) => `- ${m.text.slice(0, 160)}`).join("\n") || "(nenhuma)"}`;
+  }
+  const { specialistReply } = await import("./specialists");
+  const text = await specialistReply(id, [{ role: "user", text: d.ask }], ctx);
+  await notify(cfg, `${d.emoji} *${d.person} · ${d.title}* – ${id === "contabil" ? "resumo financeiro" : id === "vendas" ? "vendas de hoje" : "dica do dia"}\n\n${text}`.slice(0, 3500));
+  return true;
+}
+
 // Roda pelo cron (várias vezes por hora): cada trabalho sai 1 vez no dia/semana, no horário escolhido
 export async function runAutopilotForOrg(cfg?: Config) {
   const c = cfg ?? (await getConfig());
   // Só no plano com o Time de Especialistas (Grande Empresa & Agência) ou na Matriz
   const org = await prisma.organization.findUnique({ where: { id: currentOrgId() }, select: { isMaster: true, modules: true } });
   if (!org?.isMaster && !(Array.isArray(org?.modules) && (org!.modules as string[]).includes("especialistas"))) return 0;
-  const jobs = { social: on(c.AUTOPILOT_SOCIAL), trafego: on(c.AUTOPILOT_TRAFEGO), copy: on(c.AUTOPILOT_COPY), estrategista: on(c.AUTOPILOT_ESTRATEGISTA) };
+  const jobs = { social: on(c.AUTOPILOT_SOCIAL), trafego: on(c.AUTOPILOT_TRAFEGO), copy: on(c.AUTOPILOT_COPY), estrategista: on(c.AUTOPILOT_ESTRATEGISTA), web: on(c.AUTOPILOT_WEB), juridico: on(c.AUTOPILOT_JURIDICO), contabil: on(c.AUTOPILOT_CONTABIL), vendas: on(c.AUTOPILOT_VENDAS) };
   if (!Object.values(jobs).some(Boolean)) return 0;
   const { day, hour, weekday } = localNow(c.TIMEZONE || "America/Sao_Paulo");
   const at = Math.min(21, Math.max(7, Number(c.AUTOPILOT_HOUR) || 9));
@@ -135,15 +173,21 @@ export async function runAutopilotForOrg(cfg?: Config) {
   if (jobs.trafego) await run("trafego", false, () => trafficReport(c));
   if (jobs.copy) await run("copy", false, () => copyWeek(c));
   if (jobs.estrategista) await run("estrategista", false, () => weeklyStrategy(c));
+  if (jobs.web) await run("web", false, () => dailySpecialist(c, "webdesigner"));
+  if (jobs.juridico) await run("juridico", false, () => dailySpecialist(c, "juridico"));
+  if (jobs.contabil) await run("contabil", false, () => dailySpecialist(c, "contabil"));
+  if (jobs.vendas) await run("vendas", false, () => dailySpecialist(c, "vendas"));
   return done;
 }
 
 // Teste: gera agora um trabalho (botão "Testar agora" nas configurações)
-export async function runAutopilotNow(key: "social" | "copy" | "trafego" | "estrategista") {
+export async function runAutopilotNow(key: "social" | "copy" | "trafego" | "estrategista" | "web" | "juridico" | "contabil" | "vendas") {
   const c = await getConfig();
   if (!(await approverPhones(c)).length) throw new Error("Informe o WhatsApp que recebe as aprovações.");
   if (key === "social") return socialPost(c);
   if (key === "copy") return copyWeek(c);
+  if (key === "web") return dailySpecialist(c, "webdesigner");
+  if (key === "juridico" || key === "contabil" || key === "vendas") return dailySpecialist(c, key);
   if (key === "trafego") { const r = await trafficReport(c); if (!r) throw new Error("Conecte a conta de anúncios da Meta em Tráfego Pago para receber o relatório."); return r; }
   return weeklyStrategy(c);
 }

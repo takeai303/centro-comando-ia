@@ -5,10 +5,14 @@ import { Bot } from "lucide-react";
 import { apiFetch, Button, Card, Input, Label, Select, Switch } from "@/components/ui";
 
 const JOBS = [
-  ["AUTOPILOT_SOCIAL", "📸 Social Media", "1 post por dia (imagem + legenda). Você aprova e ele publica no Instagram."],
-  ["AUTOPILOT_COPY", "✍️ Copywriter", "Todo dia: 3 textos de anúncio + 1 texto de disparo para aprovar."],
-  ["AUTOPILOT_TRAFEGO", "📊 Gestor de tráfego", "Todo dia: relatório das campanhas da Meta com recomendações (não mexe em nada)."],
-  ["AUTOPILOT_ESTRATEGISTA", "🧭 Estrategista", "Todo dia: resumo do negócio com 3 ações práticas para hoje."],
+  ["AUTOPILOT_SOCIAL", "📸 Bia · Social Media", "Todo dia: imagem + legenda no seu WhatsApp. Responda SIM e ela publica no Instagram."],
+  ["AUTOPILOT_COPY", "✍️ Lucas · Copywriter", "Todo dia: 3 textos de anúncio + 1 texto de disparo no WhatsApp. Responda SIM para aprovar."],
+  ["AUTOPILOT_TRAFEGO", "📊 Rafael · Gestor de Tráfego", "Todo dia: relatório das campanhas da Meta com recomendações (não mexe em nada)."],
+  ["AUTOPILOT_ESTRATEGISTA", "🧭 Thiago · Estrategista", "Todo dia: resumo do negócio com 3 ações práticas para hoje."],
+  ["AUTOPILOT_WEB", "🎨 Camila · Web Designer", "Todo dia: 1 melhoria do site/página de vendas com o texto pronto."],
+  ["AUTOPILOT_JURIDICO", "⚖️ Dr. Henrique · Jurídico", "Todo dia: 1 orientação jurídica prática para o negócio."],
+  ["AUTOPILOT_CONTABIL", "🧮 Marcos · Contábil", "Todo dia: resumo financeiro (vendas, ticket, reembolsos) e 1 dica de imposto ou caixa."],
+  ["AUTOPILOT_VENDAS", "🤝 Juliana · Vendas", "Todo dia: o que está travando as vendas nas conversas e 1 script pronto para usar."],
 ] as const;
 
 export function AutopilotCard() {
@@ -38,7 +42,7 @@ export function AutopilotCard() {
   };
   return (
     <Card title="Piloto automático dos especialistas" icon={<Bot className="h-4 w-4" />}>
-      <p className="mb-3 text-xs text-muted">Eles trabalham sozinhos e mandam para você <b>aprovar no WhatsApp</b> antes de publicar. Nada vai para o ar sem o seu clique.</p>
+      <p className="mb-3 text-xs text-muted">Todo dia, no horário escolhido, cada um manda o trabalho <b>direto no seu WhatsApp</b>. O que vai para o ar (post, copy) só sai depois que você responder <b>SIM</b>.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div><Label hint="Com 55 e DDD. Mais de um: separe por vírgula">WhatsApp que recebe as aprovações</Label><Input value={v.AUTOPILOT_PHONE ?? ""} onChange={(e) => set("AUTOPILOT_PHONE", e.target.value)} placeholder="5571999999999" /></div>
         <div><Label>Horário de envio</Label><Select value={v.AUTOPILOT_HOUR || "9"} onChange={(e) => set("AUTOPILOT_HOUR", e.target.value)}>{[7, 8, 9, 10, 11, 12, 14, 16, 18].map((h) => <option key={h} value={String(h)}>{h}h</option>)}</Select></div>
