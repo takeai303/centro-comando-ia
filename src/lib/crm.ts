@@ -2,13 +2,15 @@
 import { prisma, logActivity } from "./db";
 import { currentOrgId } from "./context";
 
-export type SystemKey = "new" | "ai" | "scheduled" | "human" | "done";
+export type SystemKey = "new" | "ai" | "followup" | "scheduled" | "human" | "won" | "done";
 
 export const DEFAULT_STAGES: { name: string; color: string; systemKey: SystemKey }[] = [
   { name: "Novo Lead", color: "#8b5cf6", systemKey: "new" },
   { name: "Em Atendimento IA", color: "#22e58f", systemKey: "ai" },
+  { name: "Follow-up", color: "#ef4444", systemKey: "followup" },
   { name: "Agendado", color: "#38bdf8", systemKey: "scheduled" },
   { name: "Transferido p/ Humano", color: "#fbbf24", systemKey: "human" },
+  { name: "Comprou", color: "#16a34a", systemKey: "won" },
   { name: "Concluído", color: "#94a3b8", systemKey: "done" },
 ];
 
@@ -28,6 +30,22 @@ export async function ensureStages() {
 export async function stageFor(key: SystemKey) {
   const stages = await ensureStages();
   return stages.find((s) => s.systemKey === key) ?? stages[0];
+}
+
+// Termômetro do lead no CRM: uma etiqueta só por vez (verde, amarelo ou vermelho)
+export const INTEREST_TAGS = { interessado: ["Interessado", "#22c55e"], curioso: ["Curioso", "#fbbf24"], desinteressado: ["Desinteressado", "#ef4444"] } as const;
+export async function ensureColoredTag(name: string, color: string) {
+  const organizationId = currentOrgId();
+  const t = await prisma.crmTag.findFirst({ where: { organizationId, name } });
+  if (!t) await prisma.crmTag.create({ data: { organizationId, name, color } }).catch(() => {});
+}
+export async function setInterest(contactId: string, level: keyof typeof INTEREST_TAGS) {
+  const [name, color] = INTEREST_TAGS[level];
+  await ensureColoredTag(name, color);
+  const c = await prisma.contact.findUnique({ where: { id: contactId }, select: { tags: true } });
+  const others = Object.values(INTEREST_TAGS).map((x) => x[0] as string);
+  const cur = (Array.isArray(c?.tags) ? (c!.tags as string[]) : []).filter((t) => !others.includes(t));
+  await prisma.contact.update({ where: { id: contactId }, data: { tags: [...cur, name] as never } });
 }
 
 export async function ensureTags(names: string[]) {
@@ -56,7 +74,9 @@ export async function alert(message: string, kind: "lead" | "agenda" | "pagament
 }
 
 export async function moveToStage(contactId: string, key: SystemKey) {
-  const st = await stageFor(key);
+  // Follow-up e Comprou: só move se a coluna existir (não joga o lead na primeira coluna por engano)
+  const st = key === "followup" || key === "won" ? (await ensureStages()).find((s) => s.systemKey === key) : await stageFor(key);
+  if (!st) return;
   await prisma.contact.update({ where: { id: contactId }, data: { stageId: st.id } });
 }
 

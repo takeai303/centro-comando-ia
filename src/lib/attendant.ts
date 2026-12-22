@@ -185,7 +185,9 @@ async function handleInboundCore(msg: Inbound, agent: Awaited<ReturnType<typeof 
   }
 
   const newStage = await stageFor("new");
-  if (!contact.stageId || contact.stageId === newStage.id) await moveToStage(contact.id, "ai");
+  const fuStage = contact.stageId ? await prisma.crmStage.findFirst({ where: { id: contact.stageId, systemKey: "followup" }, select: { id: true } }) : null;
+  // Respondeu: sai do Follow-up e volta para o atendimento da IA
+  if (!contact.stageId || contact.stageId === newStage.id || fuStage) await moveToStage(contact.id, "ai");
 
   const tz = cfg.TIMEZONE || "America/Sao_Paulo";
   const slotMin = Number(cfg.AGENT_SLOT_MINUTES) || 60;

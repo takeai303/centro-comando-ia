@@ -298,7 +298,7 @@ export async function runFunnels() {
 
 // Salva/atualiza o contato do checkout no CRM com a etiqueta de recuperação
 export async function checkoutToCrm(o: { name: string; phone: string; email: string; product: string; value: number }, paid = false) {
-  const { ensureTags, stageFor } = await import("./crm");
+  const { ensureTags, stageFor, ensureStages, ensureColoredTag } = await import("./crm");
   const organizationId = currentOrgId();
   let phone = o.phone.replace(/\D/g, "");
   if (phone.length === 10 || phone.length === 11) phone = "55" + phone;
@@ -311,7 +311,9 @@ export async function checkoutToCrm(o: { name: string; phone: string; email: str
   const tags = await ensureTags(paid ? ["Cliente", o.product] : ["Checkout abandonado", o.product]);
   if (found) {
     const cur = ((Array.isArray(found.tags) ? found.tags : []) as string[]).filter((t) => !(paid && t === "Checkout abandonado"));
-    await prisma.contact.update({ where: { id: found.id }, data: { tags: [...new Set([...cur, ...tags])] as never, email: found.email || email, dealValue: found.dealValue || o.value } });
+    const won = paid ? (await ensureStages()).find((s) => s.systemKey === "won") : null;
+    if (paid) { await ensureColoredTag("Comprou", "#16a34a"); tags.push("Comprou"); }
+    await prisma.contact.update({ where: { id: found.id }, data: { tags: [...new Set([...cur, ...tags])] as never, email: found.email || email, dealValue: paid ? (found.dealValue || 0) + o.value : found.dealValue || o.value, ...(won ? { stageId: won.id, followupCount: 99, callbackAt: null } : {}) } });
     return;
   }
   if (paid) return;

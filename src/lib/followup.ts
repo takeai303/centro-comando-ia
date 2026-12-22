@@ -1,5 +1,6 @@
 // Follow-up automático (recuperação de vendas/agendamentos) e postagens agendadas.
 // Executado pela função agendada da Netlify (netlify/functions/cron.mts) a cada 5 minutos.
+import { moveToStage } from "./crm";
 import { prisma, logActivity } from "./db";
 import { withOrg, currentOrgId } from "./context";
 import { getConfig, type Config } from "./settings";
@@ -34,7 +35,7 @@ async function runFollowupsForOrg(cfg: Config) {
     const { hour, weekend } = localNow(cfg.TIMEZONE || "America/Sao_Paulo");
     if (weekend || hour < (Number(cfg.AGENT_WORK_START) || 8) || hour >= (Number(cfg.AGENT_WORK_END) || 18)) return 0;
   }
-  const stages = await prisma.crmStage.findMany({ where: { organizationId, systemKey: { in: ["scheduled", "human", "done"] } }, select: { id: true } });
+  const stages = await prisma.crmStage.findMany({ where: { organizationId, systemKey: { in: ["scheduled", "human", "done", "won"] } }, select: { id: true } });
   const candidates = await prisma.contact.findMany({
     where: {
       organizationId,
@@ -74,6 +75,7 @@ async function runFollowupsForOrg(cfg: Config) {
     try {
       await deliver("whatsapp", c.phone || c.externalId, c.id, text, { kind: "followup" });
       await prisma.contact.update({ where: { id: c.id }, data: { followupCount: n } });
+      await moveToStage(c.id, "followup").catch(() => {});
       sent++;
     } catch (e) {
       await logActivity("followup", `Falha no follow-up de ${c.name || c.phone}: ${e instanceof Error ? e.message : e}`, "error");
@@ -129,7 +131,7 @@ async function runSdrForOrg(cfg: Config) {
   // 2) Nenhum lead fica sem resposta: se o cliente mandou a última mensagem e a IA não respondeu
   //    (falha da IA, crédito acabou, instabilidade), responde agora e continua o roteiro
   if (hour >= 7 && hour < 21) {
-    const stuck = await prisma.crmStage.findMany({ where: { organizationId, systemKey: { in: ["human", "done"] } }, select: { id: true } });
+    const stuck = await prisma.crmStage.findMany({ where: { organizationId, systemKey: { in: ["human", "done", "won"] } }, select: { id: true } });
     const pend = await prisma.contact.findMany({
       where: { organizationId, channel: "whatsapp", aiPaused: false, OR: [{ aiPausedUntil: null }, { aiPausedUntil: { lte: new Date() } }],
         lastInboundAt: { lte: new Date(Date.now() - 15 * 60_000), gte: new Date(Date.now() - 5 * 86400_000) },
@@ -161,7 +163,7 @@ async function runSdrForOrg(cfg: Config) {
       const n = c.followupCount + 1;
       const text = await sdrMessage(cfg, c, "followup", n);
       if (!text) continue;
-      try { await deliver("whatsapp", c.phone || c.externalId, c.id, text, { kind: "followup" }); await prisma.contact.update({ where: { id: c.id }, data: { followupCount: n } }); sent++; }
+      try { await deliver("whatsapp", c.phone || c.externalId, c.id, text, { kind: "followup" }); await prisma.contact.update({ where: { id: c.id }, data: { followupCount: n } }); await moveToStage(c.id, "followup").catch(() => {}); sent++; }
       catch (e) { await logActivity("followup", `Falha no follow-up de prospecção de ${c.name || c.phone}: ${(e as Error).message}`, "error"); }
     }
   }

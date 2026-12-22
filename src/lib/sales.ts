@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { prisma, logActivity } from "./db";
 import { currentOrgId } from "./context";
 import { getConfig, saveSettings } from "./settings";
-import { alert, ensureTags, stageFor } from "./crm";
+import { alert, ensureColoredTag, ensureStages, ensureTags, stageFor } from "./crm";
 import { sendText } from "./whatsapp";
 import { brl } from "./format";
 
@@ -248,14 +248,16 @@ async function buyerToCrm(p: ParsedSale, label: string) {
   if (email) or.push({ email });
   const found = await prisma.contact.findFirst({ where: { organizationId, OR: or } });
   const tags = await ensureTags([label, "Cliente"]);
+  await ensureColoredTag("Comprou", "#16a34a");
+  tags.push("Comprou");
   if (found) {
     const cur = (Array.isArray(found.tags) ? found.tags : []) as string[];
-    const done = await stageFor("done");
-    // Comprou: vai para Fechado com o valor da compra (antes ficava parado em "Em atendimento" com o valor)
+    const done = (await ensureStages()).find((s) => s.systemKey === "won") ?? (await stageFor("done"));
+    // Comprou: vai para a coluna Comprou com o valor da compra (antes ficava parado em "Em atendimento" com o valor)
     await prisma.contact.update({ where: { id: found.id }, data: { tags: [...new Set([...cur, ...tags])] as never, dealValue: (found.dealValue || 0) + p.value, email: found.email || email, ...(done ? { stageId: done.id } : {}), followupCount: 99, callbackAt: null } });
     return;
   }
-  const st = await stageFor("done");
+  const st = (await ensureStages()).find((s) => s.systemKey === "won") ?? (await stageFor("done"));
   await prisma.contact.create({ data: {
     organizationId, name: (p.buyerName || email.split("@")[0] || phone).slice(0, 120), phone: phone.length >= 12 ? phone : "", email,
     channel: phone.length >= 12 ? "whatsapp" : "manual", externalId: phone.length >= 12 ? `${phone}@s.whatsapp.net` : `manual_${crypto.randomUUID()}`,

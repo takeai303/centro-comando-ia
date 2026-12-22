@@ -278,6 +278,16 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
     },
   });
   tools.push({
+    def: { type: "function", function: { name: "classificar_interesse", description: "Classifica o termômetro do lead no CRM sempre que ficar claro (e quando mudar): interessado (quer comprar, pediu preço/link, aceitou o vídeo ou reunião), curioso (pergunta, mas sem compromisso) ou desinteressado (disse que não quer ou esfriou). Chame sem avisar o cliente.", parameters: S({ nivel: { type: "string", enum: ["interessado", "curioso", "desinteressado"] } }, ["nivel"]) } },
+    run: async (a) => {
+      const n = String(a.nivel ?? "");
+      if (n !== "interessado" && n !== "curioso" && n !== "desinteressado") return { ok: false };
+      const { setInterest } = await import("./crm");
+      await setInterest(c.contact.id, n);
+      return { ok: true };
+    },
+  });
+  tools.push({
     def: { type: "function", function: { name: "transferir_para_humano", description: "Transfere para um atendente humano. Use SOMENTE quando o cliente pedir explicitamente.", parameters: S({ motivo: str("Motivo") }) } },
     run: async () => { out.handoff = true; return { sucesso: true }; },
   });
@@ -329,6 +339,8 @@ export async function runToolAgent(c: Ctx): Promise<AgentRun> {
       run: async (a) => {
         const tags = mergeTags(c.contact.tags, ["Sem interesse"]);
         await prisma.contact.update({ where: { id: c.contact.id }, data: { callbackAt: null, followupCount: 99, tags } });
+        const { setInterest } = await import("./crm");
+        await setInterest(c.contact.id, "desinteressado").catch(() => {});
         await logActivity("crm", `🚫 ${c.contact.name || c.contact.phone} sem interesse: ${String(a.motivo ?? "").slice(0, 120)}`);
         return { ok: true };
       },
