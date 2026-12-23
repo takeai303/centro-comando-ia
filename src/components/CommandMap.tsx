@@ -36,8 +36,8 @@ type Layer = (typeof LAYERS)[number]["id"];
 
 function Panel({ title, children, className = "" }: { title: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className={`rounded-2xl border border-white/10 bg-gradient-to-b from-[#121a33] to-[#0c1226] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,.05)] ${className}`}>
-      <div className="mb-2 text-[11px] font-bold uppercase tracking-[.14em] text-slate-400">{title}</div>
+    <div className={`rounded-2xl border border-line bg-panel p-4 shadow-sm ${className}`}>
+      <div className="mb-2 text-[11px] font-bold uppercase tracking-[.14em] text-muted">{title}</div>
       {children}
     </div>
   );
@@ -63,7 +63,7 @@ function Wave({ days }: { days: Data["days"] }) {
         <linearGradient id="cmFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
         <mask id="cmMask"><rect width={W} height={H} fill="url(#cmFade)" /></mask>
       </defs>
-      {[0.25, 0.5, 0.75].map((f) => <line key={f} x1={P} x2={W - P} y1={H * f} y2={H * f} stroke="rgba(255,255,255,.06)" />)}
+      {[0.25, 0.5, 0.75].map((f) => <line key={f} x1={P} x2={W - P} y1={H * f} y2={H * f} stroke="var(--color-line)" />)}
       <path d={leads.area} fill="url(#cmA)" mask="url(#cmMask)" />
       <path d={rev.area} fill="url(#cmB)" mask="url(#cmMask)" opacity=".85" />
       <path d={leads.line} fill="none" stroke="url(#cmA)" strokeWidth="2.5" />
@@ -79,11 +79,11 @@ function Donut({ items }: { items: { name: string; value: number }[] }) {
   return (
     <div className="flex items-center gap-4">
       <div className="relative h-32 w-32 shrink-0 rounded-full" style={{ background: `conic-gradient(${stops})`, boxShadow: "0 0 30px rgba(139,92,246,.25)" }}>
-        <div className="absolute inset-[18%] flex flex-col items-center justify-center rounded-full bg-[#0f1630]"><b className="text-xl text-white">{total}</b><span className="text-[10px] text-slate-400">leads</span></div>
+        <div className="absolute inset-[18%] flex flex-col items-center justify-center rounded-full bg-panel"><b className="text-xl text-ink">{total}</b><span className="text-[10px] text-muted">leads</span></div>
       </div>
       <ul className="min-w-0 space-y-1 text-xs">
-        {items.slice(0, 6).map((x, i) => <li key={x.name} className="flex items-center gap-1.5 text-slate-300"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: PAL[i % PAL.length] }} />{x.name} <b className="text-white">{x.value}</b></li>)}
-        {!items.length && <li className="text-slate-500">Sem leads ainda</li>}
+        {items.slice(0, 6).map((x, i) => <li key={x.name} className="flex items-center gap-1.5 text-ink/80"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: PAL[i % PAL.length] }} />{x.name} <b className="text-ink">{x.value}</b></li>)}
+        {!items.length && <li className="text-muted">Sem leads ainda</li>}
       </ul>
     </div>
   );
@@ -91,14 +91,14 @@ function Donut({ items }: { items: { name: string; value: number }[] }) {
 
 function Bars({ items, money }: { items: { name: string; value: number }[]; money?: boolean }) {
   const max = Math.max(1, ...items.map((x) => x.value));
-  if (!items.length) return <p className="py-8 text-center text-xs text-slate-500">Sem vendas nos últimos 30 dias</p>;
+  if (!items.length) return <p className="py-8 text-center text-xs text-muted">Sem vendas nos últimos 30 dias</p>;
   return (
     <div className="flex h-36 items-end gap-2">
       {items.slice(0, 8).map((x, i) => (
         <div key={x.name} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${x.name}: ${money ? brl(x.value) : x.value}`}>
-          <span className="text-[10px] font-bold text-white">{money ? brl(x.value) : x.value}</span>
+          <span className="text-[10px] font-bold text-ink">{money ? brl(x.value) : x.value}</span>
           <div className="w-full rounded-t-md" style={{ height: `${Math.max(6, (x.value / max) * 100)}px`, background: `linear-gradient(180deg, ${PAL[(i + 2) % PAL.length]}, ${PAL[(i + 3) % PAL.length]}55)`, boxShadow: `0 0 14px ${PAL[(i + 2) % PAL.length]}55` }} />
-          <span className="w-full truncate text-center text-[10px] text-slate-400">{x.name}</span>
+          <span className="w-full truncate text-center text-[10px] text-muted">{x.name}</span>
         </div>
       ))}
     </div>
@@ -159,11 +159,11 @@ function LiveMap({ data, layer, style }: { data: Data; layer: Layer; style: keyo
     return () => { dead = true; };
   }, [data, layer, style]);
   useEffect(() => () => { map.current?.remove(); map.current = null; }, []);
-  if (!ok) return <p className="py-16 text-center text-xs text-slate-500">Não consegui carregar o mapa agora.</p>;
+  if (!ok) return <p className="py-16 text-center text-xs text-muted">Não consegui carregar o mapa agora.</p>;
   return (
     <>
       <style>{`.cm-pulse{display:block;width:14px;height:14px;margin:6px;border-radius:9999px;background:#ef4444;box-shadow:0 0 0 0 rgba(239,68,68,.7);animation:cmp 1.4s infinite}@keyframes cmp{0%{box-shadow:0 0 0 0 rgba(239,68,68,.7)}70%{box-shadow:0 0 0 16px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}.cm-money{font-size:20px;animation:cmm 1.2s infinite}@keyframes cmm{50%{opacity:.25}}`}</style>
-      <div ref={box} className="h-[460px] w-full overflow-hidden rounded-xl border border-white/10" />
+      <div ref={box} className="h-[460px] w-full overflow-hidden rounded-xl border border-line" />
     </>
   );
 }
@@ -185,24 +185,24 @@ export function CommandMap() {
     return () => clearInterval(t);
   }, []);
   const layers = useMemo(() => LAYERS.filter((l) => l.id !== "clients" || data?.master), [data?.master]);
-  if (!data) return <div className="h-64 animate-pulse rounded-3xl bg-[#0c1226]" />;
+  if (!data) return <div className="h-64 animate-pulse rounded-3xl bg-panel" />;
   const st = sel ? data.states[sel] : null;
   const conv = st && st.leads ? Math.round((st.sales / st.leads) * 100) : 0;
   return (
-    <section className="rounded-3xl border border-white/10 bg-[radial-gradient(ellipse_at_top_left,#1b1f4b_0%,#0a0f22_55%,#070b18_100%)] p-4 text-slate-200 shadow-2xl">
+    <section className="rounded-3xl border border-line bg-panel-2/60 p-4 text-ink shadow-xl">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm font-bold text-white"><span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" /></span>Ao vivo · últimos 30 dias</div>
+        <div className="flex items-center gap-2 text-sm font-bold text-ink"><span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" /></span>Ao vivo · últimos 30 dias</div>
         <div className="flex flex-wrap gap-4 text-xs">
-          <span><b className="text-lg text-violet-300">{data.totals.leads}</b> leads</span>
-          <span><b className="text-lg text-red-400">{data.totals.live}</b> em atendimento</span>
-          <span><b className="text-lg text-emerald-400">{data.totals.sales}</b> vendas</span>
-          <span><b className="text-lg text-amber-300">{brl(data.totals.revenue)}</b></span>
+          <span><b className="text-lg text-violet-500">{data.totals.leads}</b> leads</span>
+          <span><b className="text-lg text-red-500">{data.totals.live}</b> em atendimento</span>
+          <span><b className="text-lg text-emerald-500">{data.totals.sales}</b> vendas</span>
+          <span><b className="text-lg text-amber-500">{brl(data.totals.revenue)}</b></span>
         </div>
       </div>
       <div className="grid gap-3 lg:grid-cols-[1.6fr_1fr]">
         <Panel title="Leads e faturamento por dia">
           <Wave days={data.days} />
-          <div className="mt-1 flex gap-4 text-[11px] text-slate-400"><span className="flex items-center gap-1"><span className="h-2 w-4 rounded bg-gradient-to-r from-violet-600 to-cyan-400" />Leads</span><span className="flex items-center gap-1"><span className="h-2 w-4 rounded bg-gradient-to-r from-purple-500 via-orange-500 to-yellow-400" />Faturamento</span></div>
+          <div className="mt-1 flex gap-4 text-[11px] text-muted"><span className="flex items-center gap-1"><span className="h-2 w-4 rounded bg-gradient-to-r from-violet-600 to-cyan-400" />Leads</span><span className="flex items-center gap-1"><span className="h-2 w-4 rounded bg-gradient-to-r from-purple-500 via-orange-500 to-yellow-400" />Faturamento</span></div>
         </Panel>
         <div className="grid gap-3">
           <Panel title="De onde vêm os leads"><Donut items={data.sources} /></Panel>
@@ -212,40 +212,40 @@ export function CommandMap() {
       <div className="mt-3 grid gap-3 lg:grid-cols-[1.6fr_1fr]">
         <Panel title="Mapa em tempo real">
           <div className="mb-2 flex flex-wrap items-center gap-1">
-            {layers.map((l) => <button key={l.id} onClick={() => setLayer(l.id)} className="rounded-full border px-2.5 py-1 text-[11px] font-semibold transition" style={layer === l.id ? { background: l.color, borderColor: l.color, color: "#0a0f22" } : { borderColor: "rgba(255,255,255,.12)", color: "#cbd5e1" }}>{l.label}</button>)}
-            <span className="ml-auto flex gap-1">{(["auto", ...Object.keys(TILES)] as (keyof typeof TILES | "auto")[]).map((k) => <button key={k} onClick={() => setStyle(k)} className={`rounded-lg px-2 py-1 text-[11px] font-semibold ${style === k ? "bg-white text-[#0a0f22]" : "text-slate-300"}`}>{k === "auto" ? `Automático ${day ? "☀️" : "🌙"}` : TILES[k].label}</button>)}</span>
+            {layers.map((l) => <button key={l.id} onClick={() => setLayer(l.id)} className="rounded-full border px-2.5 py-1 text-[11px] font-semibold transition" style={layer === l.id ? { background: l.color, borderColor: l.color, color: "#0a0f22" } : { borderColor: "var(--color-line)", color: "var(--color-muted)" }}>{l.label}</button>)}
+            <span className="ml-auto flex gap-1">{(["auto", ...Object.keys(TILES)] as (keyof typeof TILES | "auto")[]).map((k) => <button key={k} onClick={() => setStyle(k)} className={`rounded-lg px-2 py-1 text-[11px] font-semibold ${style === k ? "bg-accent text-white" : "text-ink/80"}`}>{k === "auto" ? `Automático ${day ? "☀️" : "🌙"}` : TILES[k].label}</button>)}</span>
           </div>
           <LiveMap data={data} layer={layer} style={tile} />
           <div className="mt-2 flex flex-wrap gap-1">
             {Object.entries(data.states).map(([uf, v]) => [uf, (v as any)[layer] as number] as const).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([uf, v]) => (
-              <button key={uf} onClick={() => setSel(uf === sel ? "" : uf)} className={`rounded-lg border px-2 py-1 text-[11px] ${sel === uf ? "border-white bg-white/10 text-white" : "border-white/10 text-slate-300"}`}>{uf} · <b>{layer === "revenue" ? brl(v) : v}</b></button>
+              <button key={uf} onClick={() => setSel(uf === sel ? "" : uf)} className={`rounded-lg border px-2 py-1 text-[11px] ${sel === uf ? "border-accent bg-accent/10 text-ink" : "border-line text-ink/80"}`}>{uf} · <b>{layer === "revenue" ? brl(v) : v}</b></button>
             ))}
           </div>
-          <p className="mt-1 text-[10px] text-slate-500">Mapa de calor pela cidade do DDD (ou o endereço exato da empresa, quando veio do Google Maps). <span className="text-red-400">●</span> atendimento agora · 💰 venda nas últimas 6 h · na Prospecção, clique no ponto para abrir a empresa no Google Maps.</p>
+          <p className="mt-1 text-[10px] text-muted">Mapa de calor pela cidade do DDD (ou o endereço exato da empresa, quando veio do Google Maps). <span className="text-red-400">●</span> atendimento agora · 💰 venda nas últimas 6 h · na Prospecção, clique no ponto para abrir a empresa no Google Maps.</p>
         </Panel>
         <div className="grid gap-3">
           {st ? (
             <Panel title={`${NAME[sel]} (${sel})`}>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 {[["Leads", st.leads, "#a78bfa"], ["Ao vivo", st.live, "#f87171"], ["Vendas", st.sales, "#4ade80"], ["Faturamento", brl(st.revenue), "#fcd34d"], ["Prospecção", st.prospects, "#67e8f9"], ["Afiliados", st.affiliates, "#fb923c"], ...(data.master ? [["Clientes", st.clients, "#fde047"]] : []), ["Conversão", `${conv}%`, "#f0abfc"]].map(([l, v, c]) => (
-                  <div key={String(l)} className="rounded-xl bg-white/5 p-2"><div className="text-[10px] uppercase text-slate-400">{l}</div><b className="text-base" style={{ color: String(c) }}>{v}</b></div>
+                  <div key={String(l)} className="rounded-xl bg-panel-2 p-2"><div className="text-[10px] uppercase text-muted">{l}</div><b className="text-base" style={{ color: String(c) }}>{v}</b></div>
                 ))}
               </div>
             </Panel>
           ) : (
             <Panel title="Atendimentos agora">
-              {!data.live.length ? <p className="text-xs text-slate-500">Ninguém conversando nos últimos 10 minutos.</p> : (
-                <ul className="max-h-40 space-y-1 overflow-y-auto text-xs">{data.live.map((l) => <li key={l.id} className="flex items-center gap-2"><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-500" /><span className="truncate text-white">{l.name}</span><span className="ml-auto shrink-0 text-slate-400">{l.uf || "—"} · {l.channel}</span></li>)}</ul>
+              {!data.live.length ? <p className="text-xs text-muted">Ninguém conversando nos últimos 10 minutos.</p> : (
+                <ul className="max-h-40 space-y-1 overflow-y-auto text-xs">{data.live.map((l) => <li key={l.id} className="flex items-center gap-2"><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-500" /><span className="truncate text-ink">{l.name}</span><span className="ml-auto shrink-0 text-muted">{l.uf || "—"} · {l.channel}</span></li>)}</ul>
               )}
             </Panel>
           )}
           <Panel title="Ranking de vendas (30 dias)">
-            {!data.ranking.length ? <p className="text-xs text-slate-500">Sem vendas ainda.</p> : (
+            {!data.ranking.length ? <p className="text-xs text-muted">Sem vendas ainda.</p> : (
               <ul className="space-y-2">
                 {data.ranking.map((r, i) => { const max = data.ranking[0].value || 1; return (
                   <li key={r.name} className="text-xs">
-                    <div className="mb-0.5 flex justify-between"><span className="truncate text-slate-300">{r.name}</span><b className="text-white">{brl(r.value)}</b></div>
-                    <div className="h-2 rounded-full bg-white/5"><div className="h-2 rounded-full" style={{ width: `${(r.value / max) * 100}%`, background: `linear-gradient(90deg, ${PAL[i % PAL.length]}, ${PAL[(i + 1) % PAL.length]})` }} /></div>
+                    <div className="mb-0.5 flex justify-between"><span className="truncate text-ink/80">{r.name}</span><b className="text-ink">{brl(r.value)}</b></div>
+                    <div className="h-2 rounded-full bg-panel-2"><div className="h-2 rounded-full" style={{ width: `${(r.value / max) * 100}%`, background: `linear-gradient(90deg, ${PAL[i % PAL.length]}, ${PAL[(i + 1) % PAL.length]})` }} /></div>
                   </li>
                 ); })}
               </ul>

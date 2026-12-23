@@ -17,8 +17,8 @@ import { GoogleReviews } from "@/components/GoogleReviews";
 import { PLAN_SAVINGS, savingTotal, money0 } from "@/lib/plan-savings";
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @next/next/no-img-element */
-const GRAD = "bg-gradient-to-r from-[#22c55e] to-[#38bdf8]";
-const TEXT_GRAD = "bg-gradient-to-r from-[#16a34a] via-[#22c55e] to-[#0ea5e9] bg-clip-text text-transparent";
+const GRAD = "bg-gradient-to-r from-[#e8467c] to-[#38bdf8]";
+const TEXT_GRAD = "bg-gradient-to-r from-[#c2306a] via-[#e8467c] to-[#0ea5e9] bg-clip-text text-transparent";
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 2 });
 declare global { interface Window { YT?: any; onYouTubeIframeAPIReady?: () => void } }
 
@@ -109,7 +109,7 @@ function LossCalc() {
         {field("Salário de 1 atendente/vendedor", salario, setSalario, "R$/mês")}
       </div>
       <div className="flex flex-col justify-center rounded-2xl bg-[#0b2342] p-6 text-white">
-        <div className="text-xs font-bold uppercase tracking-widest text-[#7dffb8]">Quanto custa continuar como está</div>
+        <div className="text-xs font-bold uppercase tracking-widest text-[#f9a8d4]">Quanto custa continuar como está</div>
         <div className="mt-2 text-4xl font-black">{brl(total)}<span className="text-base font-semibold text-white/60">/mês</span></div>
         <ul className="mt-3 space-y-1 text-sm text-white/75">
           <li>• {brl(vendas)} em vendas que escapam ({perdidos} pessoas sem resposta a tempo; se só 3 em 10 fechassem)</li>
@@ -239,7 +239,7 @@ function Offer() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <img src="/brand/scala-logo.png" alt="Scala AI" className="h-14 w-auto" />
           <div className="flex items-center gap-3">
-            <Link href="/login" className="text-sm font-semibold text-slate-500 hover:text-[#16a34a]">Já sou cliente</Link>
+            <Link href="/login" className="text-sm font-semibold text-slate-500 hover:text-[#c2306a]">Já sou cliente</Link>
             {revealed && <button onClick={goPlans} className={`rounded-full px-4 py-2 text-sm font-bold text-white shadow-lg ${GRAD}`}>Quero por {brl(PROMO.first)}</button>}
           </div>
         </div>
@@ -247,17 +247,17 @@ function Offer() {
 
       {/* Hero + VSL */}
       <section className="relative overflow-hidden">
-        <div className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-gradient-to-r from-[#16a34a]/15 via-[#16a34a]/10 to-[#22c55e]/15 blur-3xl" />
+        <div className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-gradient-to-r from-[#c2306a]/15 via-[#c2306a]/10 to-[#e8467c]/15 blur-3xl" />
         <div className="relative mx-auto max-w-7xl px-4 pb-10 pt-10 md:pt-14 xl:grid xl:max-w-[1680px] xl:grid-cols-[minmax(220px,1fr)_minmax(0,896px)_minmax(220px,1fr)] xl:gap-10">
           <div className="hidden xl:flex xl:items-end xl:justify-start xl:pb-24">
             <img src="/brand/scala-logo.png" alt="Scala AI" className="w-full max-w-[280px] drop-shadow-[0_20px_40px_rgba(21,101,192,0.18)]" />
           </div>
           <div className="mx-auto max-w-4xl text-center">
           <img src="/brand/scala-logo.png" alt="Scala AI" className="mx-auto mb-5 h-36 w-auto md:h-44 xl:hidden" />
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#22c55e]/30 bg-[#22c55e]/10 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#12965a]"><Zap className="h-3.5 w-3.5" /> Plataforma de marketing e vendas com IA</span>
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#e8467c]/30 bg-[#e8467c]/10 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#a8326e]"><Zap className="h-3.5 w-3.5" /> Plataforma de marketing e vendas com IA</span>
           <h1 className="mt-5 text-3xl font-black leading-tight md:text-5xl">Escale o seu negócio <span className={TEXT_GRAD}>gastando menos, trabalhando menos e lucrando mais</span></h1>
           <p className="mx-auto mt-3 max-w-3xl text-lg font-semibold text-slate-700 md:text-xl">Não é só um atendimento de WhatsApp. É o comercial inteiro da sua empresa no piloto automático: vendas, agendamentos, marketing, tráfego pago, financeiro e equipe.</p>
-          <div className="mx-auto mt-5 flex max-w-3xl flex-col items-center justify-center gap-3 rounded-2xl border-2 border-[#22c55e]/40 bg-white/80 px-5 py-4 shadow-[0_10px_40px_rgba(31,191,115,0.15)] sm:flex-row sm:gap-6">
+          <div className="mx-auto mt-5 flex max-w-3xl flex-col items-center justify-center gap-3 rounded-2xl border-2 border-[#e8467c]/40 bg-white/80 px-5 py-4 shadow-[0_10px_40px_rgba(31,191,115,0.15)] sm:flex-row sm:gap-6">
             <div className="flex items-center gap-2"><span className={`text-4xl font-black md:text-5xl ${TEXT_GRAD}`}>100</span><span className="text-left text-sm font-bold leading-tight text-slate-700">vendedores<br />trabalhando 24h</span></div>
             <span className="hidden text-3xl font-black text-slate-300 sm:block">+</span>
             <div className="flex items-center gap-2"><span className={`text-4xl font-black md:text-5xl ${TEXT_GRAD}`}>50</span><span className="text-left text-sm font-bold leading-tight text-slate-700">secretárias<br />sem folga</span></div>
@@ -274,11 +274,11 @@ function Offer() {
       {revealed && (
         <div ref={offerRef} className="animate-[fadeIn_.8s_ease]">
           {/* 🎁 Presente: primeira coisa depois do vídeo, a oferta do 1º mês */}
-          <section className="bg-gradient-to-b from-emerald-50 to-white py-12 md:py-16">
+          <section className="bg-gradient-to-b from-pink-50 to-white py-12 md:py-16">
             <div className="mx-auto max-w-3xl px-4 text-center">
               <style>{`@keyframes giftHop{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-10px) rotate(-6deg)}60%{transform:translateY(0) rotate(5deg)}}`}</style>
               <div className="inline-block text-6xl md:text-7xl" style={{ animation: "giftHop 1.4s ease-in-out infinite" }}>🎁</div>
-              <p className="mt-3 text-sm font-black uppercase tracking-widest text-emerald-600">Seu presente foi liberado</p>
+              <p className="mt-3 text-sm font-black uppercase tracking-widest text-pink-600">Seu presente foi liberado</p>
               <h2 className="mt-2 text-3xl font-black md:text-5xl">Seu primeiro mês por R$ 29,90</h2>
               <p className="mx-auto mt-3 max-w-xl text-slate-600 md:text-lg">Plano Autônomo com a IA já ligada: 1 WhatsApp, vendedor de IA 24h, CRM e agenda. Você só conecta o seu WhatsApp. Depois R$ 97,00/mês, sem fidelidade. Vagas limitadas: garanta a sua agora.</p>
               <TrialButton className="mt-7" />
@@ -287,7 +287,7 @@ function Offer() {
           {/* S — Situação */}
           <section className="bg-slate-50 py-16">
             <div className="mx-auto max-w-5xl px-4">
-              <p className="text-center text-sm font-bold uppercase tracking-widest text-[#16a34a]">Seja sincero com você mesmo</p>
+              <p className="text-center text-sm font-bold uppercase tracking-widest text-[#c2306a]">Seja sincero com você mesmo</p>
               <h2 className="mt-2 text-center text-2xl font-black md:text-4xl">Quantas destas cenas aconteceram na sua empresa este mês?</h2>
               <div className="mt-8 grid gap-4 md:grid-cols-2">
                 {[
@@ -297,7 +297,7 @@ function Offer() {
                   [Coffee, "Você passou o dia apagando incêndio, respondendo mensagem e cobrando cliente, sem tempo nenhum para pensar no crescimento."],
                 ].map(([I, t], i) => {
                   const Ic = I as typeof Clock;
-                  return <div key={i} className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-5"><Ic className="h-6 w-6 shrink-0 text-[#16a34a]" /><p className="text-slate-700">{t as string}</p></div>;
+                  return <div key={i} className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-5"><Ic className="h-6 w-6 shrink-0 text-[#c2306a]" /><p className="text-slate-700">{t as string}</p></div>;
                 })}
               </div>
               <p className="mx-auto mt-8 max-w-3xl text-center text-slate-600">A maioria das empresas que atendemos chegou até nós assim: sem um processo estruturado de atendimento, de qualificação e de operação. Não por falta de vontade, mas porque o dono está ocupado demais fazendo o negócio funcionar.</p>
@@ -308,7 +308,7 @@ function Offer() {
           <section className="py-16">
             <div className="mx-auto max-w-6xl px-4">
               <div className="text-center">
-                <p className="text-sm font-bold uppercase tracking-widest text-[#16a34a]">Feito para o seu tipo de negócio</p>
+                <p className="text-sm font-bold uppercase tracking-widest text-[#c2306a]">Feito para o seu tipo de negócio</p>
                 <h2 className="mt-2 text-2xl font-black md:text-4xl">Cada negócio perde dinheiro de um jeito. <span className={TEXT_GRAD}>A Scala AI fecha cada um desses buracos.</span></h2>
               </div>
               <div className="mt-10 grid gap-4 lg:grid-cols-3">
@@ -321,11 +321,11 @@ function Offer() {
                       <b className="text-sm text-red-700">O que acontece hoje</b>
                       <ul className="mt-1.5 space-y-1 text-sm text-slate-700">{g.pains.map((x) => <li key={x} className="flex gap-2"><X className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />{x}</li>)}</ul>
                     </div>
-                    <div className="mt-3 flex-1 rounded-2xl bg-[#22c55e]/10 p-4">
-                      <b className="text-sm text-[#12965a]">Com a Scala AI</b>
-                      <ul className="mt-1.5 space-y-1 text-sm text-slate-700">{g.wins.map((x) => <li key={x} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#22c55e]" />{x}</li>)}</ul>
+                    <div className="mt-3 flex-1 rounded-2xl bg-[#e8467c]/10 p-4">
+                      <b className="text-sm text-[#a8326e]">Com a Scala AI</b>
+                      <ul className="mt-1.5 space-y-1 text-sm text-slate-700">{g.wins.map((x) => <li key={x} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#e8467c]" />{x}</li>)}</ul>
                     </div>
-                    <p className="mt-3 text-xs font-bold text-[#16a34a]">Plano indicado: {g.plan}</p>
+                    <p className="mt-3 text-xs font-bold text-[#c2306a]">Plano indicado: {g.plan}</p>
                   </div>
                 ))}
               </div>
@@ -350,7 +350,7 @@ function Offer() {
           <section className="bg-gradient-to-b from-white to-slate-50 py-16">
             <div className="mx-auto max-w-4xl px-4">
               <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm md:p-10">
-                <Quote className="h-10 w-10 text-[#16a34a]" />
+                <Quote className="h-10 w-10 text-[#c2306a]" />
                 <h2 className="mt-3 text-2xl font-black md:text-3xl">Essa também era a minha dor</h2>
                 <div className="mt-4 space-y-4 text-slate-700">
                   <p>Eu via empresas todos os meses deixando dinheiro na mesa. A equipe comercial demorava para responder porque não dava conta de atender várias pessoas ao mesmo tempo. Uns desistiam. Outros chamavam fora do horário comercial e nunca eram atendidos. E no fim do mês, a meta não batia.</p>
@@ -371,12 +371,12 @@ function Offer() {
                 <img src="/mentoria/diego.jpg" alt="Diego Rodrigues, criador da Scala AI, com os reconhecimentos de faturamento" className="relative w-full rounded-3xl border-4 border-white shadow-2xl" />
               </div>
               <div>
-                <p className="text-sm font-bold uppercase tracking-widest text-[#16a34a]">Quem criou a tecnologia</p>
+                <p className="text-sm font-bold uppercase tracking-widest text-[#c2306a]">Quem criou a tecnologia</p>
                 <h2 className="mt-2 text-2xl font-black md:text-4xl">Diego Rodrigues: <span className={TEXT_GRAD}>mais de 6 dígitos faturados no piloto automático</span></h2>
                 <p className="mt-4 text-slate-700">A Scala AI não nasceu em laboratório. Ela foi criada por quem já faturou mais de 6 dígitos com vendas no piloto automático, usando na prática a mesma estratégia que hoje está dentro do painel.</p>
                 <div className="mt-6 grid grid-cols-2 gap-3">
                   {["Prestação de serviços", "Infoprodutos", "Produtos físicos", "Softwares"].map((t) => (
-                    <div key={t} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold shadow-sm"><Check className="h-4 w-4 shrink-0 text-[#22c55e]" />{t}</div>
+                    <div key={t} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold shadow-sm"><Check className="h-4 w-4 shrink-0 text-[#e8467c]" />{t}</div>
                   ))}
                 </div>
                 <p className="mt-5 text-slate-600">À frente da Scala AI, Diego transformou o que funcionou no próprio negócio em uma plataforma para qualquer empresa vender, atender, cobrar e prospectar sozinha, 24 horas por dia.</p>
@@ -387,14 +387,14 @@ function Offer() {
           {/* N — Necessidade de solução */}
           <section className="bg-[#0b2342] py-16 text-white">
             <div className="mx-auto max-w-5xl px-4 text-center">
-              <h2 className="text-2xl font-black md:text-4xl">Imagine acordar amanhã com a sua empresa <span className="bg-gradient-to-r from-[#5fb3ff] to-[#7dffb8] bg-clip-text text-transparent">vendendo enquanto você dormia</span></h2>
+              <h2 className="text-2xl font-black md:text-4xl">Imagine acordar amanhã com a sua empresa <span className="bg-gradient-to-r from-[#5fb3ff] to-[#f9a8d4] bg-clip-text text-transparent">vendendo enquanto você dormia</span></h2>
               <div className="mt-8 grid gap-4 text-left md:grid-cols-3">
                 {[
                   "Os clientes da madrugada foram atendidos, qualificados e já têm reunião marcada na sua agenda.",
                   "Os pagamentos caíram por Pix e cartão, com o som da caixa registradora no seu celular.",
                   "Sua equipe chega e vai direto para os clientes quentes, sem perder tempo com o repetitivo.",
                 ].map((t) => (
-                  <div key={t} className="rounded-2xl border border-white/10 bg-white/5 p-5"><Check className="mb-2 h-6 w-6 text-[#7dffb8]" /><p className="text-white/85">{t}</p></div>
+                  <div key={t} className="rounded-2xl border border-white/10 bg-white/5 p-5"><Check className="mb-2 h-6 w-6 text-[#f9a8d4]" /><p className="text-white/85">{t}</p></div>
                 ))}
               </div>
               <p className="mx-auto mt-10 max-w-3xl text-lg text-white/90">E você? Você escolhe: pensar em estratégia, trabalhar de onde quiser e quando quiser, ficar com a família ou simplesmente não fazer nada.</p>
@@ -429,7 +429,7 @@ function Offer() {
                     <span className={`flex h-11 w-11 items-center justify-center rounded-xl text-white ${GRAD}`}><I className="h-5 w-5" /></span>
                     <h3 className="mt-3 font-black">{t}</h3>
                     <p className="mt-1 text-sm text-slate-600">{d}</p>
-                    <ul className="mt-3 space-y-1 text-xs text-slate-600">{items.map((x) => <li key={x} className="flex gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-[#22c55e]" />{x}</li>)}</ul>
+                    <ul className="mt-3 space-y-1 text-xs text-slate-600">{items.map((x) => <li key={x} className="flex gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-[#e8467c]" />{x}</li>)}</ul>
                   </div>
                 ))}
               </div>
@@ -440,8 +440,8 @@ function Offer() {
           <section className="relative overflow-hidden bg-[#0b1a2e] py-16 text-white">
             <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 lg:grid-cols-2">
               <div>
-                <p className="text-sm font-bold uppercase tracking-widest text-[#5BE3A0]">100% na nuvem</p>
-                <h2 className="mt-2 text-2xl font-black md:text-4xl">Pode desligar o computador. <span className="text-[#5BE3A0]">A Scala AI continua vendendo.</span></h2>
+                <p className="text-sm font-bold uppercase tracking-widest text-[#f472b6]">100% na nuvem</p>
+                <h2 className="mt-2 text-2xl font-black md:text-4xl">Pode desligar o computador. <span className="text-[#f472b6]">A Scala AI continua vendendo.</span></h2>
                 <p className="mt-4 text-slate-300">Você não precisa contratar VPS, configurar servidor nem instalar nada. O sistema roda na nuvem, 24 horas por dia, e funciona mesmo com o seu computador e o seu celular desligados.</p>
                 <ul className="mt-6 space-y-3">
                   {[["☁️", "Sem VPS e sem servidor", "nada para instalar, atualizar ou manter"], ["🔌", "Funciona com tudo desligado", "a IA atende, vende, agenda e cobra sozinha, dia e noite"], ["📱", "Celular, tablet ou computador", "acesse o painel de onde estiver"], ["🧾", "Nota fiscal automática", "cada pagamento confirmado já gera a nota fiscal do seu cliente"]].map(([e, t, d]) => (
@@ -459,16 +459,16 @@ function Offer() {
           {/* Frase-âncora: ou trabalha para você, ou te coloca para trabalhar */}
           <section className="py-16">
             <div className="mx-auto max-w-4xl px-4 text-center">
-              <p className="text-sm font-bold uppercase tracking-widest text-[#16a34a]">Empreendedor, preste atenção nisto</p>
+              <p className="text-sm font-bold uppercase tracking-widest text-[#c2306a]">Empreendedor, preste atenção nisto</p>
               <h2 className="mt-3 text-3xl font-black leading-tight md:text-5xl">Tudo na vida <span className={TEXT_GRAD}>ou trabalha para você</span>, ou te coloca para trabalhar.</h2>
               <div className="mx-auto mt-8 grid max-w-3xl gap-3 text-left md:grid-cols-2">
                 <div className="rounded-2xl border border-red-200 bg-red-50 p-5">
                   <b className="text-red-700">Te coloca para trabalhar</b>
                   <ul className="mt-2 space-y-1.5 text-sm text-slate-700">{["O celular que não para de apitar", "A equipe que depende de você para tudo", "O cliente que só compra se você responder", "O negócio que para quando você para"].map((x) => <li key={x} className="flex gap-2"><X className="h-4 w-4 shrink-0 text-red-500" />{x}</li>)}</ul>
                 </div>
-                <div className="rounded-2xl border border-[#22c55e]/40 bg-[#22c55e]/10 p-5">
-                  <b className="text-[#12965a]">Trabalha para você</b>
-                  <ul className="mt-2 space-y-1.5 text-sm text-slate-700">{["Uma IA que atende, vende e cobra sozinha", "Um processo que funciona sem você olhar", "Clientes atendidos de madrugada e no domingo", "Um negócio que cresce enquanto você vive"].map((x) => <li key={x} className="flex gap-2"><Check className="h-4 w-4 shrink-0 text-[#22c55e]" />{x}</li>)}</ul>
+                <div className="rounded-2xl border border-[#e8467c]/40 bg-[#e8467c]/10 p-5">
+                  <b className="text-[#a8326e]">Trabalha para você</b>
+                  <ul className="mt-2 space-y-1.5 text-sm text-slate-700">{["Uma IA que atende, vende e cobra sozinha", "Um processo que funciona sem você olhar", "Clientes atendidos de madrugada e no domingo", "Um negócio que cresce enquanto você vive"].map((x) => <li key={x} className="flex gap-2"><Check className="h-4 w-4 shrink-0 text-[#e8467c]" />{x}</li>)}</ul>
                 </div>
               </div>
               <p className="mx-auto mt-8 max-w-3xl text-lg text-slate-700">Hoje, quem trabalha para quem na sua empresa? Se a resposta é “eu trabalho para o meu negócio”, está na hora de inverter o jogo. A Scala AI foi criada para isso: <b>colocar a tecnologia para trabalhar por você</b>, para você voltar a ser o dono, e não o funcionário mais ocupado da empresa.</p>
@@ -477,23 +477,23 @@ function Offer() {
 
           {/* Destaque: o poder de ~100 vendedores e ~50 secretárias */}
           <section className="relative overflow-hidden bg-[#0b1a2e] py-16 text-white">
-            <div className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[820px] -translate-x-1/2 rounded-full bg-gradient-to-r from-[#16a34a]/30 via-[#16a34a]/20 to-[#22c55e]/30 blur-3xl" />
+            <div className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[820px] -translate-x-1/2 rounded-full bg-gradient-to-r from-[#c2306a]/30 via-[#c2306a]/20 to-[#e8467c]/30 blur-3xl" />
             <div className="relative mx-auto max-w-6xl px-4 text-center">
-              <p className="text-sm font-bold uppercase tracking-widest text-[#7dffb8]">Imagine ter esta equipe amanhã de manhã</p>
-              <h2 className="mt-2 text-2xl font-black md:text-5xl">O poder de aproximadamente <span className="text-[#7dffb8]">100 vendedores</span> e <span className="text-[#7dffb8]">50 secretárias</span> trabalhando ao mesmo tempo</h2>
+              <p className="text-sm font-bold uppercase tracking-widest text-[#f9a8d4]">Imagine ter esta equipe amanhã de manhã</p>
+              <h2 className="mt-2 text-2xl font-black md:text-5xl">O poder de aproximadamente <span className="text-[#f9a8d4]">100 vendedores</span> e <span className="text-[#f9a8d4]">50 secretárias</span> trabalhando ao mesmo tempo</h2>
               <p className="mx-auto mt-4 max-w-3xl text-white/75">Sem salário, sem encargos, sem férias, sem falta e sem “depois eu respondo”. A Scala AI atende centenas de conversas ao mesmo tempo, de dia, de madrugada e no fim de semana, com a mesma qualidade na primeira e na milésima mensagem.</p>
               <div className="mt-10 grid gap-4 md:grid-cols-2">
                 <div className="rounded-3xl border border-white/15 bg-white/5 p-6 text-left backdrop-blur">
-                  <div className="flex items-center gap-3"><span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${GRAD}`}><Megaphone className="h-6 w-6" /></span><div><div className="text-5xl font-black text-[#7dffb8]">~100</div><div className="text-sm font-bold uppercase tracking-wider text-white/70">vendedores</div></div></div>
-                  <ul className="mt-4 space-y-2 text-sm text-white/85">{["Respondem cada lead na hora, sem fila", "Qualificam com SPIN e quebram objeções", "Enviam produto, preço e link de pagamento (Pix ou cartão)", "Prospectam no Google e por CNAE e disparam no WhatsApp, SMS e e-mail", "Fazem follow-up de quem sumiu, sem esquecer ninguém"].map((x) => <li key={x} className="flex gap-2"><Check className="h-4 w-4 shrink-0 text-[#22c55e]" />{x}</li>)}</ul>
+                  <div className="flex items-center gap-3"><span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${GRAD}`}><Megaphone className="h-6 w-6" /></span><div><div className="text-5xl font-black text-[#f9a8d4]">~100</div><div className="text-sm font-bold uppercase tracking-wider text-white/70">vendedores</div></div></div>
+                  <ul className="mt-4 space-y-2 text-sm text-white/85">{["Respondem cada lead na hora, sem fila", "Qualificam com SPIN e quebram objeções", "Enviam produto, preço e link de pagamento (Pix ou cartão)", "Prospectam no Google e por CNAE e disparam no WhatsApp, SMS e e-mail", "Fazem follow-up de quem sumiu, sem esquecer ninguém"].map((x) => <li key={x} className="flex gap-2"><Check className="h-4 w-4 shrink-0 text-[#e8467c]" />{x}</li>)}</ul>
                 </div>
                 <div className="rounded-3xl border border-white/15 bg-white/5 p-6 text-left backdrop-blur">
-                  <div className="flex items-center gap-3"><span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${GRAD}`}><CalendarDays className="h-6 w-6" /></span><div><div className="text-5xl font-black text-[#7dffb8]">~50</div><div className="text-sm font-bold uppercase tracking-wider text-white/70">secretárias</div></div></div>
-                  <ul className="mt-4 space-y-2 text-sm text-white/85">{["Agendam reuniões no Google Agenda com link do Meet", "Confirmam horários e lembram o cliente", "Cobram, emitem e acompanham pagamentos", "Organizam o CRM, os contatos e as conversas", "Avisam você e a equipe de cada venda, na hora"].map((x) => <li key={x} className="flex gap-2"><Check className="h-4 w-4 shrink-0 text-[#22c55e]" />{x}</li>)}</ul>
+                  <div className="flex items-center gap-3"><span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${GRAD}`}><CalendarDays className="h-6 w-6" /></span><div><div className="text-5xl font-black text-[#f9a8d4]">~50</div><div className="text-sm font-bold uppercase tracking-wider text-white/70">secretárias</div></div></div>
+                  <ul className="mt-4 space-y-2 text-sm text-white/85">{["Agendam reuniões no Google Agenda com link do Meet", "Confirmam horários e lembram o cliente", "Cobram, emitem e acompanham pagamentos", "Organizam o CRM, os contatos e as conversas", "Avisam você e a equipe de cada venda, na hora"].map((x) => <li key={x} className="flex gap-2"><Check className="h-4 w-4 shrink-0 text-[#e8467c]" />{x}</li>)}</ul>
                 </div>
               </div>
-              <div className="mx-auto mt-8 max-w-3xl rounded-2xl border border-[#22c55e]/40 bg-[#22c55e]/10 p-5">
-                <p className="text-lg font-black md:text-xl">Montar essa equipe com pessoas custaria <span className="text-[#7dffb8]">centenas de milhares de reais por mês</span>.</p>
+              <div className="mx-auto mt-8 max-w-3xl rounded-2xl border border-[#e8467c]/40 bg-[#e8467c]/10 p-5">
+                <p className="text-lg font-black md:text-xl">Montar essa equipe com pessoas custaria <span className="text-[#f9a8d4]">centenas de milhares de reais por mês</span>.</p>
                 <p className="mt-1 text-white/75">Na Scala AI, ela começa a trabalhar hoje, por menos do que o salário de um único funcionário.</p>
               </div>
             </div>
@@ -509,9 +509,9 @@ function Offer() {
                 </div>
                 <div className="grid gap-2 text-sm">
                   {[["Sem a Scala AI", ["Equipe sobrecarregada respondendo o mesmo", "Leads esfriando fora do horário", "Mais contratações para dar conta", "Dono preso ao operacional"]], ["Com a Scala AI", ["Equipe focada em fechar e em atender bem", "Resposta em segundos, 24h", "Custo menor para crescer", "Dono livre para pensar em escala"]]].map(([t, xs], i) => (
-                    <div key={t as string} className={`rounded-2xl p-4 ${i ? "border-2 border-[#22c55e]/50 bg-[#22c55e]/5" : "border border-slate-200 bg-slate-50"}`}>
+                    <div key={t as string} className={`rounded-2xl p-4 ${i ? "border-2 border-[#e8467c]/50 bg-[#e8467c]/5" : "border border-slate-200 bg-slate-50"}`}>
                       <b>{t as string}</b>
-                      <ul className="mt-1 space-y-1">{(xs as string[]).map((x) => <li key={x} className="flex gap-1.5 text-slate-600">{i ? <Check className="h-4 w-4 shrink-0 text-[#22c55e]" /> : <X className="h-4 w-4 shrink-0 text-red-400" />}{x}</li>)}</ul>
+                      <ul className="mt-1 space-y-1">{(xs as string[]).map((x) => <li key={x} className="flex gap-1.5 text-slate-600">{i ? <Check className="h-4 w-4 shrink-0 text-[#e8467c]" /> : <X className="h-4 w-4 shrink-0 text-red-400" />}{x}</li>)}</ul>
                     </div>
                   ))}
                 </div>
@@ -526,7 +526,7 @@ function Offer() {
               <div className="mt-8 grid gap-4 md:grid-cols-3">
                 {[[Sparkles, "1. Escolha o plano", "Do tamanho do seu negócio, no plano mensal."], [CreditCard, "2. Pague por Pix Automático ou cartão", "O painel é liberado sozinho assim que o pagamento é confirmado, o acesso chega no seu WhatsApp e e-mail e a nota fiscal é emitida automaticamente. No Autônomo, o 1º mês sai por R$ 29,90."], [QrCode, "3. Ligue o piloto automático", "Conecte o WhatsApp pelo QR Code, ajuste seus vendedores de IA e pronto."]].map(([I, t, d], i) => {
                   const Ic = I as typeof Sparkles;
-                  return <div key={i} className="rounded-2xl border border-slate-200 bg-white p-6 text-center"><Ic className="mx-auto h-8 w-8 text-[#16a34a]" /><h3 className="mt-3 font-black">{t as string}</h3><p className="mt-1 text-sm text-slate-600">{d as string}</p></div>;
+                  return <div key={i} className="rounded-2xl border border-slate-200 bg-white p-6 text-center"><Ic className="mx-auto h-8 w-8 text-[#c2306a]" /><h3 className="mt-3 font-black">{t as string}</h3><p className="mt-1 text-sm text-slate-600">{d as string}</p></div>;
                 })}
               </div>
             </div>
@@ -536,7 +536,7 @@ function Offer() {
           <section id="planos" className="scroll-mt-20 py-16">
             <div className="mx-auto max-w-6xl px-4">
               <div className="text-center">
-                <p className="text-sm font-black uppercase tracking-widest text-emerald-600">🎁 Condição liberada para quem assistiu o vídeo</p>
+                <p className="text-sm font-black uppercase tracking-widest text-pink-600">🎁 Condição liberada para quem assistiu o vídeo</p>
                 <h2 className="mt-2 text-2xl font-black md:text-4xl">Comece hoje por <span className={TEXT_GRAD}>{brl(PROMO.first)} no 1º mês</span></h2>
                 <p className="mx-auto mt-3 max-w-2xl text-slate-600">Por menos de R$ 1 por dia você coloca um vendedor de IA atendendo o seu WhatsApp 24 horas, respondendo em segundos, mandando áudio, agendando e fechando venda enquanto você dorme. Só a secretária que ele substitui custaria R$ 2.500 por mês.</p>
                 <p className="mt-2 text-sm text-slate-500">Acesso na hora · Pix ou cartão · garantia de 7 dias · sem fidelidade</p>
@@ -551,7 +551,7 @@ function Offer() {
           {info?.tour?.url && (
             <section className="bg-slate-50 py-16">
               <div className="mx-auto max-w-5xl px-4 text-center">
-                <p className="text-sm font-bold uppercase tracking-widest text-[#16a34a]">Sem mistério</p>
+                <p className="text-sm font-bold uppercase tracking-widest text-[#c2306a]">Sem mistério</p>
                 <h2 className="mt-2 text-2xl font-black md:text-4xl">Veja o painel <span className={TEXT_GRAD}>por dentro</span></h2>
                 <p className="mx-auto mt-3 max-w-2xl text-slate-600">Cada função na tela de verdade: atendimento em todos os canais, IA, prospecção, tráfego pago, API Oficial do WhatsApp, funis, sites com vídeo, vitrine com controle de estoque, escritório virtual, financeiro, equipe e o comando pelo Claude.</p>
                 <div className="mt-8"><Vsl url={info.tour.url} poster={info.tour.poster} onEnd={noop} /></div>
@@ -565,7 +565,7 @@ function Offer() {
           {/* Garantia */}
           <section className="py-10">
             <div className="mx-auto max-w-4xl px-4">
-              <div className="flex flex-col items-center gap-8 rounded-3xl border-2 border-[#22c55e]/40 bg-white p-8 text-center shadow-[0_20px_60px_rgba(21,101,192,0.12)] md:flex-row md:text-left">
+              <div className="flex flex-col items-center gap-8 rounded-3xl border-2 border-[#e8467c]/40 bg-white p-8 text-center shadow-[0_20px_60px_rgba(21,101,192,0.12)] md:flex-row md:text-left">
                 <img src="/brand/garantia-7-dias.jpg" alt="7 dias de garantia – 100% do dinheiro de volta" className="w-64 shrink-0 md:w-80" />
                 <div>
                   <h3 className="text-2xl font-black">O risco é todo nosso: 7 dias de garantia</h3>
@@ -582,7 +582,7 @@ function Offer() {
               <div className="mt-8 space-y-2">
                 {FAQ.map(([q, a], i) => (
                   <div key={q} className="rounded-2xl border border-slate-200 bg-white">
-                    <button onClick={() => setOpen(open === i ? null : i)} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left font-bold">{q}<ChevronDown className={`h-5 w-5 shrink-0 text-[#16a34a] transition ${open === i ? "rotate-180" : ""}`} /></button>
+                    <button onClick={() => setOpen(open === i ? null : i)} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left font-bold">{q}<ChevronDown className={`h-5 w-5 shrink-0 text-[#c2306a] transition ${open === i ? "rotate-180" : ""}`} /></button>
                     {open === i && <p className="px-5 pb-4 text-sm text-slate-600">{a}</p>}
                   </div>
                 ))}
@@ -595,7 +595,7 @@ function Offer() {
             <div className={`mx-auto max-w-5xl rounded-[32px] px-6 py-12 text-center text-white ${GRAD}`}>
               <h2 className="text-2xl font-black md:text-4xl">Você pode continuar preso ao seu negócio. Ou pode fazer ele trabalhar por você.</h2>
               <p className="mx-auto mt-3 max-w-2xl text-white/90">Cada dia sem o piloto automático é cliente indo para o concorrente, meta que não bate e tempo que não volta. Ative a Scala AI hoje e ganhe mais, trabalhando menos.</p>
-              <button onClick={goPlans} className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-8 py-4 text-base font-black text-[#16a34a] shadow-xl"><Rocket className="h-5 w-5" /> Quero meu negócio no piloto automático</button>
+              <button onClick={goPlans} className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-8 py-4 text-base font-black text-[#c2306a] shadow-xl"><Rocket className="h-5 w-5" /> Quero meu negócio no piloto automático</button>
             </div>
           </section>
         </div>
@@ -612,13 +612,13 @@ function Offer() {
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b2342]/70 p-4 backdrop-blur-sm" onClick={() => setDown(false)}>
           <div className="relative w-full max-w-md rounded-3xl bg-white p-7 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <button onClick={() => setDown(false)} className="absolute right-4 top-4 text-slate-400 hover:text-slate-700" aria-label="Fechar"><X className="h-5 w-5" /></button>
-            <span className="inline-flex rounded-full bg-[#22c55e]/10 px-3 py-1 text-xs font-black uppercase tracking-wider text-[#12965a]">Espera! Oferta só desta visita</span>
+            <span className="inline-flex rounded-full bg-[#e8467c]/10 px-3 py-1 text-xs font-black uppercase tracking-wider text-[#a8326e]">Espera! Oferta só desta visita</span>
             <h3 className="mt-3 text-2xl font-black">Ainda não é a hora do plano completo?</h3>
             <p className="mt-2 text-slate-600">Comece pequeno e não perca mais nenhum cliente: um vendedor de IA atendendo no seu WhatsApp 24h por dia.</p>
-            <ul className="mx-auto mt-4 max-w-xs space-y-1.5 text-left text-sm">{["1 WhatsApp + 1 vendedor de IA 24h", "CRM com todas as conversas", "Usa a sua própria chave de IA", "Faça o upgrade quando quiser"].map((x) => <li key={x} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#22c55e]" />{x}</li>)}</ul>
-            <div className="mx-auto mt-4 max-w-xs rounded-2xl bg-[#22c55e]/10 p-3 text-left text-xs text-slate-600">
+            <ul className="mx-auto mt-4 max-w-xs space-y-1.5 text-left text-sm">{["1 WhatsApp + 1 vendedor de IA 24h", "CRM com todas as conversas", "Usa a sua própria chave de IA", "Faça o upgrade quando quiser"].map((x) => <li key={x} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#e8467c]" />{x}</li>)}</ul>
+            <div className="mx-auto mt-4 max-w-xs rounded-2xl bg-[#e8467c]/10 p-3 text-left text-xs text-slate-600">
               {PLAN_SAVINGS.start.items.map(([t, val]) => <div key={t} className="flex justify-between gap-2"><span>{t}</span><b className="line-through decoration-red-400/70">{money0(val)}</b></div>)}
-              <div className="mt-1 flex justify-between border-t border-[#22c55e]/30 pt-1 font-bold text-[#12965a]"><span>Você deixa de pagar</span><span>{money0(savingTotal("start"))}/mês</span></div>
+              <div className="mt-1 flex justify-between border-t border-[#e8467c]/30 pt-1 font-bold text-[#a8326e]"><span>Você deixa de pagar</span><span>{money0(savingTotal("start"))}/mês</span></div>
             </div>
             <div className="mt-4 text-4xl font-black">{brl(startPrice)}<span className="text-sm font-semibold text-slate-400">/mês</span></div>
             <Link href={`/assinar/start?ciclo=mensal${setor ? `&setor=${setor}` : ""}${ref ? `&ref=${ref}` : ""}`} className={`mt-5 flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black text-white shadow-lg ${GRAD}`}><Rocket className="h-4 w-4" /> Quero começar com o Start</Link>

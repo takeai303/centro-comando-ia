@@ -6,8 +6,8 @@ import { CHECKOUT_LINKS } from "@/lib/modules";
 
 export const metadata: Metadata = { title: "Scripts de Vendas para WhatsApp · Scala AI", description: "3 roteiros prontos para vender mais no WhatsApp: atendimento, prospecção e follow-up." };
 
-const GRAD = "bg-gradient-to-r from-[#22c55e] to-[#38bdf8]";
-const TEXT_GRAD = "bg-gradient-to-r from-[#16a34a] via-[#22c55e] to-[#0ea5e9] bg-clip-text text-transparent";
+const GRAD = "bg-gradient-to-r from-[#e8467c] to-[#38bdf8]";
+const TEXT_GRAD = "bg-gradient-to-r from-[#c2306a] via-[#e8467c] to-[#0ea5e9] bg-clip-text text-transparent";
 const PRICE = "R$ 9,90";
 
 // Página de vendas rápida do produto "Scripts de Vendas para WhatsApp" (vendido na PerfectPay)
@@ -21,7 +21,7 @@ export default function ScriptsDeVendas() {
       <SitePixel event="ViewContent" data={{ content_name: "Scripts de Vendas" }} />
       <header className="border-b border-slate-100"><div className="mx-auto flex max-w-5xl items-center px-4 py-3"><ScalaLogo className="h-11" variant="light" /></div></header>
 
-      <section className="bg-gradient-to-b from-emerald-50 via-white to-white">
+      <section className="bg-gradient-to-b from-pink-50 via-white to-white">
         <div className="mx-auto max-w-4xl px-4 py-14 text-center md:py-20">
           <p className="inline-flex rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs font-black uppercase tracking-widest text-emerald-700">Copie, cole e venda</p>
           <h1 className="mt-4 text-3xl font-black leading-tight md:text-5xl">Pare de perder venda no WhatsApp por <span className={TEXT_GRAD}>não saber o que responder</span></h1>
@@ -58,7 +58,7 @@ export default function ScriptsDeVendas() {
           </div>
           <div className="mx-auto mt-8 grid max-w-3xl gap-2 sm:grid-cols-2">
             {["Técnica SPIN Selling (a mesma das grandes equipes de vendas)", "Respostas prontas para \"tá caro\", \"vou pensar\" e \"falar com sócio\"", "Gatilhos de prova, prazo e garantia usados do jeito certo", "Exemplos de frases para copiar", "Pronto para colar na sua IA de atendimento", "Serve para qualquer negócio: é só trocar os dados entre colchetes"].map((t) => (
-              <div key={t} className="flex gap-2 text-sm text-slate-700"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#16a34a]" />{t}</div>
+              <div key={t} className="flex gap-2 text-sm text-slate-700"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#c2306a]" />{t}</div>
             ))}
           </div>
         </div>
@@ -70,25 +70,25 @@ export default function ScriptsDeVendas() {
           <div className="mt-8 grid gap-4 md:grid-cols-3">
             {[[FileText, "Receba o PDF", "Na hora, no seu e-mail."], [Copy, "Copie e personalize", "Troque o que está entre colchetes pelos dados da sua empresa."], [Clock, "Comece a vender", "Cole na sua IA ou use com a equipe no mesmo dia."]].map(([I, t, d]) => {
               const Ic = I as typeof FileText;
-              return <div key={t as string} className="rounded-2xl border border-slate-200 p-5 text-center"><Ic className="mx-auto h-8 w-8 text-[#16a34a]" /><h3 className="mt-2 font-black">{t as string}</h3><p className="mt-1 text-sm text-slate-600">{d as string}</p></div>;
+              return <div key={t as string} className="rounded-2xl border border-slate-200 p-5 text-center"><Ic className="mx-auto h-8 w-8 text-[#c2306a]" /><h3 className="mt-2 font-black">{t as string}</h3><p className="mt-1 text-sm text-slate-600">{d as string}</p></div>;
             })}
           </div>
         </div>
       </section>
 
-      <section id="comprar" className="scroll-mt-10 bg-gradient-to-b from-white to-emerald-50 py-14">
+      <section id="comprar" className="scroll-mt-10 bg-gradient-to-b from-white to-pink-50 py-14">
         <div className="mx-auto max-w-md px-4">
-          <div className="rounded-3xl bg-white p-7 text-center shadow-[0_24px_60px_rgba(22,163,74,0.25)] ring-2 ring-[#16a34a]">
-            <p className="text-sm font-black uppercase tracking-wider text-[#16a34a]">Scripts de Vendas para WhatsApp</p>
+          <div className="rounded-3xl bg-white p-7 text-center shadow-[0_24px_60px_rgba(232,70,124,0.25)] ring-2 ring-[#c2306a]">
+            <p className="text-sm font-black uppercase tracking-wider text-[#c2306a]">Scripts de Vendas para WhatsApp</p>
             <p className="mt-1 text-xs text-slate-500">3 roteiros completos em PDF</p>
             <p className="mt-4 text-sm font-bold text-slate-400 line-through decoration-red-400/70">R$ 97,00</p>
             <p className="text-5xl font-black">{PRICE}</p>
             <p className="text-xs text-slate-500">pagamento único · sem mensalidade</p>
-            <ul className="mx-auto mt-5 max-w-xs space-y-1.5 text-left text-sm">{["Script de Atendimento Receptivo", "Script de SDR de Prospecção", "Script de Follow-up e Recuperação", "Guia de como usar na sua IA", "Acesso imediato"].map((t) => <li key={t} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#22c55e]" />{t}</li>)}</ul>
+            <ul className="mx-auto mt-5 max-w-xs space-y-1.5 text-left text-sm">{["Script de Atendimento Receptivo", "Script de SDR de Prospecção", "Script de Follow-up e Recuperação", "Guia de como usar na sua IA", "Acesso imediato"].map((t) => <li key={t} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#e8467c]" />{t}</li>)}</ul>
             <div className="mt-6"><Cta /></div>
             <p className="mt-3 text-xs text-slate-500">Uma única venda recuperada já paga o investimento.</p>
           </div>
-          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-[#22c55e]/40 bg-white p-4 text-sm text-slate-600"><ShieldCheck className="h-6 w-6 shrink-0 text-[#16a34a]" /><p><b className="text-[#0b2342]">Garantia de 7 dias.</b> Se não gostar, pede o reembolso e devolvemos 100% do valor.</p></div>
+          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-[#e8467c]/40 bg-white p-4 text-sm text-slate-600"><ShieldCheck className="h-6 w-6 shrink-0 text-[#c2306a]" /><p><b className="text-[#0b2342]">Garantia de 7 dias.</b> Se não gostar, pede o reembolso e devolvemos 100% do valor.</p></div>
         </div>
       </section>
       <footer className="border-t border-slate-100 py-6 text-center text-xs text-slate-400">Scala AI · Pagamento processado com segurança pela Kiwify</footer>
