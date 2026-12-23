@@ -25,7 +25,7 @@ export default function Upgrade() {
             [Zap, "Marketing no piloto automático", "Copywriter, gestor de tráfego, social media e web designer de IA trabalhando para você."],
           ].map(([I, t, d]) => {
             const Ic = I as typeof Users;
-            return <div key={t as string} className="rounded-2xl border border-slate-200 bg-white p-5"><Ic className="h-7 w-7 text-[#c2306a]" /><h3 className="mt-2 font-black">{t as string}</h3><p className="mt-1 text-sm text-slate-600">{d as string}</p></div>;
+            return <div key={t as string} className="rounded-2xl border border-slate-200 bg-white p-5"><Ic className="h-7 w-7 text-[#5b21b6]" /><h3 className="mt-2 font-black">{t as string}</h3><p className="mt-1 text-sm text-slate-600">{d as string}</p></div>;
           })}
         </div>
         <div className="mx-auto mt-12 max-w-md">

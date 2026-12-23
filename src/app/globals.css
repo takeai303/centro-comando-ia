@@ -545,50 +545,49 @@ table { max-width: 100%; }
 }
 
 /* ======================================================================
-   TEMA PADRÃO (dez/2026) – rosa → roxo, cartões coloridos (rosa, roxo, azul, laranja), claro e escuro
-   Sobrescreve as cores do tema "scala" (painel, login e páginas públicas). Black Batman e Roxo continuam opcionais.
+   TEMA PADRÃO (dez/2026) – azul-marinho com roxo e azul de destaque e cartões coloridos
+   (roxo, azul, laranja e rosa), claro e escuro. Black Batman e Roxo continuam opcionais.
    ====================================================================== */
-:root[data-theme="light"] [data-palette="scala"] { --color-bg: #f4f5fa; --color-panel: #ffffff; --color-panel-2: #f3f1fb; --color-line: #e7e8f2; --color-muted: #7b7f99; --color-ink: #23243f; --color-accent: #e8467c; --color-accent-2: #8b5cf6; --color-on-accent: #ffffff; }
-:root[data-theme="dark"] [data-palette="scala"] { --color-bg: #1b1b29; --color-panel: #26263a; --color-panel-2: #2e2e45; --color-line: #36364f; --color-muted: #9a9cb6; --color-ink: #eceaf6; --color-accent: #f0588e; --color-accent-2: #a78bfa; --color-on-accent: #ffffff; }
-[data-palette="scala"] { --side-a: #26263a; --side-b: #26263a; --side-c: #26263a; --side-accent: #f0588e; }
-:root[data-theme="light"] [data-palette="scala"].app-shell { background-color: #f4f5fa; background-image: radial-gradient(900px 480px at 100% -8%, rgba(232, 70, 124, 0.07), transparent 60%), radial-gradient(800px 520px at 0% 0%, rgba(139, 92, 246, 0.06), transparent 55%); }
-:root[data-theme="dark"] [data-palette="scala"].app-shell { background-color: #1b1b29; background-image: radial-gradient(900px 480px at 100% -8%, rgba(240, 88, 142, 0.08), transparent 60%), radial-gradient(800px 520px at 0% 0%, rgba(139, 92, 246, 0.08), transparent 55%); }
-:root[data-theme] [data-palette="scala"] section.rounded-xl { box-shadow: 0 1px 2px rgba(35, 36, 63, 0.04), 0 10px 30px rgba(35, 36, 63, 0.06); }
+:root[data-theme="light"] [data-palette="scala"] { --color-bg: #f3f5fb; --color-panel: #ffffff; --color-panel-2: #f1f3fb; --color-line: #e4e7f2; --color-muted: #6b7393; --color-ink: #1c2242; --color-accent: #6d4ce0; --color-accent-2: #3b82f6; --color-on-accent: #ffffff; }
+:root[data-theme="dark"] [data-palette="scala"] { --color-bg: #0b1226; --color-panel: #121b38; --color-panel-2: #182348; --color-line: #24305a; --color-muted: #94a0c4; --color-ink: #e9edfb; --color-accent: #8b6cf6; --color-accent-2: #4c9bff; --color-on-accent: #ffffff; }
+[data-palette="scala"] { --side-a: #121b38; --side-b: #121b38; --side-c: #121b38; --side-accent: #8b6cf6; }
+:root[data-theme="light"] [data-palette="scala"].app-shell { background-color: #f3f5fb; background-image: radial-gradient(900px 480px at 100% -8%, rgba(109, 76, 224, 0.07), transparent 60%), radial-gradient(800px 520px at 0% 0%, rgba(59, 130, 246, 0.06), transparent 55%); }
+:root[data-theme="dark"] [data-palette="scala"].app-shell { background-color: #0b1226; background-image: radial-gradient(900px 480px at 100% -8%, rgba(139, 108, 246, 0.10), transparent 60%), radial-gradient(800px 520px at 0% 0%, rgba(59, 130, 246, 0.10), transparent 55%); }
+:root[data-theme] [data-palette="scala"] section.rounded-xl { box-shadow: 0 1px 2px rgba(28, 34, 66, 0.04), 0 10px 30px rgba(28, 34, 66, 0.06); }
 :root[data-theme="dark"] [data-palette="scala"] section.rounded-xl { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
 :root[data-theme] [data-palette="scala"] .btn-primary {
-  background: linear-gradient(135deg, #ec4f86 0%, #c04fc9 55%, #8b5cf6 100%) !important; color: #fff !important; border-color: transparent !important;
-  box-shadow: 0 8px 22px rgba(232, 70, 124, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+  background: linear-gradient(135deg, #7c3aed 0%, #5b5cf0 50%, #3b82f6 100%) !important; color: #fff !important; border-color: transparent !important;
+  box-shadow: 0 8px 22px rgba(109, 76, 224, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
 }
-:root[data-theme] [data-palette="scala"] .title-premium, :root[data-theme="dark"] [data-palette="scala"] .title-premium { background: linear-gradient(90deg, #ec4f86 0%, #c04fc9 50%, #8b5cf6 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-/* menu lateral: branco no claro, grafite-azulado no escuro, item ativo em degradê rosa → roxo */
+:root[data-theme] [data-palette="scala"] .title-premium, :root[data-theme="dark"] [data-palette="scala"] .title-premium { background: linear-gradient(90deg, #7c3aed 0%, #3b82f6 55%, #f97316 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 :root[data-theme="light"] [data-palette="scala"] .sidebar-premium {
-  background: #ffffff !important; box-shadow: 1px 0 0 #e7e8f2, 8px 0 30px rgba(35, 36, 63, 0.05) !important;
-  --color-muted: #7b7f99; --color-ink: #23243f; --color-line: #eceef5; --color-panel-2: #f5f3fc; --color-accent: #e8467c;
+  background: #ffffff !important; box-shadow: 1px 0 0 #e4e7f2, 8px 0 30px rgba(28, 34, 66, 0.05) !important;
+  --color-muted: #6b7393; --color-ink: #1c2242; --color-line: #eceef6; --color-panel-2: #f2f1fc; --color-accent: #6d4ce0;
 }
 :root[data-theme="dark"] [data-palette="scala"] .sidebar-premium {
-  background: #26263a !important; box-shadow: 1px 0 0 #303047 !important;
-  --color-muted: #a3a5bd; --color-ink: #f1effa; --color-line: #33334a; --color-panel-2: #2f2f47; --color-accent: #f0588e;
+  background: #0f1730 !important; box-shadow: 1px 0 0 #1d2850 !important;
+  --color-muted: #9aa5c8; --color-ink: #eef1fc; --color-line: #1f2a52; --color-panel-2: #18224a; --color-accent: #8b6cf6;
 }
-:root[data-theme] [data-palette="scala"] .sidebar-premium .nav-active { background: linear-gradient(90deg, #ec4f86, #b84fce) !important; color: #fff !important; border-color: transparent; box-shadow: 0 6px 18px rgba(232, 70, 124, 0.3); }
-:root[data-theme="light"] [data-palette="scala"] .sidebar-premium .nav-item { color: #4a4d6a; }
-:root[data-theme="light"] [data-palette="scala"] .sidebar-premium .nav-item:hover { background: #f5f3fc; }
-:root[data-theme="light"] [data-palette="scala"] .sidebar-premium .icon-tile { color: #6b6f8c; background: #f5f3fc; border-color: #eceef5; }
-:root[data-theme="light"] [data-palette="scala"] .channel-rail { background: #ffffff; border-right: 1px solid #eceef5; }
-:root[data-theme="dark"] [data-palette="scala"] .channel-rail { background: #212133; border-right: 1px solid #303047; }
-:root[data-theme="light"] [data-palette="scala"] .rail-btn { background: #f5f3fc; color: #23243f; box-shadow: none; }
-[data-palette="scala"] .rail-home { background: linear-gradient(145deg, #ec4f86, #8b5cf6) !important; color: #fff !important; box-shadow: 0 8px 22px rgba(232, 70, 124, 0.35) !important; }
-[data-palette="scala"] .rail-btn.rail-active { box-shadow: 0 0 0 2px #ec4f86; }
-/* cartões de destaque coloridos como na referência */
-[data-palette="scala"] .kpi-green, [data-palette="scala"] .kpi-pink { background: linear-gradient(135deg, #e64980 0%, #f06595 60%, #f783ac 100%); }
-[data-palette="scala"] .kpi-purple { background: linear-gradient(135deg, #6a2be0 0%, #8b5cf6 60%, #b197fc 100%); }
-[data-palette="scala"] .kpi-blue, [data-palette="scala"] .kpi-cyan { background: linear-gradient(135deg, #3b6fe0 0%, #4c8df6 55%, #5fc3f5 100%); }
-[data-palette="scala"] .kpi-orange, [data-palette="scala"] .kpi-lime { background: linear-gradient(135deg, #f7782a 0%, #fd9a3c 60%, #ffc15e 100%); color: #fff; }
-/* Centro de Comando: os 4 cartões do topo em rosa, roxo, azul e laranja */
-:root[data-theme] [data-palette="scala"] .cc-tile { border: none; box-shadow: 0 14px 30px rgba(35, 36, 63, 0.16); }
-:root[data-theme] [data-palette="scala"] .cc-tile:nth-child(4n+1) { background: linear-gradient(135deg, #e64980, #f783ac); }
-:root[data-theme] [data-palette="scala"] .cc-tile:nth-child(4n+2) { background: linear-gradient(135deg, #6a2be0, #a78bfa); }
-:root[data-theme] [data-palette="scala"] .cc-tile:nth-child(4n+3) { background: linear-gradient(135deg, #3b6fe0, #5fc3f5); }
-:root[data-theme] [data-palette="scala"] .cc-tile:nth-child(4n+4) { background: linear-gradient(135deg, #f7782a, #ffc15e); }
-:root[data-theme] [data-palette="scala"] .cc-tile .cc-label, :root[data-theme] [data-palette="scala"] .cc-tile .cc-sub { color: rgba(255, 255, 255, 0.85); }
+:root[data-theme] [data-palette="scala"] .sidebar-premium .nav-active { background: linear-gradient(90deg, #7c3aed, #3b82f6) !important; color: #fff !important; border-color: transparent; box-shadow: 0 6px 18px rgba(109, 76, 224, 0.3); }
+:root[data-theme="light"] [data-palette="scala"] .sidebar-premium .nav-item { color: #444c6e; }
+:root[data-theme="light"] [data-palette="scala"] .sidebar-premium .nav-item:hover { background: #f2f1fc; }
+:root[data-theme="light"] [data-palette="scala"] .sidebar-premium .icon-tile { color: #5f6788; background: #f2f1fc; border-color: #eceef6; }
+:root[data-theme="light"] [data-palette="scala"] .channel-rail { background: #ffffff; border-right: 1px solid #eceef6; }
+:root[data-theme="dark"] [data-palette="scala"] .channel-rail { background: #0c142b; border-right: 1px solid #1d2850; }
+:root[data-theme="light"] [data-palette="scala"] .rail-btn { background: #f2f1fc; color: #1c2242; box-shadow: none; }
+[data-palette="scala"] .rail-home { background: linear-gradient(145deg, #7c3aed, #3b82f6) !important; color: #fff !important; box-shadow: 0 8px 22px rgba(109, 76, 224, 0.35) !important; }
+[data-palette="scala"] .rail-btn.rail-active { box-shadow: 0 0 0 2px #8b6cf6; }
+/* cartões de destaque coloridos (roxo, azul, laranja, rosa) */
+[data-palette="scala"] .kpi-green, [data-palette="scala"] .kpi-purple { background: linear-gradient(135deg, #6a2be0 0%, #8b5cf6 60%, #b197fc 100%); }
+[data-palette="scala"] .kpi-blue, [data-palette="scala"] .kpi-cyan { background: linear-gradient(135deg, #2f63db 0%, #3b82f6 55%, #5fc3f5 100%); }
+[data-palette="scala"] .kpi-orange, [data-palette="scala"] .kpi-lime { background: linear-gradient(135deg, #f26b1d 0%, #f7931e 60%, #fbbf24 100%); color: #fff; }
+[data-palette="scala"] .kpi-pink { background: linear-gradient(135deg, #db2777 0%, #ec4899 60%, #f472b6 100%); }
+/* Centro de Comando: os cartões do topo em roxo, azul, laranja e rosa */
+:root[data-theme] [data-palette="scala"] .cc-tile { border: none; box-shadow: 0 14px 30px rgba(28, 34, 66, 0.16); }
+:root[data-theme] [data-palette="scala"] .cc-tile:nth-child(4n+1) { background: linear-gradient(135deg, #6a2be0, #a78bfa); }
+:root[data-theme] [data-palette="scala"] .cc-tile:nth-child(4n+2) { background: linear-gradient(135deg, #2f63db, #5fc3f5); }
+:root[data-theme] [data-palette="scala"] .cc-tile:nth-child(4n+3) { background: linear-gradient(135deg, #f26b1d, #fbbf24); }
+:root[data-theme] [data-palette="scala"] .cc-tile:nth-child(4n+4) { background: linear-gradient(135deg, #db2777, #f472b6); }
+:root[data-theme] [data-palette="scala"] .cc-tile .cc-label, :root[data-theme] [data-palette="scala"] .cc-tile .cc-sub { color: rgba(255, 255, 255, 0.88); }
 :root[data-theme] [data-palette="scala"] .cc-tile .cc-dot { background: #fff; box-shadow: 0 0 8px #fff; }
 :root[data-theme] [data-palette="scala"] .text-neon { color: var(--color-accent); }
