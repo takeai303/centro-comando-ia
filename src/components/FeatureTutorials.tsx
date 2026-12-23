@@ -8,7 +8,7 @@ import { Badge, Card } from "./ui";
 import { cn } from "@/lib/format";
 import CH from "@/lib/tour-chapters.json";
 
-type F = { id: keyof typeof CH | "claude"; emoji: string; title: string; what: string; href: string; steps: string[]; isNew?: boolean };
+type F = { id: string; emoji: string; title: string; what: string; href: string; steps: string[]; isNew?: boolean; nov?: number };
 
 function Rich({ t }: { t: string }) {
   return <>{t.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith("**") ? <b key={i} className="text-fg">{p.slice(2, -2)}</b> : <span key={i}>{p}</span>))}</>;
@@ -26,6 +26,9 @@ export const CLAUDE_COMMANDS = [
 ];
 
 const FEATURES: F[] = [
+  { id: "mapa", emoji: "🗺️", title: "Mapa ao vivo e painel com gráficos", what: "De onde vêm seus clientes e seu dinheiro, em tempo real.", href: "/", isNew: true, nov: 3, steps: ["Abra o **Centro de Comando**: o painel ao vivo fica no topo e se atualiza sozinho.", "No mapa, escolha a camada: **Leads, Ao vivo, Vendas, Prospecção ou Afiliados**. As regiões esquentam onde tem mais resultado.", "🔴 Ponto pulsando = atendimento agora. 💰 piscando = venda nas últimas 6 h.", "Use para decidir **onde anunciar, onde prospectar e qual região converte melhor**. Clique num estado para ver o resumo.", "Na **Prospecção**, clique na empresa e abra no **Google Maps**. O mapa fica claro de dia e escuro à noite (ou escolha Satélite)."] },
+  { id: "retorno", emoji: "⏰", title: "Retorno no dia e hora que o cliente pediu", what: "Follow-up personalizado e automático.", href: "/crm", isNew: true, nov: 44, steps: ["Se o cliente disser que não pode falar agora, a IA pergunta: **“Qual o melhor dia e horário para eu te chamar?”**.", "Ela marca o retorno, coloca a etiqueta **Retorno DD/MM** e move o card para **Follow-up**.", "No dia e hora combinados a mensagem sai sozinha. Até lá, nenhum follow-up para esse cliente.", "Quem só parou de responder recebe o follow-up normal **a cada 24 h**. Sem interesse vai sozinho para a coluna vermelha."] },
+  { id: "igcomentarios", emoji: "💬", title: "Comentários do Instagram com IA", what: "Responde de acordo com o post e chama no Direct quem quer comprar.", href: "/configuracoes#instagram", isNew: true, nov: 56, steps: ["Conecte o Instagram em **Instagram**.", "Em **Configurações → Instagram**, deixe **“A IA decide”** e, se quiser, **“Só quem comentou”** no Direct (amigos ficam de fora).", "A IA lê o post e o comentário e responde em público. Quem pergunta preço ou quer comprar recebe mensagem no Direct e entra no CRM."] },
   { id: "inicio", emoji: "🏠", title: "Centro de Comando", what: "O resumo do negócio numa tela só.", href: "/", steps: ["Abra **Centro de Comando** no menu.", "Veja os números do topo: **leads no funil**, **recebido no mês**, **receita recorrente** e **compromissos**.", "Clique em **abrir** em qualquer quadro (CRM, sites, e-mails, financeiro) para ir direto à tela completa."] },
   { id: "alfred", emoji: "🎩", title: "Alfred, secretário de IA", what: "Comandos por voz ou texto que o painel executa.", href: "/", steps: ["Clique no **Alfred** (holograma verde no canto de baixo da tela).", "Fale ou digite o pedido, por exemplo: **“cria um site para a pizzaria Bella em Salvador e manda no WhatsApp 71 99999-9999”**.", "Ele executa e avisa quando terminou. Se faltar algum dado, ele pergunta."] },
   { id: "crm", emoji: "📋", title: "CRM Kanban", what: "Todos os contatos organizados por etapa.", href: "/crm", steps: ["Abra **CRM Kanban**. Cada coluna é uma etapa (Novo lead, Em atendimento IA, Agendado, Humano, Concluído).", "Arraste o card para mudar de etapa, ou deixe a IA mover sozinha.", "Clique no card para ver a conversa, etiquetas, origem e anotações.", "Use os filtros do topo (etiqueta, canal, origem, data) para achar quem você quer."] },
@@ -48,7 +51,8 @@ const FEATURES: F[] = [
   { id: "escritorio2", emoji: "🎥", title: "Reunião com o time", what: "Link do Meet ou Teams para todos de uma vez.", href: "/escritorio", steps: ["No **Escritório Virtual**, em **Reunião com o time**, escolha **Google Meet** ou **Microsoft Teams**.", "Defina assunto e horário (no Teams, cole o link da reunião).", "Clique em **Enviar link para o time**: vai no chat da equipe e no WhatsApp de cada vendedor."] },
   { id: "agentes", emoji: "🤖", title: "Time de Vendas IA", what: "SDR, atendentes e a Sofia do RH.", href: "/agentes", steps: ["Clique em **Novo agente** e escolha o tipo (SDR, receptivo, RH).", "Use **Gerar Prompt Profissional com IA** ou um dos scripts prontos.", "Ative o agente: ele atende no WhatsApp/Instagram com o prompt escolhido."] },
   { id: "treino", emoji: "🧠", title: "Treinamento da IA com gerador de prompt", what: "Conte sobre a empresa e a IA escreve o prompt.", href: "/treinamento", isNew: true, steps: ["Abra **Treinamento da IA**. No quadro **Gerar prompt com IA**, escolha **Atendimento**, **Prospecção ativa** ou **Os dois**.", "Preencha nome, ramo, **o que você vende com preços**, diferenciais, público e funcionamento.", "Marque as **tarefas** (tirar dúvidas, agendar, vender com link, qualificar, recuperar, pós-venda, passar para humano).", "Clique em **Gerar prompt com IA**, revise, clique em **Usar este prompt** e depois em **Salvar tudo**.", "Prefere pelo Claude? Peça: **“treina a IA de atendimento da minha empresa com estas informações…”**."] },
-  { id: "especialistas", emoji: "🎓", title: "Time de Especialistas", what: "Copy, tráfego, vendas (SPIN e storytelling), estratégia.", href: "/especialistas", steps: ["Escolha o especialista na lista.", "Escreva o que precisa (ex.: **“roteiro de reels para minha clínica”**) e receba na hora."] },
+  { id: "especialistas", emoji: "🎓", title: "Time de Especialistas", what: "9 especialistas de IA com nome e rosto, dentro do Escritório.", href: "/escritorio#especialistas", isNew: true, nov: 20, steps: ["Abra o **Escritório Virtual** e role até **Time de Especialistas**.", "Escolha o especialista (ex.: **Lucas, Copywriter**) e peça o que precisa (ex.: **“roteiro de reels para minha clínica”**).", "No **Piloto automático**, informe o WhatsApp que recebe, o horário e ligue quem você quer.", "Todo dia cada um manda o trabalho pronto **no seu WhatsApp**. No post da Social Media, responda **SIM** para publicar no Instagram ou **NÃO** para descartar."] },
+  { id: "rh", emoji: "👩‍💼", title: "Recrutadora (RH) no WhatsApp", what: "Candidatos avaliados e novos afiliados todo dia.", href: "/escritorio#especialistas", isNew: true, nov: 32, steps: ["Em **Conexão WhatsApp**, escolha um número e selecione **Sofia – Recrutadora (RH)** como agente.", "Quem quiser vender o seu produto conversa com ela e é qualificado.", "Ligue a **Sofia** no **Piloto automático**: todo dia chega no seu WhatsApp quem vale **CONTRATAR**, os dados de cada um e quem se afiliou."] },
   { id: "equipe", emoji: "🤝", title: "Equipe & Comissões", what: "Vendedores com link próprio e comissão automática.", href: "/equipe", steps: ["Clique em **Novo vendedor**: nome, WhatsApp, e-mail e % de comissão.", "Cada vendedor recebe um **link monitorado**: venda pelo link divide a comissão na hora que cai no Asaas.", "O vendedor vê o saldo no painel dele, cadastra o Pix e pode ligar o **Pix automático** (a cada 30 dias)."] },
   { id: "financeiro", emoji: "💳", title: "Financeiro Asaas", what: "Cobranças, Pix Automático, cartão e nota fiscal.", href: "/financeiro", steps: ["Configure o Asaas em **Tutoriais → Receber pagamentos**.", "Veja recebidos, pendentes, saldo e extrato.", "Ligue a **nota fiscal automática** para cada pagamento confirmado."] },
   { id: "contabil", emoji: "🧾", title: "Relatório Contábil", what: "Relatórios prontos para o contador.", href: "/contabil", steps: ["Escolha o mês e veja entradas, taxas e líquido.", "Exporte ou dê ao seu contador um acesso próprio, só de leitura."] },
@@ -60,6 +64,13 @@ const FEATURES: F[] = [
 
 export function FeatureTutorials() {
   const vid = useRef<HTMLVideoElement>(null);
+  const nov = useRef<HTMLVideoElement>(null);
+  const seekNov = (t: number) => {
+    const v = nov.current; if (!v) return;
+    v.scrollIntoView({ behavior: "smooth", block: "center" });
+    const go = () => { v.currentTime = t; v.play().catch(() => {}); };
+    if (v.readyState >= 1) go(); else { v.preload = "metadata"; v.addEventListener("loadedmetadata", go, { once: true }); v.load(); }
+  };
   const [dev, setDev] = useState<"pc" | "cel">("pc");
   const [open, setOpen] = useState("");
   const seek = (t: number) => {
@@ -70,6 +81,17 @@ export function FeatureTutorials() {
   };
   return (
     <div className="mb-6 space-y-4">
+      <Card title="🆕 Novidades: mapa ao vivo, especialistas no WhatsApp e mais" actions={<Badge tone="ok">NOVO</Badge>}>
+        <div className="overflow-hidden rounded-2xl border border-line bg-black shadow">
+          <video ref={nov} src="/videos/tutoriais/novidades.mp4?v=1" poster="/videos/tutoriais/novidades.jpg?v=1" controls playsInline preload="none" className="aspect-video w-full" />
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {[["Mapa ao vivo", 3], ["Time de Especialistas", 20], ["Recrutadora (RH)", 32], ["Retorno no dia e hora", 44], ["Instagram com IA", 56]].map(([l, t]) => (
+            <button key={String(l)} onClick={() => seekNov(Number(t))} className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-xs font-semibold hover:border-accent/50"><PlayCircle className="h-3.5 w-3.5 text-accent" /> {l} ({mmss(Number(t))})</button>
+          ))}
+        </div>
+      </Card>
+
       <Card title="🎬 Tour completo do painel: todas as funções" actions={
         <div className="flex gap-1">
           <button onClick={() => setDev("pc")} className={cn("flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold", dev === "pc" ? "border-accent bg-accent text-white" : "border-line")}><Laptop className="h-3.5 w-3.5" /> Computador</button>
@@ -100,6 +122,7 @@ export function FeatureTutorials() {
                       ))}
                     </ol>
                     <div className="mt-3 flex flex-wrap gap-2">
+                      {f.nov !== undefined && <button onClick={() => seekNov(f.nov!)} className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 text-xs font-bold text-white"><PlayCircle className="h-4 w-4" /> Ver no vídeo de novidades ({mmss(f.nov)})</button>}
                       {t !== undefined && <button onClick={() => seek(t)} className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 text-xs font-bold text-white"><PlayCircle className="h-4 w-4" /> Ver no vídeo ({mmss(t)})</button>}
                       <Link href={f.href} className="inline-flex items-center rounded-xl border-2 border-accent px-3 py-1.5 text-xs font-bold text-accent hover:bg-accent hover:text-white">Abrir a tela</Link>
                     </div>
