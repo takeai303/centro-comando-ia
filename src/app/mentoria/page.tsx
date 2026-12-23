@@ -15,7 +15,7 @@ const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Montserrat:wght@300;400;500;600;700&display=swap');
 .ba{background:#060708;color:#e9eaec;font-family:Montserrat,system-ui,sans-serif;overflow-x:hidden}
 .ba .serif{font-family:'Cormorant Garamond',Georgia,serif}
-.ba .carbon{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.018) 0 2px,transparent 2px 6px),radial-gradient(ellipse at 80% 0%,rgba(18,110,95,.18),transparent 55%)}
+.ba .carbon{background-image:radial-gradient(ellipse at 80% 0%,rgba(18,110,95,.18),transparent 55%)}
 .ba .metal{background:linear-gradient(180deg,#f4f5f6 0%,#a9adb2 45%,#e6e7e9 60%,#7d8187 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .ba .soft{background:linear-gradient(90deg,#9ea3a8,#d9dbde);-webkit-background-clip:text;background-clip:text;color:transparent}
 .ba .kicker{letter-spacing:.38em;font-size:11px;font-weight:600;text-transform:uppercase;color:#8d949b}
@@ -390,7 +390,6 @@ export default function Mentoria() {
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-24 lg:grid-cols-2">
           <div className="relative">
             <img src="/mentoria/carro.jpg" alt="Carro de corrida" className="w-full border border-[#2a2d31]" />
-            <div className="h-3" style={{ backgroundImage: "repeating-conic-gradient(#e9eaec 0 25%, #0b0c0e 0 50%)", backgroundSize: "12px 12px" }} />
           </div>
           <div>
             <Kicker center={false}>O símbolo do Black Arkan</Kicker>

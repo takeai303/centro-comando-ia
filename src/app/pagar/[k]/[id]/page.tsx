@@ -34,7 +34,7 @@ function Checkout({ k, id }: { k: string; id: string }) {
   const bumps = item?.bumps ?? (item?.bump ? [item.bump] : []);
   const total = (item?.value ?? 0) + bumps.filter((b) => picked.includes(b.id) && !b.separate).reduce((t, b) => t + b.price, 0);
   return (
-    <main data-palette="scala" className="app-shell grid-bg flex min-h-screen items-center justify-center p-4">
+    <main data-palette="scala" className="app-shell flex min-h-screen items-center justify-center p-4">
       <div className={`w-full overflow-hidden rounded-3xl border border-line bg-panel shadow-[0_20px_60px_rgba(21,101,192,0.15)] ${item?.image ? "max-w-md lg:grid lg:max-w-5xl lg:grid-cols-[1.05fr_1fr]" : "max-w-md"}`}>
         {item?.image && <div className="bg-[#0b1a2e] lg:flex lg:items-center"><img src={item.image} alt={item.name} className="mx-auto aspect-square w-full max-w-[560px] object-contain" /></div>}
         {!item ? <div className="p-10 text-center text-sm text-muted">{err || <Loader2 className="mx-auto h-6 w-6 animate-spin" />}</div> : <div>

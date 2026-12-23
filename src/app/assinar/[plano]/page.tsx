@@ -75,7 +75,7 @@ function Checkout({ tier }: { tier: PlanTier }) {
   }
 
   return (
-    <main data-palette="scala" className="app-shell grid-bg relative flex min-h-screen items-center justify-center p-4">
+    <main data-palette="scala" className="app-shell relative flex min-h-screen items-center justify-center p-4">
       <div className="grid w-full max-w-5xl overflow-hidden rounded-3xl border border-line bg-panel/95 shadow-[0_20px_70px_rgba(21,101,192,0.18)] md:grid-cols-[1fr_1.2fr]">
         <div className="hidden flex-col bg-gradient-to-br from-[#0b2a4a] via-[#0f4c75] to-[#12a37a] p-8 text-white md:flex">
           <ScalaLogo className="mb-5 h-20" />

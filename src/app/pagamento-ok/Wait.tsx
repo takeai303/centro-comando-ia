@@ -22,7 +22,7 @@ function Wait() {
     tick();
   }, [next]);
   return (
-    <main data-palette="scala" className="app-shell grid-bg flex min-h-screen items-center justify-center p-4">
+    <main data-palette="scala" className="app-shell flex min-h-screen items-center justify-center p-4">
       <div className="w-full max-w-sm rounded-3xl border border-line bg-panel p-8 text-center shadow-2xl">
         <ScalaLogo className="mx-auto mb-4 h-14" />
         {state === "wait" && <><Loader2 className="mx-auto h-10 w-10 animate-spin text-accent" /><h1 className="mt-3 text-lg font-black">Confirmando o seu pagamento…</h1><p className="mt-1 text-sm text-muted">Leva só alguns segundos. Não feche esta página.</p></>}

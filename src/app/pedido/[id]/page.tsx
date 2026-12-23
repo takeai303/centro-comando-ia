@@ -43,7 +43,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
   useEffect(() => { if (!goThanks || !v?.thanksUrl) return; const t = setTimeout(() => { window.location.href = v.thanksUrl!; }, 3500); return () => clearTimeout(t); }, [goThanks, v?.thanksUrl]);
 
   return (
-    <main data-palette="scala" className="app-shell grid-bg min-h-screen p-4 sm:p-8">
+    <main data-palette="scala" className="app-shell min-h-screen p-4 sm:p-8">
       <div className="mx-auto w-full max-w-2xl space-y-4">
         {!v ? <div className="rounded-3xl border border-line bg-panel p-10 text-center text-sm text-muted">{err || <Loader2 className="mx-auto h-6 w-6 animate-spin" />}</div> : <>
           <div className="overflow-hidden rounded-3xl border border-line bg-panel shadow-[0_20px_60px_rgba(21,101,192,0.15)]">

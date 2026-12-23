@@ -37,11 +37,11 @@ function Plans() {
     </div>
   );
   return (
-    <main data-palette="scala" className="app-shell grid-bg min-h-screen px-4 py-10">
+    <main data-palette="scala" className="app-shell min-h-screen bg-[#f6f4ff] px-4 py-10 text-[#0b1530]">
       <div className="mx-auto max-w-6xl">
         <div className="text-center">
           <ScalaLogo className="mx-auto mb-4 h-20" />
-          <h1 className="text-3xl font-black">Escolha o plano da sua empresa</h1>
+          <h1 className="text-3xl font-black tracking-tight md:text-5xl">Escolha o plano da sua empresa</h1>
           <p className="mt-1 text-sm text-muted">{setor ? `Recomendado para ${SECTORS[setor].label}. ` : ""}Liberação automática assim que o pagamento for confirmado · garantia de 7 dias</p>
                 <TrialButton className="mt-5" />
           <div className="mt-5 flex flex-wrap justify-center gap-3">
@@ -56,8 +56,8 @@ function Plans() {
             const v = pr ? (ciclo === "anual" ? (k ? pr.yearlyKeys : pr.yearly) : (k ? pr.monthlyKeys : pr.monthly)) : null;
             const top = p.id === "negocio";
             return (
-              <div key={p.id} className={`relative flex flex-col rounded-3xl border bg-panel p-5 shadow-sm ${top ? "border-accent shadow-[0_16px_50px_rgba(21,101,192,0.18)]" : "border-line"}`}>
-                {top && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-accent px-3 py-1 text-[11px] font-bold text-on-accent">Mais escolhido</span>}
+              <div key={p.id} className={`relative flex flex-col rounded-3xl bg-white p-6 ${top ? "shadow-[0_40px_90px_-35px_rgba(109,76,224,.7)] ring-2 ring-[#6d4ce0]" : "shadow-[0_20px_50px_-30px_rgba(15,23,42,.35)] ring-1 ring-slate-900/5"}`}>
+                {top && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-[#6d4ce0] to-[#38bdf8] px-3 py-1 text-[11px] font-bold text-white">Mais escolhido</span>}
                 <div className="text-sm font-bold uppercase tracking-wider text-accent">{p.name}</div>
                 <div className="text-xs text-muted">{p.tagline}</div>
                 <div className="mt-3 text-3xl font-black">{v === null ? "…" : brl(v)}<span className="text-sm font-medium text-muted">/{ciclo === "anual" ? "ano" : "mês"}</span></div>
@@ -74,12 +74,12 @@ function Plans() {
                   <div className="text-[11px] font-bold uppercase tracking-wider text-accent">Ideal para</div>
                   <ul className="mt-1 space-y-1 text-xs text-muted">{p.segments.map((g) => <li key={g}>• {g}</li>)}</ul>
                 </div>
-                <Link href={q(p.id, p.keysOption)} className={`mt-5 flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold ${top ? "bg-gradient-to-r from-[#1565c0] to-[#22c55e] text-white" : "border border-accent text-accent hover:bg-accent/10"}`}><Sparkles className="h-4 w-4" /> Assinar {p.name}</Link>
+                <Link href={q(p.id, p.keysOption)} className={`mt-5 flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold ${top ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white shadow-[0_18px_40px_-12px_rgba(16,185,129,.7)]" : "bg-[#0b1530] text-white hover:bg-[#1b1446]"}`}><Sparkles className="h-4 w-4" /> Assinar {p.name}</Link>
               </div>
             );
           })}
         </div>
-        <div className="mt-10 overflow-x-auto rounded-3xl border border-line bg-panel p-4">
+        <div className="mt-10 overflow-x-auto rounded-3xl bg-white p-5 shadow-[0_20px_50px_-30px_rgba(15,23,42,.35)] ring-1 ring-slate-900/5">
           <table className="w-full text-sm">
             <thead><tr className="text-left"><th className="py-2">Recursos</th>{PLANS.map((p) => <th key={p.id} className="text-center">{p.name}</th>)}</tr></thead>
             <tbody>

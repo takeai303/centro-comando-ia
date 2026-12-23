@@ -21,7 +21,7 @@ export default function PrimeiroAcesso() {
     window.location.href = "/";
   }
   return (
-    <main data-palette="scala" className="app-shell grid-bg relative flex min-h-screen items-center justify-center p-4">
+    <main data-palette="scala" className="app-shell relative flex min-h-screen items-center justify-center p-4">
       <form onSubmit={submit} className="w-full max-w-md rounded-2xl border border-line bg-panel/90 p-8 shadow-[0_20px_70px_rgba(21,101,192,0.18)] backdrop-blur">
         <div className="mb-6 flex flex-col items-center text-center">
           <ScalaLogo className="mb-3 h-28" />
