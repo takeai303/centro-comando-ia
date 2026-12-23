@@ -24,12 +24,14 @@ export async function openaiSpeech(text: string, voice = "nova"): Promise<Buffer
   return Buffer.from(await res.arrayBuffer());
 }
 
-// Usa o provedor escolhido em "Áudio com IA"; se falhar, tenta o outro.
+// Usa o provedor escolhido em "Áudio com IA". Voz GPT: se falhar, tenta o ElevenLabs. ElevenLabs: nunca troca de voz.
 export async function speechForReply(raw: string): Promise<Buffer> {
   const cfg = await getConfig();
   // O link vai por texto (junto do áudio): no áudio a IA não lê o endereço
   const text = raw.replace(/https?:\/\/\S+/g, "o link aqui embaixo").replace(/\s{2,}/g, " ").trim() || raw;
-  const order = cfg.AUDIO_PROVIDER === "elevenlabs" ? ["elevenlabs", "openai"] : ["openai", "elevenlabs"];
+  // Com ElevenLabs escolhido, a voz é SEMPRE a do ElevenLabs: se falhar, a resposta vai em texto
+  // (não troca para outra voz no meio da conversa, que soa estranho para o cliente)
+  const order = cfg.AUDIO_PROVIDER === "elevenlabs" ? ["elevenlabs"] : ["openai", "elevenlabs"];
   let lastErr: unknown;
   for (const p of order) {
     try {
