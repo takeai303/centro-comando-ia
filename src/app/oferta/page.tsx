@@ -2,7 +2,7 @@
 import { TrialButton } from "@/components/TrialButton";
 // Página de vendas Scala AI com VSL: a oferta (copy SPIN + storytelling, áreas da plataforma, planos, garantia) só aparece quando o vídeo termina.
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, usePathname } from "next/navigation";
 import Link from "next/link";
 import {
   Lock, Check, Bot, CalendarDays, Wallet, Users, Building, Megaphone, Radar, HeartHandshake, MapPin, Coffee,
@@ -10,7 +10,7 @@ import {
   Package,
   PhoneCall, MapPinned,
 } from "lucide-react";
-import { PROMO, perDay, brlDay, CHECKOUT_LINKS, type PlanPrices, type PlanTier } from "@/lib/modules";
+import { PROMO, perDay, brlDay, checkoutLinks, type PlanPrices, type PlanTier } from "@/lib/modules";
 import { PlanCard } from "@/components/PlanCard";
 import { SitePixel, sitePixelTrack } from "@/components/SitePixel";
 import { GoogleReviews } from "@/components/GoogleReviews";
@@ -185,6 +185,8 @@ function RevealPixel({ on }: { on: boolean }) {
 
 function Offer() {
   const sp = useSearchParams();
+  const gw = usePathname()?.startsWith("/t/") ? "ticto" as const : "kiwify" as const;
+  const CHECKOUT_LINKS = checkoutLinks(gw);
   const ref = (sp.get("ref") ?? "").replace(/[^\w-]/g, "");
   const setor = (sp.get("setor") ?? "").replace(/[^\w-]/g, "");
   const [info, setInfo] = useState<{ plans: PlanPrices; vsl: { url: string; poster?: string; revealSeconds: number }; tour?: { url: string; poster?: string } } | null>(null);
@@ -312,7 +314,7 @@ function Offer() {
                   <h2 className="mt-4 text-3xl font-black tracking-tight md:text-5xl">Seu primeiro mês por <span className={TEXT_GRAD}>R$ 29,90</span></h2>
                   <p className="mx-auto mt-4 max-w-xl text-slate-600 md:text-lg">Plano Autônomo com a IA já ligada: 1 WhatsApp, vendedor de IA 24h, CRM e agenda. Você só conecta o seu WhatsApp. Depois R$ 97,00/mês, sem fidelidade.</p>
                   <p className="mt-2 text-sm font-bold text-[#b45309]">Vagas limitadas: garanta a sua agora.</p>
-                  <TrialButton className="mt-7" />
+                  <TrialButton className="mt-7" gw={gw} />
                 </div>
               </div>
             </div>

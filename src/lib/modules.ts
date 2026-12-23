@@ -100,6 +100,18 @@ export const CHECKOUT_LINKS: Partial<Record<PlanTier | "scripts" | "online" | "l
   lancha: "https://pay.kiwify.com.br/GMeg3hp", // Kiwify: Mentoria Black Arkan Lancha R$ 10.846
   scripts: "https://pay.kiwify.com.br/91M5gxg", // produto "Script de Vendas para WhatsApp" na Kiwify
 };
+// Funil duplicado na Ticto (/t/oferta → /t/upgrade → /t/upgrade/ultima-chance → /t/obrigado).
+// Enquanto um link da Ticto não for cadastrado aqui, aquela etapa usa o link da Kiwify.
+export const CHECKOUT_LINKS_TICTO: Partial<Record<PlanTier | "scripts" | "online" | "lancha", string>> = {
+  essencial: "", // Autônomo: R$ 29,90 no 1º mês, depois R$ 97
+  agencia: "", // Grande Empresa & Agência R$ 797 (upsell)
+  negocio: "", // Pequena e Média Empresa R$ 497 (downsell)
+};
+export type Gateway = "kiwify" | "ticto";
+export const checkoutLinks = (gw: Gateway = "kiwify") =>
+  gw === "ticto" ? { ...CHECKOUT_LINKS, ...Object.fromEntries(Object.entries(CHECKOUT_LINKS_TICTO).filter(([, v]) => v)) } as typeof CHECKOUT_LINKS : CHECKOUT_LINKS;
+// Prefixo dos endereços do funil de cada gateway
+export const funnelBase = (gw: Gateway = "kiwify") => (gw === "ticto" ? "/t" : "");
 // Downsell do funil: upgrade para o Pequena e Média Empresa (chave própria) por R$ 197 no 1º mês e R$ 397 depois
 export const PROMO_UP = { tier: "negocio" as const, first: 197, then: 397 };
 

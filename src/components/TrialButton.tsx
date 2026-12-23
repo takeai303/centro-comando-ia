@@ -2,13 +2,14 @@
 // Botão da oferta de entrada (R$ 29,90 no 1º mês): grande, pulsando e com brilho (páginas de venda e de planos)
 import { PROMO, perDay } from "@/lib/modules";
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-export function TrialButton({ className = "" }: { className?: string }) {
+export function TrialButton({ className = "", gw = "kiwify" }: { className?: string; gw?: "kiwify" | "ticto" }) {
+  const path = gw === "ticto" ? `${PROMO.path}?gw=ticto` : PROMO.path;
   return (
     <div className={`flex flex-col items-center ${className}`}>
       <style>{`@keyframes trialPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(16,185,129,.65)}50%{transform:scale(1.06);box-shadow:0 0 0 16px rgba(16,185,129,0)}}@keyframes trialShine{0%{left:-60%}60%,100%{left:130%}}`}</style>
       <a
-        href={PROMO.path}
-        onClick={(e) => { const q = new URLSearchParams(window.location.search); const keep = new URLSearchParams(); for (const k of ["ref", "setor", "utm_source", "utm_campaign"]) { const v = q.get(k); if (v) keep.set(k, v); } if (keep.size) { e.preventDefault(); window.location.href = `${PROMO.path}?${keep.toString()}`; } }}
+        href={path}
+        onClick={(e) => { const q = new URLSearchParams(window.location.search); const keep = new URLSearchParams(); for (const k of ["ref", "setor", "utm_source", "utm_campaign"]) { const v = q.get(k); if (v) keep.set(k, v); } if (keep.size) { e.preventDefault(); if (gw === "ticto") keep.set("gw", "ticto"); window.location.href = `${PROMO.path}?${keep.toString()}`; } }}
         style={{ animation: "trialPulse 1.6s ease-in-out infinite" }}
         className="relative inline-flex items-center gap-3 overflow-hidden rounded-full bg-gradient-to-r from-emerald-500 to-green-600 px-8 py-4 text-lg font-black uppercase tracking-wide text-white shadow-xl md:px-12 md:py-5 md:text-2xl"
       >
