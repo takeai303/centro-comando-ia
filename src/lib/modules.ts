@@ -104,8 +104,8 @@ export const CHECKOUT_LINKS: Partial<Record<PlanTier | "scripts" | "online" | "l
 // Enquanto um link da Ticto não for cadastrado aqui, aquela etapa usa o link da Kiwify.
 export const CHECKOUT_LINKS_TICTO: Partial<Record<PlanTier | "scripts" | "online" | "lancha", string>> = {
   essencial: "", // Autônomo: R$ 29,90 no 1º mês, depois R$ 97
-  agencia: "", // Grande Empresa & Agência R$ 797 (upsell)
-  negocio: "", // Pequena e Média Empresa R$ 497 (downsell)
+  agencia: "https://payment.ticto.app/O14E0FF92", // Grande Empresa & Agência R$ 797 (upsell)
+  negocio: "https://payment.ticto.app/O2E6241B1", // Pequena e Média Empresa R$ 497 (downsell)
 };
 export type Gateway = "kiwify" | "ticto";
 export const checkoutLinks = (gw: Gateway = "kiwify") =>
