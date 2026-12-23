@@ -34,7 +34,8 @@ export async function igPublishStatus() {
 
 const absUrl = (u: string) => (u.startsWith("http") ? u : `${appUrl()}${u.startsWith("/") ? "" : "/"}${u}`);
 
-// Avança uma postagem: cria o contêiner, confere o processamento e publica
+// Avança uma postagem: cria o contêiner, confere o processamento e publica.
+// Reel: só na aba Reels (fora do feed principal) e com capa gerada pelo painel (/api/public/reel-cover).
 export async function stepPost(id: string): Promise<any> {
   const p = await prisma.igPost.findUnique({ where: { id } });
   if (!p || !["pending", "processing"].includes(p.status)) return p;
@@ -45,7 +46,7 @@ export async function stepPost(id: string): Promise<any> {
     if (!container) {
       const c = p.mediaType === "IMAGE"
         ? await ig(`${uid}/media`, "POST", { image_url: absUrl(p.videoUrl), caption: p.caption.slice(0, 2200) })
-        : await ig(`${uid}/media`, "POST", { media_type: "REELS", video_url: absUrl(p.videoUrl), caption: p.caption.slice(0, 2200), share_to_feed: "true" });
+        : await ig(`${uid}/media`, "POST", { media_type: "REELS", video_url: absUrl(p.videoUrl), caption: p.caption.slice(0, 2200), share_to_feed: "false", cover_url: absUrl(`/api/public/reel-cover/${p.id}`) });
       container = String(c.id);
       await prisma.igPost.update({ where: { id }, data: { containerId: container, status: "processing", error: "" } });
     }
