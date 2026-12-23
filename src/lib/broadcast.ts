@@ -164,14 +164,34 @@ export async function tickCampaign(campaignId: string) {
     return { sent: true, itemId: item.id };
   } catch (e) {
     const msg = (e as Error).message.slice(0, 300);
+    // WhatsApp caiu (sessão fechada no servidor): o contato NÃO vira erro nem a campanha pausa.
+    // Ele continua na fila e a campanha tenta de novo sozinha (2, 4, 6... até 10 min) até o WhatsApp voltar,
+    // e continua exatamente de onde parou. Só pausa se ficar mais de ~12 h sem conseguir.
+    if (c.channel === "whatsapp" && isConnError(msg)) {
+      const n = Number(/tentativa (\d+)/.exec(item.error ?? "")?.[1] ?? 0) + 1;
+      await prisma.broadcastItem.update({ where: { id: item.id }, data: { error: `Aguardando o WhatsApp reconectar (tentativa ${n}). A campanha continua sozinha de onde parou.` } });
+      if (n >= 80) {
+        await prisma.broadcastCampaign.update({ where: { id: c.id }, data: { status: "paused" } });
+        await logActivity("prospeccao", `Disparo pausado: o WhatsApp ficou desconectado por muitas horas (${c.name}). Reconecte e clique em Iniciar.`);
+      } else {
+        await prisma.broadcastCampaign.update({ where: { id: c.id }, data: { nextSendAt: new Date(Date.now() + Math.min(10, 2 * n) * 60_000) } });
+        if (n === 1 || n % 6 === 0) await logActivity("prospeccao", `Disparo aguardando o WhatsApp reconectar: ${c.name}`);
+      }
+      return { sent: false, reason: "waiting_connection", error: msg };
+    }
     await prisma.broadcastItem.update({ where: { id: item.id }, data: { status: "ERROR", error: msg } });
-    // WhatsApp desconectado/sem configuração, ou 3 erros seguidos: pausa para não queimar a lista inteira
-    const last = await prisma.broadcastItem.findMany({ where: { campaignId: c.id, status: { in: ["SENT", "ERROR"] } }, orderBy: { position: "desc" }, take: 3, select: { status: true } });
-    if (/conect|connection|instance|inst[âa]ncia|close|habilit|evolution|whatsapp|comtele|removida|configure/i.test(msg) || (last.length === 3 && last.every((x) => x.status === "ERROR"))) {
+    // Sem configuração, ou 5 erros seguidos (número a número): pausa para não queimar a lista inteira
+    const last = await prisma.broadcastItem.findMany({ where: { campaignId: c.id, status: { in: ["SENT", "ERROR"] } }, orderBy: { position: "desc" }, take: 5, select: { status: true } });
+    if (/habilit|comtele|removida|configure|n[ãa]o foi habilitado/i.test(msg) || (last.length === 5 && last.every((x) => x.status === "ERROR"))) {
       await prisma.broadcastCampaign.update({ where: { id: c.id }, data: { status: "paused" } });
     }
     return { sent: false, reason: "error", error: msg };
   }
+}
+
+// Erro de conexão do WhatsApp (sessão caiu, desconectado, servidor reiniciando): espera e tenta de novo
+export function isConnError(msg: string) {
+  return /connection closed|caiu no servidor|desconectad|n[ãa]o conectado|not connected|connection (lost|failure)|ECONNRESET|ETIMEDOUT|fetch failed|HTTP 50[234]|timed? ?out/i.test(msg);
 }
 
 // Chamado pela função agendada (a cada minuto) para todas as organizações

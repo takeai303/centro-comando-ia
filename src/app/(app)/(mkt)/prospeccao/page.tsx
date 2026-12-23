@@ -510,7 +510,7 @@ function CampaignDetail({ id, onChanged, toast }: { id: string; onChanged: () =>
             <div key={i.id} className="rounded-xl border border-line bg-bg/30 p-2.5 text-sm">
               <div className="flex items-center gap-2"><S.icon className={cn("h-4 w-4", S.cls)} /><b className="truncate">{i.name || "—"}</b>{i.company && <span className="truncate text-xs text-muted">· {i.company}</span>}<span className="font-mono text-xs text-muted">{fmtPhone(i.phone)}</span><span className={cn("ml-auto text-xs", S.cls)}>{S.label}{i.sentAt ? ` · ${dateTimeBR(i.sentAt)}` : ""}</span></div>
               {i.text && <p className="mt-1.5 whitespace-pre-wrap rounded-lg bg-panel-2/60 p-2 text-xs">{i.text}</p>}
-              {i.error && <p className="mt-1 text-xs text-bad">{i.error}</p>}
+              {i.error && <p className={`mt-1 text-xs ${i.status === "PENDING" ? "text-amber-600" : "text-bad"}`}>{i.error}</p>}
             </div>
           );
         })}

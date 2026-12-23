@@ -1,6 +1,6 @@
 import { api, body } from "@/lib/api";
 import { prisma } from "@/lib/db";
-import { tickCampaign } from "@/lib/broadcast";
+import { tickCampaign, isConnError } from "@/lib/broadcast";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -23,6 +23,11 @@ export const POST = api(async (req, ctx) => {
     return prisma.broadcastCampaign.update({ where: { id }, data: { status: "scheduled", nextSendAt: when } });
   }
   if (action === "start") {
+    // Quem falhou só porque o WhatsApp caiu volta para a fila (na posição original) antes de continuar
+    const errs = await prisma.broadcastItem.findMany({ where: { campaignId: id, status: "ERROR" }, select: { id: true, error: true } });
+    const conn = errs.filter((x) => isConnError(x.error ?? "")).map((x) => x.id);
+    if (conn.length) await prisma.broadcastItem.updateMany({ where: { id: { in: conn } }, data: { status: "PENDING", error: null } });
+    await prisma.broadcastItem.updateMany({ where: { campaignId: id, status: "PENDING", error: { startsWith: "Aguardando o WhatsApp" } }, data: { error: null } });
     await prisma.broadcastCampaign.update({ where: { id }, data: { status: "running", nextSendAt: new Date() } });
     return tickCampaign(id);
   }
