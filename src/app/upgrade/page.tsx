@@ -20,7 +20,7 @@ export default function Upgrade() {
         <p className="mx-auto mt-4 max-w-2xl text-slate-600 md:text-lg">O Autônomo atende. O plano completo <b className="text-[#0b2342]">vai atrás do cliente</b>: prospecta empresas no Google, dispara no WhatsApp, cria anúncios, funis e sites, e coloca 4 vendedores de IA trabalhando ao mesmo tempo. Tudo o que uma equipe de {money0(savingTotal("agencia"))} por mês faria, por {money0(797)}.</p>
         <div className="mx-auto mt-8 max-w-2xl rounded-3xl border-2 border-amber-300 bg-amber-50 p-6 text-amber-950">
           <p className="text-sm font-black uppercase tracking-widest text-amber-700">Faça a conta por dia</p>
-          <p className="mt-1 text-4xl font-black md:text-6xl">🍔 {brlDay(perDay(797))}<span className="text-lg md:text-2xl"> por dia</span></p>
+          <p className="mt-1 text-4xl font-black md:text-6xl">{brlDay(perDay(797))}<span className="text-lg md:text-2xl"> por dia</span></p>
           <p className="mt-2 font-semibold">O valor de um lanche por dia. Só que o lanche acaba em 10 minutos, e o seu time comercial trabalha 24 horas. São 4 vendedores de IA por {brlDay(perDay(797 / 4))} por dia cada um.</p>
           <p className="mt-2 text-xs text-amber-900/80">Cobrado por mês: {money0(797)}. Valor por dia calculado em um mês de 30 dias.</p>
         </div>

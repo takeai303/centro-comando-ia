@@ -27,7 +27,7 @@ export default function ScriptsDeVendas() {
           <h1 className="mt-4 text-3xl font-black leading-tight md:text-5xl">Pare de perder venda no WhatsApp por <span className={TEXT_GRAD}>não saber o que responder</span></h1>
           <p className="mx-auto mt-4 max-w-2xl text-slate-600 md:text-lg">3 scripts profissionais, testados em conversas reais, que dizem exatamente o que falar em cada etapa: do primeiro "oi" até o cliente pagar. Funcionam na sua IA de atendimento ou com a sua equipe.</p>
           <div className="mt-8"><Cta big /></div>
-          <p className="mt-5 text-lg font-black text-amber-600">🍔 Menos que um hambúrguer, uma única vez. Dá R$ 3,30 por script.</p>
+          <p className="mt-5 text-lg font-black text-amber-600">Menos que um hambúrguer, uma única vez. Dá R$ 3,30 por script.</p>
           <p className="mt-2 text-sm text-slate-500">Pagamento único · acesso imediato · garantia de 7 dias</p>
         </div>
       </section>
@@ -85,7 +85,7 @@ export default function ScriptsDeVendas() {
             <p className="mt-4 text-sm font-bold text-slate-400 line-through decoration-red-400/70">R$ 97,00</p>
             <p className="text-5xl font-black">{PRICE}</p>
             <p className="text-xs text-slate-500">pagamento único · sem mensalidade</p>
-            <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-950 ring-1 ring-amber-300">🍔 O hambúrguer acaba em 10 minutos. Os scripts você usa em toda venda.</p>
+            <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-950 ring-1 ring-amber-300">O hambúrguer acaba em 10 minutos. Os scripts você usa em toda venda.</p>
             <ul className="mx-auto mt-5 max-w-xs space-y-1.5 text-left text-sm">{["Script de Atendimento Receptivo", "Script de SDR de Prospecção", "Script de Follow-up e Recuperação", "Guia de como usar na sua IA", "Acesso imediato"].map((t) => <li key={t} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#6d4ce0]" />{t}</li>)}</ul>
             <div className="mt-6"><Cta /></div>
             <p className="mt-3 text-xs text-slate-500">Uma única venda recuperada já paga o investimento.</p>

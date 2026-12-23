@@ -539,8 +539,7 @@ function Offer() {
               <h2 className="mt-2 text-3xl font-black leading-tight md:text-5xl">Um vendedor 24h por <span className={TEXT_GRAD}>menos que um hambúrguer por dia</span></h2>
               <div className="mx-auto mt-8 grid max-w-3xl gap-3 text-left md:grid-cols-2">
                 <div className="rounded-3xl border border-amber-200 bg-white p-6">
-                  <div className="text-5xl">🍔</div>
-                  <b className="mt-3 block text-lg">Um hambúrguer</b>
+                  <b className="block text-3xl font-black text-slate-400 line-through">Um lanche</b>
                   <ul className="mt-2 space-y-1.5 text-sm text-slate-600">{["Acaba em 10 minutos", "Mata a fome de uma pessoa", "Amanhã você paga outro"].map((x) => <li key={x} className="flex gap-2"><X className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />{x}</li>)}</ul>
                 </div>
                 <div className="rounded-3xl bg-white p-6 shadow-[0_24px_60px_rgba(109,76,224,0.2)] ring-2 ring-[#5b21b6]">

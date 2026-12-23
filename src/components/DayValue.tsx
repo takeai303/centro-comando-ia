@@ -10,7 +10,6 @@ const LINE: Partial<Record<PlanTier, string>> = {
 export function DayValue({ tier, price, promo = false }: { tier: PlanTier; price: number; promo?: boolean }) {
   return (
     <div className="mt-3 flex items-center gap-3 rounded-2xl bg-amber-50 p-3 text-left text-amber-950 ring-1 ring-amber-300">
-      <span className="text-4xl" aria-hidden>🍔</span>
       <div>
         <div className="text-2xl font-black leading-none">{brlDay(perDay(price))}<span className="text-sm font-bold"> por dia</span></div>
         {LINE[tier] && <div className="mt-1 text-xs font-semibold">{LINE[tier]}</div>}
