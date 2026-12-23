@@ -546,6 +546,7 @@ export default function Mentoria() {
             <h3 className="serif mt-2 text-4xl text-white">Online Mentorship</h3>
             <div className="kicker mt-1 !text-[#8d949b]">Até 3 horas ao vivo</div>
             <div className="mt-8 flex items-start gap-1"><span className="serif mt-3 text-2xl text-[#8d949b]">R$</span><span className="serif metal text-7xl">3.997</span></div>
+            <div className="mt-4 border-l-2 border-[#2fd08d] pl-4"><div className="serif text-3xl text-white">R$ 10,95 <span className="text-xl">por dia</span></div><p className="mt-1 text-[13px] leading-5 text-[#a7acb1]">Diluído em 1 ano de uso: menos que um hambúrguer por dia. Valor total de R$ 3.997, pago uma única vez.</p></div>
             <ul className="mt-8 flex-1 space-y-0 text-[15px]">
               {["Até 3 horas de mentoria online ao vivo", "Técnica de vendas e quebra de objeções", "Funil de vendas com esteira de produtos: o cliente compra de você várias vezes", "Bate-papo para tirar as suas dúvidas", "Acompanhamento pelo WhatsApp", "Materiais de apoio"].map((t) => <li key={t} className="flex gap-3 border-b py-4 line text-[#e3e5e8]"><span className="green">—</span>{t}</li>)}
               {["Dia inteiro na lancha", "Mentoria de tráfego pago", "12 meses do painel Scala AI"].map((t) => <li key={t} className="flex gap-3 border-b py-4 line text-[#5d6268] line-through"><span>—</span>{t}</li>)}
@@ -560,6 +561,7 @@ export default function Mentoria() {
             <h3 className="serif mt-2 text-4xl text-white">Yacht Mentorship</h3>
             <div className="kicker mt-1 !text-[#8d949b]">1 dia inteiro na lancha</div>
             <div className="mt-8 flex items-start gap-1"><span className="serif mt-3 text-2xl text-[#8d949b]">R$</span><span className="serif metal text-7xl">10.846</span></div>
+            <div className="mt-4 border-l-2 border-[#2fd08d] pl-4"><div className="serif text-3xl text-white">R$ 29,72 <span className="text-xl">por dia</span></div><p className="mt-1 text-[13px] leading-5 text-[#a7acb1]">Diluído em 1 ano, o mesmo prazo do painel incluso: o valor de um lanche por dia. Valor total de R$ 10.846, pago uma única vez.</p></div>
             <ul className="mt-8 space-y-0 text-[15px]">
               {["Um dia inteiro de mentoria exclusiva na lancha", "Transporte black: buscamos e levamos você em casa", "Churrasco, frios, bebidas e drinks, tudo pago pela DRB", "Técnica de vendas e quebra de objeções", "Funil de vendas com esteira de produtos: o cliente compra de você várias vezes", "Acesso direto ao WhatsApp do mentor e materiais de apoio"].map((t) => <li key={t} className="flex gap-3 border-b py-4 line text-[#e3e5e8]"><span className="green">—</span>{t}</li>)}
               <li className="flex gap-3 border-b py-4 line text-[#e3e5e8]"><span className="green">—</span><span><b>Bônus: mentoria de tráfego pago</b>, o sistema de atração de clientes qualificados</span></li>

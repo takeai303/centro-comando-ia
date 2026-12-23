@@ -88,6 +88,9 @@ export function planModules(tier: PlanTier, keys: boolean, sector = ""): ModuleI
 // Preços padrão (editáveis no Super Admin). "keys" = com as chaves de IA da Matriz inclusas
 // Oferta de entrada: plano Autônomo com a IA já ligada (chave da Matriz) por R$ 29,90 no 1º mês e R$ 97,00/mês depois
 export const PROMO = { tier: "essencial" as const, first: 29.9, then: 97, path: "/primeiro-mes" };
+// Valor por dia usado em todo o funil (mês de 30 dias): R$ 97 = R$ 3,23 por dia
+export const perDay = (price: number, days = 30) => Math.round((price / days) * 100) / 100;
+export const brlDay = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 // Checkout de cada plano na PerfectPay (a venda aprovada chega pelo webhook e libera o painel)
 export const CHECKOUT_LINKS: Partial<Record<PlanTier | "scripts" | "online" | "lancha", string>> = {
   essencial: "https://pay.kiwify.com.br/oB2utfp", // Kiwify: R$ 29,90 no 1º mês, depois R$ 97

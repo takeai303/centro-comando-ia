@@ -10,7 +10,7 @@ import {
   Package,
   PhoneCall, MapPinned,
 } from "lucide-react";
-import { PROMO, CHECKOUT_LINKS, type PlanPrices, type PlanTier } from "@/lib/modules";
+import { PROMO, perDay, brlDay, CHECKOUT_LINKS, type PlanPrices, type PlanTier } from "@/lib/modules";
 import { PlanCard } from "@/components/PlanCard";
 import { SitePixel, sitePixelTrack } from "@/components/SitePixel";
 import { GoogleReviews } from "@/components/GoogleReviews";
@@ -532,13 +532,40 @@ function Offer() {
             </div>
           </section>
 
+          {/* Valor por dia: menos que um hambúrguer */}
+          <section className="bg-gradient-to-b from-amber-50 to-white py-16">
+            <div className="mx-auto max-w-4xl px-4 text-center">
+              <p className="text-sm font-black uppercase tracking-widest text-amber-700">Faça a conta por dia</p>
+              <h2 className="mt-2 text-3xl font-black leading-tight md:text-5xl">Um vendedor 24h por <span className={TEXT_GRAD}>menos que um hambúrguer por dia</span></h2>
+              <div className="mx-auto mt-8 grid max-w-3xl gap-3 text-left md:grid-cols-2">
+                <div className="rounded-3xl border border-amber-200 bg-white p-6">
+                  <div className="text-5xl">🍔</div>
+                  <b className="mt-3 block text-lg">Um hambúrguer</b>
+                  <ul className="mt-2 space-y-1.5 text-sm text-slate-600">{["Acaba em 10 minutos", "Mata a fome de uma pessoa", "Amanhã você paga outro"].map((x) => <li key={x} className="flex gap-2"><X className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />{x}</li>)}</ul>
+                </div>
+                <div className="rounded-3xl bg-white p-6 shadow-[0_24px_60px_rgba(109,76,224,0.2)] ring-2 ring-[#5b21b6]">
+                  <div className={`text-5xl font-black ${TEXT_GRAD}`}>{brlDay(perDay(PROMO.then))}</div>
+                  <b className="mt-3 block text-lg">por dia, a sua IA da Scala</b>
+                  <ul className="mt-2 space-y-1.5 text-sm text-slate-700">{["Trabalha 24 horas, inclusive domingo", "Responde seus clientes em segundos", "Agenda, vende e envia o link de pagamento"].map((x) => <li key={x} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#6d4ce0]" />{x}</li>)}</ul>
+                </div>
+              </div>
+              <p className="mt-6 text-lg font-bold">E no 1º mês sai por só {brlDay(perDay(PROMO.first))} por dia.</p>
+              <div className="mx-auto mt-6 max-w-3xl rounded-3xl bg-[#0b2342] p-6 text-left text-white md:p-8">
+                <h3 className="text-xl font-black md:text-2xl">Parcelar um lanche em 3x não deixa ele mais barato.</h3>
+                <p className="mt-2 text-white/80">Ele custa o mesmo, acaba no mesmo dia e a conta fica para os próximos meses. Aqui não tem parcela: é uma mensalidade, sem fidelidade, de uma ferramenta que trabalha para trazer dinheiro. Não fez sentido? Você cancela.</p>
+              </div>
+              <button onClick={goPlans} className={`mt-7 inline-flex items-center gap-2 rounded-full px-8 py-4 text-base font-black text-white shadow-lg ${GRAD}`}><Rocket className="h-5 w-5" /> Quero por {brl(PROMO.first)}</button>
+              <p className="mt-3 text-xs text-slate-500">Plano Autônomo, cobrado por mês: {brl(PROMO.first)} no 1º mês e {brl(PROMO.then)}/mês depois. Valor por dia calculado em um mês de 30 dias.</p>
+            </div>
+          </section>
+
           {/* Planos */}
           <section id="planos" className="scroll-mt-20 py-16">
             <div className="mx-auto max-w-6xl px-4">
               <div className="text-center">
                 <p className="text-sm font-black uppercase tracking-widest text-violet-600">🎁 Condição liberada para quem assistiu o vídeo</p>
                 <h2 className="mt-2 text-2xl font-black md:text-4xl">Comece hoje por <span className={TEXT_GRAD}>{brl(PROMO.first)} no 1º mês</span></h2>
-                <p className="mx-auto mt-3 max-w-2xl text-slate-600">Por menos de R$ 1 por dia você coloca um vendedor de IA atendendo o seu WhatsApp 24 horas, respondendo em segundos, mandando áudio, agendando e fechando venda enquanto você dorme. Só a secretária que ele substitui custaria R$ 2.500 por mês.</p>
+                <p className="mx-auto mt-3 max-w-2xl text-slate-600">No 1º mês, por cerca de R$ 1 por dia, você coloca um vendedor de IA atendendo o seu WhatsApp 24 horas, respondendo em segundos, mandando áudio, agendando e fechando venda enquanto você dorme. Só a secretária que ele substitui custaria R$ 2.500 por mês.</p>
                 <p className="mt-2 text-sm text-slate-500">Acesso na hora · Pix ou cartão · garantia de 7 dias · sem fidelidade</p>
               </div>
               <div className="mx-auto mt-10 max-w-md">

@@ -1,6 +1,7 @@
 // Card de plano no mesmo modelo do site oficial (oferta, upsell e downsell)
 import { Check, Rocket } from "lucide-react";
 import { PLAN_BY_ID, PROMO, type PlanTier } from "@/lib/modules";
+import { DayValue } from "./DayValue";
 import { PlanChannels } from "./BrandLogos";
 import { PLAN_SAVINGS, savingTotal, money0 } from "@/lib/plan-savings";
 
@@ -21,6 +22,7 @@ export function PlanCard({ tier, price, oldPrice, href, cta, badge, top = true }
       {promo
         ? <><div className="mt-1 text-3xl font-black">{brl(PROMO.first)}<span className="text-sm font-semibold text-slate-400"> no 1º mês</span></div><div className="text-[11px] font-semibold text-[#5b21b6]">depois {brl(PROMO.then)}/mês · IA já ligada, sem configurar chave</div></>
         : <><div className="mt-1 text-3xl font-black">{brl(price)}<span className="text-sm font-semibold text-slate-400">/mês</span></div>{!p.keysOption && <div className="text-[11px] text-slate-400">usa a sua própria chave de IA</div>}</>}
+      <DayValue tier={tier} price={pays} promo={promo} />
       <PlanChannels wa={p.wa} social={p.modules.includes("instagram")} />
       <div className="mt-3 rounded-2xl border border-[#6d4ce0]/30 bg-[#6d4ce0]/5 p-3">
         <div className="text-[11px] font-black uppercase tracking-wider text-[#4c1d95]">O que você deixa de pagar por mês</div>

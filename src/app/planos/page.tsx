@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Check, Minus, Sparkles } from "lucide-react";
 import { ScalaLogo } from "@/components/Brand";
 import { PLANS, SECTORS, type PlanPrices } from "@/lib/modules";
+import { DayValue } from "@/components/DayValue";
 import { PlanChannels } from "@/components/BrandLogos";
 import { PLAN_SAVINGS, savingTotal, money0 } from "@/lib/plan-savings";
 
@@ -61,6 +62,7 @@ function Plans() {
                 <div className="text-xs text-muted">{p.tagline}</div>
                 <div className="mt-3 text-3xl font-black">{v === null ? "…" : brl(v)}<span className="text-sm font-medium text-muted">/{ciclo === "anual" ? "ano" : "mês"}</span></div>
                 {keys && !p.keysOption && <div className="text-[11px] text-muted">neste plano você usa a sua chave</div>}
+                {v !== null && <DayValue tier={p.id} price={v} />}
                 <PlanChannels wa={p.wa} dark social={p.modules.includes("instagram")} />
                 <div className="mt-3 rounded-2xl border border-ok/30 bg-ok/5 p-3">
                   <div className="text-[11px] font-black uppercase tracking-wider text-ok">O que você deixa de pagar por mês</div>

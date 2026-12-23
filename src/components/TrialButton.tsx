@@ -1,6 +1,6 @@
 "use client";
 // Botão da oferta de entrada (R$ 29,90 no 1º mês): grande, pulsando e com brilho (páginas de venda e de planos)
-import { PROMO } from "@/lib/modules";
+import { PROMO, perDay } from "@/lib/modules";
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 export function TrialButton({ className = "" }: { className?: string }) {
   return (
@@ -17,6 +17,7 @@ export function TrialButton({ className = "" }: { className?: string }) {
         <span className="relative">Comece por {brl(PROMO.first)} no 1º mês</span>
       </a>
       <p className="mt-3 text-center text-sm font-semibold text-slate-600">Plano Autônomo com a IA já ligada: você só conecta seu WhatsApp. Depois {brl(PROMO.then)}/mês, sem fidelidade.</p>
+      <p className="mt-1 text-center text-base font-black text-amber-600">🍔 Dá {brl(perDay(PROMO.then))} por dia: menos que um hambúrguer</p>
     </div>
   );
 }
