@@ -10,22 +10,14 @@ import { readSheetFile, guessColumn, exportSheet } from "@/lib/sheet";
 import { GooglePlacesSearch } from "@/components/GooglePlacesSearch";
 import { MapsExtensionCard } from "@/components/MapsExtensionCard";
 import { LockedFeature } from "@/components/LockedFeature";
+import { CNAE_ALL, CNAE_GROUPS, CNAE_POPULAR } from "@/lib/cnae-list";
 import { useHasModule } from "@/components/SessionProvider";
 import { SchedulePicker, localInputToIso, fmtWhen, toLocalInput } from "@/components/SchedulePicker";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Toast = (t: string, tone?: "ok" | "bad") => void;
 const UFS = "AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split(" ");
-const SHORTCUTS = [
-  { label: "Pizzarias / Restaurantes", cnae: "5611201,5620104" },
-  { label: "Clínicas Médicas", cnae: "8630501,8630502,8630503" },
-  { label: "Odontologia", cnae: "8630504" },
-  { label: "Salões de Beleza", cnae: "9602501,9602502" },
-  { label: "Oficinas Mecânicas", cnae: "4520001" },
-  { label: "Lojas de Roupas", cnae: "4781400" },
-  { label: "Academias", cnae: "9313100" },
-  { label: "Imobiliárias", cnae: "6821801,6821802,6822600" },
-];
+const SHORTCUTS = CNAE_ALL;
 const normPhone = (raw: unknown) => {
   let d = String(raw ?? "").replace(/\D/g, "").replace(/^0+/, "");
   if (d.startsWith("55") && (d.length === 12 || d.length === 13)) return d;
@@ -168,7 +160,8 @@ function CnaeTab({ onImported, toast }: { onImported: () => void; toast: Toast }
   const exportRows = () => res.map((c) => ({ "Nome Fantasia": c.nomeFantasia, "Razão Social": c.razaoSocial, CNPJ: c.cnpj, "Telefone 1": c.telefone, "Telefone 2": c.telefone2, "E-mail": c.email, Bairro: c.bairro, CEP: c.cep, Cidade: c.cidade, UF: c.uf, Abertura: c.abertura, MEI: c.mei ? "Sim" : "Não", Tipo: c.matriz ? "Matriz" : "Filial", Situação: c.situacao }));
   return (
     <div className="space-y-3 text-sm">
-      <div className="flex flex-wrap gap-1.5">{SHORTCUTS.map((s) => <button key={s.label} onClick={() => setCnae(s.cnae)} className={cn("rounded-full border px-2.5 py-1 text-xs", cnae === s.cnae ? "border-accent/50 bg-accent/15 text-accent" : "border-line text-muted hover:text-ink")}>{s.label}</button>)}</div>
+      <div className="flex flex-wrap gap-1.5">{CNAE_POPULAR.map((s) => <button key={s.label} onClick={() => setCnae(s.cnae)} className={cn("rounded-full border px-2.5 py-1 text-xs", cnae === s.cnae ? "border-accent/50 bg-accent/15 text-accent" : "border-line text-muted hover:text-ink")}>{s.label}</button>)}</div>
+      <div><Label>Ramo de atividade ({CNAE_ALL.length} opções)</Label><Select value={CNAE_ALL.some((x) => x.cnae === cnae) ? cnae : ""} onChange={(e) => e.target.value && setCnae(e.target.value)}><option value="">Escolha o ramo da empresa…</option>{CNAE_GROUPS.map((g) => <optgroup key={g.group} label={g.group}>{g.items.map((x) => <option key={x.label} value={x.cnae}>{x.label}</option>)}</optgroup>)}</Select></div>
       <div className="grid gap-2 sm:grid-cols-4">
         <div className="sm:col-span-2"><Label>CNAE</Label><Input value={cnae} onChange={(e) => setCnae(e.target.value)} placeholder="ex.: 5611201 (vários: separe por vírgula)" /></div>
         <div><Label>UF</Label><Select value={uf} onChange={(e) => setUf(e.target.value)}><option value="">Todas</option>{UFS.map((u) => <option key={u}>{u}</option>)}</Select></div>

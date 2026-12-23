@@ -12,16 +12,7 @@ export function normalizePhone(raw: unknown): string | null {
   return d.length === 12 || d.length === 13 ? d : null;
 }
 
-export const CNAE_SHORTCUTS = [
-  { label: "Pizzarias / Restaurantes", cnae: "5611201,5620104" },
-  { label: "Clínicas Médicas", cnae: "8630501,8630502,8630503" },
-  { label: "Odontologia", cnae: "8630504" },
-  { label: "Salões de Beleza", cnae: "9602501,9602502" },
-  { label: "Oficinas Mecânicas", cnae: "4520001" },
-  { label: "Lojas de Roupas", cnae: "4781400" },
-  { label: "Academias", cnae: "9313100" },
-  { label: "Imobiliárias", cnae: "6821801,6821802,6822600" },
-];
+export { CNAE_ALL as CNAE_SHORTCUTS } from "./cnae-list";
 
 export type CnaeCompany = {
   cnpj: string; razaoSocial: string; nomeFantasia: string; telefone: string; telefone2: string; email: string; cidade: string; uf: string; situacao: string; ativa: boolean;
