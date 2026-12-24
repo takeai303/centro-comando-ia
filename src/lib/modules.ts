@@ -103,7 +103,7 @@ export const CHECKOUT_LINKS: Partial<Record<PlanTier | "scripts" | "online" | "l
 // Funil duplicado na Ticto (/t/oferta → /t/upgrade → /t/upgrade/ultima-chance → /t/obrigado).
 // Enquanto um link da Ticto não for cadastrado aqui, aquela etapa usa o link da Kiwify.
 export const CHECKOUT_LINKS_TICTO: Partial<Record<PlanTier | "scripts" | "online" | "lancha", string>> = {
-  essencial: "", // Autônomo: R$ 29,90 no 1º mês, depois R$ 97
+  essencial: "https://payment.ticto.app/O49944842", // Autônomo: R$ 29,90 no 1º mês, depois R$ 97
   agencia: "https://payment.ticto.app/O14E0FF92", // Grande Empresa & Agência R$ 797 (upsell)
   negocio: "https://payment.ticto.app/O2E6241B1", // Pequena e Média Empresa R$ 497 (downsell)
   online: "https://payment.ticto.app/O17607DB6", // Mentoria Black Arkan Online R$ 3.997 (/mentoria?gw=ticto)
