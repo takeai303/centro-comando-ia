@@ -106,6 +106,8 @@ export const CHECKOUT_LINKS_TICTO: Partial<Record<PlanTier | "scripts" | "online
   essencial: "", // Autônomo: R$ 29,90 no 1º mês, depois R$ 97
   agencia: "https://payment.ticto.app/O14E0FF92", // Grande Empresa & Agência R$ 797 (upsell)
   negocio: "https://payment.ticto.app/O2E6241B1", // Pequena e Média Empresa R$ 497 (downsell)
+  online: "", // Mentoria Black Arkan Online R$ 3.997 (/mentoria?gw=ticto)
+  lancha: "https://payment.ticto.app/O1BF3558E", // Mentoria Black Arkan Lancha R$ 10.846 (/mentoria?gw=ticto)
 };
 export type Gateway = "kiwify" | "ticto";
 export const checkoutLinks = (gw: Gateway = "kiwify") =>

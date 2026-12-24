@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, CreditCard, Plus, Minus } from "lucide-react";
 import { GoogleReviews } from "@/components/GoogleReviews";
-import { CHECKOUT_LINKS } from "@/lib/modules";
+import { checkoutLinks } from "@/lib/modules";
 import { SitePixel } from "@/components/SitePixel";
 
 /* eslint-disable @next/next/no-img-element */
@@ -239,13 +239,16 @@ function Faq() {
 export default function Mentoria() {
   const [qs, setQs] = useState("");
   const [funil, setFunil] = useState(false); // veio do funil da Scala AI (depois do upsell/downsell)
+  const [gw, setGw] = useState<"kiwify" | "ticto">("kiwify"); // ?gw=ticto: veio do funil da Ticto
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const ref = p.get("ref") || p.get("src") || p.get("utm_source") || "";
     setQs(ref ? `?src=${encodeURIComponent(ref)}` : "");
     setFunil(p.get("de") === "funil");
+    if (p.get("gw") === "ticto") setGw("ticto");
   }, []);
   // Checkout na PerfectPay
+  const CHECKOUT_LINKS = checkoutLinks(gw);
   const buy = (id: string) => `${id === LANCHA ? CHECKOUT_LINKS.lancha : CHECKOUT_LINKS.online}${qs}`;
   const [shift, setShift] = useState(0);
   useEffect(() => {
