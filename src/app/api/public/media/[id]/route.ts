@@ -9,7 +9,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const m = range?.match(/bytes=(\d+)-(\d*)/);
   const start = m ? Number(m[1]) : 0;
   const end = m && m[2] ? Number(m[2]) : null;
-  const r = await publicMediaBytes(id, start, end);
+  const r = await publicMediaBytes(id, start, end, !m); // sem Range: manda o arquivo inteiro (o Instagram baixa assim)
   if (!r) return new Response("Não encontrada", { status: 404 });
   const partial = Boolean(m) || r.end < r.total - 1;
   return new Response(new Uint8Array(r.body), {

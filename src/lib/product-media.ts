@@ -22,13 +22,14 @@ export async function mediaBase64(id: string) {
 }
 
 // Leitura pública (link enviado ao cliente / prévia no painel) – sem login
-export async function publicMediaBytes(id: string, start: number, endIncl: number | null) {
+export async function publicMediaBytes(id: string, start: number, endIncl: number | null, full = false) {
   return withSystem(async () => {
     const m = await prisma.productMedia.findUnique({ where: { id } });
     if (!m || !m.ready) return null;
     const all = await prisma.mediaChunk.findMany({ where: { mediaId: id }, orderBy: { idx: "asc" }, select: { idx: true, data: true } });
     const buf = Buffer.concat(all.map((c) => Buffer.from(c.data, "base64")));
-    const end = Math.min(endIncl ?? buf.length - 1, buf.length - 1, start + 4 * 1024 * 1024 - 1); // no máx. 4 MB por resposta
+    // Com Range (navegador): no máx. 4 MB por resposta. Sem Range (Instagram, WhatsApp baixando o arquivo): o arquivo inteiro
+    const end = full ? buf.length - 1 : Math.min(endIncl ?? buf.length - 1, buf.length - 1, start + 4 * 1024 * 1024 - 1);
     return { mime: m.mime, total: buf.length, start, end, body: buf.subarray(start, end + 1) };
   });
 }
