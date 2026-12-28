@@ -1,5 +1,5 @@
 // Piloto automático dos especialistas: trabalham sozinhos e mandam para o dono APROVAR no WhatsApp.
-// - Social Media (todo dia): cria o post (imagem + legenda) → aprovação → publica no Instagram
+// - Social Media (todo dia): 1 Reel em vídeo + Stories em carrossel (vendas, marketing, negócios) → aprovação (ou sozinha) → Instagram
 // - Copywriter (todo dia): 3 textos de anúncio + 1 texto de disparo → aprovação → fica salvo
 // - Gestor de tráfego (todo dia): relatório das campanhas da Meta (só leitura, nada é mexido sozinho)
 // - Estrategista (todo dia): resumo com 3 ações para hoje
@@ -8,7 +8,6 @@ import { prisma, logActivity } from "./db";
 import { currentOrgId } from "./context";
 import { getConfig, saveSettings, appUrl, type Config } from "./settings";
 import { generateJSON, generateText } from "./ai";
-import { specialistImage } from "./specialists";
 import { sendText, sendMedia } from "./whatsapp";
 
 const on = (v?: string) => v === "on" || v === "true";
@@ -43,23 +42,6 @@ async function notify(cfg: Config, text: string, image?: { base64: string; mime:
   return sent;
 }
 const business = (cfg: Config) => [cfg.BUSINESS_NAME && `Empresa: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre a empresa: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n") || "Empresa sem descrição cadastrada.";
-
-// ---------- Social Media ----------
-async function socialPost(cfg: Config) {
-  const recent = await prisma.approval.findMany({ where: { organizationId: currentOrgId(), type: "IG_POST" }, orderBy: { createdAt: "desc" }, take: 7, select: { title: true } });
-  const ai = await generateJSON<{ tema: string; legenda: string; imagem: string }>({
-    system: "Você é o Social Media da empresa. Crie 1 post de feed para o Instagram que gere desejo e venda, alinhado ao negócio. Responda em JSON: {\"tema\": título curto do post, \"legenda\": legenda pronta com gancho na 1ª linha, corpo curto, CTA claro (chamar no WhatsApp/Direct ou link da bio) e 5 a 8 hashtags, \"imagem\": descrição visual da imagem em português (sem texto escrito, sem logos)}. Português do Brasil, sem markdown.",
-    prompt: `${business(cfg)}\n\nNão repita estes temas recentes: ${recent.map((r) => r.title).join("; ") || "nenhum"}.`,
-    temperature: 0.9,
-  });
-  const dataUrl = await specialistImage(String(ai.imagem || ai.tema));
-  const m = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
-  if (!m) throw new Error("Não consegui gerar a imagem.");
-  const img = await prisma.storedImage.create({ data: { organizationId: currentOrgId(), data: m[2], mimeType: m[1], prompt: `autopilot:social:${String(ai.tema).slice(0, 200)}` } });
-  const a = await prisma.approval.create({ data: { organizationId: currentOrgId(), type: "IG_POST", title: String(ai.tema || "Post do dia").slice(0, 120), summary: String(ai.legenda).slice(0, 2000), payload: { imageId: img.id, caption: String(ai.legenda) }, createdBy: "Social Media (piloto automático)" } });
-  await notify(cfg, `📸 *Bia · Social Media* – post de hoje: *${a.title}*\n\n${String(ai.legenda).slice(0, 750)}\n\n✅ Responda *SIM* para publicar no Instagram ou *NÃO* para descartar.`, { base64: m[2], mime: m[1] });
-  return a.id;
-}
 
 // ---------- Copywriter ----------
 async function copyWeek(cfg: Config) {
@@ -208,7 +190,7 @@ export async function runAutopilotForOrg(cfg?: Config) {
     try { await fn(); await saveSettings({ [mark]: day }); done++; await logActivity("especialistas", `Piloto automático: ${key} executado`); }
     catch (e) { await logActivity("especialistas", `Piloto automático (${key}) falhou (tentativa ${tries + 1}/3): ${(e as Error).message}`, "warn"); }
   };
-  if (jobs.social) await run("social", false, () => socialPost(c));
+  if (jobs.social) await run("social", false, () => import("./social-pack").then((m) => m.startSocialPack(c, business(c))));
   if (jobs.trafego) await run("trafego", false, () => trafficReport(c));
   if (jobs.copy) await run("copy", false, () => copyWeek(c));
   if (jobs.estrategista) await run("estrategista", false, () => weeklyStrategy(c));
@@ -224,7 +206,7 @@ export async function runAutopilotForOrg(cfg?: Config) {
 export async function runAutopilotNow(key: "social" | "copy" | "trafego" | "estrategista" | "web" | "juridico" | "contabil" | "vendas" | "rh") {
   const c = await getConfig();
   if (!(await approverPhones(c)).length) throw new Error("Informe o WhatsApp que recebe as aprovações.");
-  if (key === "social") return socialPost(c);
+  if (key === "social") return import("./social-pack").then((m) => m.startSocialPack(c, business(c)));
   if (key === "copy") return copyWeek(c);
   if (key === "web") return dailySpecialist(c, "webdesigner");
   if (key === "rh") return rhReport(c);

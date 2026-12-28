@@ -5,7 +5,7 @@ import { Bot } from "lucide-react";
 import { apiFetch, Button, Card, Input, Label, Select, Switch } from "@/components/ui";
 
 const JOBS = [
-  ["AUTOPILOT_SOCIAL", "📸 Bia · Social Media", "Todo dia: imagem + legenda no seu WhatsApp. Responda SIM e ela publica no Instagram."],
+  ["AUTOPILOT_SOCIAL", "📸 Bia · Social Media", "Todo dia: 1 Reel em vídeo + Stories em carrossel sobre vendas, marketing e negócios. Responda SIM e ela publica no Instagram."],
   ["AUTOPILOT_COPY", "✍️ Lucas · Copywriter", "Todo dia: 3 textos de anúncio + 1 texto de disparo no WhatsApp. Responda SIM para aprovar."],
   ["AUTOPILOT_TRAFEGO", "📊 Rafael · Gestor de Tráfego", "Todo dia: relatório das campanhas da Meta com recomendações (não mexe em nada)."],
   ["AUTOPILOT_ESTRATEGISTA", "🧭 Thiago · Estrategista", "Todo dia: resumo do negócio com 3 ações práticas para hoje."],
@@ -66,6 +66,7 @@ export function AutopilotCard() {
           </div>
         ))}
       </div>
+      <label className="mt-3 flex items-center gap-2 text-xs"><input type="checkbox" checked={v.AUTOPILOT_SOCIAL_AUTO === "on"} onChange={(e) => setNow("AUTOPILOT_SOCIAL_AUTO", e.target.checked ? "on" : "off")} /> Bia publica o Reel e os Stories <b>sozinha</b>, sem pedir SIM (você recebe o aviso no WhatsApp)</label>
       <div className="mt-4 flex flex-wrap items-center gap-3"><Button onClick={save} loading={busy}>Salvar</Button>{msg && <span className="text-xs text-muted">{msg}</span>}</div>
       <p className="mt-2 text-[11px] text-muted">O Social Media precisa do Instagram conectado. O Gestor de tráfego precisa da conta de anúncios da Meta conectada em Tráfego Pago. Os envios saem entre 7h e 21h.</p>
     </Card>

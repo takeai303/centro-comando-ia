@@ -44,7 +44,9 @@ export async function stepPost(id: string): Promise<any> {
   try {
     let container = p.containerId;
     if (!container) {
-      const c = p.mediaType === "IMAGE"
+      const c = p.mediaType === "STORY"
+        ? await ig(`${uid}/media`, "POST", { media_type: "STORIES", image_url: absUrl(p.videoUrl) })
+        : p.mediaType === "IMAGE"
         ? await ig(`${uid}/media`, "POST", { image_url: absUrl(p.videoUrl), caption: p.caption.slice(0, 2200) })
         : await ig(`${uid}/media`, "POST", { media_type: "REELS", video_url: absUrl(p.videoUrl), caption: p.caption.slice(0, 2200), share_to_feed: "false", cover_url: absUrl(`/api/public/reel-cover/${p.id}`) })
           // se o Instagram não aceitar a capa gerada, publica com o quadro de 1,5 s do vídeo (nunca o 1º quadro preto)
@@ -53,7 +55,7 @@ export async function stepPost(id: string): Promise<any> {
       await prisma.igPost.update({ where: { id }, data: { containerId: container, status: "processing", error: "" } });
     }
     const st = await ig(container, "GET", { fields: "status_code,status" });
-    if (st.status_code === "ERROR" || st.status_code === "EXPIRED") throw new Error(p.mediaType === "IMAGE" ? `O Instagram recusou a imagem (${st.status || st.status_code}).` : `O Instagram recusou o vídeo (${st.status || st.status_code}). Confira se é vertical, MP4 e entre 3 s e 15 min.`);
+    if (st.status_code === "ERROR" || st.status_code === "EXPIRED") throw new Error(p.mediaType !== "REELS" ? `O Instagram recusou a imagem (${st.status || st.status_code}).` : `O Instagram recusou o vídeo (${st.status || st.status_code}). Confira se é vertical, MP4 e entre 3 s e 15 min.`);
     if (st.status_code !== "FINISHED") return prisma.igPost.findUnique({ where: { id } });
     const pub = await ig(`${uid}/media_publish`, "POST", { creation_id: container });
     const media = await ig(String(pub.id), "GET", { fields: "permalink" }).catch(() => ({}));

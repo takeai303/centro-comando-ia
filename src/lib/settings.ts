@@ -296,7 +296,7 @@ SETTINGS.push(
   // E-mail Marketing (Brevo)
   { key: "AUTOPILOT_PHONE", label: "WhatsApp que recebe as aprovações", group: "autopilot", placeholder: "5571999999999", help: "Com DDI e DDD. Pode colocar mais de um separado por vírgula." },
   { key: "AUTOPILOT_HOUR", label: "Horário de envio", group: "autopilot", type: "select", default: "9", options: [7, 8, 9, 10, 11, 12, 14, 16, 18].map((h) => ({ value: String(h), label: `${h}h` })) },
-  { key: "AUTOPILOT_SOCIAL", label: "Social Media: 1 post por dia (imagem + legenda) para aprovar e publicar no Instagram", group: "autopilot", type: "switch", default: "off" },
+  { key: "AUTOPILOT_SOCIAL", label: "Social Media: 1 Reel em vídeo + Stories em carrossel por dia, para aprovar e publicar no Instagram", group: "autopilot", type: "switch", default: "off" },
   { key: "AUTOPILOT_COPY", label: "Copywriter: 3 anúncios + 1 disparo por dia, para aprovar", group: "autopilot", type: "switch", default: "off" },
   { key: "AUTOPILOT_TRAFEGO", label: "Gestor de tráfego: relatório diário das campanhas da Meta", group: "autopilot", type: "switch", default: "off" },
   { key: "AUTOPILOT_ESTRATEGISTA", label: "Estrategista: resumo do dia com 3 ações", group: "autopilot", type: "switch", default: "off" },
@@ -306,6 +306,7 @@ SETTINGS.push(
   { key: "AUTOPILOT_VENDAS", label: "Consultora de vendas: análise das conversas e script do dia", group: "autopilot", type: "switch", default: "off" },
   { key: "AUTOPILOT_RH", label: "Recrutadora (RH): candidatos e novos afiliados do dia", group: "autopilot", type: "switch", default: "off" },
   { key: "AUTOPILOT_HOUR_SOCIAL", label: "", group: "autopilot", hidden: true },
+  { key: "AUTOPILOT_SOCIAL_AUTO", label: "", group: "autopilot", hidden: true },
   { key: "AUTOPILOT_HOUR_COPY", label: "", group: "autopilot", hidden: true },
   { key: "AUTOPILOT_HOUR_TRAFEGO", label: "", group: "autopilot", hidden: true },
   { key: "AUTOPILOT_HOUR_ESTRATEGISTA", label: "", group: "autopilot", hidden: true },

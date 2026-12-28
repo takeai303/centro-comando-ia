@@ -68,9 +68,12 @@ export async function approve(id: string, override?: Record<string, unknown>) {
       result = await sendDirect(p.targetId, p.text);
     } else if (a.type === "IG_POST") {
       // Post do piloto automático (Social Media): publica no Instagram
-      const p = payload as { imageId: string; caption: string };
-      const { createIgPost } = await import("./ig-publish");
-      result = await createIgPost({ imageId: p.imageId, caption: String(p.caption), title: a.title, at: null, by: "Social Media (aprovado)" });
+      const p = payload as { imageId?: string; caption?: string; pack?: string };
+      if (p.pack) { result = await (await import("./social-pack")).schedulePack(p.pack); } // Reel + Stories da Bia
+      else {
+        const { createIgPost } = await import("./ig-publish");
+        result = await createIgPost({ imageId: p.imageId!, caption: String(p.caption), title: a.title, at: null, by: "Social Media (aprovado)" });
+      }
     } else if (a.type === "COPY") {
       result = { saved: true }; // copys aprovadas ficam salvas aqui para usar em anúncios e disparos
     }
