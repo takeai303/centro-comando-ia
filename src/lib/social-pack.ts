@@ -117,6 +117,8 @@ async function notifyOwner(cfg: Config, text: string) {
 // Cron: baixa os Reels que a IA de vídeo terminou e fecha o pacote do dia
 export async function runSocialVideos() {
   const { withSystem, withOrg } = await import("./context");
+  // Montagem interrompida (ex.: o servidor reiniciou no meio): volta para a fila depois de 20 min
+  await withSystem(() => prisma.igPost.updateMany({ where: { status: "composing", createdAt: { lt: new Date(Date.now() - 20 * 60_000) } }, data: { status: "rendering", containerId: "sora:none" } }));
   const rows = await withSystem(() => prisma.igPost.findMany({ where: { status: "rendering", containerId: { startsWith: "sora:" } }, take: 3, select: { id: true, organizationId: true } }));
   let done = 0;
   for (const r of rows) {
