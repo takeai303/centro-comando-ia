@@ -28,11 +28,13 @@ export async function startSocialPack(cfg: Config, business: string) {
   const org = currentOrgId();
   const brand = org === "org_matriz" ? "Scala AI" : (cfg.BUSINESS_NAME || "");
   const recent = await prisma.igPost.findMany({ where: { organizationId: org, by: { startsWith: "bia:" }, mediaType: "REELS" }, orderBy: { createdAt: "desc" }, take: 10, select: { title: true } });
-  const ai = await generateJSON<{ tema: string; legenda: string; cena: string; gancho: string; dicas: { titulo: string; texto: string; fala: string }[]; cta: string; fala_gancho: string; fala_cta: string }>({
+  const ai = await generateJSON<{ tema: string; legenda: string; cena: string; gancho: string; dicas: { titulo: string; texto: string; fala: string; imagem: string; itens: string[] }[]; cta: string; fala_gancho: string; fala_cta: string; img_gancho: string; img_cta: string }>({
     system: `Você é a Bia, social media sênior. Crie o conteúdo de HOJE para o Instagram sobre vendas, marketing, negócios ou estratégia real e prática para empresários (nada genérico, nada de promessa de ganho garantido). Responda em JSON:
 {"tema": título curto,
  "gancho": frase curta e forte para abrir os Stories (até 9 palavras),
- "dicas": [3 itens {"titulo": até 6 palavras, "texto": explicação prática em até 22 palavras, "fala": narração dessa dica para o Reel, falada, natural, 25 a 40 palavras, com exemplo prático}],
+ "dicas": [3 itens {"titulo": até 6 palavras, "texto": explicação prática em até 22 palavras, "fala": narração dessa dica para o Reel, falada, natural, 25 a 40 palavras, com exemplo prático, "itens": 2 ou 3 tópicos curtíssimos dessa dica (até 4 palavras cada, ex.: "Responder em 5 minutos"), "imagem": o que desenhar para ilustrar ESSA dica na prática, em português (desenho simples estilo quadro branco: pessoas, celular, loja, gráfico, dinheiro etc.)}],
+ "img_gancho": o que desenhar na abertura, em português (desenho simples mostrando o problema, ex.: dono de loja preocupado com o celular sem vendas),
+ "img_cta": o que desenhar no final, em português (desenho simples mostrando o resultado, ex.: empresário feliz com o celular cheio de vendas),
  "fala_gancho": narração de abertura do Reel (2 frases curtas que prendem, até 25 palavras),
  "fala_cta": narração final com chamada para ação (até 22 palavras, ex.: segue o perfil e toca no link da bio),
  "cta": chamada final dos Stories (até 10 palavras, ex.: responda esta mensagem / link na bio),
@@ -57,24 +59,13 @@ Português do Brasil (menos "cena"), sem markdown.`,
   }
   // Reel de 40–60 s: roteiro narrado (gancho → 3 dicas → chamada) montado por cima da cena feita pela IA de vídeo.
   const script = { segs: [
-    { kind: "hook" as const, k: "Assista até o final", t: String(ai.gancho || ai.tema), b: "", brand, fala: String(ai.fala_gancho || ai.gancho) },
-    ...dicas.map((d, i) => ({ kind: "tip" as const, k: `Dica ${i + 1}`, t: String(d.titulo), b: String(d.texto), n: i + 1, brand, fala: String(d.fala || d.texto) })),
-    { kind: "cta" as const, k: brand || "Fale com a gente", t: String(ai.cta || "Quer aplicar isso no seu negócio?"), b: "", brand, fala: String(ai.fala_cta || ai.cta) },
+    { kind: "hook" as const, k: "Assista até o final", t: String(ai.gancho || ai.tema), b: "", brand, fala: String(ai.fala_gancho || ai.gancho), img: String(ai.img_gancho || "") },
+    ...dicas.map((d, i) => ({ kind: "tip" as const, k: `Dica ${i + 1}`, t: String(d.titulo), b: String(d.texto), n: i + 1, brand, fala: String(d.fala || d.texto), img: String(d.imagem || ""), itens: (Array.isArray(d.itens) ? d.itens : []).slice(0, 3).map(String) })),
+    { kind: "cta" as const, k: brand || "Fale com a gente", t: String(ai.cta || "Quer aplicar isso no seu negócio?"), b: "", brand, fala: String(ai.fala_cta || ai.cta), img: String(ai.img_cta || "") },
   ] };
   const reel = await prisma.igPost.create({ data: { organizationId: org, title: String(ai.tema).slice(0, 120), videoUrl: "", mediaType: "REELS", caption: String(ai.legenda), status: "rendering", by } });
   await prisma.setting.upsert({ where: { organizationId_key: { organizationId: org, key: `REEL_SCRIPT_${reel.id}` } }, create: { organizationId: org, key: `REEL_SCRIPT_${reel.id}`, value: JSON.stringify(script) }, update: { value: JSON.stringify(script) } });
-  try {
-    const form = new FormData();
-    form.set("model", "sora-2");
-    form.set("prompt", `${String(ai.cena)}. Vertical 9:16 social media reel, photorealistic, no text, no logos.`);
-    form.set("seconds", "12");
-    form.set("size", "720x1280");
-    const job = await sora("/videos", { method: "POST", body: form });
-    await prisma.igPost.update({ where: { id: reel.id }, data: { containerId: `sora:${job.id}` } });
-  } catch (e) {
-    // Sem acesso à IA de vídeo: o Reel sai com fundo animado (o cron monta na próxima rodada)
-    await prisma.igPost.update({ where: { id: reel.id }, data: { containerId: "sora:none", error: `IA de vídeo: ${(e as Error).message.slice(0, 200)}` } });
-  }
+  await prisma.igPost.update({ where: { id: reel.id }, data: { containerId: "sora:none" } }); // montado pelo cron (quadro branco)
   await logActivity("especialistas", `Bia começou o Reel do dia: ${ai.tema}`);
   return { group, reel: "rendering" };
 }
@@ -136,7 +127,7 @@ export async function runSocialVideos() {
       const cfg = await getConfig();
       try {
         const jobId = p.containerId!.slice(5);
-        let clip: Buffer | null = null;
+        let clip: Buffer | null = null; // (cena de vídeo antiga, se houver)
         if (jobId !== "none") {
           const j = await sora(`/videos/${jobId}`).catch((e) => ({ status: "failed", error: { message: (e as Error).message } }));
           if (j.status !== "completed" && !(j.status === "failed" || j.error)) return; // ainda gerando
@@ -148,7 +139,24 @@ export async function runSocialVideos() {
         const sc = await prisma.setting.findUnique({ where: { organizationId_key: { organizationId: r.organizationId, key: `REEL_SCRIPT_${p.id}` } } });
         let buf: Buffer;
         const { composeReel, hasFfmpeg } = await import("./reel-compose");
-        if (sc && (await hasFfmpeg())) buf = await composeReel(JSON.parse(sc.value), clip, r.organizationId === "org_matriz");
+        if (sc && (await hasFfmpeg())) {
+          // Estilo quadro branco: desenho de cada parte feito pela IA de imagens, mão desenhando, logo da empresa no topo
+          const script = JSON.parse(sc.value);
+          const { generateImage } = await import("./ai");
+          const sharp = (await import("sharp")).default;
+          const wb = (what: string) => `Ilustração estilo whiteboard animation (vídeo de quadro branco desenhado à mão com marcador), traço preto firme com detalhes coloridos em azul e um pouco de cinza, fundo 100% branco, desenho simples, limpo e centralizado, SEM nenhum texto, letra, número ou logotipo. Desenhe: ${what}`;
+          const imgs: (Buffer | null)[] = [];
+          for (const sg of script.segs) imgs.push(sg.img ? await generateImage(wb(sg.img)).then((g) => Buffer.from(g.base64, "base64")).catch(() => null) : null);
+          const hand = await whiteboardHand(r.organizationId).catch(() => null);
+          let logo: Buffer | null = null;
+          if (r.organizationId === "org_matriz") logo = await (await import("node:fs/promises")).readFile(`${process.cwd()}/public/brand/scala-logo.png`).catch(() => null);
+          else {
+            const o = await prisma.organization.findUnique({ where: { id: r.organizationId }, select: { logo: true } });
+            const m = o?.logo?.match(/^data:image\/[a-z+.-]+;base64,(.+)$/);
+            if (m) logo = await sharp(Buffer.from(m[1], "base64")).png().toBuffer().catch(() => null);
+          }
+          buf = await composeReel(script, imgs, { logo, brand: cfg.BUSINESS_NAME || "", hand });
+        }
         else if (clip) buf = clip; // servidor sem a ferramenta de vídeo: manda a cena pura
         else throw new Error("o servidor ainda não tem a ferramenta de montar vídeo");
         const media = await prisma.productMedia.create({ data: { organizationId: r.organizationId, productId: `reel:${p.id}`, kind: "video", mime: "video/mp4", name: `reel-${p.id}.mp4`, size: buf.length, chunks: 0, ready: false } });
@@ -166,4 +174,19 @@ export async function runSocialVideos() {
     }).catch((e) => console.error("[social-videos]", e?.message));
   }
   return { rendering: rows.length, done };
+}
+
+// Mão segurando o marcador (para o efeito de desenho): gerada 1 vez pela IA de imagens e guardada no painel
+async function whiteboardHand(org: string): Promise<Buffer | null> {
+  const key = "asset:whiteboard-hand";
+  const saved = await prisma.storedImage.findFirst({ where: { prompt: key }, select: { data: true } });
+  if (saved) return Buffer.from(saved.data, "base64");
+  const { generateImage } = await import("./ai");
+  const g = await generateImage("Foto realista de uma mão humana segurando um marcador de quadro branco azul, ponta do marcador apontando para cima e para a esquerda, como se estivesse desenhando, mão vindo do canto inferior direito, isolada sobre fundo branco puro, sem sombra, sem texto.");
+  const sharp = (await import("sharp")).default;
+  const { data, info } = await sharp(Buffer.from(g.base64, "base64")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (let i = 0; i < data.length; i += 4) { const m = Math.min(data[i], data[i + 1], data[i + 2]); if (m > 235) data[i + 3] = 0; else if (m > 215) data[i + 3] = Math.round(((235 - m) / 20) * 255); }
+  const png = await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).trim().png().toBuffer();
+  await prisma.storedImage.create({ data: { organizationId: org, data: png.toString("base64"), mimeType: "image/png", prompt: key } });
+  return png;
 }

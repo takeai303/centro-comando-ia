@@ -1,10 +1,10 @@
-// Monta o Reel de 40–60 s da Bia no servidor (ffmpeg): cena de IA no gancho, dicas animadas por cima do vídeo,
-// narração com a voz do painel em cada parte e chamada final. Sai um MP4 vertical 1080x1920 pronto para o Instagram.
+// Monta o Reel de 40–60 s da Bia no servidor (ffmpeg), no estilo "quadro branco": em cada parte uma mão desenha a
+// ilustração, aparecem o título e os itens com ✓, a narração fala e a legenda acompanha. Logo da empresa no topo.
 import { spawn } from "node:child_process";
 import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { renderOverlay, type Seg } from "./reel-overlay";
+import { renderBase, renderText, renderCaption, type Seg } from "./reel-overlay";
 import { speechForReply } from "./tts";
 
 const FF = process.env.FFMPEG_PATH || "ffmpeg";
@@ -20,33 +20,74 @@ function run(bin: string, args: string[]) {
 export async function hasFfmpeg() { return run(FF, ["-version"]).then(() => true).catch(() => false); }
 const dur = async (f: string) => Number((await run(FP, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f])).trim()) || 0;
 
-export type ReelScript = { segs: (Seg & { fala: string })[] };
+export type ReelScript = { segs: (Seg & { fala: string; img?: string })[] };
+type Opts = { logo: Buffer | null; brand: string; hand: Buffer | null; tts?: (t: string) => Promise<Buffer> };
 
-// bg: MP4 da cena de IA (ou vazio → fundo animado de cor)
-export async function composeReel(script: ReelScript, bg: Buffer | null, matriz: boolean, tts: (t: string) => Promise<Buffer> = speechForReply): Promise<Buffer> {
+// Divide a fala em trechos curtos de legenda
+function chunks(text: string, n = 7) {
+  const w = text.split(/\s+/).filter(Boolean); const out: string[] = [];
+  for (let i = 0; i < w.length; i += n) out.push(w.slice(i, i + n).join(" "));
+  return out.length ? out : [text];
+}
+
+export async function composeReel(script: ReelScript, images: (Buffer | null)[], o: Opts): Promise<Buffer> {
+  const tts = o.tts ?? speechForReply;
   const dir = await mkdtemp(path.join(tmpdir(), "reel-"));
   try {
-    let bgFile = "";
-    if (bg) { bgFile = path.join(dir, "bg.mp4"); await writeFile(bgFile, bg); }
-    const bgLen = bgFile ? await dur(bgFile) : 0;
+    const base = path.join(dir, "base.png");
+    await writeFile(base, await renderBase(o.logo ? `data:image/png;base64,${o.logo.toString("base64")}` : null, o.brand));
+    const hand = o.hand ? path.join(dir, "hand.png") : "";
+    if (o.hand) await writeFile(hand, o.hand);
     const parts: string[] = [];
-    let offset = 0;
     for (let i = 0; i < script.segs.length; i++) {
       const s = script.segs[i];
-      const mp3 = path.join(dir, `a${i}.mp3`), png = path.join(dir, `o${i}.png`), out = path.join(dir, `s${i}.mp4`);
+      const mp3 = path.join(dir, `a${i}.mp3`), out = path.join(dir, `s${i}.mp4`);
       await writeFile(mp3, await tts(s.fala));
-      await writeFile(png, await renderOverlay(s, matriz));
-      const d = Math.max(2.5, (await dur(mp3)) + 0.45);
-      const look = s.kind === "hook" ? "eq=brightness=-0.04:saturation=1.08" : "eq=brightness=-0.10:saturation=0.85,gblur=sigma=6";
-      const zoom = `zoompan=z='min(1.0+on*0.0009,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30`;
-      const bgIn = bgFile
-        ? ["-ss", String(bgLen ? (offset % Math.max(1, bgLen - 1)) : 0), "-stream_loop", "-1", "-i", bgFile]
-        : ["-f", "lavfi", "-i", `gradients=s=1080x1920:c0=0x070b1f:c1=0x2a1a6e:c2=0x0b3a6e:speed=0.02:d=${d + 1}:r=30`];
-      const vbg = bgFile ? `[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,${look},${zoom}[b]` : `[0:v]${zoom}[b]`;
-      await run(FF, ["-y", "-v", "error", ...bgIn, "-loop", "1", "-i", png, "-i", mp3,
-        "-filter_complex", `${vbg};[1:v]format=rgba,fade=in:st=0:d=0.4:alpha=1,fade=out:st=${(d - 0.3).toFixed(2)}:d=0.3:alpha=1[o];[b][o]overlay=0:0,format=yuv420p[v];[2:a]apad,atrim=0:${d.toFixed(2)},aformat=sample_rates=44100:channel_layouts=stereo[a]`,
-        "-map", "[v]", "-map", "[a]", "-t", d.toFixed(2), "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", out]);
-      parts.push(out); offset += d;
+      const d = Math.max(3, (await dur(mp3)) + 0.5);
+      const T = Math.min(2.6, d * 0.4); // tempo da mão desenhando
+      const args: string[] = ["-y", "-v", "error", "-loop", "1", "-i", base];
+      const f: string[] = ["[0:v]fps=30,format=rgba[bg]"];
+      let cur = "bg", idx = 1;
+      const img = images[i];
+      if (img) {
+        const ip = path.join(dir, `i${i}.png`); await writeFile(ip, img);
+        args.push("-loop", "1", "-i", ip);
+        // ilustração 920x920 + "cortina" branca que anda para a direita (revela como se fosse desenhada)
+        f.push(`[${idx}:v]scale=920:920,format=rgba[ill${i}]`, `[${cur}][ill${i}]overlay=80:250[v${idx}]`);
+        f.push(`color=c=white:s=940x940:r=30[cv${i}]`, `[v${idx}][cv${i}]overlay=x='70+920*min(1\\,t/${T.toFixed(2)})':y=240[w${idx}]`);
+        cur = `w${idx}`; idx++;
+        if (hand) {
+          args.push("-loop", "1", "-i", hand);
+          f.push(`[${idx}:v]scale=420:-1,format=rgba[h${i}]`, `[${cur}][h${i}]overlay=x='40+920*min(1\\,t/${T.toFixed(2)})':y='420+260*abs(sin(t*5.5))':enable='lt(t\\,${(T + 0.25).toFixed(2)})'[hv${idx}]`);
+          cur = `hv${idx}`; idx++;
+        }
+      }
+      // título e itens com ✓ entrando um a um depois do desenho
+      const nItens = Math.max(0, (s.itens ?? []).length);
+      const stages = nItens + 1;
+      const tStart = img ? T : 0.2;
+      const span = Math.max(0.6, (d - tStart - 0.6) / stages);
+      for (let k = 0; k < stages; k++) {
+        const tp = path.join(dir, `t${i}_${k}.png`); await writeFile(tp, await renderText(s, k));
+        args.push("-loop", "1", "-i", tp);
+        const a = tStart + k * span, b = k === stages - 1 ? d + 1 : tStart + (k + 1) * span;
+        f.push(`[${idx}:v]format=rgba[tx${idx}]`, `[${cur}][tx${idx}]overlay=0:0:enable='between(t\\,${a.toFixed(2)}\\,${b.toFixed(2)})'[o${idx}]`);
+        cur = `o${idx}`; idx++;
+      }
+      // legenda acompanhando a fala
+      const cs = chunks(s.fala); const words = s.fala.split(/\s+/).filter(Boolean).length || 1;
+      let acc = 0;
+      for (let c = 0; c < cs.length; c++) {
+        const cp = path.join(dir, `c${i}_${c}.png`); await writeFile(cp, await renderCaption(cs[c]));
+        args.push("-loop", "1", "-i", cp);
+        const w = cs[c].split(/\s+/).length; const a = (acc / words) * (d - 0.5); acc += w; const b = c === cs.length - 1 ? d + 1 : (acc / words) * (d - 0.5);
+        f.push(`[${idx}:v]format=rgba[cc${idx}]`, `[${cur}][cc${idx}]overlay=0:0:enable='between(t\\,${a.toFixed(2)}\\,${b.toFixed(2)})'[q${idx}]`);
+        cur = `q${idx}`; idx++;
+      }
+      args.push("-i", mp3);
+      f.push(`[${cur}]format=yuv420p[v]`, `[${idx}:a]apad,atrim=0:${d.toFixed(2)},aformat=sample_rates=44100:channel_layouts=stereo[a]`);
+      await run(FF, [...args, "-filter_complex", f.join(";"), "-map", "[v]", "-map", "[a]", "-t", d.toFixed(2), "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", out]);
+      parts.push(out);
     }
     const list = path.join(dir, "list.txt");
     await writeFile(list, parts.map((p) => `file '${p}'`).join("\n"));
