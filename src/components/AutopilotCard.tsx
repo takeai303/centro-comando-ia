@@ -21,9 +21,9 @@ export function AutopilotCard() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   useEffect(() => {
-    apiFetch<any>("/api/settings?page=especialistas").then((r) => {
+    Promise.all(["especialistas", "bia"].map((pg) => apiFetch<any>(`/api/settings?page=${pg}`).catch(() => ({})))).then((rs) => {
       const o: Record<string, string> = {};
-      for (const d of r.defs ?? []) o[d.key] = r.values?.[d.key]?.value ?? d.default ?? "";
+      for (const r of rs) for (const d of r.defs ?? []) o[d.key] = r.values?.[d.key]?.value ?? d.default ?? "";
       setV(o);
     }).catch(() => setV({}));
   }, []);

@@ -21,7 +21,7 @@ export type GroupDef = {
   description: string;
   module?: ModuleId | ModuleId[];
   superAdminOnly?: boolean; // só o Super Admin vê e edita (ex.: Evolution API)
-  page?: "treinamento" | "interno" | "especialistas"; // grupos que não aparecem na tela de Configurações
+  page?: "treinamento" | "interno" | "especialistas" | "bia"; // grupos que não aparecem na tela de Configurações
 };
 
 export const GROUPS: GroupDef[] = [
@@ -39,6 +39,7 @@ export const GROUPS: GroupDef[] = [
   { id: "places", title: "Google Meu Negócio Oficial (Google Places API)", description: "Busca empresas no Google Maps/Meu Negócio por nicho e cidade e identifica as que não têm site. Crie a chave em console.cloud.google.com → APIs → Places API (New).", module: ["radar", "sites"] },
   { id: "waoficial", title: "WhatsApp API Oficial (Meta)", description: "Disparos pela API oficial da Meta (WhatsApp Cloud API) com modelos aprovados. Os dados ficam em Meta for Developers → seu app → WhatsApp → Configuração da API.", module: ["prospeccao", "disparo"] },
   { id: "comtele", title: "Disparo de SMS Brasil (Comtele)", description: "SMS para números brasileiros pela Comtele. A Auth-Key fica em comtele.com.br → Integrações/API.", module: "sms" },
+  { id: "bia", title: "Bia · Social Media", description: "Reels e Stories todo dia para o seu Instagram, do jeito que você pedir.", page: "bia" },
   { id: "autopilot", title: "Piloto automático dos especialistas", description: "Os especialistas trabalham sozinhos e mandam para você APROVAR no WhatsApp antes de publicar. Social Media: 1 post por dia para o Instagram. Copywriter: copys da semana (toda segunda). Gestor de tráfego: relatório diário das campanhas (não mexe em nada). Estrategista: resumo do dia com 3 ações.", page: "especialistas", module: "especialistas" },
   { id: "kiwify", title: "Kiwify (reembolso automático do painel)", description: "Liga o botão \"Solicitar estorno\" do painel dos clientes à Kiwify: o reembolso é pedido na hora pela API. Na Kiwify: Apps → API → Criar API Key (marque a permissão de reembolso); copie o Client ID, o Client Secret e o Account ID.", superAdminOnly: true },
   { id: "snovio", title: "LinkedIn automático (Snov.io)", description: "Manda as pessoas do LinkedIn (cadência) para uma lista do Snov.io; a campanha de lá envia convite e mensagens sozinha. Chaves em app.snov.io/account/api.", module: "marketing" },
@@ -294,9 +295,9 @@ SETTINGS.push(
   { key: "COMTELE_TEST_NUMBER", label: "Número de Teste", group: "comtele", placeholder: "71936195887", help: "Apenas DDD + número." },
 
   // E-mail Marketing (Brevo)
-  { key: "AUTOPILOT_PHONE", label: "WhatsApp que recebe as aprovações", group: "autopilot", placeholder: "5571999999999", help: "Com DDI e DDD. Pode colocar mais de um separado por vírgula." },
+  { key: "AUTOPILOT_PHONE", label: "WhatsApp que recebe as aprovações", group: "bia", placeholder: "5571999999999", help: "Com DDI e DDD. Pode colocar mais de um separado por vírgula." },
   { key: "AUTOPILOT_HOUR", label: "Horário de envio", group: "autopilot", type: "select", default: "9", options: [7, 8, 9, 10, 11, 12, 14, 16, 18].map((h) => ({ value: String(h), label: `${h}h` })) },
-  { key: "AUTOPILOT_SOCIAL", label: "Social Media: 1 Reel em vídeo + Stories em carrossel por dia, para aprovar e publicar no Instagram", group: "autopilot", type: "switch", default: "off" },
+  { key: "AUTOPILOT_SOCIAL", label: "Social Media: 1 Reel em vídeo + Stories em carrossel por dia, para aprovar e publicar no Instagram", group: "bia", type: "switch", default: "off" },
   { key: "AUTOPILOT_COPY", label: "Copywriter: 3 anúncios + 1 disparo por dia, para aprovar", group: "autopilot", type: "switch", default: "off" },
   { key: "AUTOPILOT_TRAFEGO", label: "Gestor de tráfego: relatório diário das campanhas da Meta", group: "autopilot", type: "switch", default: "off" },
   { key: "AUTOPILOT_ESTRATEGISTA", label: "Estrategista: resumo do dia com 3 ações", group: "autopilot", type: "switch", default: "off" },
@@ -305,16 +306,18 @@ SETTINGS.push(
   { key: "AUTOPILOT_CONTABIL", label: "Consultor contábil: resumo financeiro do dia", group: "autopilot", type: "switch", default: "off" },
   { key: "AUTOPILOT_VENDAS", label: "Consultora de vendas: análise das conversas e script do dia", group: "autopilot", type: "switch", default: "off" },
   { key: "AUTOPILOT_RH", label: "Recrutadora (RH): candidatos e novos afiliados do dia", group: "autopilot", type: "switch", default: "off" },
-  { key: "AUTOPILOT_HOUR_SOCIAL", label: "", group: "autopilot", hidden: true },
-  { key: "AUTOPILOT_SOCIAL_AUTO", label: "", group: "autopilot", hidden: true },
-  { key: "AUTOPILOT_HOUR_COPY", label: "", group: "autopilot", hidden: true },
-  { key: "AUTOPILOT_HOUR_TRAFEGO", label: "", group: "autopilot", hidden: true },
-  { key: "AUTOPILOT_HOUR_ESTRATEGISTA", label: "", group: "autopilot", hidden: true },
-  { key: "AUTOPILOT_HOUR_WEB", label: "", group: "autopilot", hidden: true },
-  { key: "AUTOPILOT_HOUR_JURIDICO", label: "", group: "autopilot", hidden: true },
-  { key: "AUTOPILOT_HOUR_CONTABIL", label: "", group: "autopilot", hidden: true },
-  { key: "AUTOPILOT_HOUR_VENDAS", label: "", group: "autopilot", hidden: true },
-  { key: "AUTOPILOT_HOUR_RH", label: "", group: "autopilot", hidden: true },
+  { key: "AUTOPILOT_HOUR_SOCIAL", label: "Horário da Bia", group: "bia" },
+  { key: "AUTOPILOT_SOCIAL_AUTO", label: "Bia publica sozinha", group: "bia" },
+  { key: "BIA_BRIEF", label: "Como você quer os conteúdos", group: "bia", type: "textarea", placeholder: "Ex.: Falar com donas de salão de beleza. Temas: atrair clientes, fidelizar, preço. Tom leve e direto. Nunca falar de concorrentes." },
+  { key: "BIA_COLOR", label: "Cor principal dos vídeos", group: "bia", default: "#1565c0" },
+  { key: "AUTOPILOT_HOUR_COPY", label: "Horário", group: "autopilot" },
+  { key: "AUTOPILOT_HOUR_TRAFEGO", label: "Horário", group: "autopilot" },
+  { key: "AUTOPILOT_HOUR_ESTRATEGISTA", label: "Horário", group: "autopilot" },
+  { key: "AUTOPILOT_HOUR_WEB", label: "Horário", group: "autopilot" },
+  { key: "AUTOPILOT_HOUR_JURIDICO", label: "Horário", group: "autopilot" },
+  { key: "AUTOPILOT_HOUR_CONTABIL", label: "Horário", group: "autopilot" },
+  { key: "AUTOPILOT_HOUR_VENDAS", label: "Horário", group: "autopilot" },
+  { key: "AUTOPILOT_HOUR_RH", label: "Horário", group: "autopilot" },
   { key: "AUTOPILOT_LAST_RH", label: "", group: "internal", hidden: true },
   { key: "AUTOPILOT_LAST_WEB", label: "", group: "internal", hidden: true },
   { key: "AUTOPILOT_LAST_JURIDICO", label: "", group: "internal", hidden: true },

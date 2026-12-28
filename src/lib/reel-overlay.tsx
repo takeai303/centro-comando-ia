@@ -27,22 +27,23 @@ export async function renderBase(logoUrl: string | null, brand: string) {
 }
 
 // Título + itens (mostra os `shown` primeiros itens) na parte de baixo
-export async function renderText(s: Seg, shown: number) {
+export async function renderText(s: Seg, shown: number, color = BLUE) {
+  const C = color;
   const t = clean(s.t);
   const itens = (s.itens ?? []).map(clean).filter(Boolean);
   const size = t.length > 42 ? 66 : 78;
   return png(
     <div style={{ width: 1080, height: 1920, display: "flex", flexDirection: "column", fontFamily: "Poppins", color: "#111827" }}>
       <div style={{ display: "flex", flexDirection: "column", position: "absolute", top: 1250, left: 90, right: 90 }}>
-        {s.kind === "tip" && <div style={{ display: "flex", fontSize: 38, fontWeight: 700, color: BLUE, letterSpacing: 2 }}>{`DICA ${s.n ?? 1}`}</div>}
+        {s.kind === "tip" && <div style={{ display: "flex", fontSize: 38, fontWeight: 700, color: C, letterSpacing: 2 }}>{`DICA ${s.n ?? 1}`}</div>}
         <div style={{ display: "flex", fontSize: size, fontWeight: 700, fontStyle: "italic", lineHeight: 1.1, marginTop: 8 }}>{t}</div>
         {itens.slice(0, shown).map((x, i) => (
           <div key={i} style={{ display: "flex", alignItems: "center", marginTop: i ? 18 : 34 }}>
-            <svg width="56" height="56" viewBox="0 0 56 56"><path d="M10 29 L23 42 L47 14" stroke={BLUE} strokeWidth="8" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <svg width="56" height="56" viewBox="0 0 56 56"><path d="M10 29 L23 42 L47 14" stroke={C} strokeWidth="8" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
             <div style={{ display: "flex", marginLeft: 22, fontSize: 52, fontWeight: 700, fontStyle: "italic" }}>{x}</div>
           </div>
         ))}
-        {s.kind === "cta" && <div style={{ display: "flex", alignSelf: "flex-start", marginTop: 40, padding: "22px 46px", borderRadius: 24, background: BLUE, color: "#fff", fontSize: 46, fontWeight: 700 }}>Link na bio</div>}
+        {s.kind === "cta" && <div style={{ display: "flex", alignSelf: "flex-start", marginTop: 40, padding: "22px 46px", borderRadius: 24, background: C, color: "#fff", fontSize: 46, fontWeight: 700 }}>Link na bio</div>}
       </div>
     </div>,
   );

@@ -41,7 +41,7 @@ export async function startSocialPack(cfg: Config, business: string) {
  "legenda": legenda do Reel com gancho na 1ª linha (curto), 3 a 5 linhas de valor, CTA e 5 a 8 hashtags,
  "cena": descrição EM INGLÊS de um vídeo vertical cinematográfico de 12 segundos que ilustra o tema (pessoas de negócios reais, escritório moderno, celular com notificações de venda, reunião, gráficos subindo em tela), câmera em movimento suave, luz bonita, SEM texto escrito, SEM logos, SEM marcas}.
 Português do Brasil (menos "cena"), sem markdown.`,
-    prompt: `${business}\n\nNão repita estes temas recentes: ${recent.map((r) => r.title).join("; ") || "nenhum"}.`,
+    prompt: `${business}${cfg.BIA_BRIEF ? `\n\nCOMO O DONO QUER OS CONTEÚDOS (siga à risca: público, temas, tom e o que evitar):\n${cfg.BIA_BRIEF}` : ""}\n\nNão repita estes temas recentes: ${recent.map((r) => r.title).join("; ") || "nenhum"}.`,
     temperature: 0.9,
   });
   const group = randomBytes(6).toString("hex");
@@ -148,7 +148,7 @@ export async function runSocialVideos() {
           const script = JSON.parse(sc.value);
           const { generateImage } = await import("./ai");
           const sharp = (await import("sharp")).default;
-          const wb = (what: string) => `Ilustração estilo whiteboard animation (vídeo de quadro branco desenhado à mão com marcador), traço preto firme com detalhes coloridos em azul e um pouco de cinza, fundo 100% branco, desenho simples, limpo e centralizado, SEM nenhum texto, letra, número ou logotipo. Desenhe: ${what}`;
+          const wb = (what: string) => `Ilustração estilo whiteboard animation (vídeo de quadro branco desenhado à mão com marcador), traço preto firme com detalhes coloridos na cor ${cfg.BIA_COLOR || "#1565c0"} e um pouco de cinza, fundo 100% branco, desenho simples, limpo e centralizado, SEM nenhum texto, letra, número ou logotipo. Desenhe: ${what}`;
           const imgs: (Buffer | null)[] = [];
           for (const sg of script.segs) imgs.push(sg.img ? await generateImage(wb(sg.img)).then((g) => Buffer.from(g.base64, "base64")).catch(() => null) : null);
           const hand = await whiteboardHand(r.organizationId).catch(() => null);
@@ -159,7 +159,7 @@ export async function runSocialVideos() {
             const m = o?.logo?.match(/^data:image\/[a-z+.-]+;base64,(.+)$/);
             if (m) logo = await sharp(Buffer.from(m[1], "base64")).png().toBuffer().catch(() => null);
           }
-          buf = await composeReel(script, imgs, { logo, brand: cfg.BUSINESS_NAME || "", hand });
+          buf = await composeReel(script, imgs, { logo, brand: cfg.BUSINESS_NAME || "", hand, color: /^#[0-9a-f]{6}$/i.test(cfg.BIA_COLOR || "") ? cfg.BIA_COLOR : undefined });
         }
         else if (clip) buf = clip; // servidor sem a ferramenta de vídeo: manda a cena pura
         else throw new Error("o servidor ainda não tem a ferramenta de montar vídeo");

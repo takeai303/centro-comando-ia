@@ -21,7 +21,7 @@ export async function hasFfmpeg() { return run(FF, ["-version"]).then(() => true
 const dur = async (f: string) => Number((await run(FP, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f])).trim()) || 0;
 
 export type ReelScript = { segs: (Seg & { fala: string; img?: string })[] };
-type Opts = { logo: Buffer | null; brand: string; hand: Buffer | null; tts?: (t: string) => Promise<Buffer> };
+type Opts = { logo: Buffer | null; brand: string; hand: Buffer | null; color?: string; tts?: (t: string) => Promise<Buffer> };
 
 // Divide a fala em trechos curtos de legenda
 function chunks(text: string, n = 7) {
@@ -72,7 +72,7 @@ export async function composeReel(script: ReelScript, images: (Buffer | null)[],
       const span = Math.max(0.6, (d - tStart - 0.6) / stages);
       const tl: string[] = ["ffconcat version 1.0", `file '${blank}'`, `duration ${tStart.toFixed(2)}`];
       for (let k = 0; k < stages; k++) {
-        const tp = path.join(dir, `t${i}_${k}.png`); await writeFile(tp, await renderText(s, k));
+        const tp = path.join(dir, `t${i}_${k}.png`); await writeFile(tp, await renderText(s, k, o.color));
         tl.push(`file '${tp}'`, `duration ${(k === stages - 1 ? Math.max(0.5, d - tStart - k * span) + 1 : span).toFixed(2)}`);
       }
       tl.push(`file '${path.join(dir, `t${i}_${stages - 1}.png`)}'`);
