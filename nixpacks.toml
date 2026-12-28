@@ -1,0 +1,3 @@
+# Ferramenta de vídeo (ffmpeg) no servidor: a Bia monta os Reels de 40–60 s (cenas + dicas animadas + narração)
+[phases.setup]
+nixPkgs = ["...", "ffmpeg"]

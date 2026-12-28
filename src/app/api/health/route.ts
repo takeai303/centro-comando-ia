@@ -16,5 +16,6 @@ export async function GET() {
   } catch (e) {
     checks.database = e instanceof Error ? e.message : "erro";
   }
+  checks.ffmpeg = (await import("@/lib/reel-compose").then((m) => m.hasFfmpeg()).catch(() => false)) ? "ok" : "AUSENTE";
   return NextResponse.json(checks);
 }
