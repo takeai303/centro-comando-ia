@@ -1,0 +1,168 @@
+"use client";
+/* eslint-disable @typescript-eslint/no-explicit-any, @next/next/no-img-element */
+// Central de Inteligência Competitiva: marketplaces, delivery, Google Maps, anúncios e radar do Instagram num lugar só.
+import { useEffect, useMemo, useState } from "react";
+import { Radar, Search, Download, History, Trash2, Star, ExternalLink, Users } from "lucide-react";
+import { apiFetch, Card, Button, Input, Label } from "@/components/ui";
+import { PageHeader } from "@/components/PageHeader";
+
+type Row = { img?: string; title: string; sub?: string; price?: number; oldPrice?: number; discount?: number; sold?: number; rating?: number; reviews?: number; shop?: string; url?: string; tag?: string; phone?: string; site?: string; start?: string; days?: number; text?: string };
+type Src = { id: string; group: string; label: string; hint: string; extraLabel?: string; extraHint?: string };
+type Res = { id: string; source: string; query: string; items: Row[]; insights: any; createdAt: string };
+
+const GROUPS = [
+  { id: "marketplaces", label: "Espião de Marketplaces" },
+  { id: "local", label: "Delivery e Negócios Locais" },
+  { id: "ads", label: "Espião de Anúncios" },
+  { id: "instagram", label: "Radar do Instagram" },
+];
+const brl = (n?: number) => (n == null ? "—" : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
+const LABEL: Record<string, string> = { igprofiles: "Perfis do Instagram" };
+const STEPS = ["Conectando aos concorrentes...", "Analisando concorrentes em tempo real...", "Lendo preços, fotos e avaliações...", "Organizando os resultados..."];
+
+function csv(rows: Row[], name: string) {
+  const cols: (keyof Row)[] = ["title", "sub", "price", "oldPrice", "discount", "sold", "rating", "reviews", "shop", "tag", "phone", "site", "start", "text", "url", "img"];
+  const head = ["Título", "Detalhe", "Preço", "Preço original", "Desconto %", "Vendidos", "Nota", "Avaliações/Curtidas", "Loja/E-mail", "Destaque", "Telefone", "Site", "Data", "Texto", "Link", "Imagem"];
+  const esc = (v: any) => `"${String(v ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
+  const body = [head.map(esc).join(";"), ...rows.map((r) => cols.map((c) => esc(r[c])).join(";"))].join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + body], { type: "text/csv;charset=utf-8" }));
+  a.download = `${name}.csv`; a.click();
+}
+
+export default function InteligenciaPage() {
+  const [sources, setSources] = useState<Src[]>([]);
+  const [history, setHistory] = useState<any[]>([]);
+  const [group, setGroup] = useState("marketplaces");
+  const [src, setSrc] = useState("shopee");
+  const [q, setQ] = useState(""); const [extra, setExtra] = useState("");
+  const [busy, setBusy] = useState(false); const [step, setStep] = useState(0); const [err, setErr] = useState("");
+  const [res, setRes] = useState<Res | null>(null);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const load = () => apiFetch<any>("/api/intel").then((r) => { setSources(r.sources ?? []); setHistory(r.history ?? []); }).catch(() => {});
+  useEffect(() => { load(); }, []);
+  useEffect(() => { if (!busy) return; setStep(0); const t = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 9000); return () => clearInterval(t); }, [busy]);
+  const cur = sources.find((s) => s.id === src);
+  const inGroup = sources.filter((s) => s.group === group);
+
+  const run = async () => {
+    setBusy(true); setErr(""); setRes(null); setSel(new Set());
+    try { setRes(await apiFetch<Res>("/api/intel", { method: "POST", json: { source: src, q, extra } })); load(); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  const open = async (id: string) => { setErr(""); setSel(new Set()); try { setRes(await apiFetch<Res>(`/api/intel/${id}`)); window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { setErr((e as Error).message); } };
+  const del = async (id: string) => { await apiFetch(`/api/intel/${id}`, { method: "DELETE" }).catch(() => {}); if (res?.id === id) setRes(null); load(); };
+  const enrich = async () => {
+    setBusy(true); setErr("");
+    try { setRes(await apiFetch<Res>("/api/intel/enrich", { method: "POST", json: { usernames: [...sel] } })); setSel(new Set()); load(); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+
+  const ins = res?.insights ?? {};
+  const cards = useMemo(() => {
+    if (!res) return [];
+    const c: { k: string; v: string }[] = [{ k: "Resultados", v: String(ins.total ?? res.items.length) }];
+    if (ins.avgPrice) c.push({ k: "Preço médio", v: brl(ins.avgPrice) });
+    if (ins.minPrice) c.push({ k: "Menor preço", v: brl(ins.minPrice) });
+    if (ins.maxDiscount) c.push({ k: "Maior desconto", v: `${ins.maxDiscount}%` });
+    if (ins.longRunning != null) c.push({ k: "Ativos há +30 dias", v: String(ins.longRunning) });
+    if (ins.business != null) c.push({ k: "Contas comerciais", v: String(ins.business) });
+    return c;
+  }, [res, ins]);
+  const isComments = res?.source === "igcomments";
+
+  return (
+    <div>
+      <PageHeader title="Central de Inteligência" subtitle="Pesquise um nicho, produto ou concorrente e veja num lugar só o que está funcionando: preços, fotos, anúncios, cardápios e o que os clientes estão pedindo." />
+
+      <Card title="Nova pesquisa" icon={<Radar className="h-4 w-4" />}>
+        <div className="flex flex-wrap gap-2">
+          {GROUPS.map((g) => (
+            <button key={g.id} onClick={() => { setGroup(g.id); const f = sources.find((s) => s.group === g.id); if (f) setSrc(f.id); setExtra(""); }}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold ${group === g.id ? "bg-accent text-white" : "border border-line text-muted"}`}>{g.label}</button>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {inGroup.map((s) => (
+            <button key={s.id} onClick={() => { setSrc(s.id); setExtra(""); }} className={`rounded-lg border px-3 py-1.5 text-xs ${src === s.id ? "border-accent bg-accent/10 font-semibold" : "border-line"}`}>{s.label}</button>
+          ))}
+        </div>
+        <div className={`mt-3 grid gap-3 ${cur?.extraLabel ? "sm:grid-cols-[2fr_1fr_auto]" : "sm:grid-cols-[1fr_auto]"}`}>
+          <div><Label>O que pesquisar</Label><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={cur?.hint} onKeyDown={(e) => e.key === "Enter" && !busy && q.trim() && run()} /></div>
+          {cur?.extraLabel && <div><Label>{cur.extraLabel}</Label><Input value={extra} onChange={(e) => setExtra(e.target.value)} placeholder={cur.extraHint} /></div>}
+          <div className="flex items-end"><Button onClick={run} disabled={busy || !q.trim()}><Search className="mr-1 h-4 w-4" />Pesquisar</Button></div>
+        </div>
+        {busy && (
+          <div className="mt-4">
+            <div className="h-2 overflow-hidden rounded-full bg-panel-2"><div className="h-full animate-pulse rounded-full bg-accent transition-all duration-1000" style={{ width: `${25 + step * 22}%` }} /></div>
+            <p className="mt-2 text-xs text-muted">{STEPS[step]} Pode levar de 30 segundos a 2 minutos.</p>
+          </div>
+        )}
+        {err && <p className="mt-3 text-sm text-red-500">{err}</p>}
+      </Card>
+
+      {res && (
+        <div className="mt-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm"><b>{LABEL[res.source] ?? sources.find((s) => s.id === res.source)?.label}</b> · “{res.query}” · {new Date(res.createdAt).toLocaleString("pt-BR")}</p>
+            <div className="flex gap-2">
+              {isComments && <Button onClick={enrich} disabled={busy || !sel.size}><Users className="mr-1 h-4 w-4" />Enriquecer perfis selecionados ({sel.size})</Button>}
+              <Button onClick={() => csv(res.items, `inteligencia-${res.source}`)} disabled={!res.items.length}><Download className="mr-1 h-4 w-4" />Exportar CSV</Button>
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {cards.map((c) => <div key={c.k} className="rounded-2xl border border-line bg-panel p-4"><p className="text-xs text-muted">{c.k}</p><p className="mt-1 text-xl font-bold">{c.v}</p></div>)}
+          </div>
+          {(ins.bestRated?.length || ins.topSeller || ins.topComment) && (
+            <div className="mt-3 rounded-2xl border border-line bg-panel p-4 text-sm">
+              {ins.topSeller && <p><b>Campeão de vendas:</b> {ins.topSeller}</p>}
+              {ins.bestRated?.length > 0 && <p className="mt-1"><b>Mais bem avaliados:</b> {ins.bestRated.join(" · ")}</p>}
+              {ins.topComment && <p><b>Comentário mais curtido:</b> “{ins.topComment}”</p>}
+            </div>
+          )}
+          {!res.items.length && <p className="mt-4 text-sm text-muted">Nada encontrado. Tente outro termo ou um link direto.</p>}
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {res.items.map((r, i) => {
+              const user = r.title.replace(/^@/, "");
+              return (
+                <div key={i} className="flex gap-3 rounded-2xl border border-line bg-panel p-3">
+                  {isComments && <input type="checkbox" className="mt-1" checked={sel.has(user)} onChange={(e) => { const s = new Set(sel); if (e.target.checked) s.add(user); else s.delete(user); setSel(s); }} />}
+                  {r.img ? <img src={r.img} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-20 w-20 shrink-0 rounded-xl bg-panel-2 object-cover" /> : null}
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 text-sm font-semibold">{r.title}</p>
+                    {r.sub && <p className="line-clamp-1 text-xs text-muted">{r.sub}</p>}
+                    {r.price != null && <p className="mt-1 text-sm"><b>{brl(r.price)}</b>{r.oldPrice ? <span className="ml-2 text-xs text-muted line-through">{brl(r.oldPrice)}</span> : null}{r.discount ? <span className="ml-2 rounded bg-green-500/15 px-1.5 text-xs font-semibold text-green-600">-{r.discount}%</span> : null}</p>}
+                    <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted">
+                      {r.rating != null && <span className="inline-flex items-center gap-0.5"><Star className="h-3 w-3" />{r.rating.toFixed(1)}</span>}
+                      {r.reviews != null && <span>{r.reviews.toLocaleString("pt-BR")} {isComments ? "curtidas" : res.source === "igprofiles" ? "seguidores" : res.source === "googleads" ? "anúncios" : "avaliações"}</span>}
+                      {r.sold != null && <span>{r.sold.toLocaleString("pt-BR")} vendidos</span>}
+                      {r.start && <span>{r.start}</span>}
+                    </div>
+                    {r.tag && <span className="mt-1 inline-block rounded bg-accent/10 px-1.5 py-0.5 text-[11px] font-semibold text-accent">{r.tag}</span>}
+                    {r.shop && <p className="mt-1 truncate text-xs">{r.shop}</p>}
+                    {r.phone && <p className="text-xs">📞 {r.phone}</p>}
+                    {r.site && <a href={r.site} target="_blank" rel="noreferrer" className="block truncate text-xs text-accent">{r.site}</a>}
+                    {r.text && <p className="mt-1 line-clamp-4 whitespace-pre-line text-xs text-muted">{r.text}</p>}
+                    {r.url && <a href={r.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-accent">Abrir <ExternalLink className="h-3 w-3" /></a>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <Card title="Pesquisas salvas (abrir não gasta de novo)" icon={<History className="h-4 w-4" />} className="mt-4">
+        {!history.length && <p className="text-sm text-muted">Suas pesquisas vão aparecer aqui.</p>}
+        <div className="divide-y divide-line">
+          {history.map((h) => (
+            <div key={h.id} className="flex items-center justify-between gap-2 py-2">
+              <button onClick={() => open(h.id)} className="min-w-0 text-left text-sm"><b>{LABEL[h.source] ?? sources.find((s) => s.id === h.source)?.label ?? h.source}</b> · <span className="truncate">{h.query}</span> <span className="text-xs text-muted">· {h.insights?.total ?? 0} resultados · {new Date(h.createdAt).toLocaleDateString("pt-BR")}</span></button>
+              <button onClick={() => del(h.id)} className="text-muted hover:text-red-500" title="Apagar"><Trash2 className="h-4 w-4" /></button>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}

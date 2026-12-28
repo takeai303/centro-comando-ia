@@ -8,6 +8,7 @@ export const HUBS: Record<HubId, { title: string; home: string; items: HubItem[]
     title: "Marketing & Prospecção", home: "/marketing",
     items: [
       { href: "/bia", label: "Bia · Reels e Stories", icon: "film", desc: "Reels e Stories todo dia no seu Instagram" },
+      { href: "/inteligencia", label: "Central de Inteligência", icon: "radar", desc: "Preços, anúncios, cardápios e o que os clientes pedem" },
       { href: "/prospeccao?canal=whatsapp", label: "Disparo WhatsApp", icon: "whatsapp", anyModule: ["disparo", "prospeccao"], desc: "Disparos em massa com variações da IA" },
       { href: "/prospeccao?canal=sms", label: "Disparo SMS", icon: "sms", module: "sms", desc: "Campanhas de SMS" },
       { href: "/email-marketing", label: "E-mail Marketing", icon: "mail", module: "marketing", desc: "Campanhas e sequências de e-mail" },

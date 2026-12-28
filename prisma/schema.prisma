@@ -764,6 +764,20 @@ model Funnel {
   @@index([organizationId], map: "Funnel_org_idx")
 }
 
+// Central de Inteligência Competitiva: cada busca feita na Apify fica salva (o cliente reabre sem gastar de novo)
+model IntelSearch {
+  id             String   @id @default(cuid())
+  organizationId String
+  source         String
+  query          String   @default("")
+  params         Json     @default("{}")
+  items          Json     @default("[]")
+  insights       Json     @default("{}")
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, createdAt])
+}
+
 // Pedidos feitos aos Especialistas IA pelo Claude (conector MCP): ficam visíveis no painel
 model SpecialistJob {
   id             String   @id @default(cuid())
