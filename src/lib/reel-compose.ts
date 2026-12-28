@@ -14,7 +14,7 @@ function run(bin: string, args: string[]) {
     const p = spawn(bin, args); let out = "", err = "";
     p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (err += d));
     p.on("error", (e) => reject(new Error(`${bin} não está instalado no servidor (${e.message})`)));
-    p.on("close", (c) => (c === 0 ? resolve(out) : reject(new Error(`${bin} falhou: ${err.slice(-400)}`))));
+    p.on("close", (c, sig) => (c === 0 ? resolve(out) : reject(new Error(`${bin} falhou (código ${c ?? "-"}${sig ? `, sinal ${sig}` : ""}): ${err.slice(-400)}`))));
   });
 }
 export async function hasFfmpeg() { return run(FF, ["-version"]).then(() => true).catch(() => false); }
@@ -62,31 +62,37 @@ export async function composeReel(script: ReelScript, images: (Buffer | null)[],
           cur = `hv${idx}`; idx++;
         }
       }
-      // título e itens com ✓ entrando um a um depois do desenho
+      // título e itens com ✓ entrando um a um depois do desenho, e a legenda acompanhando a fala.
+      // Cada trilha vira UMA entrada (lista de imagens com duração), para o servidor montar leve e rápido.
+      const blank = path.join(dir, "blank.png");
+      if (i === 0) await writeFile(blank, await renderCaption(""));
       const nItens = Math.max(0, (s.itens ?? []).length);
       const stages = nItens + 1;
       const tStart = img ? T : 0.2;
       const span = Math.max(0.6, (d - tStart - 0.6) / stages);
+      const tl: string[] = ["ffconcat version 1.0", `file '${blank}'`, `duration ${tStart.toFixed(2)}`];
       for (let k = 0; k < stages; k++) {
         const tp = path.join(dir, `t${i}_${k}.png`); await writeFile(tp, await renderText(s, k));
-        args.push("-loop", "1", "-i", tp);
-        const a = tStart + k * span, b = k === stages - 1 ? d + 1 : tStart + (k + 1) * span;
-        f.push(`[${idx}:v]format=rgba[tx${idx}]`, `[${cur}][tx${idx}]overlay=0:0:enable='between(t\\,${a.toFixed(2)}\\,${b.toFixed(2)})'[o${idx}]`);
-        cur = `o${idx}`; idx++;
+        tl.push(`file '${tp}'`, `duration ${(k === stages - 1 ? Math.max(0.5, d - tStart - k * span) + 1 : span).toFixed(2)}`);
       }
-      // legenda acompanhando a fala
+      tl.push(`file '${path.join(dir, `t${i}_${stages - 1}.png`)}'`);
+      const tlf = path.join(dir, `tl${i}.txt`); await writeFile(tlf, tl.join("\n"));
       const cs = chunks(s.fala); const words = s.fala.split(/\s+/).filter(Boolean).length || 1;
-      let acc = 0;
+      const cl: string[] = ["ffconcat version 1.0"];
       for (let c = 0; c < cs.length; c++) {
         const cp = path.join(dir, `c${i}_${c}.png`); await writeFile(cp, await renderCaption(cs[c]));
-        args.push("-loop", "1", "-i", cp);
-        const w = cs[c].split(/\s+/).length; const a = (acc / words) * (d - 0.5); acc += w; const b = c === cs.length - 1 ? d + 1 : (acc / words) * (d - 0.5);
-        f.push(`[${idx}:v]format=rgba[cc${idx}]`, `[${cur}][cc${idx}]overlay=0:0:enable='between(t\\,${a.toFixed(2)}\\,${b.toFixed(2)})'[q${idx}]`);
-        cur = `q${idx}`; idx++;
+        const w = cs[c].split(/\s+/).length;
+        cl.push(`file '${cp}'`, `duration ${(c === cs.length - 1 ? (w / words) * (d - 0.5) + 1.5 : (w / words) * (d - 0.5)).toFixed(2)}`);
       }
+      cl.push(`file '${path.join(dir, `c${i}_${cs.length - 1}.png`)}'`);
+      const clf = path.join(dir, `cl${i}.txt`); await writeFile(clf, cl.join("\n"));
+      args.push("-f", "concat", "-safe", "0", "-i", tlf);
+      f.push(`[${idx}:v]fps=30,format=rgba[tx${i}]`, `[${cur}][tx${i}]overlay=0:0:eof_action=repeat[o${i}]`); cur = `o${i}`; idx++;
+      args.push("-f", "concat", "-safe", "0", "-i", clf);
+      f.push(`[${idx}:v]fps=30,format=rgba[cc${i}]`, `[${cur}][cc${i}]overlay=0:0:eof_action=repeat[q${i}]`); cur = `q${i}`; idx++;
       args.push("-i", mp3);
       f.push(`[${cur}]format=yuv420p[v]`, `[${idx}:a]apad,atrim=0:${d.toFixed(2)},aformat=sample_rates=44100:channel_layouts=stereo[a]`);
-      await run(FF, [...args, "-filter_complex", f.join(";"), "-map", "[v]", "-map", "[a]", "-t", d.toFixed(2), "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", out]);
+      await run(FF, [...args, "-filter_complex", f.join(";"), "-map", "[v]", "-map", "[a]", "-t", d.toFixed(2), "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-threads", "2", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", out]);
       parts.push(out);
     }
     const list = path.join(dir, "list.txt");
