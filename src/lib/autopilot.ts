@@ -219,9 +219,12 @@ export async function runAutopilotNow(key: "social" | "copy" | "trafego" | "estr
 // Retorna a mensagem de confirmação, ou null se a mensagem não é uma resposta de aprovação.
 export async function handleApprovalReply(fromPhone: string, text: string): Promise<string | null> {
   const t = text.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[!.\s]+$/g, "");
-  const yes = /^(sim|s|aprovar|aprovado|aprovo|pode|pode postar|pode publicar|publica|publicar|posta|ok|okay|manda|👍)$/.test(t);
+  const yes = /^(sim|s|aprovar|aprovado|aprovo|pode|pode postar|pode publicar|publica|publicar|posta|ok|okay|manda|tudo|todos|os dois|👍)$/.test(t);
+  // Conteúdo da Bia: escolhe o que publicar (só o Reel ou só os Stories)
+  const onlyReels = /^(reels?|so (o )?reels?|apenas (o )?reels?|video|so video)$/.test(t);
+  const onlyStories = /^(stories|story|storys|so (os )?stories|apenas (os )?stories)$/.test(t);
   const no = /^(nao|n|nao aprovo|descarta|descartar|recusa|recusar|rejeita|rejeitar|apaga|cancela|👎)$/.test(t);
-  if (!yes && !no) return null;
+  if (!yes && !no && !onlyReels && !onlyStories) return null;
   const cfg = await getConfig();
   const digits = fromPhone.replace(/\D/g, "");
   const phones = await approverPhones(cfg);
@@ -229,10 +232,19 @@ export async function handleApprovalReply(fromPhone: string, text: string): Prom
   const a = await prisma.approval.findFirst({ where: { organizationId: currentOrgId(), status: { in: ["PENDING", "FAILED"] }, createdBy: { contains: "piloto automático" }, createdAt: { gte: new Date(Date.now() - 3 * 86400_000) } }, orderBy: { createdAt: "desc" } });
   if (!a) return null;
   const { approve, reject } = await import("./approvals");
+  const pack = (a.payload as { pack?: string } | null)?.pack;
+  if ((onlyReels || onlyStories) && pack) {
+    try {
+      const r = await (await import("./social-pack")).schedulePack(pack, onlyReels ? "REELS" : "STORY");
+      await prisma.approval.update({ where: { id: a.id }, data: { status: "APPROVED", decidedAt: new Date(), result: r as object, error: null } });
+      return onlyReels ? `🎬 Aprovado! Publicando só o *Reel* de *${a.title}*.` : `📲 Aprovado! Publicando só os *Stories* de *${a.title}*.`;
+    } catch (e) { return `⚠️ Não consegui concluir *${a.title}*: ${(e as Error).message}`; }
+  }
+  if (onlyReels || onlyStories) return null;
   try {
     if (no) { await reject(a.id); return `🗑️ Descartado: *${a.title}*.`; }
     const r = await approve(a.id);
-    return a.type === "IG_POST" ? (r.status === "DONE" || r.status === "APPROVED" ? `✅ Aprovado! *${a.title}* foi publicado no Instagram.` : `✅ Aprovado: *${a.title}*. (${r.status})`) : `✅ Aprovado: *${a.title}*.`;
+    return a.type === "IG_POST" ? (r.status === "DONE" || r.status === "APPROVED" ? (pack ? `✅ Aprovado! Publicando o Reel e os Stories de *${a.title}*.` : `✅ Aprovado! *${a.title}* foi publicado no Instagram.`) : `✅ Aprovado: *${a.title}*. (${r.status})`) : `✅ Aprovado: *${a.title}*.`;
   } catch (e) {
     return `⚠️ Não consegui concluir *${a.title}*: ${(e as Error).message}`;
   }

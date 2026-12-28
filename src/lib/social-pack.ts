@@ -89,14 +89,16 @@ export async function finishPack(cfg: Config, group: string, note = "") {
     reel ? `\n🎬 *Reel (vídeo):* ${abs(reel.videoUrl)}\n\n${reel.caption.slice(0, 700)}` : "",
     `\n📲 *Stories em carrossel (${stories.length} telas):*\n${stories.map((s, i) => `${i + 1}. ${abs(s.videoUrl)}`).join("\n")}`,
     note ? `\n${note}` : "",
-    `\n✅ Responda *SIM* para publicar tudo no Instagram ou *NÃO* para descartar.`,
+    `\nResponda com uma palavra:\n🎬 *REELS* – publica só o Reel\n📲 *STORIES* – publica só os Stories\n✅ *TUDO* – publica o Reel e os Stories\n❌ *NÃO* – descarta`,
   ];
   await notifyOwner(cfg, lines.join("\n"));
 }
 
 // Aprovado: Reel agora e Stories um atrás do outro (2 min entre cada, para manter a ordem)
-export async function schedulePack(group: string) {
+// only: "REELS" = só o Reel, "STORY" = só os Stories (o que não foi escolhido é descartado)
+export async function schedulePack(group: string, only?: "REELS" | "STORY") {
   const org = currentOrgId();
+  if (only) await prisma.igPost.updateMany({ where: { organizationId: org, by: `bia:${group}`, status: "awaiting", mediaType: { not: only } }, data: { status: "canceled" } });
   const posts = await prisma.igPost.findMany({ where: { organizationId: org, by: `bia:${group}`, status: "awaiting" }, orderBy: { createdAt: "asc" } });
   const now = Date.now();
   let i = 0;
