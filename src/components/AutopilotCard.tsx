@@ -29,6 +29,12 @@ export function AutopilotCard() {
   }, []);
   if (!v) return null;
   const set = (k: string, val: string) => setV({ ...v, [k]: val });
+  // Liga/desliga e horário de cada especialista salvam na hora (sem precisar clicar em Salvar)
+  const setNow = async (k: string, val: string) => {
+    setV({ ...v, [k]: val });
+    try { await apiFetch("/api/settings", { method: "POST", json: { values: { [k]: val } } }); setMsg(k.startsWith("AUTOPILOT_HOUR_") ? "Horário salvo." : val === "on" ? "Ligado e salvo." : "Desligado e salvo: ele não manda mais nada."); }
+    catch (e) { setMsg((e as Error).message); }
+  };
   const test = async (key: string) => {
     setBusy(true); setMsg("Enviando teste para o seu WhatsApp...");
     try { await apiFetch("/api/autopilot/test", { method: "POST", json: { key } }); setMsg("Teste enviado! Confira o WhatsApp das aprovações."); }
@@ -43,10 +49,10 @@ export function AutopilotCard() {
   };
   return (
     <Card title="Piloto automático dos especialistas" icon={<Bot className="h-4 w-4" />}>
-      <p className="mb-3 text-xs text-muted">Todo dia, no horário escolhido, cada um manda o trabalho <b>direto no seu WhatsApp</b>. O que vai para o ar (post, copy) só sai depois que você responder <b>SIM</b>.</p>
+      <p className="mb-3 text-xs text-muted">Só quem estiver <b>ligado</b> manda o trabalho, no <b>horário escolhido</b> para ele, direto no seu WhatsApp. Desligou, ele para na hora. O que vai para o ar (post, copy) só sai depois que você responder <b>SIM</b>.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div><Label hint="Com 55 e DDD. Mais de um: separe por vírgula">WhatsApp que recebe as aprovações</Label><Input value={v.AUTOPILOT_PHONE ?? ""} onChange={(e) => set("AUTOPILOT_PHONE", e.target.value)} placeholder="5571999999999" /></div>
-        <div><Label>Horário de envio</Label><Select value={v.AUTOPILOT_HOUR || "9"} onChange={(e) => set("AUTOPILOT_HOUR", e.target.value)}>{[7, 8, 9, 10, 11, 12, 14, 16, 18].map((h) => <option key={h} value={String(h)}>{h}h</option>)}</Select></div>
+        <div><Label hint="Cada especialista pode ter o próprio horário na lista abaixo">Horário geral de envio</Label><Select value={v.AUTOPILOT_HOUR || "9"} onChange={(e) => set("AUTOPILOT_HOUR", e.target.value)}>{[7, 8, 9, 10, 11, 12, 14, 16, 18].map((h) => <option key={h} value={String(h)}>{h}h</option>)}</Select></div>
       </div>
       <div className="mt-4 space-y-2">
         {JOBS.map(([k, t, d]) => (
@@ -54,7 +60,8 @@ export function AutopilotCard() {
             <div><p className="text-sm font-semibold">{t}</p><p className="text-xs text-muted">{d}</p></div>
             <div className="flex items-center gap-2">
               <Button size="sm" variant="ghost" onClick={() => test(k.replace("AUTOPILOT_", "").toLowerCase())} disabled={busy}>Testar agora</Button>
-              <Switch checked={v[k] === "on"} onChange={(x) => set(k, x ? "on" : "off")} />
+              <Select value={v[`AUTOPILOT_HOUR_${k.replace("AUTOPILOT_", "")}`] || ""} onChange={(e) => setNow(`AUTOPILOT_HOUR_${k.replace("AUTOPILOT_", "")}`, e.target.value)} className="w-24"><option value="">{`${v.AUTOPILOT_HOUR || "9"}h (geral)`}</option>{[7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map((h) => <option key={h} value={String(h)}>{h}h</option>)}</Select>
+              <Switch checked={v[k] === "on"} onChange={(x) => setNow(k, x ? "on" : "off")} />
             </div>
           </div>
         ))}

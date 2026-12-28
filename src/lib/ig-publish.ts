@@ -46,7 +46,9 @@ export async function stepPost(id: string): Promise<any> {
     if (!container) {
       const c = p.mediaType === "IMAGE"
         ? await ig(`${uid}/media`, "POST", { image_url: absUrl(p.videoUrl), caption: p.caption.slice(0, 2200) })
-        : await ig(`${uid}/media`, "POST", { media_type: "REELS", video_url: absUrl(p.videoUrl), caption: p.caption.slice(0, 2200), share_to_feed: "false", cover_url: absUrl(`/api/public/reel-cover/${p.id}`) });
+        : await ig(`${uid}/media`, "POST", { media_type: "REELS", video_url: absUrl(p.videoUrl), caption: p.caption.slice(0, 2200), share_to_feed: "false", cover_url: absUrl(`/api/public/reel-cover/${p.id}`) })
+          // se o Instagram não aceitar a capa gerada, publica com o quadro de 1,5 s do vídeo (nunca o 1º quadro preto)
+          .catch(() => ig(`${uid}/media`, "POST", { media_type: "REELS", video_url: absUrl(p.videoUrl), caption: p.caption.slice(0, 2200), share_to_feed: "false", thumb_offset: "1500" }));
       container = String(c.id);
       await prisma.igPost.update({ where: { id }, data: { containerId: container, status: "processing", error: "" } });
     }

@@ -188,10 +188,15 @@ export async function runAutopilotForOrg(cfg?: Config) {
   if (!Object.values(jobs).some(Boolean)) return 0;
   const { day, hour, weekday } = localNow(c.TIMEZONE || "America/Sao_Paulo");
   const at = Math.min(21, Math.max(7, Number(c.AUTOPILOT_HOUR) || 9));
-  if (hour < at || hour >= 21) return 0;
+  if (hour >= 21) return 0;
   let done = 0;
   const run = async (key: string, weekly: boolean, fn: () => Promise<unknown>) => {
     if (weekly && weekday !== "Mon") return;
+    // Cada especialista tem o seu horário (se não tiver, usa o horário geral) e só manda se estiver ligado
+    const own = Number(c[`AUTOPILOT_HOUR_${key.toUpperCase()}` as keyof Config]);
+    const h = Math.min(20, Math.max(7, own || at));
+    if (hour < h) return;
+    if (!on(c[`AUTOPILOT_${key.toUpperCase()}` as keyof Config] as string)) return;
     const mark = `AUTOPILOT_LAST_${key.toUpperCase()}`;
     const prev = String(c[mark as keyof Config] ?? "");
     if (prev === day) return;

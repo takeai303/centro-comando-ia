@@ -112,10 +112,11 @@ export default function Page() {
         actions={<div className="flex rounded-xl border border-line bg-panel p-1">
           {(["online", "atendimento"] as const).map((s) => <button key={s} onClick={() => setStatus(s)} className={cn("flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold", myStatus === s ? "bg-accent text-on-accent" : "text-muted")}><span className="h-2.5 w-2.5 rounded-full" style={{ background: STATUS[s].c }} />{STATUS[s].l}</button>)}
         </div>} />
+      {/* Escritório na largura toda da tela */}
+      {cfg && <div className="mb-4"><OfficeCanvas key={cfg.theme ?? "moderno"} theme={cfg.theme} members={team?.members ?? []} me={team?.me} orgName={session.orgName === "Matriz" && session.isMasterOrg ? "Scala AI" : session.orgName}
+        logoUrl={session.isMasterOrg ? "/brand/scala-logo.png" : session.hasLogo ? `/api/org/logo/${session.orgId}?v=${session.logoVersion}` : null} /></div>}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-4">
-          {cfg && <OfficeCanvas key={cfg.theme ?? "moderno"} theme={cfg.theme} members={team?.members ?? []} me={team?.me} orgName={session.orgName === "Matriz" && session.isMasterOrg ? "Scala AI" : session.orgName}
-            logoUrl={session.isMasterOrg ? "/brand/scala-logo.png" : session.hasLogo ? `/api/org/logo/${session.orgId}?v=${session.logoVersion}` : null} />}
           <Card title={`🔴 Atendimentos ao vivo (${team?.live?.length ?? 0})`}>
             {!team?.live?.length ? <p className="text-sm text-muted">Ninguém em atendimento agora. Quando um cliente conversar, aparece aqui em tempo real quem está atendendo: IA ou vendedor.</p> : (
               <div className="grid gap-2 md:grid-cols-2">

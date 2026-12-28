@@ -26,7 +26,6 @@ export const CLAUDE_COMMANDS = [
 ];
 
 const FEATURES: F[] = [
-  { id: "mapa", emoji: "🗺️", title: "Mapa ao vivo e painel com gráficos", what: "De onde vêm seus clientes e seu dinheiro, em tempo real.", href: "/", isNew: true, nov: 3, steps: ["Abra o **Centro de Comando**: o painel ao vivo fica no topo e se atualiza sozinho.", "No mapa, escolha a camada: **Leads, Ao vivo, Vendas, Prospecção ou Afiliados**. As regiões esquentam onde tem mais resultado.", "🔴 Ponto pulsando = atendimento agora. 💰 piscando = venda nas últimas 6 h.", "Use para decidir **onde anunciar, onde prospectar e qual região converte melhor**. Clique num estado para ver o resumo.", "Na **Prospecção**, clique na empresa e abra no **Google Maps**. O mapa fica claro de dia e escuro à noite (ou escolha Satélite)."] },
   { id: "retorno", emoji: "⏰", title: "Retorno no dia e hora que o cliente pediu", what: "Follow-up personalizado e automático.", href: "/crm", isNew: true, nov: 44, steps: ["Se o cliente disser que não pode falar agora, a IA pergunta: **“Qual o melhor dia e horário para eu te chamar?”**.", "Ela marca o retorno, coloca a etiqueta **Retorno DD/MM** e move o card para **Follow-up**.", "No dia e hora combinados a mensagem sai sozinha. Até lá, nenhum follow-up para esse cliente.", "Quem só parou de responder recebe o follow-up normal **a cada 24 h**. Sem interesse vai sozinho para a coluna vermelha."] },
   { id: "igcomentarios", emoji: "💬", title: "Comentários do Instagram com IA", what: "Responde de acordo com o post e chama no Direct quem quer comprar.", href: "/configuracoes#instagram", isNew: true, nov: 56, steps: ["Conecte o Instagram em **Instagram**.", "Em **Configurações → Instagram**, deixe **“A IA decide”** e, se quiser, **“Só quem comentou”** no Direct (amigos ficam de fora).", "A IA lê o post e o comentário e responde em público. Quem pergunta preço ou quer comprar recebe mensagem no Direct e entra no CRM."] },
   { id: "inicio", emoji: "🏠", title: "Centro de Comando", what: "O resumo do negócio numa tela só.", href: "/", steps: ["Abra **Centro de Comando** no menu.", "Veja os números do topo: **leads no funil**, **recebido no mês**, **receita recorrente** e **compromissos**.", "Clique em **abrir** em qualquer quadro (CRM, sites, e-mails, financeiro) para ir direto à tela completa."] },
@@ -81,12 +80,12 @@ export function FeatureTutorials() {
   };
   return (
     <div className="mb-6 space-y-4">
-      <Card title="🆕 Novidades: mapa ao vivo, especialistas no WhatsApp e mais" actions={<Badge tone="ok">NOVO</Badge>}>
+      <Card title="🆕 Novidades: especialistas no WhatsApp e mais" actions={<Badge tone="ok">NOVO</Badge>}>
         <div className="overflow-hidden rounded-2xl border border-line bg-black shadow">
           <video ref={nov} src="/videos/tutoriais/novidades.mp4?v=1" poster="/videos/tutoriais/novidades.jpg?v=1" controls playsInline preload="none" className="aspect-video w-full" />
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {[["Mapa ao vivo", 3], ["Time de Especialistas", 20], ["Recrutadora (RH)", 32], ["Retorno no dia e hora", 44], ["Instagram com IA", 56]].map(([l, t]) => (
+          {[["Time de Especialistas", 20], ["Recrutadora (RH)", 32], ["Retorno no dia e hora", 44], ["Instagram com IA", 56]].map(([l, t]) => (
             <button key={String(l)} onClick={() => seekNov(Number(t))} className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-xs font-semibold hover:border-accent/50"><PlayCircle className="h-3.5 w-3.5 text-accent" /> {l} ({mmss(Number(t))})</button>
           ))}
         </div>

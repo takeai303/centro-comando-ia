@@ -59,7 +59,7 @@ export function OfficeCanvas({ members, me, logoUrl, orgName, theme }: { members
   // Abre o mapa inteiro na largura da tela (celular e computador), sem precisar tirar zoom
   useEffect(() => {
     const w = boxRef.current?.clientWidth ?? 0;
-    if (w) setZoom(Math.max(0.15, Math.min(1, +((w - 8) / ISO_W).toFixed(3))));
+    if (w) setZoom(Math.max(0.15, Math.min(2.2, +((w - 8) / ISO_W).toFixed(3)))); // ocupa a largura toda (aumenta em telas grandes)
   }, []);
 
   const seatOf = (m: OfficeMember, list: OfficeMember[]) => {
@@ -230,7 +230,7 @@ export function OfficeCanvas({ members, me, logoUrl, orgName, theme }: { members
 
   return (
     <div className="relative">
-      <div ref={boxRef} className="overflow-auto rounded-2xl border-4 border-slate-800 bg-[#cfe8cf] shadow-2xl" style={{ height: Math.min(680, Math.ceil(ISO_H * zoom) + 8) }}>
+      <div ref={boxRef} className="overflow-auto rounded-2xl border-4 border-slate-800 bg-[#cfe8cf] shadow-2xl" style={{ height: `min(86vh, ${Math.ceil(ISO_H * zoom) + 8}px)` }}>
         <canvas ref={cvRef} width={ISO_W} height={ISO_H} onClick={click} style={{ width: ISO_W * zoom, height: ISO_H * zoom, maxWidth: "none", imageRendering: "pixelated", cursor: "pointer" }} />
       </div>
       <div className="absolute right-3 top-3 flex flex-col gap-1">
