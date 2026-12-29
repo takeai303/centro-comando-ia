@@ -22,7 +22,7 @@ export const STEPS = [
 export const REVIEW = ["copy", "funil", "criativos"] as const;
 type StepOut = { status: "done" | "error"; text?: string; link?: string; links?: { label: string; url: string }[]; images?: string[]; nota?: number; motivo?: string; at?: string };
 type Opp = { nome: string; formato: string; preco: number; publico: string; dor: string; promessa: string; por_que: string; nota: number };
-type Data = { checkoutUrl?: string; useInternal?: boolean; waitCheckout?: boolean; steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; funnelId?: string; funnelUrl?: string; review?: string; fb?: Record<string, string>; error?: string };
+type Data = { checkoutUrl?: string; useInternal?: boolean; waitCheckout?: boolean; steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; funnelId?: string; funnelUrl?: string; review?: string; fb?: Record<string, string>; ads?: { titulo: string; texto: string; img?: string }[]; campaignId?: string; budget?: number; live?: boolean; error?: string };
 
 const business = (cfg: Record<string, string>) => [cfg.BUSINESS_NAME && `Empresa: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n");
 
@@ -63,6 +63,51 @@ export async function reviewMission(id: string, approve: boolean, note = "") {
 }
 export async function deleteMission(id: string) { await prisma.mission.deleteMany({ where: { id } }); return { ok: true }; }
 
+// Manda para o WhatsApp de aprovações (texto ou imagem com legenda)
+async function sendOwner(text: string, image?: { base64: string; mime: string }) {
+  const cfg = await getConfig();
+  const phones = String(cfg.AUTOPILOT_PHONE || "").split(/[,;\s]+/).map((p) => p.replace(/\D/g, "")).filter((p) => p.length >= 10);
+  const { sendText, sendMedia } = await import("./whatsapp");
+  for (const p of phones) {
+    await (image ? sendMedia(p, { mediatype: "image", mimetype: image.mime, base64: image.base64, fileName: "criativo.jpg", caption: text.slice(0, 1000) }) : sendText(p, text)).catch((e) => console.warn("[missao] whatsapp", e?.message));
+  }
+}
+
+// O dono responde no WhatsApp: escolhe a oportunidade (1, 2, 3), cola o link do checkout, aprova (SIM),
+// pede ajuste (AJUSTE: ...) ou liga a campanha (LIGAR). Devolve a confirmação, ou null se não era sobre a missão.
+export async function handleMissionReply(raw: string): Promise<string | null> {
+  const t = raw.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[!.\s]+$/g, "");
+  const kick = () => { void runMissions().catch(() => {}); };
+  const m = await prisma.mission.findFirst({ where: { status: "awaiting" }, orderBy: { updatedAt: "desc" } });
+  if (m) {
+    const d = m.data as Data;
+    if (d.review) {
+      if (/^(sim|s|aprovar|aprovado|aprovo|pode|ok|okay|manda|segue|👍)$/.test(t)) { await reviewMission(m.id, true); kick(); return "✅ Aprovado! O time já seguiu para a próxima etapa."; }
+      const adj = raw.trim().match(/^(ajuste|ajustar|ajusta|muda|mude|mudar|refaz|refaca|refazer|troca|troque)\s*[:,-]?\s*(.+)$/i) ?? raw.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/^(refaca)\s*[:,-]?\s*(.+)$/i);
+      if (adj && adj[2].trim().length >= 3) { await reviewMission(m.id, false, adj[2]); kick(); return "✍️ Anotado! O especialista vai refazer com o seu pedido e te mando de novo para aprovar."; }
+      return null;
+    }
+    if (d.waitCheckout) {
+      const url = raw.match(/https?:\/\/\S+\.\S+/)?.[0];
+      if (url) { await setCheckout(m.id, url); kick(); return "🛒 Checkout recebido! O time continua: copy, página, funil, criativos e campanha."; }
+      if (/^(painel|checkout do painel|usar o painel)$/.test(t)) { await setCheckout(m.id, "", true); kick(); return "🛒 Combinado, vamos usar o checkout do painel. O time continua."; }
+      return null;
+    }
+    if (d.opps?.length && /^[1-3]$/.test(t) && d.opps[Number(t) - 1]) { await chooseOpportunity(m.id, Number(t) - 1); kick(); return `👍 Escolhida: ${d.opps[Number(t) - 1].nome}. O Pedro já começa a criar o produto.`; }
+    return null;
+  }
+  if (/^(ligar|liga|ligar campanha|pode ligar|ativar|ativa)$/.test(t)) {
+    const done = await prisma.mission.findFirst({ where: { status: "done" }, orderBy: { updatedAt: "desc" } });
+    const d = (done?.data ?? {}) as Data;
+    if (!done || !d.campaignId || d.live) return null;
+    const { publishCampaign } = await import("./meta-create");
+    const c = await publishCampaign(d.campaignId, true);
+    await prisma.mission.update({ where: { id: done.id }, data: { data: { ...d, live: true } as object } });
+    return `🚀 Campanha no ar: ${c.name}, R$ ${c.budget} por dia. O Rafael acompanha e você vê tudo em Tráfego Pago.`;
+  }
+  return null;
+}
+
 async function supervised(specialist: string, label: string, ask: string, produce: (fb: string) => Promise<string>, snapshot?: (o: string) => string) {
   const { supervise } = await import("./supervisor");
   return supervise({ specialist, label, ask, produce, snapshot });
@@ -94,7 +139,7 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
     d.opps = (JSON.parse(r.output).opps ?? []).slice(0, 3);
     d.steps.radar = { status: "done", text: d.opps!.map((o, i) => `${i + 1}. ${o.nome} · R$ ${o.preco} · nota ${o.nota}/10`).join("\n"), nota: r.review?.nota, motivo: r.review?.motivo, at: now };
     const { notifyOwner } = await import("./dev");
-    await notifyOwner(`🧭 *Missão do Time* – o Radar achou 3 oportunidades para: "${m.goal.slice(0, 80)}"\n\n${d.steps.radar.text}\n\nAbra o painel em Escritório → Missão do Time e escolha uma para o time continuar.`).catch(() => {});
+    await notifyOwner(`🧭 *Missão do Time* – o Radar achou 3 oportunidades para: "${m.goal.slice(0, 80)}"\n\n${d.steps.radar.text}\n\nResponda aqui com *1*, *2* ou *3* para escolher (ou escolha no painel, em Escritório → Missão do Time).`).catch(() => {});
     return { data: d, pause: true };
   }
   if (key === "produto") {
@@ -113,7 +158,7 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
     if (!d.checkoutUrl && !d.useInternal) {
       d.waitCheckout = true;
       const { notifyOwner } = await import("./dev");
-      await notifyOwner(`🛒 *Missão do Time* – o produto "${opp?.nome ?? ""}" está pronto: ${d.productUrl}\n\nCadastre ele na sua plataforma de vendas (Kiwify, Hotmart, Ticto, Eduzz ou a que você usa) e cole o link do checkout no painel, em Escritório → Missão do Time. Se preferir, use o checkout do próprio painel.`).catch(() => {});
+      await notifyOwner(`🛒 *Missão do Time* – o produto "${opp?.nome ?? ""}" está pronto: ${d.productUrl}\n\nCadastre ele na sua plataforma de vendas (Kiwify, Hotmart, Ticto, Eduzz ou a que você usa) e me mande aqui o link do checkout (ou cole no painel, em Escritório → Missão do Time). Se preferir usar o checkout do próprio painel, responda *PAINEL*.`).catch(() => {});
       return { data: d, pause: true };
     }
     d.waitCheckout = false;
@@ -161,34 +206,64 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
       system: `Você é a Bia, social media e diretora de arte. Crie 3 criativos de anúncio para a Meta com ângulos diferentes (dor, desejo, prova). Para cada um: "imagem" (descrição da arte para gerar a imagem: composição, cores, objeto principal, SEM textos e SEM logos de marcas), "titulo" (até 40 caracteres) e "texto" (texto principal do anúncio, até 3 linhas, com CTA). JSON {"criativos":[...]}. Português do Brasil.`,
       prompt: `${biz}\n${brief}${adj}`, temperature: 0.8,
     });
-    const imgs: string[] = []; const lines: string[] = [];
+    const imgs: string[] = []; const lines: string[] = []; d.ads = [];
     for (const c of (ai.criativos ?? []).slice(0, 3)) {
       lines.push(`${c.titulo}\n${c.texto}`);
+      const ad: { titulo: string; texto: string; img?: string } = { titulo: String(c.titulo ?? "").slice(0, 40), texto: String(c.texto ?? "").slice(0, 400) };
       try {
         const g = await generateImage(`Criativo profissional para anúncio no Instagram, estilo fotográfico moderno, alta qualidade, sem texto escrito, sem logotipos. ${c.imagem}`);
         const st = await prisma.storedImage.create({ data: { organizationId: currentOrgId(), data: g.base64, mimeType: g.mimeType, prompt: `missao:${m.id}`.slice(0, 900) } });
-        imgs.push(`/api/images/${st.id}`);
+        imgs.push(`/api/images/${st.id}`); ad.img = st.id;
       } catch (e) { console.warn("[missao] imagem:", (e as Error).message); }
+      d.ads.push(ad);
     }
     d.steps.criativos = { status: "done", text: lines.join("\n\n"), images: imgs, at: now };
   }
   if (key === "campanha") {
     const { specialistReplyFull } = await import("./specialists");
     const r = await specialistReplyFull("trafego", [{ role: "user", text: `Monte a campanha na Meta para vender este produto pelo funil ${d.funnelUrl ?? d.pageUrl}: objetivo, público (interesses e idade), verba diária de teste começando em R$ 20 a R$ 30, estrutura de campanha/conjuntos/anúncios usando os 3 criativos abaixo, e as regras de quando pausar e quando escalar. ${brief}\n\nCRIATIVOS:\n${d.steps.criativos?.text ?? ""}` }]);
-    d.steps.campanha = { status: "done", text: r.text, nota: r.review?.nota, motivo: r.review?.motivo, links: [{ label: "Abrir Tráfego Pago", url: "/trafego" }], at: now };
+    let meta = "";
+    if (cfg.META_ADS_ACCOUNT_ID && d.ads?.length) {
+      // Conta da Meta conectada: o Rafael já cria a campanha lá, PAUSADA. Só vai ao ar quando o cliente mandar LIGAR.
+      try {
+        const { planCampaign, createCampaign } = await import("./meta-create");
+        const link = d.funnelUrl ?? d.pageUrl ?? "";
+        const plan = await planCampaign(`Campanha de TRÁFEGO (cliques para o link ${link}) para vender o produto ${opp?.nome ?? ""} por R$ ${opp?.preco ?? ""}. Público: ${opp?.publico ?? ""}. Verba diária de teste: R$ 30. Brasil inteiro.\n${biz}\n\nESTRATÉGIA DO RAFAEL:\n${r.text.slice(0, 2500)}`);
+        plan.objetivo = "trafego"; plan.link = link; plan.site = link;
+        plan.anuncios = [];
+        for (const [i, a] of d.ads.entries()) {
+          const img = a.img ? await prisma.storedImage.findFirst({ where: { id: a.img } }) : null;
+          plan.anuncios.push({ nome: `Anúncio ${i + 1}`, texto_principal: a.texto, titulo: a.titulo, descricao: "", prompt_imagem: a.titulo, imagem: img ? `data:${img.mimeType};base64,${img.data}` : undefined });
+        }
+        const c = await createCampaign(plan);
+        d.campaignId = c.campaignId; d.budget = c.budget;
+        meta = `\n\n✅ Campanha criada na sua conta da Meta (pausada): ${c.name}, R$ ${c.budget} por dia, ${c.adIds.length} anúncios.`;
+      } catch (e) { meta = `\n\n⚠️ Não consegui criar a campanha na Meta: ${(e as Error).message}`; }
+    } else meta = "\n\nPara o Rafael criar a campanha direto na Meta, conecte a conta de anúncios em Tráfego Pago.";
+    d.steps.campanha = { status: "done", text: r.text + meta, nota: r.review?.nota, motivo: r.review?.motivo, links: [{ label: "Abrir Tráfego Pago", url: "/trafego" }], at: now };
   }
   if (key === "final") {
     const notas = Object.values(d.steps).map((s) => s.nota).filter((n): n is number => typeof n === "number");
     const media = notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : null;
-    const text = `Missão concluída${media != null ? ` com média ${media.toFixed(1)}/10 nas revisões` : ""}.\nProduto: ${d.productUrl}\nPágina de vendas: ${d.pageUrl}\nFunil: ${d.funnelUrl ?? "-"}\nCheckout: ${d.payUrl}\nPróximo passo: revisar os criativos e ligar a campanha em Tráfego Pago com a verba de teste.`;
+    const next = d.campaignId ? `A campanha já está criada na Meta, pausada, com R$ ${d.budget} por dia. Responda *LIGAR* no WhatsApp para colocar no ar.` : "Próximo passo: ligar a campanha em Tráfego Pago com a verba de teste.";
+    const text = `Missão concluída${media != null ? ` com média ${media.toFixed(1)}/10 nas revisões` : ""}.\nProduto: ${d.productUrl}\nPágina de vendas: ${d.pageUrl}\nFunil: ${d.funnelUrl ?? "-"}\nCheckout: ${d.payUrl}\n${next}`;
     d.steps.final = { status: "done", text, nota: media != null ? Math.round(media) : undefined, at: now };
-    const { notifyOwner } = await import("./dev");
-    await notifyOwner(`✅ *Missão do Time concluída*: ${opp?.nome ?? m.goal.slice(0, 60)}\n\n${text}`).catch(() => {});
+    await sendOwner(`✅ *Missão do Time concluída*: ${opp?.nome ?? m.goal.slice(0, 60)}\n\nO time deixou tudo pronto:\n🎁 Produto: ${d.productUrl}\n📄 Página de vendas: ${d.pageUrl}\n🧭 Funil completo: ${d.funnelUrl ?? "-"}\n🛒 Checkout: ${d.payUrl}\n📣 ${next}`).catch(() => {});
   }
   if ((REVIEW as readonly string[]).includes(key) && d.steps[key]?.status === "done") {
     d.review = key;
-    const { notifyOwner } = await import("./dev");
-    await notifyOwner(`👀 *Missão do Time* – ${STEPS[m.step].agent.split(" · ")[0]} terminou: ${STEPS[m.step].title.toLowerCase()}.\n\nA aprovação é sua: abra o painel em Escritório → Missão do Time e toque em Aprovar (ou peça um ajuste).`).catch(() => {});
+    const who = STEPS[m.step].agent.split(" · ")[0];
+    const how = "\n\n✅ Responda *SIM* para aprovar, ou *AJUSTE* e o que mudar (ex.: _ajuste: headline mais direta_). Também dá para aprovar no painel, em Escritório → Missão do Time.";
+    if (key === "criativos" && d.ads?.length) {
+      for (const [i, a] of d.ads.entries()) {
+        const img = a.img ? await prisma.storedImage.findFirst({ where: { id: a.img } }) : null;
+        await sendOwner(`🎨 *Criativo ${i + 1}* · ${a.titulo}\n${a.texto}`, img ? { base64: img.data, mime: img.mimeType } : undefined).catch(() => {});
+      }
+      await sendOwner(`👀 *Missão do Time* – ${who} fez os ${d.ads.length} criativos dos anúncios.${how}`).catch(() => {});
+    } else {
+      const o = d.steps[key];
+      await sendOwner(`👀 *Missão do Time* – ${who} terminou: ${STEPS[m.step].title.toLowerCase()}.\n\n${(o?.text ?? "").slice(0, 2800)}${o?.link ? `\n\n🔗 ${o.link}` : ""}${how}`).catch(() => {});
+    }
     return { data: d, pause: true };
   }
   return { data: d };

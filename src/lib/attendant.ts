@@ -118,7 +118,7 @@ async function handleInboundCore(msg: Inbound, agent: Awaited<ReturnType<typeof 
   }
   let text = (msg.text ?? "").trim();
   // Dono respondendo "SIM"/"NÃO" a um post/copy do piloto automático dos especialistas: aprova aqui, sem passar pela IA
-  if (msg.channel === "whatsapp" && text && text.length < 40) {
+  if (msg.channel === "whatsapp" && text && text.length < 600) {
     const { handleApprovalReply } = await import("./autopilot");
     const done = await handleApprovalReply(msg.phone || msg.replyTo || msg.externalId, text).catch(() => null);
     if (done) { const { sendText } = await import("./whatsapp"); await sendText(msg.replyTo, done).catch(() => {}); return { handled: "aprovação" }; }

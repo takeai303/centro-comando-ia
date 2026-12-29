@@ -16,13 +16,13 @@ const IDEAS = ["Quero vender um produto digital barato (até R$ 47) do zero", "Q
 function Ficha({ onReady }: { onReady: (ok: boolean) => void }) {
   const [qs, setQs] = useState<any[]>([]); const [v, setV] = useState<Record<string, string>>({});
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
-  useEffect(() => { apiFetch<any>("/api/ficha").then((r) => { setQs(r.questions); setV(r.profile ?? {}); const ok = (r.profile?.vende ?? "").length >= 5; setOpen(!ok); onReady(ok); }).catch(() => {}); }, [onReady]);
+  useEffect(() => { apiFetch<any>("/api/ficha").then((r) => { setQs(r.questions); setV({ ...(r.profile ?? {}), phone: r.phone ?? "" }); const ok = (r.profile?.vende ?? "").length >= 5; setOpen(!ok); onReady(ok); }).catch(() => {}); }, [onReady]);
   const save = async () => { setBusy(true); setMsg(""); try { await apiFetch("/api/ficha", { method: "POST", json: v }); setOpen(false); onReady(true); setMsg("Ficha salva. O time inteiro já usa essas respostas."); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const ok = (v.vende ?? "").length >= 5;
   return (
     <Card title="Ficha do Negócio · 5 perguntas do Thiago" icon={<ClipboardList className="h-4 w-4" />} actions={ok && !open ? <button onClick={() => setOpen(true)} className="text-xs text-accent underline">Editar</button> : null}>
       {!open ? (
-        <div className="text-sm"><p className="text-muted">Respondida uma vez só. Lucas, Bia, Pedro, Rafael, Nando, Carla e Vitor usam estas respostas em tudo que fazem.</p><p className="mt-1"><b>Você vende:</b> {v.vende}</p>{msg && <p className="mt-1 text-xs text-ok">{msg}</p>}</div>
+        <div className="text-sm"><p className="text-muted">Respondida uma vez só. Lucas, Bia, Pedro, Rafael, Nando, Carla e Vitor usam estas respostas em tudo que fazem.</p><p className="mt-1"><b>Você vende:</b> {v.vende}</p><p className="mt-1"><b>WhatsApp das aprovações:</b> {v.phone || <span className="text-bad">falta informar (clique em Editar)</span>}</p>{msg && <p className="mt-1 text-xs text-ok">{msg}</p>}</div>
       ) : (
         <div className="space-y-3">
           <div className="flex items-center gap-3"><AgentFace name="Thiago" avatarUrl="face:4" realSrc="/api/public/face/spec-estrategista" size={40} badge={false} /><p className="text-sm">Antes de o time começar, eu preciso conhecer o seu negócio. Responda uma vez só e todo mundo trabalha em cima disso.</p></div>
@@ -31,6 +31,9 @@ function Ficha({ onReady }: { onReady: (ok: boolean) => void }) {
               <Textarea rows={2} value={v[q.key] ?? ""} onChange={(e) => setV({ ...v, [q.key]: e.target.value })} placeholder={q.hint} className="mt-1" />
             </label>
           ))}
+          <label className="block text-sm"><b>WhatsApp que recebe o trabalho do time</b> <span className="text-xs text-muted">com 55 e DDD. É por ele que você aprova (responda SIM) e recebe tudo pronto.</span>
+            <input value={v.phone ?? ""} onChange={(e) => setV({ ...v, phone: e.target.value })} placeholder="5571999999999" className="mt-1 w-full rounded-xl border border-line bg-panel px-3 py-2" />
+          </label>
           <div className="flex items-center gap-3"><Button onClick={save} loading={busy} disabled={(v.vende ?? "").trim().length < 5}>Salvar a ficha</Button>{msg && <span className="text-xs text-bad">{msg}</span>}</div>
         </div>
       )}
@@ -70,7 +73,7 @@ export default function Page() {
       <Card title="Nova missão" icon={<Rocket className="h-4 w-4" />}>
         <Textarea rows={2} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Ex.: Quero vender um e-book de R$ 27 para mães que querem organizar a rotina dos filhos" />
         <div className="mt-2 flex flex-wrap gap-1.5">{IDEAS.map((x) => <button key={x} onClick={() => setGoal(x)} className="rounded-full border border-line px-2.5 py-1 text-xs hover:border-accent/50">{x}</button>)}</div>
-        <div className="mt-3 flex items-center gap-3"><Button onClick={start} loading={busy} disabled={goal.trim().length < 8 || !ficha}><Rocket className="h-4 w-4" /> Começar a missão</Button><span className="text-xs text-muted">Cada etapa leva alguns minutos. Você recebe os avisos no WhatsApp das aprovações.</span></div>
+        <div className="mt-3 flex items-center gap-3"><Button onClick={start} loading={busy} disabled={goal.trim().length < 8 || !ficha}><Rocket className="h-4 w-4" /> Começar a missão</Button><span className="text-xs text-muted">Cada etapa leva alguns minutos. O time te manda tudo no WhatsApp: você escolhe (1, 2 ou 3), aprova (SIM), pede ajuste (AJUSTE: ...) e liga a campanha (LIGAR) por lá mesmo.</span></div>
         {err && <p className="mt-2 text-sm text-bad">{err}</p>}
       </Card>
 

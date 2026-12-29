@@ -100,7 +100,8 @@ export function SpecialistsTeam({ embedded = false, ids, title, subtitle, autopi
       {err && <ErrorBox error={err} />}
       {okMsg && <div className="rounded-xl border border-ok/40 bg-ok/10 px-3 py-2 text-sm text-ok">{okMsg}</div>}
       <IgPostModal item={igItem} onClose={() => setIgItem(null)} toast={toast} />
-      <AutopilotCard only={autopilot} />
+      {/* O piloto automático por especialista saiu: agora o time trabalha junto na Missão do Time */}
+      {false && <AutopilotCard only={autopilot} />}
       {!list ? <Loading /> : (
         <div className={cn("grid gap-4", list.length > 1 && "lg:grid-cols-[300px_1fr]")}>
           <div className={cn("space-y-2", list.length <= 1 && "hidden")}>

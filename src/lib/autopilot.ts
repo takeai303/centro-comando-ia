@@ -167,7 +167,8 @@ export async function runAutopilotForOrg(cfg?: Config) {
   // Só no plano com o Time de Especialistas (Grande Empresa & Agência) ou na Matriz
   const org = await prisma.organization.findUnique({ where: { id: currentOrgId() }, select: { isMaster: true, modules: true } });
   const full = Boolean(org?.isMaster || (Array.isArray(org?.modules) && (org!.modules as string[]).includes("especialistas")));
-  const jobs = { social: on(c.AUTOPILOT_SOCIAL), trafego: on(c.AUTOPILOT_TRAFEGO), copy: on(c.AUTOPILOT_COPY), estrategista: on(c.AUTOPILOT_ESTRATEGISTA), web: on(c.AUTOPILOT_WEB), juridico: on(c.AUTOPILOT_JURIDICO), contabil: on(c.AUTOPILOT_CONTABIL), vendas: on(c.AUTOPILOT_VENDAS), rh: on(c.AUTOPILOT_RH) };
+  // Só o relatório do RH continua sozinho. Marketing, vendas, financeiro e jurídico agora trabalham juntos na Missão do Time.
+  const jobs = { social: false, trafego: false, copy: false, estrategista: false, web: false, juridico: false, contabil: false, vendas: false, rh: on(c.AUTOPILOT_RH) };
   if (!full) return 0; // Bia e especialistas: só no plano Grande Empresa & Agência (com as chaves do cliente)
   if (!Object.values(jobs).some(Boolean)) return 0;
   const { day, hour, weekday } = localNow(c.TIMEZONE || "America/Sao_Paulo");
@@ -220,6 +221,16 @@ export async function runAutopilotNow(key: "social" | "copy" | "trafego" | "estr
 // Resposta do dono no WhatsApp ("SIM" / "NÃO") aprova ou descarta o último item pendente do piloto automático.
 // Retorna a mensagem de confirmação, ou null se a mensagem não é uma resposta de aprovação.
 export async function handleApprovalReply(fromPhone: string, text: string): Promise<string | null> {
+  // Missão do Time: o dono escolhe, aprova, pede ajuste ou liga a campanha respondendo aqui
+  {
+    const c0 = await getConfig();
+    const dg = fromPhone.replace(/\D/g, "");
+    if (dg && (await approverPhones(c0)).some((p) => p.slice(-8) === dg.slice(-8))) {
+      const r = await (await import("./mission")).handleMissionReply(text).catch((e) => `Não consegui: ${(e as Error).message}`);
+      if (r) return r;
+    }
+  }
+  if (text.trim().length > 40) return null;
   const t = text.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[!.\s]+$/g, "");
   const yes = /^(sim|s|aprovar|aprovado|aprovo|pode|pode postar|pode publicar|publica|publicar|posta|ok|okay|manda|tudo|todos|os dois|👍)$/.test(t);
   // Conteúdo da Bia: escolhe o que publicar (só o Reel ou só os Stories)
