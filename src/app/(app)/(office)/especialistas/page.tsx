@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
+import { specialistHref } from "@/lib/hubs";
 
-// O Time de Especialistas agora fica dentro do Escritório Virtual
+// O Time de Especialistas agora fica separado por colunas dentro do Escritório
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
-  redirect(`/escritorio${sp.e ? `?e=${encodeURIComponent(sp.e)}` : ""}#especialistas`);
+  const href = specialistHref(sp.e ?? "");
+  redirect(sp.e ? `${href}${href.includes("?") ? "&" : "?"}e=${encodeURIComponent(sp.e)}` : href);
 }

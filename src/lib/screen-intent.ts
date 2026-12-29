@@ -6,11 +6,11 @@ const INTENT = new RegExp(`\\b(abr[aei]r?|abre|mostr[ae]r?|me mostra|ir ${P}|vai
 const MAP: [RegExp, string][] = [
   [/funi[ls]/, "/funis"], [/financeir|asaas|cobranca/, "/financeiro"], [/contabil|contador/, "/contabil"],
   [/conversas?/, "/crm?view=conversas"], [/\bcrm\b|kanban/, "/crm"], [/agenda|calendario/, "/agenda"], [/metrica/, "/metricas"],
-  [/vitrine|estoque/, "/vitrine"], [/criacao de sites|\bsites?\b|desenvolvedor|programador/, "/escritorio?e=dev"], [/espiao|inteligencia/, "/inteligencia"], [/trafego|anuncio/, "/trafego"],
+  [/vitrine|estoque/, "/vitrine"], [/criacao de sites|\bsites?\b|desenvolvedor|programador/, "/time/marketing?e=dev"], [/espiao|inteligencia/, "/inteligencia"], [/trafego|anuncio/, "/trafego"],
   [/disparo.*sms|\bsms\b/, "/prospeccao?canal=sms"], [/disparo/, "/prospeccao?canal=whatsapp"], [/e-?mail marketing|e-?mails? em massa/, "/email-marketing"],
   [/cnae/, "/prospeccao?captar=cnae"], [/importar/, "/prospeccao?captar=file"], [/prospec/, "/prospeccao?captar=google"],
   [/linkedin/, "/linkedin"], [/reels/, "/reels"], [/escritorio/, "/escritorio"], [/time de vendas|agentes?\b|vendedores de ia/, "/agentes"],
-  [/treinamento|prompt/, "/treinamento"], [/especialista/, "/especialistas"], [/equipe|comiss/, "/equipe"], [/ligac/, "/ligacoes"],
+  [/treinamento|prompt/, "/treinamento"], [/especialista|time de marketing/, "/time/marketing"], [/juridic/, "/time/juridico"], [/contador|contabil/, "/time/financeiro"], [/recrut|\brh\b/, "/agentes?tipo=rh"], [/equipe|comiss/, "/equipe"],
   [/configurac/, "/configuracoes"], [/integrac/, "/integracoes"], [/tutoria/, "/tutoriais"], [/meu plano|assinatura|upgrade/, "/assinatura"],
   [/marketing/, "/marketing"], [/(conectar|conexao|ligar|qr).*whatsapp|whatsapp.*(conectar|conexao|qr)/, "/whatsapp"], [/instagram/, "/instagram"], [/facebook|messenger/, "/facebook"],
   [/centro de comando|inicio|tela inicial|pagina inicial/, "/"],

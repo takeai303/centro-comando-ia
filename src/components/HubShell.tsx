@@ -4,13 +4,13 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { BarChart3, Bot, BrainCircuit, Building, Building2, ChevronDown, FileSpreadsheet, Globe, Mail, MapPin, Megaphone, MessageSquareText, Search, Trophy, Upload, UserCog, Users, Wallet, Workflow, AudioLines, Clapperboard, Linkedin , Radar } from "lucide-react";
+import { BarChart3, Bot, BrainCircuit, Building, Building2, ChevronDown, FileSpreadsheet, Globe, Mail, MapPin, Megaphone, MessageSquareText, Search, Trophy, Upload, UserCog, Users, Wallet, Workflow, AudioLines, Clapperboard, Linkedin , Radar, Scale } from "lucide-react";
 import { HUBS, hubVisible, type HubId } from "@/lib/hubs";
 import { useSession } from "./SessionProvider";
 import { WhatsAppLogo } from "./BrandLogos";
 import { cn } from "@/lib/format";
 
-const ICONS: Record<string, React.ElementType> = { linkedin: Linkedin, film: Clapperboard, radar: Radar, sms: MessageSquareText, mail: Mail, map: MapPin, cnae: Building2, upload: Upload, ads: Megaphone, spy: Search, funnel: Workflow, globe: Globe, office: Building, trophy: Trophy, bot: Bot, brain: BrainCircuit, voice: AudioLines, experts: Users, team: UserCog, wallet: Wallet, sheet: FileSpreadsheet, chart: BarChart3 };
+const ICONS: Record<string, React.ElementType> = { legal: Scale, linkedin: Linkedin, film: Clapperboard, radar: Radar, sms: MessageSquareText, mail: Mail, map: MapPin, cnae: Building2, upload: Upload, ads: Megaphone, spy: Search, funnel: Workflow, globe: Globe, office: Building, trophy: Trophy, bot: Bot, brain: BrainCircuit, voice: AudioLines, experts: Users, team: UserCog, wallet: Wallet, sheet: FileSpreadsheet, chart: BarChart3 };
 export function HubIcon({ name, className = "h-4 w-4" }: { name: string; className?: string }) {
   if (name === "whatsapp") return <WhatsAppLogo className={className} />;
   const I = ICONS[name] ?? Building;
@@ -48,7 +48,12 @@ export function HubShell({ hub, children }: { hub: HubId; children: React.ReactN
       <aside className="hidden lg:block">
         <div className="sticky top-4 space-y-1 rounded-2xl border border-line bg-panel/80 p-2">
           <Link href={h.home} className="block px-2.5 pb-1.5 pt-1 text-[11px] font-black uppercase tracking-wider text-accent">{h.title}</Link>
-          {items.map((i) => link(i))}
+          {items.map((i, n) => (
+            <div key={i.href}>
+              {i.section && i.section !== items[n - 1]?.section && <p className="px-2.5 pb-1 pt-3 text-[10px] font-black uppercase tracking-wider text-muted">{i.section}</p>}
+              {link(i)}
+            </div>
+          ))}
         </div>
       </aside>
       <div className="mb-3 lg:hidden">
@@ -57,7 +62,9 @@ export function HubShell({ hub, children }: { hub: HubId; children: React.ReactN
           <span className="flex-1 truncate"><span className="text-muted">{h.title}:</span> {cur?.label ?? "Início"}</span>
           <ChevronDown className={cn("h-4 w-4 transition", open && "rotate-180")} />
         </button>
-        {open && <div className="mt-2 grid grid-cols-2 gap-1.5">{items.map((i) => link(i, true))}</div>}
+        {open && <div className="mt-2 space-y-2">{[...new Set(items.map((i) => i.section ?? ""))].map((sec) => (
+          <div key={sec}>{sec && <p className="px-1 pb-1 text-[10px] font-black uppercase tracking-wider text-muted">{sec}</p>}<div className="grid grid-cols-2 gap-1.5">{items.filter((i) => (i.section ?? "") === sec).map((i) => link(i, true))}</div></div>
+        ))}</div>}
       </div>
       <div className="min-w-0">{children}</div>
     </div>

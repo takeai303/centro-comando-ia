@@ -9,8 +9,7 @@ import { useSession } from "@/components/SessionProvider";
 import { apiFetch, Button, Card, Input, Label, Select, useToast } from "@/components/ui";
 import { cn, dateTimeBR } from "@/lib/format";
 import { OfficeCanvas } from "@/components/OfficeCanvas";
-import { SpecialistsTeam } from "@/components/SpecialistsTeam";
-import { useHasModule } from "@/components/SessionProvider";
+import { specialistHref } from "@/lib/hubs";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Member = { id: string; name: string; sector: "diretoria" | "comercial" | "contabilidade"; role: string; status: "online" | "atendimento" | "offline"; lastSeenAt: string | null; hasLogin: boolean; ai?: boolean; photo?: string; face?: string; real?: string };
@@ -45,9 +44,12 @@ export default function Page() {
   const endRef = useRef<HTMLDivElement>(null);
   const { toast, node } = useToast();
   const isAdmin = session.role !== "vendedor" && session.role !== "contador";
-  const has = useHasModule();
-  const showSpecialists = isAdmin && (has("especialistas") || session.isMasterOrg);
-  useEffect(() => { if (showSpecialists && window.location.hash === "#especialistas") setTimeout(() => document.getElementById("especialistas")?.scrollIntoView({ behavior: "smooth" }), 400); }, [showSpecialists]);
+  // Links antigos (?e=especialista ou #especialistas) vão para a coluna do time certo
+  useEffect(() => {
+    const e = new URLSearchParams(window.location.search).get("e");
+    if (e) { const h = specialistHref(e); window.location.replace(`${h}${h.includes("?") ? "&" : "?"}e=${encodeURIComponent(e)}`); }
+    else if (window.location.hash === "#especialistas") window.location.replace("/time/marketing");
+  }, []);
 
   useEffect(() => {
     const load = () => apiFetch<any>("/api/team").then(setTeam).catch(() => {});
@@ -220,7 +222,6 @@ export default function Page() {
           )}
         </div>
       </div>
-      {showSpecialists && <div className="mt-6"><SpecialistsTeam embedded /></div>}
     </>
   );
 }

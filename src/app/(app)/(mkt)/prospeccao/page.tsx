@@ -7,7 +7,6 @@ import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Modal, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { cn, dateTimeBR } from "@/lib/format";
 import { readSheetFile, guessColumn, exportSheet } from "@/lib/sheet";
-import { GooglePlacesSearch } from "@/components/GooglePlacesSearch";
 import { MapsExtensionCard } from "@/components/MapsExtensionCard";
 import { LockedFeature } from "@/components/LockedFeature";
 import { CNAE_ALL, CNAE_GROUPS, CNAE_POPULAR } from "@/lib/cnae-list";
@@ -38,7 +37,7 @@ function CaptureModal({ onClose, onImported, toast, initial = "file" }: { onClos
         <button onClick={() => setTab("google")} className={cn("flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm", tab === "google" ? "border-accent/40 bg-accent/10 text-accent" : "border-line text-muted")}><MapPin className="h-4 w-4" /> Google Meu Negócio</button>
       </div>
       {tab === "file" ? <FileTab onImported={onImported} toast={toast} /> : !hasMod("prospeccao") ? <LockedFeature module="prospeccao" /> : tab === "cnae" ? <CnaeTab onImported={onImported} toast={toast} /> : !hasMod("radar") ? <LockedFeature module="radar" /> : (
-        <div><p className="mb-3 text-xs text-muted">Use a <b>extensão grátis</b> abaixo (não precisa de chave). A busca por Nicho/Cidade usa a chave do Google Places, se você tiver; sem chave, ela abre o Google Maps para você capturar com a extensão. Empresas <b className="text-red-600">SEM SITE NO GOOGLE</b> ganham um site pronto (prévia no ar) em Clientes de Sites e viram leads com as variáveis {"{cidade}"}, {"{nota}"} e {"{link_site}"}.</p><MapsExtensionCard toast={toast} /><GooglePlacesSearch toast={toast} onImported={onImported} /></div>
+        <div><p className="mb-3 text-xs text-muted">Use a <b>extensão grátis</b> abaixo, sem chave nenhuma: abra o Google Maps, pesquise o nicho e a cidade e capture. Empresas <b className="text-red-600">SEM SITE NO GOOGLE</b> ganham um site pronto (prévia no ar) em Clientes de Sites e viram leads com as variáveis {"{cidade}"}, {"{nota}"} e {"{link_site}"}.</p><MapsExtensionCard toast={toast} /></div>
       )}
     </Modal>
   );

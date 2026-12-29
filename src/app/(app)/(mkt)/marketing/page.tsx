@@ -8,7 +8,7 @@ import { HUBS, hubVisible } from "@/lib/hubs";
 // Início da área Marketing & Prospecção: todas as funções em cartões
 export default function Page() {
   const app = useSession();
-  const items = HUBS.marketing.items.filter((i) => hubVisible(i, app as unknown as { role: string; modules: string[] }));
+  const items = HUBS.marketing.items.filter((i) => i.section === "Marketing e Prospecção" && hubVisible(i, app as unknown as { role: string; modules: string[] }));
   return (
     <>
       <PageHeader title="Marketing & Prospecção" subtitle="Encontre clientes, dispare mensagens, anuncie e venda com funis. Tudo da área está aqui." />

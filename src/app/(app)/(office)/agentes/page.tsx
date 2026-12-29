@@ -6,6 +6,10 @@ import { PageHeader } from "@/components/PageHeader";
 import { apiFetch, Badge, Button, Card, Empty, ErrorBox, Input, Label, Loading, Select, Switch, Textarea, useApi, useToast } from "@/components/ui";
 import { AgentFace, FACES, faceIndex } from "@/components/AgentFace";
 import { cn } from "@/lib/format";
+import { useSearchParams } from "next/navigation";
+import { SpecialistsTeam } from "@/components/SpecialistsTeam";
+import { AutopilotCard } from "@/components/AutopilotCard";
+import { useHasModule, useSession } from "@/components/SessionProvider";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const TYPES: Record<string, { label: string; icon: React.ElementType; color: string }> = {
@@ -13,7 +17,7 @@ const TYPES: Record<string, { label: string; icon: React.ElementType; color: str
   receptivo: { label: "Atendimento Receptivo", icon: Headphones, color: "blue" },
   rh: { label: "Recrutamento (RH)", icon: UserSearch, color: "pink" },
 };
-const NEW = { id: "", name: "", type: "sdr", prompt: "", voiceId: "", active: true, avatarUrl: "" };
+const NEW_BASE = { id: "", name: "", type: "sdr", prompt: "", voiceId: "", active: true, avatarUrl: "" };
 
 // Reduz a foto no navegador (256×256, recorte central) antes de salvar
 function shrinkPhoto(file: File): Promise<string> {
@@ -31,7 +35,15 @@ function shrinkPhoto(file: File): Promise<string> {
 }
 
 export default function Page() {
-  const { data, loading, error, reload: reloadList } = useApi<any[]>("/api/agents");
+  // Time de Vendas (?tipo=vendas: Receptivo e SDR) ou RH (?tipo=rh: Recrutamento), separados no Escritório
+  const tipo = useSearchParams()?.get("tipo") ?? "";
+  const has = useHasModule(); const session = useSession();
+  const experts = has("especialistas") || session.isMasterOrg;
+  const okType = (t: string) => (tipo === "rh" ? t === "rh" : tipo === "vendas" ? t !== "rh" : true);
+  const NEW = { ...NEW_BASE, type: tipo === "rh" ? "rh" : "sdr" };
+  const api = useApi<any[]>("/api/agents");
+  const data = api.data ? api.data.filter((a) => okType(a.type)) : api.data;
+  const { loading, error, reload: reloadList } = api;
   const lim = useApi<{ limit: number; used: number; nextPlan: string | null }>("/api/agents/limit");
   const prem = useApi<{ unlocked: boolean; prompts: { receptivo: string; sdr: string; followup?: string } | null; product: { name: string; price: number; buyUrl: string } | null }>("/api/premium-prompts");
   const reload = () => { reloadList(); lim.reload(); };
@@ -43,7 +55,8 @@ export default function Page() {
   const { toast, node } = useToast();
 
   useEffect(() => { apiFetch<any>("/api/elevenlabs/voices", { method: "POST", json: {} }).then((r) => setVoices(r.voices ?? [])).catch(() => setVoices([])); }, []);
-  useEffect(() => { if (data && !cur) setCur(data[0] ?? { ...NEW }); }, [data, cur]);
+  useEffect(() => { if (data && !cur) setCur(data[0] ?? { ...NEW }); }, [data, cur]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setCur(null); }, [tipo]);
 
   const fileRef = useRef<HTMLInputElement>(null);
   async function save() {
@@ -84,7 +97,7 @@ export default function Page() {
     <>
       {node}
       <PremiumOfferIfLocked />
-      <PageHeader title="Agentes de IA" subtitle="Crie vários agentes (vendedor SDR ou atendimento receptivo), cada um com seu prompt e sua voz. Depois escolha em Configurações → WhatsApp qual agente atende cada número." actions={<div className="flex items-center gap-2">
+      <PageHeader title={tipo === "rh" ? "RH · Recrutamento" : tipo === "vendas" ? "Time de Vendas · Receptivo e SDR" : "Agentes de IA"} subtitle={tipo === "rh" ? "A agente de recrutamento conversa com os candidatos no WhatsApp, qualifica e te manda quem vale contratar. Escolha em Configurações → WhatsApp qual número ela atende." : "Crie vários agentes (vendedor SDR ou atendimento receptivo), cada um com seu prompt e sua voz. Depois escolha em Configurações → WhatsApp qual agente atende cada número."} actions={<div className="flex items-center gap-2">
         {!!lim.data?.limit && <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${full ? "border-warn/50 text-warn" : "border-line text-muted"}`}>{lim.data.used} de {lim.data.limit} agente{lim.data.limit > 1 ? "s" : ""} do plano</span>}
         {full
           ? <a href={`/assinatura?recurso=agentes${lim.data?.nextPlan ? `&plano=${lim.data.nextPlan}` : ""}`} className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#1565c0] to-[#22c55e] px-4 py-2 text-sm font-bold text-white"><Sparkles className="h-4 w-4" /> Fazer upgrade para criar mais</a>
@@ -113,7 +126,7 @@ export default function Page() {
               <Card title={cur.id ? `Editar: ${cur.name}` : "Novo agente"} icon={<Bot className="h-4 w-4" />}>
                 <div className="grid gap-3 md:grid-cols-3">
                   <div><Label>Nome do agente</Label><Input value={cur.name} onChange={(e) => setCur({ ...cur, name: e.target.value })} placeholder="Ex.: Lucas – Vendas" /></div>
-                  <div><Label>Tipo</Label><Select value={cur.type} onChange={(e) => setCur({ ...cur, type: e.target.value })}><option value="sdr">SDR / Técnicas de Vendas</option><option value="receptivo">Atendimento Receptivo</option><option value="rh">Recrutamento (RH)</option></Select></div>
+                  <div><Label>Tipo</Label><Select value={cur.type} onChange={(e) => setCur({ ...cur, type: e.target.value })}>{tipo !== "rh" && <><option value="sdr">SDR / Técnicas de Vendas</option><option value="receptivo">Atendimento Receptivo</option></>}{tipo !== "vendas" && <option value="rh">Recrutamento (RH)</option>}</Select></div>
                   <div>
                     <Label>Voz ElevenLabs</Label>
                     <Select value={cur.voiceId} onChange={(e) => setCur({ ...cur, voiceId: e.target.value })}>
@@ -187,6 +200,8 @@ export default function Page() {
           )}
         </div>
       )}
+      {experts && tipo === "rh" && <div className="mt-6"><AutopilotCard only={["AUTOPILOT_RH"]} /></div>}
+      {experts && tipo === "vendas" && <div className="mt-6"><SpecialistsTeam embedded ids={["vendas"]} title="Juliana · Consultora de Vendas" subtitle="SPIN Selling e Storytelling: roteiros, quebra de objeções e o que está travando as vendas nas conversas." autopilot={["AUTOPILOT_VENDAS"]} /></div>}
     </>
   );
 }

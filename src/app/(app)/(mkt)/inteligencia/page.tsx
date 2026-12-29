@@ -12,7 +12,6 @@ type Res = { id: string; source: string; query: string; items: Row[]; insights: 
 
 const GROUPS = [
   { id: "marketplaces", label: "Espião de Marketplaces" },
-  { id: "local", label: "Delivery e Negócios Locais" },
   { id: "ads", label: "Espião de Anúncios" },
   { id: "instagram", label: "Radar do Instagram" },
 ];
@@ -75,7 +74,7 @@ export default function InteligenciaPage() {
 
   return (
     <div>
-      <PageHeader title="Central de Inteligência" subtitle="Pesquise um nicho, produto ou concorrente e veja num lugar só o que está funcionando: preços, fotos, anúncios, cardápios e o que os clientes estão pedindo." />
+      <PageHeader title="Central de Inteligência" subtitle="Pesquise um nicho, produto ou concorrente e veja num lugar só o que está funcionando: preços, fotos, anúncios, e o que os clientes estão pedindo." />
 
       {!connected && (
         <Card title="Conecte a sua Apify (1 vez só)" className="mb-4">

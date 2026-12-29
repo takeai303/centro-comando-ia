@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
 import { GraduationCap, Menu, X, Lock, Search, Workflow, Plug } from "lucide-react";
-import { BadgeCheck, LayoutDashboard, Wallet, CalendarDays, Settings, LogOut, AudioLines, Users, KanbanSquare, BrainCircuit, BarChart3, Send, Megaphone, UserCog, FileSpreadsheet, Globe, Store, MessagesSquare, LayoutGrid, Trophy, Bot, Building, MapPin, Building2, Upload, MessageSquareText, ChevronDown } from "lucide-react";
+import { BadgeCheck, LayoutDashboard, Wallet, CalendarDays, Settings, LogOut, AudioLines, Users, KanbanSquare, BrainCircuit, BarChart3, Send, UserCog, FileSpreadsheet, Globe, Store, MessagesSquare, LayoutGrid, Trophy, Bot, Building, MapPin, Building2, Upload, MessageSquareText, ChevronDown } from "lucide-react";
 import { IconTile, CalendarTile } from "./IconTile";
 import { WhatsAppLogo, InstagramLogo, FacebookLogo } from "./BrandLogos";
 import { cn } from "@/lib/format";
@@ -25,7 +25,6 @@ const NAV: Item[] = [
   { group: "Atendimento", href: "/metricas", label: "Métricas", icon: BarChart3, color: "red", anyModule: ["whatsapp", "instagram", "crm"] },
 
   // Áreas com menu interno (tudo de marketing num lugar; empresa inteira dentro do escritório)
-  { group: "Áreas", href: "/marketing", label: "Marketing & Prospecção", icon: Megaphone, color: "pink", anyModule: hubModules("marketing"), match: hubRoutes("marketing") },
   { group: "Áreas", href: "/escritorio", label: "Escritório Virtual", icon: Building, color: "teal", anyModule: hubModules("escritorio"), contador: true, vendedor: true, match: hubRoutes("escritorio") },
 
   { group: "Vendas & Produtos", href: "/vitrine", label: "Vitrine de Produtos", icon: Store, color: "orange", module: "vitrine" },

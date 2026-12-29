@@ -18,11 +18,11 @@ export type AlfredTool = { name: string; description: string; parameters: any; m
 
 // Telas do painel que o Alfred pode abrir
 export const SCREENS: Record<string, string> = {
-  inicio: "/", crm: "/crm", conversas: "/crm?view=conversas", agenda: "/agenda", agentes: "/agentes", especialistas: "/especialistas",
+  inicio: "/", crm: "/crm", conversas: "/crm?view=conversas", agenda: "/agenda", agentes: "/agentes", especialistas: "/time/marketing",
   prospeccao: "/prospeccao?captar=google", disparo: "/prospeccao?canal=whatsapp", sms: "/prospeccao?canal=sms", email_marketing: "/email-marketing",
   trafego: "/trafego", espiao: "/inteligencia", vitrine: "/vitrine", sites: "/sites", funis: "/funis", financeiro: "/financeiro", integracoes: "/integracoes",
   configuracoes: "/configuracoes", whatsapp: "/whatsapp", instagram: "/instagram", equipe: "/equipe", plano: "/assinatura",
-  metricas: "/metricas", marketing: "/marketing", escritorio: "/escritorio", treinamento: "/treinamento", ligacoes: "/ligacoes", contabil: "/contabil",
+  metricas: "/metricas", marketing: "/marketing", escritorio: "/escritorio", treinamento: "/treinamento", contabil: "/contabil",
   prospeccao_cnae: "/prospeccao?captar=cnae", importar_leads: "/prospeccao?captar=file", linkedin: "/linkedin", reels: "/reels", tutoriais: "/tutoriais", facebook: "/facebook",
 };
 

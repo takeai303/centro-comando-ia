@@ -41,9 +41,9 @@ function DeliveryBar({ m, toast }: { m: Msg; toast: (t: string, tone?: "ok" | "b
   );
 }
 
-export function SpecialistsTeam({ embedded = false }: { embedded?: boolean }) {
+export function SpecialistsTeam({ embedded = false, ids, title, subtitle, autopilot }: { embedded?: boolean; ids?: string[]; title?: string; subtitle?: string; autopilot?: string[] }) {
   const [list, setList] = useState<any[] | null>(null);
-  const [sel, setSel] = useState("copywriter");
+  const [sel, setSel] = useState(ids?.[0] ?? "copywriter");
   const [chats, setChats] = useState<Record<string, Msg[]>>({});
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,10 +58,10 @@ export function SpecialistsTeam({ embedded = false }: { embedded?: boolean }) {
   const toast = (t: string, tone?: "ok" | "bad") => { if (tone === "bad") setErr(t); else { setErr(""); alertOk(t); } };
 
   useEffect(() => {
-    apiFetch<{ specialists: any[] }>("/api/specialists/chat").then((r) => setList(r.specialists)).catch((e) => setErr(e.message));
+    apiFetch<{ specialists: any[] }>("/api/specialists/chat").then((r) => setList(ids ? r.specialists.filter((s) => ids.includes(s.id)) : r.specialists)).catch((e) => setErr(e.message));
     try { setChats(JSON.parse(localStorage.getItem("scala_specialists") || "{}")); } catch { /* sem armazenamento */ }
     const e = new URLSearchParams(window.location.search).get("e");
-    if (e) { setSel(e); if (e !== "dev") setTab("claude"); }
+    if (e && (!ids || ids.includes(e))) { setSel(e); if (e !== "dev") setTab("claude"); }
   }, []);
   // Pedidos que o Claude fez a este especialista
   useEffect(() => { apiFetch<any[]>(`/api/specialists/jobs?id=${sel}`).then(setJobs).catch(() => setJobs([])); }, [sel, tab]);
@@ -92,16 +92,18 @@ export function SpecialistsTeam({ embedded = false }: { embedded?: boolean }) {
 
   return (
     <div className="space-y-4">
-      {embedded
+      {title
+        ? (embedded ? <div id="especialistas" className="scroll-mt-20"><h2 className="text-lg font-bold">{title}</h2>{subtitle && <p className="text-sm text-muted">{subtitle}</p>}</div> : <PageHeader title={title} subtitle={subtitle} />)
+        : embedded
         ? <div id="especialistas" className="scroll-mt-20"><h2 className="text-lg font-bold">Time de Especialistas</h2><p className="text-sm text-muted">Copywriter, gestor de tráfego, web designer, desenvolvedor web, social media, consultora de vendas, estrategista digital, consultor jurídico e contábil trabalhando para a sua empresa.</p></div>
         : <PageHeader title="Time de Especialistas" subtitle="Copywriter, gestor de tráfego, web designer, desenvolvedor web, social media, consultora de vendas (SPIN e Storytelling), estrategista digital, consultor jurídico e contábil trabalhando para a sua empresa." />}
       {err && <ErrorBox error={err} />}
       {okMsg && <div className="rounded-xl border border-ok/40 bg-ok/10 px-3 py-2 text-sm text-ok">{okMsg}</div>}
       <IgPostModal item={igItem} onClose={() => setIgItem(null)} toast={toast} />
-      <AutopilotCard />
+      <AutopilotCard only={autopilot} />
       {!list ? <Loading /> : (
-        <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
-          <div className="space-y-2">
+        <div className={cn("grid gap-4", list.length > 1 && "lg:grid-cols-[300px_1fr]")}>
+          <div className={cn("space-y-2", list.length <= 1 && "hidden")}>
             {list.map((s) => (
               <button key={s.id} onClick={() => setSel(s.id)} className={cn("flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition", sel === s.id ? "border-accent bg-accent/10 shadow" : "border-line bg-panel hover:border-accent/40")}>
                 <AgentFace name={s.person} avatarUrl={`face:${s.face}`} realSrc={`/api/public/face/spec-${s.id}`} size={46} badge={false} />

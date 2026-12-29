@@ -211,7 +211,7 @@ function extraTools(): Tool[] {
           reply = await specialistReply(sp.id, [{ role: "user", text: pedido }], extra);
         }
         await prisma.specialistJob.create({ data: { organizationId: (await import("./context")).currentOrgId(), specialist: sp.id, request: pedido, reply, imageId } });
-        const out: any = { ...(imageId ? { imagem_id: imageId, para_postar: "use instagram_postar_imagem com este imagem_id e uma legenda com CTA e hashtags" } : {}), quem_fez: quem, onde_ver: `Painel → Escritório Virtual → Especialistas IA → ${sp.name} → aba "Feito pelo Claude"`, link: `${appUrl()}/especialistas?e=${sp.id}`, resposta: reply };
+        const out: any = { ...(imageId ? { imagem_id: imageId, para_postar: "use instagram_postar_imagem com este imagem_id e uma legenda com CTA e hashtags" } : {}), quem_fez: quem, onde_ver: `Painel → Escritório → ${sp.id === "vendas" ? "Time de Vendas" : sp.id === "contabil" ? "Financeiro → Contador" : sp.id === "juridico" ? "Jurídico" : "Time de Marketing"} → ${sp.name} → aba "Feito pelo Claude"`, link: `${appUrl()}/especialistas?e=${sp.id}`, resposta: reply };
         if (image) out.__image = image;
         return out;
       },
