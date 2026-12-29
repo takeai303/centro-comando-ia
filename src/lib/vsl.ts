@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { prisma } from "./db";
 import { withOrg, withSystem } from "./context";
 
-const VERSION = "v5";
+const VERSION = "v6";
 const DIR = path.join(process.cwd(), "assets", "vsl");
 const run = (cmd: string, args: string[]) => new Promise<string>((res, rej) => {
   const p = spawn(cmd, args); let out = "", err = "";
@@ -29,9 +29,9 @@ async function narrator(cfg: Record<string, string>, want?: string) {
     const v = list.find((x) => x.name.toLowerCase().includes(n));
     if (v) return { key, voice: v.voice_id, name: v.name };
     // biblioteca pública de vozes: adiciona na conta (se a chave permitir) e usa
-    const sr = await fetch(`https://api.elevenlabs.io/v1/shared-voices?page_size=5&search=${encodeURIComponent(n)}`, { headers: { "xi-api-key": key } }).catch(() => null);
+    const sr = await fetch(`https://api.elevenlabs.io/v1/shared-voices?page_size=30&language=pt&search=${encodeURIComponent(n.split(" - ")[0])}`, { headers: { "xi-api-key": key } }).catch(() => null);
     const sh = ((await sr?.json().catch(() => ({}))) as { voices?: { voice_id: string; public_owner_id: string; name: string }[] })?.voices ?? [];
-    const hit = sh.find((x) => x.name.toLowerCase().includes(n)) ?? sh[0];
+    const hit = sh.find((x) => x.name.toLowerCase() === n) ?? sh.find((x) => x.name.toLowerCase().includes(n)) ?? sh[0];
     if (hit) {
       const add = await fetch(`https://api.elevenlabs.io/v1/voices/add/${hit.public_owner_id}/${hit.voice_id}`, { method: "POST", headers: { "xi-api-key": key, "Content-Type": "application/json" }, body: JSON.stringify({ new_name: hit.name }) }).catch(() => null);
       const added = ((await add?.json().catch(() => ({}))) as { voice_id?: string })?.voice_id;
@@ -71,55 +71,94 @@ async function setSetting(org: string, key: string, value: string) {
   await prisma.setting.upsert({ where: { organizationId_key: { organizationId: org, key } }, update: { value }, create: { organizationId: org, key, value, secret: false } });
 }
 
+// Em duas etapas, para a fala sair contínua (sem pausas e sem acelerar/atrasar a voz):
+// 1) com assets/vsl/script-V.json, grava a narração de cada cena e publica a duração de cada fala;
+// 2) o vídeo é feito em cima dessas durações e, com assets/vsl/vsl-V.mp4, o servidor junta voz e vídeo.
+type Narr = { voice: string; items: { media: string; dur: number }[] };
+async function readMedia(id: string) {
+  const ch = await prisma.mediaChunk.findMany({ where: { mediaId: id }, orderBy: { idx: "asc" }, select: { data: true } });
+  return Buffer.concat(ch.map((c) => Buffer.from(c.data, "base64")));
+}
+async function storeMedia(org: string, productId: string, name: string, mime: string, buf: Buffer) {
+  const media = await prisma.productMedia.create({ data: { organizationId: org, productId, kind: mime.startsWith("video") ? "video" : "audio", mime, name, size: buf.length, chunks: 0, ready: false } });
+  const CH = 2 * 1024 * 1024; let idx = 0;
+  for (let o = 0; o < buf.length; o += CH) await prisma.mediaChunk.create({ data: { organizationId: org, mediaId: media.id, idx: idx++, data: buf.subarray(o, o + CH).toString("base64") } });
+  await prisma.productMedia.update({ where: { id: media.id }, data: { chunks: idx, ready: true } });
+  return media.id;
+}
 export async function composeVsl() {
   if (busy) return { skipped: "rodando" };
-  try { await access(path.join(DIR, `vsl-${VERSION}.mp4`)); } catch { return { skipped: "sem vídeo" }; }
+  let script: { voice: string; scenes: { id: string; text: string }[] };
+  try { script = JSON.parse(await readFile(path.join(DIR, `script-${VERSION}.json`), "utf8")); } catch { return { skipped: "sem roteiro" }; }
   const org = await masterId();
   return withOrg(org, async () => {
     const st = await prisma.setting.findUnique({ where: { organizationId_key: { organizationId: org, key: "VSL_NOVA_STATUS" } } });
     if (st?.value === `${VERSION}:ok`) return { skipped: "pronta" };
     if (st?.value?.startsWith(`${VERSION}:erro`) && Date.now() - new Date(st.updatedAt).getTime() < 30 * 60_000) return { skipped: "erro recente" };
+    const audKey = `VSL_AUDIO_${VERSION.toUpperCase()}`;
+    const saved = await prisma.setting.findUnique({ where: { organizationId_key: { organizationId: org, key: audKey } } });
+    let narr = saved?.value ? (JSON.parse(saved.value) as Narr) : null;
+    let hasVideo = true; try { await access(path.join(DIR, `vsl-${VERSION}.mp4`)); } catch { hasVideo = false; }
+    if (narr && !hasVideo) return { skipped: "esperando o vídeo" };
     busy = true;
     const tmp = await mkdtemp(path.join(tmpdir(), "vsl-"));
     try {
+      if (!narr) {
+        await setSetting(org, "VSL_NOVA_STATUS", `${VERSION}:gravando`);
+        const { getConfig } = await import("./settings");
+        const { key, voice, name } = await narrator(await getConfig(), script.voice);
+        const items: Narr["items"] = [];
+        const sc = script.scenes;
+        for (const [i, x] of sc.entries()) {
+          const mp3 = path.join(tmp, `${i}.mp3`), clean = path.join(tmp, `${i}c.mp3`);
+          await writeFile(mp3, await tts(key, voice, x.text, sc.slice(Math.max(0, i - 2), i).map((y) => y.text).join(" "), sc[i + 1]?.text ?? ""));
+          // tira o silêncio do começo e do fim de cada fala (as pausas longas)
+          await run("ffmpeg", ["-y", "-loglevel", "error", "-i", mp3, "-af", "highpass=f=70,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.08,areverse", "-b:a", "160k", clean]);
+          const dur = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", clean])).trim()) || 1;
+          items.push({ media: await storeMedia(org, `vsl-audio:${VERSION}`, `${i}.mp3`, "audio/mpeg", await readFile(clean)), dur: Math.round(dur * 1000) / 1000 });
+        }
+        narr = { voice: name || script.voice, items };
+        await setSetting(org, audKey, JSON.stringify(narr));
+        await setSetting(org, "VSL_NOVA_STATUS", `${VERSION}:narrado`);
+        if (!hasVideo) return { ok: "narrado" };
+      }
       await setSetting(org, "VSL_NOVA_STATUS", `${VERSION}:montando`);
-      const plan = JSON.parse(await readFile(path.join(DIR, `plan-${VERSION}.json`), "utf8")) as { id: string; text: string; dur: number }[];
-      // Voz de narrador de VSL: mais emoção (estabilidade baixa + estilo) e continuidade entre as falas
-      const { getConfig } = await import("./settings");
-      const cfg = await getConfig();
-      const { key, voice } = await narrator(cfg);
-      const speak = (text: string, prev: string, next: string) => tts(key, voice, text, prev, next);
+      const plan = JSON.parse(await readFile(path.join(DIR, `plan-${VERSION}.json`), "utf8")) as { dur: number; lead?: number }[];
       const parts: string[] = [];
-      for (const [i, s] of plan.entries()) {
-        const mp3 = path.join(tmp, `${i}.mp3`), wav = path.join(tmp, `${i}.wav`);
-        await writeFile(mp3, await speak(s.text, plan[i - 1]?.text ?? "", plan[i + 1]?.text ?? ""));
-        const aud = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mp3])).trim()) || s.dur;
-        const target = Math.max(1, s.dur - 0.45); // fala começa 0,2 s depois da cena e termina antes da troca
-        const r = Math.min(1.15, Math.max(0.88, aud / target));
-        await run("ffmpeg", ["-y", "-loglevel", "error", "-i", mp3, "-af", `highpass=f=80,lowpass=f=11000,afftdn=nr=18:nf=-38:tn=1,agate=threshold=0.012:ratio=3:attack=8:release=180,atempo=${r.toFixed(3)},adelay=200|200,apad,atrim=0:${s.dur.toFixed(3)},aresample=44100`, "-ac", "2", wav]);
+      for (const [i, it] of narr.items.entries()) {
+        const mp3 = path.join(tmp, `n${i}.mp3`), wav = path.join(tmp, `n${i}.wav`);
+        await writeFile(mp3, await readMedia(it.media));
+        const slot = plan[i]?.dur ?? it.dur + 0.4, lead = Math.round((plan[i]?.lead ?? 0.15) * 1000);
+        await run("ffmpeg", ["-y", "-loglevel", "error", "-i", mp3, "-af", `adelay=${lead}|${lead},apad,atrim=0:${slot.toFixed(3)},aresample=44100`, "-ac", "2", wav]);
         parts.push(wav);
       }
       const list = path.join(tmp, "list.txt");
       await writeFile(list, parts.map((p) => `file '${p}'`).join("\n"));
       const vozWav = path.join(tmp, "voz.wav"), out = path.join(tmp, "final.mp4");
-      await run("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "44100", vozWav]);
+      await run("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list, "-af", "loudnorm=I=-15:TP=-1.5:LRA=9", "-ar", "44100", vozWav]);
       await run("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(DIR, `vsl-${VERSION}.mp4`), "-i", vozWav, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out]);
-      const buf = await readFile(out);
-      const media = await prisma.productMedia.create({ data: { organizationId: org, productId: `vsl:${VERSION}`, kind: "video", mime: "video/mp4", name: `vsl-scala-ai-${VERSION}.mp4`, size: buf.length, chunks: 0, ready: false } });
-      const CH = 2 * 1024 * 1024; let idx = 0;
-      for (let o = 0; o < buf.length; o += CH) await prisma.mediaChunk.create({ data: { organizationId: org, mediaId: media.id, idx: idx++, data: buf.subarray(o, o + CH).toString("base64") } });
-      await prisma.productMedia.update({ where: { id: media.id }, data: { chunks: idx, ready: true } });
-      await setSetting(org, "VSL_NOVA_MEDIA", media.id);
-      // aprovada pelo Diego: já entra no lugar da VSL da página de vendas
-      await setSetting(org, "VSL_VIDEO_URL", `/api/public/media/${media.id}`);
+      const id = await storeMedia(org, `vsl:${VERSION}`, `vsl-scala-ai-${VERSION}.mp4`, "video/mp4", await readFile(out));
+      await setSetting(org, "VSL_NOVA_MEDIA", id);
+      await setSetting(org, "VSL_VIDEO_URL", `/api/public/media/${id}`);
       await setSetting(org, "VSL_POSTER_URL", `/videos/vsl-poster-${VERSION}.jpg`);
       await setSetting(org, "VSL_NOVA_STATUS", `${VERSION}:ok`);
-      return { ok: media.id };
+      return { ok: id };
     } catch (e) {
       await setSetting(org, "VSL_NOVA_STATUS", `${VERSION}:erro ${(e as Error).message.slice(0, 300)}`).catch(() => {});
       console.error("[vsl]", (e as Error).message);
       return { error: (e as Error).message };
     } finally { busy = false; await rm(tmp, { recursive: true, force: true }).catch(() => {}); }
+  });
+}
+
+// Durações de cada fala (para montar o vídeo em cima da voz)
+export async function vslNarration() {
+  const org = await masterId();
+  return withOrg(org, async () => {
+    const r = await prisma.setting.findUnique({ where: { organizationId_key: { organizationId: org, key: `VSL_AUDIO_${VERSION.toUpperCase()}` } } });
+    const st = await prisma.setting.findUnique({ where: { organizationId_key: { organizationId: org, key: "VSL_NOVA_STATUS" } } });
+    const n = r?.value ? (JSON.parse(r.value) as Narr) : null;
+    return { version: VERSION, status: st?.value ?? "", voice: n?.voice ?? "", durs: n?.items.map((x) => x.dur) ?? [] };
   });
 }
 
