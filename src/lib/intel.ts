@@ -54,7 +54,7 @@ export async function enrichProfiles(usernames: string[]) {
   const list = [...new Set(usernames.map((u) => u.replace(/^@/, "").trim()).filter((u) => /^[a-z0-9._]{1,30}$/i.test(u)))].slice(0, 30);
   if (!list.length) throw new Error("Selecione pelo menos um perfil.");
   const tk = await token();
-  if (!tk) throw new Error("A Central de Inteligência ainda não está ligada. Fale com o suporte.");
+  if (!tk) throw new Error("Coloque a sua chave da Apify no topo desta página para começar.");
   const r = await fetch(`https://api.apify.com/v2/acts/apify~instagram-profile-scraper/run-sync-get-dataset-items?timeout=240&clean=true&maxItems=${list.length}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${tk}` }, body: JSON.stringify({ usernames: list }), signal: AbortSignal.timeout(280000) });
   if (r.status === 402) throw new Error("A conta da Apify está sem créditos.");
   const data: any = await r.json().catch(() => null);
@@ -74,11 +74,13 @@ async function limitFor() {
   return org?.isMaster ? Math.max(50, m) : Math.min(100, Math.max(5, m));
 }
 
+// Sempre a chave da Apify do próprio cliente (a Matriz usa a dela)
 async function token() {
-  const own = (await getConfig()).APIFY_TOKEN;
-  if (own) return own;
-  return (await getMasterConfig().catch(() => ({} as any))).APIFY_TOKEN as string | undefined; // chave da plataforma
+  const org = await prisma.organization.findUnique({ where: { id: currentOrgId() }, select: { isMaster: true } }).catch(() => null);
+  const { APIFY_TOKEN } = org?.isMaster ? await getMasterConfig() : await getConfig();
+  return APIFY_TOKEN || undefined;
 }
+export async function intelConnected() { return Boolean(await token()); }
 
 function insights(source: string, rows: Row[]) {
   const prices = rows.map((r) => r.price).filter((x): x is number => typeof x === "number" && x > 0);
@@ -96,7 +98,7 @@ export async function runIntel(sourceId: string, q: string, extra = "") {
   if (!src) throw new Error("Escolha onde pesquisar.");
   if (!q.trim()) throw new Error("Digite o que você quer pesquisar.");
   const tk = await token();
-  if (!tk) throw new Error("A Central de Inteligência ainda não está ligada. Fale com o suporte.");
+  if (!tk) throw new Error("Coloque a sua chave da Apify no topo desta página para começar.");
   const limit = await limitFor();
   const url = `https://api.apify.com/v2/acts/${src.actor}/run-sync-get-dataset-items?timeout=240&clean=true&maxItems=${limit}`;
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${tk}` }, body: JSON.stringify(src.input(q.trim(), extra.trim(), limit)), signal: AbortSignal.timeout(280000) }).catch((e) => { throw new Error(`Não consegui falar com a Apify: ${e.message}`); });

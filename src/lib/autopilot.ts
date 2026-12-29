@@ -165,10 +165,9 @@ export async function runAutopilotForOrg(cfg?: Config) {
   const c = cfg ?? (await getConfig());
   // Só no plano com o Time de Especialistas (Grande Empresa & Agência) ou na Matriz
   const org = await prisma.organization.findUnique({ where: { id: currentOrgId() }, select: { isMaster: true, modules: true } });
-  // A Bia (Social Media) é para todos os planos; os outros especialistas, só no plano com o Time de Especialistas
   const full = Boolean(org?.isMaster || (Array.isArray(org?.modules) && (org!.modules as string[]).includes("especialistas")));
   const jobs = { social: on(c.AUTOPILOT_SOCIAL), trafego: on(c.AUTOPILOT_TRAFEGO), copy: on(c.AUTOPILOT_COPY), estrategista: on(c.AUTOPILOT_ESTRATEGISTA), web: on(c.AUTOPILOT_WEB), juridico: on(c.AUTOPILOT_JURIDICO), contabil: on(c.AUTOPILOT_CONTABIL), vendas: on(c.AUTOPILOT_VENDAS), rh: on(c.AUTOPILOT_RH) };
-  if (!full) for (const k of Object.keys(jobs) as (keyof typeof jobs)[]) if (k !== "social") jobs[k] = false;
+  if (!full) return 0; // Bia e especialistas: só no plano Grande Empresa & Agência (com as chaves do cliente)
   if (!Object.values(jobs).some(Boolean)) return 0;
   const { day, hour, weekday } = localNow(c.TIMEZONE || "America/Sao_Paulo");
   const at = Math.min(21, Math.max(7, Number(c.AUTOPILOT_HOUR) || 9));

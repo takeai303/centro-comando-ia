@@ -39,7 +39,9 @@ export default function InteligenciaPage() {
   const [busy, setBusy] = useState(false); const [step, setStep] = useState(0); const [err, setErr] = useState("");
   const [res, setRes] = useState<Res | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set());
-  const load = () => apiFetch<any>("/api/intel").then((r) => { setSources(r.sources ?? []); setHistory(r.history ?? []); }).catch(() => {});
+  const [connected, setConnected] = useState(true); const [key, setKey] = useState(""); const [keyMsg, setKeyMsg] = useState("");
+  const load = () => apiFetch<any>("/api/intel").then((r) => { setSources(r.sources ?? []); setHistory(r.history ?? []); setConnected(Boolean(r.connected)); }).catch(() => {});
+  const saveKey = async () => { setKeyMsg(""); try { await apiFetch("/api/intel/key", { method: "POST", json: { token: key } }); setKey(""); setKeyMsg("Chave salva!"); load(); } catch (e) { setKeyMsg((e as Error).message); } };
   useEffect(() => { load(); }, []);
   useEffect(() => { if (!busy) return; setStep(0); const t = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 9000); return () => clearInterval(t); }, [busy]);
   const cur = sources.find((s) => s.id === src);
@@ -74,6 +76,14 @@ export default function InteligenciaPage() {
   return (
     <div>
       <PageHeader title="Central de Inteligência" subtitle="Pesquise um nicho, produto ou concorrente e veja num lugar só o que está funcionando: preços, fotos, anúncios, cardápios e o que os clientes estão pedindo." />
+
+      {!connected && (
+        <Card title="Conecte a sua Apify (1 vez só)" className="mb-4">
+          <p className="text-sm text-muted">As pesquisas usam a sua conta da Apify. Crie grátis em apify.com, vá em Settings → API &amp; Integrations, copie a chave e cole aqui.</p>
+          <div className="mt-3 flex flex-wrap gap-2"><Input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="apify_api_..." className="max-w-md" /><Button onClick={saveKey} disabled={!key.trim()}>Salvar chave</Button></div>
+          {keyMsg && <p className="mt-2 text-xs">{keyMsg}</p>}
+        </Card>
+      )}
 
       <Card title="Nova pesquisa" icon={<Radar className="h-4 w-4" />}>
         <div className="flex flex-wrap gap-2">
