@@ -203,7 +203,7 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
   }
   if (key === "criativos") {
     const ai = await generateJSON<{ criativos: { imagem: string; titulo: string; texto: string }[] }>({
-      system: `Você é a Bia, social media e diretora de arte. Crie 3 criativos de anúncio para a Meta com ângulos diferentes (dor, desejo, prova). Para cada um: "imagem" (descrição da arte para gerar a imagem: composição, cores, objeto principal, SEM textos e SEM logos de marcas), "titulo" (até 40 caracteres) e "texto" (texto principal do anúncio, até 3 linhas, com CTA). JSON {"criativos":[...]}. Português do Brasil.`,
+      system: `Você é a Bia, social media sênior e diretora de arte de anúncios de alta conversão. Crie 3 criativos de anúncio para a Meta com ângulos diferentes (1: dor/problema, 2: desejo/resultado, 3: prova/identificação). A imagem precisa parar o scroll no celular: um foco só, contraste alto, pessoa do público ou o resultado em evidência, enquadramento vertical. O texto começa com um gancho forte na 1ª linha e termina com uma chamada única. Para cada um: "imagem" (descrição da arte para gerar a imagem: composição, cores, objeto principal, SEM textos e SEM logos de marcas), "titulo" (até 40 caracteres) e "texto" (texto principal do anúncio, até 3 linhas, com CTA). JSON {"criativos":[...]}. Português do Brasil.`,
       prompt: `${biz}\n${brief}${adj}`, temperature: 0.8,
     });
     const imgs: string[] = []; const lines: string[] = []; d.ads = [];
