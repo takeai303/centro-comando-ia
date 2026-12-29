@@ -23,6 +23,8 @@ export async function POST(req: Request) {
     console.log("[whatsapp] webhooks reapontados", r);
     return NextResponse.json(r);
   }
+  // Missão do Time: cada etapa leva minutos, então roda em segundo plano a cada minuto (a trava evita repetir)
+  if (new URL(req.url).searchParams.get("job") === "broadcast") void import("@/lib/mission").then((m) => m.runMissions()).catch((e) => console.error("[missao]", e?.message));
   if (new URL(req.url).searchParams.get("job") === "broadcast") return NextResponse.json({ ...(await runBroadcasts()), email: await runEmailCampaigns().catch((e) => ({ error: (e as Error).message })), instagram: await (await import("@/lib/ig-publish")).runIgPosts().catch((e) => ({ error: (e as Error).message })) });
   return NextResponse.json({
     ...(await runCron()),
@@ -34,6 +36,7 @@ export async function POST(req: Request) {
     funnel: await runFunnels().catch((e) => ({ error: (e as Error).message })),
     // Comissões: Pix automático para vendedores que ativaram (1 saque a cada 30 dias)
     siteVideos: await (await import("@/lib/site-video")).runSiteVideos().catch((e) => ({ error: (e as Error).message })),
+    missions: await (await import("@/lib/mission")).runMissions().catch((e) => ({ error: (e as Error).message })),
     socialVideos: await (await import("@/lib/social-pack")).runSocialVideos().catch((e) => ({ error: (e as Error).message })),
     instagram: await (await import("@/lib/ig-publish")).runIgPosts().catch((e) => ({ error: (e as Error).message })),
     payouts: await (await import("@/lib/payouts")).runAutoPayouts().catch((e) => ({ error: (e as Error).message })),

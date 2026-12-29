@@ -12,7 +12,7 @@ const NICHES = "barbearia, odontologia, pizzaria, estetica, advocacia, oficina, 
 
 export const devAppUrl = (id: string) => `${appUrl().replace(/\/$/, "")}/ap/${id}`;
 
-const HTML_RULES = `Você é um desenvolvedor web sênior. Entregue UM ÚNICO arquivo HTML completo, funcionando, começando com <!DOCTYPE html> e terminando com </html>, com todo o CSS e JavaScript dentro do arquivo.
+export const HTML_RULES = `Você é um desenvolvedor web sênior. Entregue UM ÚNICO arquivo HTML completo, funcionando, começando com <!DOCTYPE html> e terminando com </html>, com todo o CSS e JavaScript dentro do arquivo.
 REGRAS:
 - Visual moderno e profissional de produto pago (tipografia do Google Fonts, espaçamento generoso, cantos arredondados, sombras suaves, ícones em SVG embutido), mobile primeiro e responsivo.
 - Tudo em português do Brasil. Nada de texto de exemplo "lorem ipsum"; escreva textos reais para o negócio.
@@ -22,7 +22,7 @@ REGRAS:
 - Só use bibliotecas externas de cdnjs.cloudflare.com ou cdn.jsdelivr.net se forem realmente necessárias. Imagens: use gradientes, SVG ou https://images.unsplash.com com parâmetros de tamanho.
 - Não escreva comentários explicando a tecnologia nem créditos. Responda SOMENTE com o código HTML.`;
 
-function extractHtml(t: string) {
+export function extractHtml(t: string) {
   const s = t.replace(/^```(?:html)?\s*/i, "").replace(/```\s*$/, "");
   const a = s.search(/<!DOCTYPE html>|<html/i);
   const b = s.toLowerCase().lastIndexOf("</html>");
@@ -30,7 +30,7 @@ function extractHtml(t: string) {
   return s.slice(a, b > a ? b + 7 : undefined);
 }
 
-async function notifyOwner(text: string) {
+export async function notifyOwner(text: string) {
   const cfg = await getConfig();
   const phones = String(cfg.AUTOPILOT_PHONE || "").split(/[,;\s]+/).map((p) => p.replace(/\D/g, "")).filter((p) => p.length >= 10);
   if (!phones.length) return false;

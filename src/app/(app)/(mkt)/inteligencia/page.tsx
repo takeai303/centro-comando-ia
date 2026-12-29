@@ -6,17 +6,20 @@ import { Radar, Search, Download, History, Trash2, Star, ExternalLink, Users } f
 import { apiFetch, Card, Button, Input, Label } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
 
-type Row = { img?: string; title: string; sub?: string; price?: number; oldPrice?: number; discount?: number; sold?: number; rating?: number; reviews?: number; shop?: string; url?: string; tag?: string; phone?: string; site?: string; start?: string; days?: number; text?: string };
+type Row = { market?: string; score?: number; why?: string; publico?: string; legenda?: string; whatsapp?: string; affUrl?: string; img?: string; title: string; sub?: string; price?: number; oldPrice?: number; discount?: number; sold?: number; rating?: number; reviews?: number; shop?: string; url?: string; tag?: string; phone?: string; site?: string; start?: string; days?: number; text?: string };
 type Src = { id: string; group: string; label: string; hint: string; extraLabel?: string; extraHint?: string };
 type Res = { id: string; source: string; query: string; items: Row[]; insights: any; createdAt: string };
 
 const GROUPS = [
+  { id: "campeoes", label: "🏆 Produtos Campeões" },
   { id: "marketplaces", label: "Espião de Marketplaces" },
   { id: "ads", label: "Espião de Anúncios" },
   { id: "instagram", label: "Radar do Instagram" },
 ];
 const brl = (n?: number) => (n == null ? "—" : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
-const LABEL: Record<string, string> = { igprofiles: "Perfis do Instagram" };
+const LABEL: Record<string, string> = { igprofiles: "Perfis do Instagram", campeoes: "Produtos Campeões" };
+const NICHOS = ["Casa e cozinha", "Pet", "Beleza", "Fitness", "Bebê", "Eletrônicos", "Ferramentas", "Moda praia"];
+const AFF_PORTAL: Record<string, string> = { Shopee: "https://affiliate.shopee.com.br/offer/custom_link", "Mercado Livre": "https://www.mercadolivre.com.br/afiliados/linkbuilder" };
 const STEPS = ["Conectando aos concorrentes...", "Analisando concorrentes em tempo real...", "Lendo preços, fotos e avaliações...", "Organizando os resultados..."];
 
 function csv(rows: Row[], name: string) {
@@ -32,8 +35,15 @@ function csv(rows: Row[], name: string) {
 export default function InteligenciaPage() {
   const [sources, setSources] = useState<Src[]>([]);
   const [history, setHistory] = useState<any[]>([]);
-  const [group, setGroup] = useState("marketplaces");
-  const [src, setSrc] = useState("shopee");
+  const [group, setGroup] = useState("campeoes");
+  const [src, setSrc] = useState("campeoes");
+  const [aff, setAff] = useState<Record<number, string>>({});
+  const [amzTag, setAmzTag] = useState("");
+  useEffect(() => { apiFetch<any>("/api/settings?page=inteligencia").then((r) => setAmzTag(r.values?.AFF_AMAZON_TAG?.value ?? "")).catch(() => {}); }, []);
+  const copy = (t?: string) => { if (t) { navigator.clipboard.writeText(t); setErr(""); } };
+  const saveAff = async (i: number, url: string) => { if (!res) return; try { await apiFetch(`/api/intel/${res.id}`, { method: "PATCH", json: { index: i, url } }); setRes({ ...res, items: res.items.map((x, k) => (k === i ? { ...x, affUrl: url } : x)) }); } catch (e) { setErr((e as Error).message); } };
+  const saveTag = async () => { try { await apiFetch("/api/settings", { method: "POST", json: { values: { AFF_AMAZON_TAG: amzTag.trim() } } }); setErr(""); alertTag(); } catch (e) { setErr((e as Error).message); } };
+  const [tagOk, setTagOk] = useState(false); const alertTag = () => { setTagOk(true); setTimeout(() => setTagOk(false), 2000); };
   const [q, setQ] = useState(""); const [extra, setExtra] = useState("");
   const [busy, setBusy] = useState(false); const [step, setStep] = useState(0); const [err, setErr] = useState("");
   const [res, setRes] = useState<Res | null>(null);
@@ -43,7 +53,7 @@ export default function InteligenciaPage() {
   const saveKey = async () => { setKeyMsg(""); try { await apiFetch("/api/intel/key", { method: "POST", json: { token: key } }); setKey(""); setKeyMsg("Chave salva!"); load(); } catch (e) { setKeyMsg((e as Error).message); } };
   useEffect(() => { load(); }, []);
   useEffect(() => { if (!busy) return; setStep(0); const t = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 9000); return () => clearInterval(t); }, [busy]);
-  const cur = sources.find((s) => s.id === src);
+  const cur = src === "campeoes" ? { id: "campeoes", group: "campeoes", label: "Produtos Campeões", hint: "Nicho ou produto (ex.: cozinha, pet, fone bluetooth)" } as Src : sources.find((s) => s.id === src);
   const inGroup = sources.filter((s) => s.group === group);
 
   const run = async () => {
@@ -87,7 +97,7 @@ export default function InteligenciaPage() {
       <Card title="Nova pesquisa" icon={<Radar className="h-4 w-4" />}>
         <div className="flex flex-wrap gap-2">
           {GROUPS.map((g) => (
-            <button key={g.id} onClick={() => { setGroup(g.id); const f = sources.find((s) => s.group === g.id); if (f) setSrc(f.id); setExtra(""); }}
+            <button key={g.id} onClick={() => { setGroup(g.id); if (g.id === "campeoes") setSrc("campeoes"); else { const f = sources.find((s) => s.group === g.id); if (f) setSrc(f.id); } setExtra(""); }}
               className={`rounded-full px-3 py-1.5 text-xs font-semibold ${group === g.id ? "bg-accent text-white" : "border border-line text-muted"}`}>{g.label}</button>
           ))}
         </div>
@@ -96,6 +106,13 @@ export default function InteligenciaPage() {
             <button key={s.id} onClick={() => { setSrc(s.id); setExtra(""); }} className={`rounded-lg border px-3 py-1.5 text-xs ${src === s.id ? "border-accent bg-accent/10 font-semibold" : "border-line"}`}>{s.label}</button>
           ))}
         </div>
+        {group === "campeoes" && (
+          <div className="mt-3 rounded-xl bg-panel-2 p-3 text-xs">
+            <p>O Radar garimpa a <b>Shopee</b>, o <b>Mercado Livre</b> e a <b>Amazon</b> ao mesmo tempo, dá uma nota de 0 a 100 para cada produto (vendas, avaliações e desconto) e entrega os 10 campeões prontos para você vender como afiliado, sem estoque: com o porquê de vender, o público, a legenda e a mensagem de WhatsApp.</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">{NICHOS.map((n) => <button key={n} onClick={() => setQ(n)} className="rounded-full border border-line bg-panel px-2.5 py-1">{n}</button>)}</div>
+            <div className="mt-2 flex flex-wrap items-center gap-2"><span>ID de afiliado da Amazon:</span><Input value={amzTag} onChange={(e) => setAmzTag(e.target.value)} placeholder="seunome-20" className="max-w-[160px]" /><Button size="sm" variant="ghost" onClick={saveTag}>{tagOk ? "Salvo!" : "Salvar"}</Button><span className="text-muted">Com ele, os links da Amazon já saem com a sua comissão.</span></div>
+          </div>
+        )}
         <div className={`mt-3 grid gap-3 ${cur?.extraLabel ? "sm:grid-cols-[2fr_1fr_auto]" : "sm:grid-cols-[1fr_auto]"}`}>
           <div><Label>O que pesquisar</Label><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={cur?.hint} onKeyDown={(e) => e.key === "Enter" && !busy && q.trim() && run()} /></div>
           {cur?.extraLabel && <div><Label>{cur.extraLabel}</Label><Input value={extra} onChange={(e) => setExtra(e.target.value)} placeholder={cur.extraHint} /></div>}
@@ -153,6 +170,24 @@ export default function InteligenciaPage() {
                     {r.site && <a href={r.site} target="_blank" rel="noreferrer" className="block truncate text-xs text-accent">{r.site}</a>}
                     {r.text && <p className="mt-1 line-clamp-4 whitespace-pre-line text-xs text-muted">{r.text}</p>}
                     {r.url && <a href={r.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-accent">Abrir <ExternalLink className="h-3 w-3" /></a>}
+                    {res.source === "campeoes" && (
+                      <div className="mt-2 space-y-1.5 border-t border-line pt-2 text-xs">
+                        <div className="flex items-center gap-2"><span className="rounded bg-accent px-1.5 py-0.5 text-[11px] font-bold text-white">{r.market}</span><b>Nota {r.score}/100</b></div>
+                        {r.why && <p><b>Por que vende:</b> {r.why}</p>}
+                        {r.publico && <p className="text-muted"><b>Quem compra:</b> {r.publico}</p>}
+                        {r.affUrl ? <p className="truncate">✅ Seu link: <a href={r.affUrl} target="_blank" rel="noreferrer" className="text-accent">{r.affUrl}</a></p>
+                          : AFF_PORTAL[r.market ?? ""] ? (
+                            <div className="space-y-1">
+                              <button onClick={() => { copy(r.url); window.open(AFF_PORTAL[r.market!], "_blank"); }} className="rounded-lg border border-line px-2 py-1">1) Copiar o link e abrir o gerador de afiliado</button>
+                              <div className="flex gap-1"><input value={aff[i] ?? ""} onChange={(e) => setAff({ ...aff, [i]: e.target.value })} placeholder="2) Cole aqui o seu link de afiliado" className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-2 py-1" /><button onClick={() => saveAff(i, aff[i] ?? "")} className="rounded-lg bg-accent px-2 py-1 font-semibold text-white">Salvar</button></div>
+                            </div>
+                          ) : <p className="text-muted">Coloque o seu ID de afiliado da Amazon acima e pesquise de novo.</p>}
+                        <div className="flex flex-wrap gap-1.5">
+                          {r.legenda && <button onClick={() => copy(`${r.legenda}${r.affUrl ? `\n\n${r.affUrl}` : ""}`)} className="rounded-lg border border-line px-2 py-1">Copiar legenda</button>}
+                          {r.whatsapp && <button onClick={() => copy(`${r.whatsapp}${r.affUrl ? `\n${r.affUrl}` : ""}`)} className="rounded-lg border border-line px-2 py-1">Copiar WhatsApp</button>}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               );

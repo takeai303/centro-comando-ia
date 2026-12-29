@@ -791,6 +791,20 @@ model DevApp {
   @@index([organizationId, createdAt])
 }
 
+// Missão do Time: o Gerente (Atlas) recebe um objetivo e escala os especialistas etapa por etapa
+model Mission {
+  id             String   @id @default(cuid())
+  organizationId String
+  goal           String
+  status         String   @default("queued") // queued | running | awaiting | done | error
+  step           Int      @default(0)
+  data           Json     @default("{}")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([organizationId, createdAt])
+}
+
 // Central de Inteligência Competitiva: cada busca feita na Apify fica salva (o cliente reabre sem gastar de novo)
 model IntelSearch {
   id             String   @id @default(cuid())

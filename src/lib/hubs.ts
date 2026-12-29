@@ -20,6 +20,7 @@ const OFFICE: { title: string; home: string; items: HubItem[] } = {
     { section: "Marketing e Prospecção", href: "/prospeccao?captar=file", label: "Importar Leads", icon: "upload", anyModule: ["disparo", "prospeccao"], desc: "Planilha ou números colados" },
     { section: "Marketing e Prospecção", href: "/funis", label: "Funis de Vendas", icon: "funnel", module: "funis", desc: "Páginas e checkout com recuperação" },
 
+    { section: "Time de Marketing", href: "/missao", label: "Missão do Time", icon: "rocket", module: "especialistas", desc: "Dê um objetivo e o time faz tudo, etapa por etapa" },
     { section: "Time de Marketing", href: "/time/marketing", label: "Time de Marketing", icon: "experts", module: "especialistas", desc: "Bia, Lucas, Rafael, Camila, Pedro e Thiago" },
 
     { section: "Time de Vendas", href: "/agentes?tipo=vendas", label: "Receptivo e SDR", icon: "bot", module: "agentes", desc: "Agentes que atendem e vendem no WhatsApp" },

@@ -3,6 +3,7 @@
 import { prisma } from "./db";
 import { currentOrgId } from "./context";
 import { getConfig, getMasterConfig } from "./settings";
+import { generateJSON } from "./ai";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Row = { img?: string; title: string; sub?: string; price?: number; oldPrice?: number; discount?: number; sold?: number; rating?: number; reviews?: number; shop?: string; url?: string; tag?: string; phone?: string; site?: string; start?: string; days?: number; text?: string };
@@ -85,6 +86,68 @@ function insights(source: string, rows: Row[]) {
   const old = rows.filter((r) => (r.days ?? 0) >= 30).length;
   if (source === "igcomments") return { total: rows.length, topComment: [...rows].sort((a, b) => (b.reviews ?? 0) - (a.reviews ?? 0))[0]?.text?.slice(0, 90) };
   return { total: rows.length, avgPrice: avg, minPrice: prices.length ? Math.min(...prices) : undefined, maxDiscount: disc || undefined, bestRated: best, topSeller: top ? `${top.title.slice(0, 60)} (${top.sold} vendidos)` : undefined, longRunning: source === "metaads" ? old : undefined };
+}
+
+// Roda um Actor da Apify e devolve as linhas já padronizadas (sem salvar)
+async function fetchRows(src: Source, q: string, extra: string, limit: number, tk: string) {
+  const url = `https://api.apify.com/v2/acts/${src.actor}/run-sync-get-dataset-items?timeout=240&clean=true&maxItems=${limit}`;
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${tk}` }, body: JSON.stringify(src.input(q.trim(), extra.trim(), limit)), signal: AbortSignal.timeout(280000) }).catch((e) => { throw new Error(`Não consegui falar com a Apify: ${e.message}`); });
+  if (r.status === 402) throw new Error("A conta da Apify está sem créditos.");
+  if (r.status === 408) throw new Error("A busca demorou demais. Tente um termo mais específico.");
+  const data: any = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(`A pesquisa falhou: ${data?.error?.message ?? r.statusText}`);
+  return (Array.isArray(data) ? data : []).map((x: any) => { try { return src.map(x); } catch { return null; } }).filter((x: Row | null): x is Row => Boolean(x && x.title));
+}
+
+// ---------- Produtos Campeões: garimpa Shopee, Mercado Livre e Amazon e entrega os melhores para vender como afiliado ----------
+export type Champ = Row & { market: string; score: number; why?: string; publico?: string; legenda?: string; whatsapp?: string; affUrl?: string };
+function affiliateUrl(market: string, url: string | undefined, cfg: Record<string, string>) {
+  if (!url) return undefined;
+  if (market === "Amazon" && cfg.AFF_AMAZON_TAG) { try { const u = new URL(url); u.searchParams.set("tag", cfg.AFF_AMAZON_TAG); return u.toString(); } catch { return url; } }
+  return undefined;
+}
+export async function mineProducts(q: string) {
+  if (!q.trim()) throw new Error("Digite o nicho ou produto (ex.: cozinha, pet, beleza, fitness).");
+  const tk = await token();
+  if (!tk) throw new Error("Coloque a sua chave da Apify no topo desta página para começar.");
+  const limit = await limitFor();
+  const markets: [string, string][] = [["shopee", "Shopee"], ["mercadolivre", "Mercado Livre"], ["amazon", "Amazon"]];
+  const got = await Promise.allSettled(markets.map(([id]) => fetchRows(SOURCES.find((s) => s.id === id)!, q, "", limit, tk)));
+  const all: Champ[] = [];
+  got.forEach((g, i) => { if (g.status === "fulfilled") for (const r of g.value) all.push({ ...r, market: markets[i][1], score: 0 }); });
+  if (!all.length) throw new Error((got.find((g) => g.status === "rejected") as PromiseRejectedResult | undefined)?.reason?.message || "Nada encontrado. Tente outro nicho.");
+  // Nota de 0 a 100: vendas (peso maior), avaliação, nº de avaliações e desconto
+  const maxSold = Math.max(1, ...all.map((r) => r.sold ?? 0)), maxRev = Math.max(1, ...all.map((r) => r.reviews ?? 0));
+  for (const r of all) {
+    const s = Math.log10(1 + (r.sold ?? 0)) / Math.log10(1 + maxSold), v = Math.log10(1 + (r.reviews ?? 0)) / Math.log10(1 + maxRev);
+    const rt = r.rating ? Math.max(0, (r.rating - 3.5) / 1.5) : 0.4, d = Math.min(1, (r.discount ?? 0) / 50);
+    r.score = Math.round((s * 0.45 + v * 0.2 + rt * 0.25 + d * 0.1) * 100);
+  }
+  const top = all.sort((a, b) => b.score - a.score).slice(0, 10);
+  const cfg = await getConfig();
+  try {
+    const ai = await generateJSON<{ itens: { n: number; por_que: string; publico: string; legenda: string; whatsapp: string }[] }>({
+      system: `Você é o analista de produtos do Radar. Para cada produto campeão, explique em 1 frase por que ele vende (com base nos números), quem compra, uma legenda curta para Instagram com CTA e uma mensagem curta de WhatsApp para indicar o produto. Português do Brasil, sem markdown, sem inventar números. Responda em JSON {"itens":[{"n","por_que","publico","legenda","whatsapp"}]}.`,
+      prompt: top.map((r, i) => `${i + 1}. [${r.market}] ${r.title} · preço ${r.price ?? "?"} · vendidos ${r.sold ?? "?"} · nota ${r.rating ?? "?"} · avaliações ${r.reviews ?? "?"} · desconto ${r.discount ?? 0}%`).join("\n"),
+      temperature: 0.6,
+    });
+    for (const it of ai.itens ?? []) { const r = top[Number(it.n) - 1]; if (r) Object.assign(r, { why: it.por_que, publico: it.publico, legenda: it.legenda, whatsapp: it.whatsapp }); }
+  } catch (e) { console.warn("[radar] análise IA:", (e as Error).message); }
+  for (const r of top) r.affUrl = affiliateUrl(r.market, r.url, cfg);
+  const ins = { total: top.length, avgPrice: top.filter((r) => r.price).reduce((a, r) => a + (r.price ?? 0), 0) / Math.max(1, top.filter((r) => r.price).length) || undefined, bestRated: top.slice(0, 3).map((r) => r.title.slice(0, 60)), topSeller: top[0] ? `${top[0].title.slice(0, 60)} (nota ${top[0].score}/100)` : undefined };
+  const saved = await prisma.intelSearch.create({ data: { organizationId: currentOrgId(), source: "campeoes", query: q.trim().slice(0, 300), params: { limit } as object, items: top as object, insights: ins as object } });
+  return { id: saved.id, source: "campeoes", query: saved.query, items: top, insights: ins, createdAt: saved.createdAt };
+}
+// O cliente cola o link de afiliado que gerou na Shopee / Mercado Livre e ele fica salvo no produto
+export async function setAffiliate(searchId: string, index: number, url: string) {
+  const s = await prisma.intelSearch.findFirst({ where: { id: searchId } });
+  if (!s) throw new Error("Pesquisa não encontrada.");
+  if (url && !/^https?:\/\//.test(url)) throw new Error("Cole o link completo (começa com https://).");
+  const items = (s.items as any[]) ?? [];
+  if (!items[index]) throw new Error("Produto não encontrado.");
+  items[index].affUrl = url || undefined;
+  await prisma.intelSearch.update({ where: { id: s.id }, data: { items: items as object } });
+  return { ok: true };
 }
 
 export async function runIntel(sourceId: string, q: string, extra = "") {

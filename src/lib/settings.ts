@@ -21,7 +21,7 @@ export type GroupDef = {
   description: string;
   module?: ModuleId | ModuleId[];
   superAdminOnly?: boolean; // só o Super Admin vê e edita (ex.: Evolution API)
-  page?: "treinamento" | "interno" | "especialistas" | "bia"; // grupos que não aparecem na tela de Configurações
+  page?: "treinamento" | "interno" | "especialistas" | "bia" | "inteligencia"; // grupos que não aparecem na tela de Configurações
 };
 
 export const GROUPS: GroupDef[] = [
@@ -39,6 +39,7 @@ export const GROUPS: GroupDef[] = [
   { id: "places", title: "Google Meu Negócio Oficial (Google Places API)", description: "Busca empresas no Google Maps/Meu Negócio por nicho e cidade e identifica as que não têm site. Crie a chave em console.cloud.google.com → APIs → Places API (New).", module: ["radar", "sites"] },
   { id: "waoficial", title: "WhatsApp API Oficial (Meta)", description: "Disparos pela API oficial da Meta (WhatsApp Cloud API) com modelos aprovados. Os dados ficam em Meta for Developers → seu app → WhatsApp → Configuração da API.", module: ["prospeccao", "disparo"] },
   { id: "comtele", title: "Disparo de SMS Brasil (Comtele)", description: "SMS para números brasileiros pela Comtele. A Auth-Key fica em comtele.com.br → Integrações/API.", module: "sms" },
+  { id: "afiliados", title: "Afiliados (Radar)", description: "Seus IDs de afiliado para os Produtos Campeões.", page: "inteligencia", module: "especialistas" },
   { id: "bia", title: "Bia · Social Media", description: "Reels e Stories todo dia para o seu Instagram, do jeito que você pedir.", page: "bia", module: "especialistas" },
   { id: "autopilot", title: "Piloto automático dos especialistas", description: "Os especialistas trabalham sozinhos e mandam para você APROVAR no WhatsApp antes de publicar. Social Media: 1 post por dia para o Instagram. Copywriter: copys da semana (toda segunda). Gestor de tráfego: relatório diário das campanhas (não mexe em nada). Estrategista: resumo do dia com 3 ações.", page: "especialistas", module: "especialistas" },
   { id: "kiwify", title: "Kiwify (reembolso automático do painel)", description: "Liga o botão \"Solicitar estorno\" do painel dos clientes à Kiwify: o reembolso é pedido na hora pela API. Na Kiwify: Apps → API → Criar API Key (marque a permissão de reembolso); copie o Client ID, o Client Secret e o Account ID.", superAdminOnly: true },
@@ -296,6 +297,7 @@ SETTINGS.push(
   { key: "COMTELE_TEST_NUMBER", label: "Número de Teste", group: "comtele", placeholder: "71936195887", help: "Apenas DDD + número." },
 
   // E-mail Marketing (Brevo)
+  { key: "AFF_AMAZON_TAG", label: "ID de afiliado da Amazon (Associates)", group: "afiliados", placeholder: "seunome-20", help: "Em associados.amazon.com.br → seu ID de rastreamento (termina em -20). Os links da Amazon já saem com ele." },
   { key: "AUTOPILOT_PHONE", label: "WhatsApp que recebe as aprovações", group: "bia", placeholder: "5571999999999", help: "Com DDI e DDD. Pode colocar mais de um separado por vírgula." },
   { key: "AUTOPILOT_HOUR", label: "Horário de envio", group: "autopilot", type: "select", default: "9", options: [7, 8, 9, 10, 11, 12, 14, 16, 18].map((h) => ({ value: String(h), label: `${h}h` })) },
   { key: "AUTOPILOT_SOCIAL", label: "Social Media: 1 Reel em vídeo + Stories em carrossel por dia, para aprovar e publicar no Instagram", group: "bia", type: "switch", default: "off" },

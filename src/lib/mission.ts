@@ -1,0 +1,167 @@
+// Missão do Time: o cliente escreve um objetivo ("quero vender um produto digital do zero") e o Atlas (Gerente do Time)
+// escala os especialistas em etapas: o Radar garimpa oportunidades, Pedro cria o produto, a Vitrine gera o checkout,
+// Lucas escreve a copy, Pedro monta a página, Bia faz os criativos, Rafael monta a campanha e o Thiago dá nota em tudo.
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { prisma } from "./db";
+import { currentOrgId, withOrg, withSystem } from "./context";
+import { generateJSON, generateText, generateImage } from "./ai";
+import { getConfig } from "./settings";
+
+export const STEPS = [
+  { key: "radar", agent: "Radar + Thiago", title: "Garimpa as 3 melhores oportunidades" },
+  { key: "produto", agent: "Pedro · Desenvolvedor Web", title: "Cria o produto" },
+  { key: "vitrine", agent: "Vitrine", title: "Sobe o produto com checkout e preço" },
+  { key: "copy", agent: "Lucas · Copywriter", title: "Escreve a copy de vendas" },
+  { key: "pagina", agent: "Pedro · Desenvolvedor Web", title: "Monta a página de vendas" },
+  { key: "criativos", agent: "Bia · Social Media", title: "Cria os criativos dos anúncios" },
+  { key: "campanha", agent: "Rafael · Gestor de Tráfego", title: "Monta a campanha" },
+  { key: "final", agent: "Thiago · Estrategista", title: "Revisa tudo e entrega" },
+] as const;
+type StepOut = { status: "done" | "error"; text?: string; link?: string; links?: { label: string; url: string }[]; images?: string[]; nota?: number; motivo?: string; at?: string };
+type Opp = { nome: string; formato: string; preco: number; publico: string; dor: string; promessa: string; por_que: string; nota: number };
+type Data = { steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; error?: string };
+
+const business = (cfg: Record<string, string>) => [cfg.BUSINESS_NAME && `Empresa: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n");
+
+export async function createMission(goal: string) {
+  if (goal.trim().length < 8) throw new Error("Conte o objetivo da missão (ex.: quero vender um produto digital de R$ 27 para donos de pet).");
+  const running = await prisma.mission.count({ where: { status: { in: ["queued", "running"] } } });
+  if (running >= 2) throw new Error("Já tem 2 missões andando. Espere uma terminar.");
+  return prisma.mission.create({ data: { organizationId: currentOrgId(), goal: goal.trim().slice(0, 1000) } });
+}
+export const listMissions = () => prisma.mission.findMany({ orderBy: { createdAt: "desc" }, take: 20 });
+export async function chooseOpportunity(id: string, index: number) {
+  const m = await prisma.mission.findFirst({ where: { id } });
+  if (!m || m.status !== "awaiting") throw new Error("Esta missão não está esperando escolha.");
+  const d = m.data as Data;
+  if (!d.opps?.[index]) throw new Error("Oportunidade não encontrada.");
+  return prisma.mission.update({ where: { id }, data: { status: "queued", step: 1, data: { ...d, chosen: index } as object } });
+}
+export async function deleteMission(id: string) { await prisma.mission.deleteMany({ where: { id } }); return { ok: true }; }
+
+async function supervised(specialist: string, label: string, ask: string, produce: (fb: string) => Promise<string>, snapshot?: (o: string) => string) {
+  const { supervise } = await import("./supervisor");
+  return supervise({ specialist, label, ask, produce, snapshot });
+}
+
+async function runStep(m: { id: string; goal: string; step: number; data: unknown }): Promise<{ data: Data; pause?: boolean }> {
+  const cfg = await getConfig();
+  const d = { ...(m.data as Data) }; d.steps = { ...(d.steps ?? {}) };
+  const key = STEPS[m.step].key;
+  const opp = d.opps?.[d.chosen ?? 0];
+  const brief = opp ? `Produto: ${opp.nome} (${opp.formato}), preço R$ ${opp.preco}. Público: ${opp.publico}. Dor: ${opp.dor}. Promessa: ${opp.promessa}.` : "";
+  const now = new Date().toISOString();
+
+  if (key === "radar") {
+    let ads = "";
+    try {
+      const { runIntel } = await import("./intel");
+      const kw = (await generateText({ prompt: `Objetivo: ${m.goal}\nResponda só com 2 a 4 palavras-chave curtas em português para pesquisar anúncios na Biblioteca de Anúncios da Meta.`, temperature: 0.2 })).replace(/["\n]/g, " ").trim().slice(0, 60);
+      const r = await runIntel("metaads", kw);
+      ads = (r.items as any[]).slice(0, 15).map((a) => `- ${a.title}: ${String(a.sub ?? "")} ${String(a.text ?? "").slice(0, 160)}${a.days ? ` (no ar há ${a.days} dias)` : ""}`).join("\n");
+    } catch (e) { ads = `(sem dados de anúncios: ${(e as Error).message})`; }
+    const r = await supervised("estrategista", "Radar (oportunidades)", `Objetivo: ${m.goal}`, async (fb) => JSON.stringify(await generateJSON<{ opps: Opp[] }>({
+      system: `Você é o Radar do Time de IA: encontra oportunidades de produto que já estão vendendo. Com base no objetivo e nos anúncios ativos (os que estão no ar há mais tempo são os que dão lucro), proponha as 3 MELHORES oportunidades de produto para o cliente vender, preferindo produtos digitais simples de criar (e-book, guia, planilha, checklist, mini curso) ou serviços. Para cada uma: {"nome","formato","preco" (número em reais),"publico","dor","promessa","por_que" (por que vai vender, citando os sinais dos anúncios),"nota" (0 a 10, chance de vender)}. Responda em JSON {"opps":[...]}. Português do Brasil, nada de promessa de ganho garantido.`,
+      prompt: `${business(cfg)}\nObjetivo: ${m.goal}\n\nANÚNCIOS ATIVOS ENCONTRADOS:\n${ads}${fb ? `\n\n${fb}` : ""}`, temperature: 0.7,
+    })));
+    d.opps = (JSON.parse(r.output).opps ?? []).slice(0, 3);
+    d.steps.radar = { status: "done", text: d.opps!.map((o, i) => `${i + 1}. ${o.nome} · R$ ${o.preco} · nota ${o.nota}/10`).join("\n"), nota: r.review?.nota, motivo: r.review?.motivo, at: now };
+    const { notifyOwner } = await import("./dev");
+    await notifyOwner(`🧭 *Missão do Time* – o Radar achou 3 oportunidades para: "${m.goal.slice(0, 80)}"\n\n${d.steps.radar.text}\n\nAbra o painel em Escritório → Missão do Time e escolha uma para o time continuar.`).catch(() => {});
+    return { data: d, pause: true };
+  }
+  if (key === "produto") {
+    const { HTML_RULES, extractHtml } = await import("./dev");
+    const r = await supervised("dev", "Pedro (Desenvolvedor Web)", `Criar o produto: ${brief}`, async (fb) => extractHtml(await generateText({
+      system: `${HTML_RULES}\nAgora você está criando o PRÓPRIO PRODUTO que o cliente vai vender (o conteúdo entregue a quem compra): se for e-book ou guia, escreva o conteúdo COMPLETO e de verdade (capa, sumário clicável, capítulos com passos práticos, exemplos, checklists e conclusão), bonito para ler no celular e com botão de imprimir/salvar em PDF; se for planilha/calculadora/checklist, faça a ferramenta funcionando.`,
+      prompt: `${business(cfg)}\n${brief}${fb ? `\n\n${fb}` : ""}`, temperature: 0.6, pro: true,
+    })), (h) => `Produto entregue (${h.length} caracteres):\n${h}`);
+    const app = await prisma.devApp.create({ data: { organizationId: currentOrgId(), name: opp?.nome.slice(0, 80) ?? "Produto", request: brief.slice(0, 2000), html: r.output } });
+    const { devAppUrl } = await import("./dev");
+    d.productUrl = devAppUrl(app.id);
+    d.steps.produto = { status: "done", text: `Produto pronto: ${opp?.nome}`, link: d.productUrl, nota: r.review?.nota, motivo: r.review?.motivo, at: now };
+  }
+  if (key === "vitrine") {
+    const p = await prisma.product.create({ data: { organizationId: currentOrgId(), name: opp?.nome.slice(0, 120) ?? "Produto", description: `${opp?.promessa ?? ""}\n\nPara: ${opp?.publico ?? ""}`.trim(), price: Number(opp?.preco) || 27, accessUrl: d.productUrl ?? "", keywords: (opp?.nome ?? "").toLowerCase(), active: true } });
+    const { productPayUrl } = await import("./checkout");
+    d.productId = p.id; d.payUrl = productPayUrl(p);
+    d.steps.vitrine = { status: "done", text: `Produto na Vitrine por R$ ${p.price.toFixed(2).replace(".", ",")}. Quem comprar recebe o acesso sozinho no WhatsApp.`, link: d.payUrl, links: [{ label: "Checkout", url: d.payUrl }], at: now };
+  }
+  if (key === "copy") {
+    const { specialistReplyFull } = await import("./specialists");
+    const r = await specialistReplyFull("copywriter", [{ role: "user", text: `Escreva a copy COMPLETA da página de vendas deste produto (headline, subheadline, dores, solução, o que tem dentro, para quem é, bônus, garantia de 7 dias, FAQ com 5 perguntas e chamada final). ${brief}` }]);
+    d.copy = r.text;
+    d.steps.copy = { status: "done", text: r.text, nota: r.review?.nota, motivo: r.review?.motivo, at: now };
+  }
+  if (key === "pagina") {
+    const { HTML_RULES, extractHtml, devAppUrl } = await import("./dev");
+    const r = await supervised("dev", "Pedro (Desenvolvedor Web)", `Página de vendas: ${brief}`, async (fb) => extractHtml(await generateText({
+      system: `${HTML_RULES}\nCrie uma PÁGINA DE VENDAS de alta conversão usando a copy abaixo (não invente outra). Todos os botões de compra levam para: ${d.payUrl}`,
+      prompt: `${brief}\n\nCOPY:\n${d.copy ?? ""}${fb ? `\n\n${fb}` : ""}`, temperature: 0.5, pro: true,
+    })), (h) => `Página (${h.length} caracteres):\n${h}`);
+    const app = await prisma.devApp.create({ data: { organizationId: currentOrgId(), name: `Página · ${opp?.nome ?? "Produto"}`.slice(0, 80), request: brief.slice(0, 2000), html: r.output } });
+    d.pageUrl = devAppUrl(app.id);
+    if (d.productId) await prisma.product.update({ where: { id: d.productId }, data: { salesUrl: d.pageUrl } }).catch(() => {});
+    d.steps.pagina = { status: "done", text: "Página de vendas no ar, com os botões indo para o checkout.", link: d.pageUrl, nota: r.review?.nota, motivo: r.review?.motivo, at: now };
+  }
+  if (key === "criativos") {
+    const ai = await generateJSON<{ criativos: { imagem: string; titulo: string; texto: string }[] }>({
+      system: `Você é a Bia, social media e diretora de arte. Crie 3 criativos de anúncio para a Meta com ângulos diferentes (dor, desejo, prova). Para cada um: "imagem" (descrição da arte para gerar a imagem: composição, cores, objeto principal, SEM textos e SEM logos de marcas), "titulo" (até 40 caracteres) e "texto" (texto principal do anúncio, até 3 linhas, com CTA). JSON {"criativos":[...]}. Português do Brasil.`,
+      prompt: brief, temperature: 0.8,
+    });
+    const imgs: string[] = []; const lines: string[] = [];
+    for (const c of (ai.criativos ?? []).slice(0, 3)) {
+      lines.push(`${c.titulo}\n${c.texto}`);
+      try {
+        const g = await generateImage(`Criativo profissional para anúncio no Instagram, estilo fotográfico moderno, alta qualidade, sem texto escrito, sem logotipos. ${c.imagem}`);
+        const st = await prisma.storedImage.create({ data: { organizationId: currentOrgId(), data: g.base64, mimeType: g.mimeType, prompt: `missao:${m.id}`.slice(0, 900) } });
+        imgs.push(`/api/images/${st.id}`);
+      } catch (e) { console.warn("[missao] imagem:", (e as Error).message); }
+    }
+    d.steps.criativos = { status: "done", text: lines.join("\n\n"), images: imgs, at: now };
+  }
+  if (key === "campanha") {
+    const { specialistReplyFull } = await import("./specialists");
+    const r = await specialistReplyFull("trafego", [{ role: "user", text: `Monte a campanha na Meta para vender este produto pela página ${d.pageUrl}: objetivo, público (interesses e idade), verba diária de teste começando em R$ 20 a R$ 30, estrutura de campanha/conjuntos/anúncios usando os 3 criativos abaixo, e as regras de quando pausar e quando escalar. ${brief}\n\nCRIATIVOS:\n${d.steps.criativos?.text ?? ""}` }]);
+    d.steps.campanha = { status: "done", text: r.text, nota: r.review?.nota, motivo: r.review?.motivo, links: [{ label: "Abrir Tráfego Pago", url: "/trafego" }], at: now };
+  }
+  if (key === "final") {
+    const notas = Object.values(d.steps).map((s) => s.nota).filter((n): n is number => typeof n === "number");
+    const media = notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : null;
+    const text = `Missão concluída${media != null ? ` com média ${media.toFixed(1)}/10 nas revisões` : ""}.\nProduto: ${d.productUrl}\nPágina de vendas: ${d.pageUrl}\nCheckout: ${d.payUrl}\nPróximo passo: revisar os criativos e ligar a campanha em Tráfego Pago com a verba de teste.`;
+    d.steps.final = { status: "done", text, nota: media != null ? Math.round(media) : undefined, at: now };
+    const { notifyOwner } = await import("./dev");
+    await notifyOwner(`✅ *Missão do Time concluída*: ${opp?.nome ?? m.goal.slice(0, 60)}\n\n${text}`).catch(() => {});
+  }
+  return { data: d };
+}
+
+// Cron: avança uma etapa de cada missão por vez (as etapas levam alguns minutos)
+export async function runMissions() {
+  await withSystem(() => prisma.mission.updateMany({ where: { status: "running", updatedAt: { lt: new Date(Date.now() - 20 * 60_000) } }, data: { status: "queued" } }));
+  const rows = await withSystem(() => prisma.mission.findMany({ where: { status: "queued" }, orderBy: { updatedAt: "asc" }, take: 2, select: { id: true, organizationId: true } }));
+  let n = 0;
+  for (const r of rows) {
+    await withOrg(r.organizationId, async () => {
+      const lock = await prisma.mission.updateMany({ where: { id: r.id, status: "queued" }, data: { status: "running" } });
+      if (!lock.count) return;
+      const m = await prisma.mission.findUniqueOrThrow({ where: { id: r.id } });
+      try {
+        const out = await runStep(m);
+        const next = m.step + 1;
+        await prisma.mission.update({ where: { id: m.id }, data: { data: out.data as object, step: out.pause ? m.step : next, status: out.pause ? "awaiting" : next >= STEPS.length ? "done" : "queued" } });
+        n++;
+      } catch (e) {
+        const d = { ...(m.data as Data) }; d.error = (e as Error).message.slice(0, 400);
+        d.steps = { ...(d.steps ?? {}), [STEPS[m.step].key]: { status: "error", text: d.error } };
+        await prisma.mission.update({ where: { id: m.id }, data: { status: "error", data: d as object } });
+      }
+    });
+  }
+  return { missions: n };
+}
+export async function retryMission(id: string) {
+  const m = await prisma.mission.findFirst({ where: { id } });
+  if (!m || m.status !== "error") throw new Error("Só dá para tentar de novo uma missão com erro.");
+  return prisma.mission.update({ where: { id }, data: { status: "queued" } });
+}
