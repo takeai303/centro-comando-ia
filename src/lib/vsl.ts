@@ -44,7 +44,7 @@ async function narrator(cfg: Record<string, string>, want?: string) {
 async function tts(key: string, voice: string, text: string, prev = "", next = "") {
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`, {
     method: "POST", headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
-    body: JSON.stringify({ text, model_id: "eleven_multilingual_v2", previous_text: prev.slice(-600) || undefined, next_text: next.slice(0, 300) || undefined, voice_settings: { stability: 0.42, similarity_boost: 0.88, style: 0.38, use_speaker_boost: true } }),
+    body: JSON.stringify({ text, model_id: "eleven_multilingual_v2", previous_text: prev.slice(-600) || undefined, next_text: next.slice(0, 300) || undefined, voice_settings: { stability: 0.42, similarity_boost: 0.88, style: 0.38, use_speaker_boost: false } }),
   });
   if (!r.ok) throw new Error(`ElevenLabs (HTTP ${r.status}): ${(await r.text()).slice(0, 300)}`);
   return Buffer.from(await r.arrayBuffer());
@@ -96,7 +96,7 @@ export async function composeVsl() {
         const aud = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mp3])).trim()) || s.dur;
         const target = Math.max(1, s.dur - 0.45); // fala começa 0,2 s depois da cena e termina antes da troca
         const r = Math.min(1.15, Math.max(0.88, aud / target));
-        await run("ffmpeg", ["-y", "-loglevel", "error", "-i", mp3, "-af", `atempo=${r.toFixed(3)},adelay=200|200,apad,atrim=0:${s.dur.toFixed(3)},aresample=44100`, "-ac", "2", wav]);
+        await run("ffmpeg", ["-y", "-loglevel", "error", "-i", mp3, "-af", `highpass=f=80,lowpass=f=11000,afftdn=nr=18:nf=-38:tn=1,agate=threshold=0.012:ratio=3:attack=8:release=180,atempo=${r.toFixed(3)},adelay=200|200,apad,atrim=0:${s.dur.toFixed(3)},aresample=44100`, "-ac", "2", wav]);
         parts.push(wav);
       }
       const list = path.join(tmp, "list.txt");
