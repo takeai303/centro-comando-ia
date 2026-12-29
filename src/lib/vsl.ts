@@ -8,6 +8,8 @@ import { prisma } from "./db";
 import { withOrg, withSystem } from "./context";
 
 const VERSION = "v8";
+// troca quando só o vídeo muda (remonta sem gravar a voz de novo)
+const CUT = "b";
 const DIR = path.join(process.cwd(), "assets", "vsl");
 const run = (cmd: string, args: string[]) => new Promise<string>((res, rej) => {
   const p = spawn(cmd, args); let out = "", err = "";
@@ -93,7 +95,7 @@ export async function composeVsl() {
   const org = await masterId();
   return withOrg(org, async () => {
     const st = await prisma.setting.findUnique({ where: { organizationId_key: { organizationId: org, key: "VSL_NOVA_STATUS" } } });
-    if (st?.value === `${VERSION}:ok`) return { skipped: "pronta" };
+    if (st?.value === `${VERSION}${CUT}:ok`) return { skipped: "pronta" };
     if (st?.value?.startsWith(`${VERSION}:erro`) && Date.now() - new Date(st.updatedAt).getTime() < 30 * 60_000) return { skipped: "erro recente" };
     const audKey = `VSL_AUDIO_${VERSION.toUpperCase()}`;
     const saved = await prisma.setting.findUnique({ where: { organizationId_key: { organizationId: org, key: audKey } } });
@@ -166,7 +168,7 @@ export async function composeVsl() {
       await setSetting(org, "VSL_NOVA_MEDIA", id);
       await setSetting(org, "VSL_VIDEO_URL", `/api/public/media/${id}`);
       await setSetting(org, "VSL_POSTER_URL", `/videos/vsl-poster-${VERSION}.jpg`);
-      await setSetting(org, "VSL_NOVA_STATUS", `${VERSION}:ok`);
+      await setSetting(org, "VSL_NOVA_STATUS", `${VERSION}${CUT}:ok`);
       return { ok: id };
     } catch (e) {
       await setSetting(org, "VSL_NOVA_STATUS", `${VERSION}:erro ${(e as Error).message.slice(0, 300)}`).catch(() => {});
@@ -183,7 +185,8 @@ export async function vslNarration() {
     const r = await prisma.setting.findUnique({ where: { organizationId_key: { organizationId: org, key: `VSL_AUDIO_${VERSION.toUpperCase()}` } } });
     const st = await prisma.setting.findUnique({ where: { organizationId_key: { organizationId: org, key: "VSL_NOVA_STATUS" } } });
     const n = r?.value ? (JSON.parse(r.value) as Narr) : null;
-    return { version: VERSION, status: st?.value ?? "", voice: n?.voice ?? "", durs: n?.items.map((x) => x.dur) ?? [] };
+    const fx = await prisma.setting.findUnique({ where: { organizationId_key: { organizationId: org, key: "VSL_SFX_CAIXA" } } });
+    return { version: VERSION, status: st?.value ?? "", voice: n?.voice ?? "", sfx: !!fx?.value, durs: n?.items.map((x) => x.dur) ?? [] };
   });
 }
 
