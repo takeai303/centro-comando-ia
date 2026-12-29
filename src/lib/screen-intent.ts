@@ -6,7 +6,7 @@ const INTENT = new RegExp(`\\b(abr[aei]r?|abre|mostr[ae]r?|me mostra|ir ${P}|vai
 const MAP: [RegExp, string][] = [
   [/funi[ls]/, "/funis"], [/financeir|asaas|cobranca/, "/financeiro"], [/contabil|contador/, "/contabil"],
   [/conversas?/, "/crm?view=conversas"], [/\bcrm\b|kanban/, "/crm"], [/agenda|calendario/, "/agenda"], [/metrica/, "/metricas"],
-  [/vitrine|estoque/, "/vitrine"], [/criacao de sites|\bsites?\b/, "/sites"], [/espiao/, "/espiao"], [/trafego|anuncio/, "/trafego"],
+  [/vitrine|estoque/, "/vitrine"], [/criacao de sites|\bsites?\b|desenvolvedor|programador/, "/escritorio?e=dev"], [/espiao|inteligencia/, "/inteligencia"], [/trafego|anuncio/, "/trafego"],
   [/disparo.*sms|\bsms\b/, "/prospeccao?canal=sms"], [/disparo/, "/prospeccao?canal=whatsapp"], [/e-?mail marketing|e-?mails? em massa/, "/email-marketing"],
   [/cnae/, "/prospeccao?captar=cnae"], [/importar/, "/prospeccao?captar=file"], [/prospec/, "/prospeccao?captar=google"],
   [/linkedin/, "/linkedin"], [/reels/, "/reels"], [/escritorio/, "/escritorio"], [/time de vendas|agentes?\b|vendedores de ia/, "/agentes"],

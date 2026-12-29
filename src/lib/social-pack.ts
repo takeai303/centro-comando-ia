@@ -28,7 +28,13 @@ export async function startSocialPack(cfg: Config, business: string) {
   const org = currentOrgId();
   const brand = org === "org_matriz" ? "Scala AI" : (cfg.BUSINESS_NAME || "");
   const recent = await prisma.igPost.findMany({ where: { organizationId: org, by: { startsWith: "bia:" }, mediaType: "REELS" }, orderBy: { createdAt: "desc" }, take: 10, select: { title: true } });
-  const ai = await generateJSON<{ tema: string; legenda: string; cena: string; gancho: string; dicas: { titulo: string; texto: string; fala: string; imagem: string; itens: string[] }[]; cta: string; fala_gancho: string; fala_cta: string; img_gancho: string; img_cta: string }>({
+  type Pack = { tema: string; legenda: string; cena: string; gancho: string; dicas: { titulo: string; texto: string; fala: string; imagem: string; itens: string[] }[]; cta: string; fala_gancho: string; fala_cta: string; img_gancho: string; img_cta: string };
+  // Thiago (Estrategista) revisa o roteiro antes de virar vídeo: abaixo de 7, a Bia refaz
+  const { supervise } = await import("./supervisor");
+  const sup = await supervise({ specialist: "socialmedia", label: "Bia (Social Media)", ask: `Reel + Stories de hoje para o Instagram.\n${business}${cfg.BIA_BRIEF ? `\nComo o dono quer: ${cfg.BIA_BRIEF}` : ""}`,
+    produce: async (feedback) => JSON.stringify(await genPack(feedback)) });
+  const ai = JSON.parse(sup.output) as Pack;
+  async function genPack(feedback: string) { return generateJSON<Pack>({
     system: `Você é a Bia, social media sênior. Crie o conteúdo de HOJE para o Instagram sobre vendas, marketing, negócios ou estratégia real e prática para empresários (nada genérico, nada de promessa de ganho garantido). Responda em JSON:
 {"tema": título curto,
  "gancho": frase curta e forte para abrir os Stories (até 9 palavras),
@@ -41,9 +47,9 @@ export async function startSocialPack(cfg: Config, business: string) {
  "legenda": legenda do Reel com gancho na 1ª linha (curto), 3 a 5 linhas de valor, CTA e 5 a 8 hashtags,
  "cena": descrição EM INGLÊS de um vídeo vertical cinematográfico de 12 segundos que ilustra o tema (pessoas de negócios reais, escritório moderno, celular com notificações de venda, reunião, gráficos subindo em tela), câmera em movimento suave, luz bonita, SEM texto escrito, SEM logos, SEM marcas}.
 Português do Brasil (menos "cena"), sem markdown.`,
-    prompt: `${business}${cfg.BIA_BRIEF ? `\n\nCOMO O DONO QUER OS CONTEÚDOS (siga à risca: público, temas, tom e o que evitar):\n${cfg.BIA_BRIEF}` : ""}\n\nNão repita estes temas recentes: ${recent.map((r) => r.title).join("; ") || "nenhum"}.`,
+    prompt: `${business}${cfg.BIA_BRIEF ? `\n\nCOMO O DONO QUER OS CONTEÚDOS (siga à risca: público, temas, tom e o que evitar):\n${cfg.BIA_BRIEF}` : ""}\n\nNão repita estes temas recentes: ${recent.map((r) => r.title).join("; ") || "nenhum"}.${feedback ? `\n\n${feedback}` : ""}`,
     temperature: 0.9,
-  });
+  }); }
   const group = randomBytes(6).toString("hex");
   const by = `bia:${group}`;
   const dicas = (ai.dicas ?? []).slice(0, 3);

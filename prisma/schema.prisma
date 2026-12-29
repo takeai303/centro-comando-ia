@@ -764,6 +764,33 @@ model Funnel {
   @@index([organizationId], map: "Funnel_org_idx")
 }
 
+// Supervisão do Estrategista: nota de 0 a 10 de cada entrega dos especialistas (abaixo de 7 é refeita)
+model SpecialistReview {
+  id             String   @id @default(cuid())
+  organizationId String
+  specialist     String
+  request        String   @default("")
+  nota           Int
+  motivo         String   @default("")
+  tentativas     Int      @default(1)
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, specialist, createdAt])
+}
+
+// Programas, apps e páginas feitos pelo Desenvolvedor Web (link público para o cliente)
+model DevApp {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  request        String   @default("")
+  html           String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([organizationId, createdAt])
+}
+
 // Central de Inteligência Competitiva: cada busca feita na Apify fica salva (o cliente reabre sem gastar de novo)
 model IntelSearch {
   id             String   @id @default(cuid())

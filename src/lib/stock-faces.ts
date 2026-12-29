@@ -34,6 +34,7 @@ const SPEC: Record<string, [number, string]> = {
   juridico: [10, "wearing an elegant dark suit and tie, in a law office with blurred wooden bookshelves full of law books behind him"],
   contabil: [8, "wearing a navy blazer over a light shirt, in a tidy accounting office, blurred desk with documents behind him"],
   vendas: [7, "wearing an elegant blazer, confident friendly business consultant, in a modern bright office meeting room"],
+  dev: [0, "wearing a casual dark t-shirt, in a modern software studio with blurred code on large monitors behind him"],
   estrategista: [4, "wearing a modern blazer over a crew neck t-shirt, in a contemporary office with a blurred whiteboard behind him"],
 };
 export const SPEC_FACE_IDS = Object.keys(SPEC);

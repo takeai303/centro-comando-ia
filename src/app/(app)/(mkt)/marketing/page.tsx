@@ -11,7 +11,7 @@ export default function Page() {
   const items = HUBS.marketing.items.filter((i) => hubVisible(i, app as unknown as { role: string; modules: string[] }));
   return (
     <>
-      <PageHeader title="Marketing & Prospecção" subtitle="Encontre clientes, dispare mensagens, anuncie e venda com funis e sites. Tudo da área está aqui." />
+      <PageHeader title="Marketing & Prospecção" subtitle="Encontre clientes, dispare mensagens, anuncie e venda com funis. Tudo da área está aqui." />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
         {items.map((i) => (
           <Link key={i.href} href={i.href} className="group rounded-2xl border border-line bg-panel p-4 transition hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-lg">

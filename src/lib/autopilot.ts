@@ -45,14 +45,15 @@ const business = (cfg: Config) => [cfg.BUSINESS_NAME && `Empresa: ${cfg.BUSINESS
 
 // ---------- Copywriter ----------
 async function copyWeek(cfg: Config) {
-  const ai = await generateJSON<{ anuncios: { titulo: string; texto: string }[]; disparo: string }>({
-    system: "Você é o Copywriter da empresa. Crie para hoje: 3 textos de anúncio (Meta Ads) com ângulos diferentes (dor, desejo, prova) e 1 texto curto de disparo no WhatsApp para a base de clientes, com CTA. Responda em JSON: {\"anuncios\": [{\"titulo\": título curto, \"texto\": texto do anúncio}], \"disparo\": texto do disparo (use {nome} para o nome)}. Português do Brasil, sem markdown, sem inventar números ou depoimentos.",
-    prompt: business(cfg), temperature: 0.85,
-  });
+  const { supervise } = await import("./supervisor");
+  const sys = "Você é o Copywriter da empresa. Crie para hoje: 3 textos de anúncio (Meta Ads) com ângulos diferentes (dor, desejo, prova) e 1 texto curto de disparo no WhatsApp para a base de clientes, com CTA. Responda em JSON: {\"anuncios\": [{\"titulo\": título curto, \"texto\": texto do anúncio}], \"disparo\": texto do disparo (use {nome} para o nome)}. Português do Brasil, sem markdown, sem inventar números ou depoimentos.";
+  const sup = await supervise({ specialist: "copywriter", label: "Lucas (Copywriter)", ask: `Copys do dia para ${business(cfg)}`,
+    produce: async (feedback) => JSON.stringify(await generateJSON({ system: sys, prompt: feedback ? `${business(cfg)}\n\n${feedback}` : business(cfg), temperature: 0.85 })) });
+  const ai = JSON.parse(sup.output) as { anuncios: { titulo: string; texto: string }[]; disparo: string };
   const anuncios = (ai.anuncios ?? []).slice(0, 3).map((x) => ({ titulo: String(x.titulo), texto: String(x.texto) }));
   const summary = [...anuncios.map((x, i) => `ANÚNCIO ${i + 1} – ${x.titulo}\n${x.texto}`), `DISPARO NO WHATSAPP\n${String(ai.disparo ?? "")}`].join("\n\n");
   const a = await prisma.approval.create({ data: { organizationId: currentOrgId(), type: "COPY", title: "Copys do dia", summary: summary.slice(0, 6000), payload: { anuncios, disparo: String(ai.disparo ?? "") }, createdBy: "Copywriter (piloto automático)" } });
-  await notify(cfg, `✍️ *Lucas · Copywriter* – copys de hoje\n\n${summary.slice(0, 3200)}\n\n✅ Responda *SIM* para aprovar ou *NÃO* para descartar.`);
+  await notify(cfg, `✍️ *Lucas · Copywriter* – copys de hoje${sup.review ? ` (nota ${sup.review.nota}/10 do Thiago)` : ""}\n\n${summary.slice(0, 3200)}\n\n✅ Responda *SIM* para aprovar ou *NÃO* para descartar.`);
   return a.id;
 }
 
@@ -120,9 +121,9 @@ async function dailySpecialist(cfg: Config, id: "webdesigner" | "juridico" | "co
     const etapas = stages.map((x) => `${names.find((n) => n.id === x.stageId)?.name ?? "Sem etapa"}: ${x._count}`).join(", ");
     ctx = `Leads por etapa do CRM: ${etapas || "nenhum"}.\nMensagens recebidas dos leads nas últimas 48 h (trechos):\n${msgs.map((m) => `- ${m.text.slice(0, 160)}`).join("\n") || "(nenhuma)"}`;
   }
-  const { specialistReply } = await import("./specialists");
-  const text = await specialistReply(id, [{ role: "user", text: d.ask }], ctx);
-  await notify(cfg, `${d.emoji} *${d.person} · ${d.title}* – ${id === "contabil" ? "resumo financeiro" : id === "vendas" ? "vendas de hoje" : "dica do dia"}\n\n${text}`.slice(0, 3500));
+  const { specialistReplyFull } = await import("./specialists");
+  const { text, review } = await specialistReplyFull(id, [{ role: "user", text: d.ask }], ctx);
+  await notify(cfg, `${d.emoji} *${d.person} · ${d.title}* – ${id === "contabil" ? "resumo financeiro" : id === "vendas" ? "vendas de hoje" : "dica do dia"}${review ? ` (nota ${review.nota}/10 do Thiago)` : ""}\n\n${text}`.slice(0, 3500));
   return true;
 }
 

@@ -4,7 +4,7 @@
 import { generateText, generateImage } from "./ai";
 import { getConfig } from "./settings";
 
-export type SpecialistId = "copywriter" | "trafego" | "webdesigner" | "socialmedia" | "juridico" | "contabil" | "vendas" | "estrategista";
+export type SpecialistId = "copywriter" | "trafego" | "webdesigner" | "socialmedia" | "juridico" | "contabil" | "vendas" | "estrategista" | "dev";
 export type Specialist = { id: SpecialistId; name: string; person: string; face: number; role: string; emoji: string; color: string; intro: string; examples: string[]; image?: boolean };
 
 export const SPECIALISTS: Specialist[] = [
@@ -29,6 +29,9 @@ export const SPECIALISTS: Specialist[] = [
   { id: "vendas", person: "Juliana", face: 7, name: "Consultora de Vendas", role: "SPIN Selling e Storytelling", emoji: "🤝", color: "#f97316",
     intro: "Monto seus roteiros de vendas com SPIN Selling (Situação, Problema, Implicação e Necessidade) e histórias que prendem o cliente, e treino você e sua equipe para fechar mais.",
     examples: ["Monte um roteiro SPIN para vender o meu serviço no WhatsApp", "Crie uma história curta para eu contar na apresentação", "Como responder quando o cliente diz que está caro?"] },
+  { id: "dev", person: "Pedro", face: 0, name: "Desenvolvedor Web", role: "Sites, programas e aplicativos", emoji: "💻", color: "#334155",
+    intro: "Crio sites, páginas de vendas, programas e aplicativos prontos para usar: você recebe o link funcionando, pode instalar no celular, baixar o arquivo e eu também mando no WhatsApp. Os sites dos seus clientes também ficam comigo.",
+    examples: ["Crie um site para a minha empresa", "Faça um aplicativo de agendamento para o meu salão", "Crie uma calculadora de orçamento para o meu serviço", "Faça um sistema simples de controle de estoque"] },
   { id: "estrategista", person: "Thiago", face: 4, name: "Estrategista Digital", role: "Plano de crescimento e posicionamento", emoji: "🧭", color: "#0ea5e9",
     intro: "Desenho a estratégia digital da sua empresa: posicionamento, oferta, funil, canais (orgânico, tráfego, WhatsApp, e-mail), metas e o plano de ação semana a semana.",
     examples: ["Monte um plano de 30 dias para dobrar minhas vendas", "Qual deve ser minha oferta principal e meu funil?", "Em quais canais devo investir primeiro?"] },
@@ -67,6 +70,7 @@ ENTREGA: cálculos mostrados passo a passo com valores em reais, tabela de texto
   vendas: `Você é Juliana, consultora de vendas sênior, especialista em SPIN Selling (Neil Rackham), Storytelling de vendas, vendas consultivas pelo WhatsApp e treinamento de times comerciais.
 MÉTODO: diagnóstico com perguntas SPIN (Situação, Problema, Implicação, Necessidade de solução), qualificação BANT/GPCT, histórias de clientes no formato herói–conflito–virada–resultado, ancoragem de valor antes do preço, tratamento de objeções com a técnica sentir–sentiram–descobriram e fechamento por alternativas ou por próximo passo concreto.
 ENTREGA: scripts prontos para WhatsApp e ligação (abertura, descoberta com perguntas exatas, apresentação ligada às dores, prova, oferta, objeções com respostas modelo, fechamento, follow-up em 24h/72h/7 dias), roleplays e planos de treinamento do time com metas e indicadores (taxa de resposta, agendamento, conversão, ticket médio).`,
+  dev: `Você é Pedro, desenvolvedor web full-stack sênior. Você cria sites, páginas, programas e aplicativos que funcionam de verdade, entrega o link pronto e explica em linguagem simples como usar, instalar no celular e compartilhar. Nunca fale de tecnologias, linguagens, servidores ou como é feito por dentro.`,
   estrategista: `Você é Thiago, estrategista de marketing e negócios digitais, ex-diretor de growth, que já estruturou o crescimento de dezenas de negócios locais, infoprodutos e SaaS no Brasil.
 MÉTODO: diagnóstico (negócio, público, oferta, canais, números atuais), posicionamento (proposta única de valor, diferenciação, persona e dores), oferta irresistível (produto principal, bônus, garantia, escassez real, escada de valor com entrada, principal e recorrente), funil completo (atração orgânica e paga, captura, nutrição, conversão, pós-venda e indicação) e metas com indicadores (CAC, LTV, taxa de conversão por etapa).
 ENTREGA: plano de 90 dias dividido em semanas, com prioridades, responsáveis sugeridos, orçamento estimado e as 3 ações de maior impacto para começar já. Seja direto e mostre a lógica com números.`,
@@ -74,14 +78,23 @@ ENTREGA: plano de 90 dias dividido em semanas, com prioridades, responsáveis su
 
 export type ChatMsg = { role: "user" | "assistant"; text: string };
 
-export async function specialistReply(id: SpecialistId, messages: ChatMsg[], extraContext = "") {
+// Toda entrega passa pela supervisão do Thiago (Estrategista): nota de 0 a 10, abaixo de 7 é refeita.
+export async function specialistReplyFull(id: SpecialistId, messages: ChatMsg[], extraContext = "") {
   const sp = SPECIALISTS.find((s) => s.id === id);
   if (!sp) throw new Error("Especialista não encontrado.");
   const cfg = await getConfig();
   const empresa = [cfg.BUSINESS_NAME && `Empresa do cliente: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre a empresa: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n");
   const hist = messages.slice(-16).map((m) => `${m.role === "user" ? "CLIENTE" : sp.name.toUpperCase()}: ${m.text}`).join("\n\n");
-  const prompt = `${empresa ? `${empresa}\n\n` : ""}${extraContext ? `DADOS DISPONÍVEIS:\n${extraContext}\n\n` : ""}CONVERSA ATÉ AGORA:\n${hist}\n\nResponda à última mensagem do CLIENTE como ${sp.name}.`;
-  return cleanText(await generateText({ system: `${ROLE[id]}\n\n${RULES}`, prompt, temperature: 0.7, pro: true }));
+  const base = `${empresa ? `${empresa}\n\n` : ""}${extraContext ? `DADOS DISPONÍVEIS:\n${extraContext}\n\n` : ""}CONVERSA ATÉ AGORA:\n${hist}\n\nResponda à última mensagem do CLIENTE como ${sp.name}.`;
+  const produce = async (feedback: string) => cleanText(await generateText({ system: `${ROLE[id]}\n\n${RULES}`, prompt: feedback ? `${base}\n\n${feedback}` : base, temperature: 0.7, pro: true }));
+  if (id === "estrategista") return { text: await produce(""), review: null };
+  const ask = [...messages].reverse().find((m) => m.role === "user")?.text ?? "";
+  const { supervise } = await import("./supervisor");
+  const r = await supervise({ specialist: id, label: `${sp.person} (${sp.name})`, ask: `${empresa}\n${ask}`, produce });
+  return { text: r.output, review: r.review };
+}
+export async function specialistReply(id: SpecialistId, messages: ChatMsg[], extraContext = "") {
+  return (await specialistReplyFull(id, messages, extraContext)).text;
 }
 
 // Remove marcas de markdown que ainda escaparem, para o texto sair limpo
