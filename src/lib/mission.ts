@@ -10,7 +10,7 @@ import { getConfig } from "./settings";
 export const STEPS = [
   { key: "radar", agent: "Radar + Thiago", title: "Garimpa as 3 melhores oportunidades" },
   { key: "produto", agent: "Pedro · Desenvolvedor Web", title: "Cria o produto" },
-  { key: "vitrine", agent: "Vitrine", title: "Sobe o produto com checkout e preço" },
+  { key: "vitrine", agent: "Vitrine", title: "Coloca o produto na vitrine com o seu checkout" },
   { key: "copy", agent: "Lucas · Copywriter", title: "Escreve a copy de vendas" },
   { key: "pagina", agent: "Pedro · Desenvolvedor Web", title: "Monta a página de vendas" },
   { key: "criativos", agent: "Bia · Social Media", title: "Cria os criativos dos anúncios" },
@@ -19,7 +19,7 @@ export const STEPS = [
 ] as const;
 type StepOut = { status: "done" | "error"; text?: string; link?: string; links?: { label: string; url: string }[]; images?: string[]; nota?: number; motivo?: string; at?: string };
 type Opp = { nome: string; formato: string; preco: number; publico: string; dor: string; promessa: string; por_que: string; nota: number };
-type Data = { steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; error?: string };
+type Data = { checkoutUrl?: string; useInternal?: boolean; waitCheckout?: boolean; steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; error?: string };
 
 const business = (cfg: Record<string, string>) => [cfg.BUSINESS_NAME && `Empresa: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n");
 
@@ -36,6 +36,14 @@ export async function chooseOpportunity(id: string, index: number) {
   const d = m.data as Data;
   if (!d.opps?.[index]) throw new Error("Oportunidade não encontrada.");
   return prisma.mission.update({ where: { id }, data: { status: "queued", step: 1, data: { ...d, chosen: index } as object } });
+}
+// O cliente cola o link do checkout da plataforma dele (ou escolhe o checkout do painel) e a missão continua
+export async function setCheckout(id: string, url: string, internal = false) {
+  const m = await prisma.mission.findFirst({ where: { id } });
+  const d = (m?.data ?? {}) as Data;
+  if (!m || m.status !== "awaiting" || !d.waitCheckout) throw new Error("Esta missão não está esperando o checkout.");
+  if (!internal && !/^https?:\/\/\S+\.\S+/.test(url.trim())) throw new Error("Cole o link completo do checkout (começa com https://).");
+  return prisma.mission.update({ where: { id }, data: { status: "queued", data: { ...d, checkoutUrl: internal ? undefined : url.trim(), useInternal: internal } as object } });
 }
 export async function deleteMission(id: string) { await prisma.mission.deleteMany({ where: { id } }); return { ok: true }; }
 
@@ -82,10 +90,18 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
     d.steps.produto = { status: "done", text: `Produto pronto: ${opp?.nome}`, link: d.productUrl, nota: r.review?.nota, motivo: r.review?.motivo, at: now };
   }
   if (key === "vitrine") {
-    const p = await prisma.product.create({ data: { organizationId: currentOrgId(), name: opp?.nome.slice(0, 120) ?? "Produto", description: `${opp?.promessa ?? ""}\n\nPara: ${opp?.publico ?? ""}`.trim(), price: Number(opp?.preco) || 27, accessUrl: d.productUrl ?? "", keywords: (opp?.nome ?? "").toLowerCase(), active: true } });
+    // Checkout de qualquer plataforma (Kiwify, Hotmart, Ticto, Eduzz...): o time espera o cliente colar o link
+    if (!d.checkoutUrl && !d.useInternal) {
+      d.waitCheckout = true;
+      const { notifyOwner } = await import("./dev");
+      await notifyOwner(`🛒 *Missão do Time* – o produto "${opp?.nome ?? ""}" está pronto: ${d.productUrl}\n\nCadastre ele na sua plataforma de vendas (Kiwify, Hotmart, Ticto, Eduzz ou a que você usa) e cole o link do checkout no painel, em Escritório → Missão do Time. Se preferir, use o checkout do próprio painel.`).catch(() => {});
+      return { data: d, pause: true };
+    }
+    d.waitCheckout = false;
+    const p = await prisma.product.create({ data: { organizationId: currentOrgId(), name: opp?.nome.slice(0, 120) ?? "Produto", description: `${opp?.promessa ?? ""}\n\nPara: ${opp?.publico ?? ""}`.trim(), price: Number(opp?.preco) || 27, paymentLink: d.checkoutUrl ?? "", accessUrl: d.productUrl ?? "", keywords: (opp?.nome ?? "").toLowerCase(), active: true } });
     const { productPayUrl } = await import("./checkout");
     d.productId = p.id; d.payUrl = productPayUrl(p);
-    d.steps.vitrine = { status: "done", text: `Produto na Vitrine por R$ ${p.price.toFixed(2).replace(".", ",")}. Quem comprar recebe o acesso sozinho no WhatsApp.`, link: d.payUrl, links: [{ label: "Checkout", url: d.payUrl }], at: now };
+    d.steps.vitrine = { status: "done", text: `Produto na Vitrine por R$ ${p.price.toFixed(2).replace(".", ",")}, com ${d.checkoutUrl ? "o checkout da sua plataforma" : "o checkout do painel"}. A IA de atendimento já manda esse link para quem quiser comprar.`, link: d.payUrl, links: [{ label: "Checkout", url: d.payUrl }], at: now };
   }
   if (key === "copy") {
     const { specialistReplyFull } = await import("./specialists");

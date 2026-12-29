@@ -16,7 +16,7 @@ export default function Page() {
   const [steps, setSteps] = useState<any[]>([]);
   const [list, setList] = useState<any[]>([]);
   const [sel, setSel] = useState<string>("");
-  const [goal, setGoal] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const [goal, setGoal] = useState(""); const [ck, setCk] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const load = () => apiFetch<any>("/api/missions").then((r) => { setSteps(r.steps); setList(r.missions); setSel((s) => s || r.missions[0]?.id || ""); }).catch((e) => setErr(e.message));
   useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, []);
   const m = list.find((x) => x.id === sel);
@@ -26,7 +26,7 @@ export default function Page() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Missão do Time" subtitle="Você diz o objetivo. O Atlas, gerente do time, escala os especialistas: o Radar garimpa as oportunidades, Pedro cria o produto, a Vitrine gera o checkout, Lucas escreve a copy, Pedro monta a página, Bia faz os criativos e Rafael monta a campanha. O Thiago dá nota em cada etapa e manda refazer o que ficar abaixo de 7." />
+      <PageHeader title="Missão do Time" subtitle="Você diz o objetivo. O Atlas, gerente do time, escala os especialistas: o Radar garimpa as oportunidades, Pedro cria o produto, o produto entra na vitrine com o checkout da sua plataforma, Lucas escreve a copy, Pedro monta a página, Bia faz os criativos e Rafael monta a campanha. O Thiago dá nota em cada etapa e manda refazer o que ficar abaixo de 7." />
       <Card title="Nova missão" icon={<Rocket className="h-4 w-4" />}>
         <Textarea rows={2} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Ex.: Quero vender um e-book de R$ 27 para mães que querem organizar a rotina dos filhos" />
         <div className="mt-2 flex flex-wrap gap-1.5">{IDEAS.map((x) => <button key={x} onClick={() => setGoal(x)} className="rounded-full border border-line px-2.5 py-1 text-xs hover:border-accent/50">{x}</button>)}</div>
@@ -40,7 +40,7 @@ export default function Page() {
             {list.map((x) => (
               <button key={x.id} onClick={() => setSel(x.id)} className={cn("w-full rounded-2xl border p-3 text-left text-sm", sel === x.id ? "border-accent bg-accent/10" : "border-line bg-panel")}>
                 <b className="line-clamp-2">{x.goal}</b>
-                <span className="mt-1 block text-xs text-muted">{{ queued: "Na fila", running: "Trabalhando...", awaiting: "Esperando você escolher", done: "Concluída ✅", error: "Parou com erro" }[x.status as string]} · etapa {Math.min(x.step + 1, steps.length)}/{steps.length}</span>
+                <span className="mt-1 block text-xs text-muted">{{ queued: "Na fila", running: "Trabalhando...", awaiting: x.data?.waitCheckout ? "Esperando o link do checkout" : "Esperando você escolher", done: "Concluída ✅", error: "Parou com erro" }[x.status as string]} · etapa {Math.min(x.step + 1, steps.length)}/{steps.length}</span>
               </button>
             ))}
           </div>
@@ -72,6 +72,13 @@ export default function Page() {
                               <Button size="sm" className="mt-2 w-full" onClick={() => act({ index: k })}>Aprovar esta</Button>
                             </div>
                           ))}
+                        </div>
+                      )}
+                      {s.key === "vitrine" && m.status === "awaiting" && m.data?.waitCheckout && (
+                        <div className="mt-3 rounded-xl border border-accent/40 bg-accent/5 p-3 text-xs">
+                          <p>O produto está pronto. Cadastre ele na sua plataforma de vendas (Kiwify, Hotmart, Ticto, Eduzz, Monetizze ou a que você usa) e cole aqui o link do checkout:</p>
+                          <div className="mt-2 flex gap-2"><input value={ck} onChange={(e) => setCk(e.target.value)} placeholder="https://pay.kiwify.com.br/..." className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-2 py-1.5" /><Button size="sm" onClick={() => act({ checkout: ck })} disabled={!ck.trim()}>Usar este link</Button></div>
+                          <button onClick={() => act({ internal: true })} className="mt-2 text-accent underline">Prefiro usar o checkout do painel</button>
                         </div>
                       )}
                       {o?.text && s.key !== "radar" && <details className="mt-2 text-sm"><summary className="cursor-pointer text-xs text-accent">Ver a entrega</summary><div className="group relative mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-xl bg-panel-2 p-3 text-xs">{o.text}<button onClick={() => navigator.clipboard.writeText(o.text)} className="absolute right-2 top-2 rounded-full border border-line bg-panel p-1"><Copy className="h-3 w-3" /></button></div></details>}
