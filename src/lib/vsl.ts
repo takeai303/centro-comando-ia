@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { prisma } from "./db";
 import { withOrg, withSystem } from "./context";
 
-const VERSION = "v6";
+const VERSION = "v7";
 const DIR = path.join(process.cwd(), "assets", "vsl");
 const run = (cmd: string, args: string[]) => new Promise<string>((res, rej) => {
   const p = spawn(cmd, args); let out = "", err = "";
@@ -44,7 +44,7 @@ async function narrator(cfg: Record<string, string>, want?: string) {
 async function tts(key: string, voice: string, text: string, prev = "", next = "") {
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`, {
     method: "POST", headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
-    body: JSON.stringify({ text, model_id: "eleven_multilingual_v2", previous_text: prev.slice(-600) || undefined, next_text: next.slice(0, 300) || undefined, voice_settings: { stability: 0.42, similarity_boost: 0.88, style: 0.38, use_speaker_boost: false } }),
+    body: JSON.stringify({ text, model_id: "eleven_multilingual_v2", previous_text: prev.slice(-600) || undefined, next_text: next.slice(0, 300) || undefined, voice_settings: { stability: 0.36, similarity_boost: 0.8, style: 0.3, use_speaker_boost: false, speed: 1.05 } }),
   });
   if (!r.ok) throw new Error(`ElevenLabs (HTTP ${r.status}): ${(await r.text()).slice(0, 300)}`);
   return Buffer.from(await r.arrayBuffer());
