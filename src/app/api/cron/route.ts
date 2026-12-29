@@ -24,6 +24,8 @@ export async function POST(req: Request) {
     return NextResponse.json(r);
   }
   // Missão do Time: cada etapa leva minutos, então roda em segundo plano a cada minuto (a trava evita repetir)
+  // VSL nova: grava a narração e monta o vídeo uma vez (em segundo plano)
+  if (new URL(req.url).searchParams.get("job") === "broadcast") void import("@/lib/vsl").then((m) => m.composeVsl()).catch((e) => console.error("[vsl]", e?.message));
   if (new URL(req.url).searchParams.get("job") === "broadcast") void import("@/lib/mission").then((m) => m.runMissions()).catch((e) => console.error("[missao]", e?.message));
   if (new URL(req.url).searchParams.get("job") === "broadcast") return NextResponse.json({ ...(await runBroadcasts()), email: await runEmailCampaigns().catch((e) => ({ error: (e as Error).message })), instagram: await (await import("@/lib/ig-publish")).runIgPosts().catch((e) => ({ error: (e as Error).message })) });
   return NextResponse.json({

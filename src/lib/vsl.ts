@@ -1,0 +1,78 @@
+// VSL nova (animada, 16:9): o vídeo sem som vem pronto do repositório (assets/vsl) e o servidor grava a narração
+// com a voz do ElevenLabs da Matriz, encaixa cada fala no tempo da cena e junta tudo. Roda uma vez por versão.
+import { mkdtemp, readFile, rm, writeFile, access } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { prisma } from "./db";
+import { withOrg, withSystem } from "./context";
+
+const VERSION = "v2";
+const DIR = path.join(process.cwd(), "assets", "vsl");
+const run = (cmd: string, args: string[]) => new Promise<string>((res, rej) => {
+  const p = spawn(cmd, args); let out = "", err = "";
+  p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (err += d));
+  p.on("close", (c) => (c === 0 ? res(out) : rej(new Error(`${cmd} saiu com ${c}: ${err.slice(-400)}`))));
+});
+let busy = false;
+
+async function masterId() {
+  return (await withSystem(() => prisma.organization.findFirst({ where: { isMaster: true }, select: { id: true } })))?.id ?? "org_matriz";
+}
+async function setSetting(org: string, key: string, value: string) {
+  await prisma.setting.upsert({ where: { organizationId_key: { organizationId: org, key } }, update: { value }, create: { organizationId: org, key, value, secret: false } });
+}
+
+export async function composeVsl() {
+  if (busy) return { skipped: "rodando" };
+  try { await access(path.join(DIR, `vsl-${VERSION}.mp4`)); } catch { return { skipped: "sem vídeo" }; }
+  const org = await masterId();
+  return withOrg(org, async () => {
+    const st = await prisma.setting.findUnique({ where: { organizationId_key: { organizationId: org, key: "VSL_NOVA_STATUS" } } });
+    if (st?.value === `${VERSION}:ok`) return { skipped: "pronta" };
+    if (st?.value?.startsWith(`${VERSION}:erro`) && Date.now() - new Date(st.updatedAt).getTime() < 30 * 60_000) return { skipped: "erro recente" };
+    busy = true;
+    const tmp = await mkdtemp(path.join(tmpdir(), "vsl-"));
+    try {
+      await setSetting(org, "VSL_NOVA_STATUS", `${VERSION}:montando`);
+      const plan = JSON.parse(await readFile(path.join(DIR, `plan-${VERSION}.json`), "utf8")) as { id: string; text: string; dur: number }[];
+      const { generateSpeech } = await import("./elevenlabs");
+      const parts: string[] = [];
+      for (const [i, s] of plan.entries()) {
+        const mp3 = path.join(tmp, `${i}.mp3`), wav = path.join(tmp, `${i}.wav`);
+        await writeFile(mp3, await generateSpeech(s.text, org));
+        const aud = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mp3])).trim()) || s.dur;
+        const target = Math.max(1, s.dur - 0.45); // fala começa 0,2 s depois da cena e termina antes da troca
+        const r = Math.min(1.15, Math.max(0.88, aud / target));
+        await run("ffmpeg", ["-y", "-loglevel", "error", "-i", mp3, "-af", `atempo=${r.toFixed(3)},adelay=200|200,apad,atrim=0:${s.dur.toFixed(3)},aresample=44100`, "-ac", "2", wav]);
+        parts.push(wav);
+      }
+      const list = path.join(tmp, "list.txt");
+      await writeFile(list, parts.map((p) => `file '${p}'`).join("\n"));
+      const voice = path.join(tmp, "voz.wav"), out = path.join(tmp, "final.mp4");
+      await run("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "44100", voice]);
+      await run("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(DIR, `vsl-${VERSION}.mp4`), "-i", voice, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out]);
+      const buf = await readFile(out);
+      const media = await prisma.productMedia.create({ data: { organizationId: org, productId: `vsl:${VERSION}`, kind: "video", mime: "video/mp4", name: `vsl-scala-ai-${VERSION}.mp4`, size: buf.length, chunks: 0, ready: false } });
+      const CH = 2 * 1024 * 1024; let idx = 0;
+      for (let o = 0; o < buf.length; o += CH) await prisma.mediaChunk.create({ data: { organizationId: org, mediaId: media.id, idx: idx++, data: buf.subarray(o, o + CH).toString("base64") } });
+      await prisma.productMedia.update({ where: { id: media.id }, data: { chunks: idx, ready: true } });
+      await setSetting(org, "VSL_NOVA_MEDIA", media.id);
+      await setSetting(org, "VSL_NOVA_STATUS", `${VERSION}:ok`);
+      return { ok: media.id };
+    } catch (e) {
+      await setSetting(org, "VSL_NOVA_STATUS", `${VERSION}:erro ${(e as Error).message.slice(0, 300)}`).catch(() => {});
+      console.error("[vsl]", (e as Error).message);
+      return { error: (e as Error).message };
+    } finally { busy = false; await rm(tmp, { recursive: true, force: true }).catch(() => {}); }
+  });
+}
+
+export async function vslNovaStatus() {
+  const org = await masterId();
+  return withOrg(org, async () => {
+    const rows = await prisma.setting.findMany({ where: { organizationId: org, key: { in: ["VSL_NOVA_STATUS", "VSL_NOVA_MEDIA"] } } });
+    const get = (k: string) => rows.find((r) => r.key === k)?.value ?? "";
+    return { status: get("VSL_NOVA_STATUS"), media: get("VSL_NOVA_MEDIA") };
+  });
+}
