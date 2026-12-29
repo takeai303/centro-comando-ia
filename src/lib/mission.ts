@@ -8,22 +8,27 @@ import { generateJSON, generateText, generateImage } from "./ai";
 import { getConfig } from "./settings";
 
 export const STEPS = [
-  { key: "radar", agent: "Radar + Thiago", title: "Garimpa as 3 melhores oportunidades" },
+  { key: "radar", agent: "Nando · Espião de mercado + Thiago", title: "Garimpa as 3 melhores oportunidades" },
   { key: "produto", agent: "Pedro · Desenvolvedor Web", title: "Cria o produto" },
   { key: "vitrine", agent: "Vitrine", title: "Coloca o produto na vitrine com o seu checkout" },
   { key: "copy", agent: "Lucas · Copywriter", title: "Escreve a copy de vendas" },
   { key: "pagina", agent: "Pedro · Desenvolvedor Web", title: "Monta a página de vendas" },
+  { key: "funil", agent: "Thiago · Estrategista", title: "Monta o funil completo (vendas, checkout, oferta extra e mais barata)" },
   { key: "criativos", agent: "Bia · Social Media", title: "Cria os criativos dos anúncios" },
   { key: "campanha", agent: "Rafael · Gestor de Tráfego", title: "Monta a campanha" },
   { key: "final", agent: "Thiago · Estrategista", title: "Revisa tudo e entrega" },
 ] as const;
+// Etapas que param para o cliente aprovar ou pedir ajuste ("a aprovação é sua")
+export const REVIEW = ["copy", "funil", "criativos"] as const;
 type StepOut = { status: "done" | "error"; text?: string; link?: string; links?: { label: string; url: string }[]; images?: string[]; nota?: number; motivo?: string; at?: string };
 type Opp = { nome: string; formato: string; preco: number; publico: string; dor: string; promessa: string; por_que: string; nota: number };
-type Data = { checkoutUrl?: string; useInternal?: boolean; waitCheckout?: boolean; steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; error?: string };
+type Data = { checkoutUrl?: string; useInternal?: boolean; waitCheckout?: boolean; steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; funnelId?: string; funnelUrl?: string; review?: string; fb?: Record<string, string>; error?: string };
 
 const business = (cfg: Record<string, string>) => [cfg.BUSINESS_NAME && `Empresa: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n");
 
 export async function createMission(goal: string) {
+  const { getProfile, profileReady } = await import("./business-profile");
+  if (!profileReady(await getProfile())) throw new Error("Antes da primeira missão, responda as 5 perguntas do Thiago na Ficha do Negócio (logo acima).");
   if (goal.trim().length < 8) throw new Error("Conte o objetivo da missão (ex.: quero vender um produto digital de R$ 27 para donos de pet).");
   const running = await prisma.mission.count({ where: { status: { in: ["queued", "running"] } } });
   if (running >= 2) throw new Error("Já tem 2 missões andando. Espere uma terminar.");
@@ -45,6 +50,17 @@ export async function setCheckout(id: string, url: string, internal = false) {
   if (!internal && !/^https?:\/\/\S+\.\S+/.test(url.trim())) throw new Error("Cole o link completo do checkout (começa com https://).");
   return prisma.mission.update({ where: { id }, data: { status: "queued", data: { ...d, checkoutUrl: internal ? undefined : url.trim(), useInternal: internal } as object } });
 }
+// Aprovação é sua: aprova a entrega e o time segue, ou pede ajuste e o especialista refaz com o seu pedido
+export async function reviewMission(id: string, approve: boolean, note = "") {
+  const m = await prisma.mission.findFirst({ where: { id } });
+  const d = (m?.data ?? {}) as Data;
+  if (!m || m.status !== "awaiting" || !d.review) throw new Error("Esta missão não está esperando aprovação.");
+  const key = d.review;
+  if (approve) return prisma.mission.update({ where: { id }, data: { status: "queued", step: m.step + 1, data: { ...d, review: undefined } as object } });
+  if (note.trim().length < 3) throw new Error("Diga o que você quer ajustar.");
+  const steps = { ...(d.steps ?? {}) }; delete steps[key];
+  return prisma.mission.update({ where: { id }, data: { status: "queued", data: { ...d, review: undefined, steps, fb: { ...(d.fb ?? {}), [key]: note.trim().slice(0, 800) } } as object } });
+}
 export async function deleteMission(id: string) { await prisma.mission.deleteMany({ where: { id } }); return { ok: true }; }
 
 async function supervised(specialist: string, label: string, ask: string, produce: (fb: string) => Promise<string>, snapshot?: (o: string) => string) {
@@ -56,6 +72,9 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
   const cfg = await getConfig();
   const d = { ...(m.data as Data) }; d.steps = { ...(d.steps ?? {}) };
   const key = STEPS[m.step].key;
+  const { profileContext } = await import("./business-profile");
+  const biz = [business(cfg), await profileContext()].filter(Boolean).join("\n");
+  const adj = d.fb?.[key] ? `\n\nAJUSTE PEDIDO PELO CLIENTE (obrigatório seguir): ${d.fb[key]}` : "";
   const opp = d.opps?.[d.chosen ?? 0];
   const brief = opp ? `Produto: ${opp.nome} (${opp.formato}), preço R$ ${opp.preco}. Público: ${opp.publico}. Dor: ${opp.dor}. Promessa: ${opp.promessa}.` : "";
   const now = new Date().toISOString();
@@ -70,7 +89,7 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
     } catch (e) { ads = `(sem dados de anúncios: ${(e as Error).message})`; }
     const r = await supervised("estrategista", "Radar (oportunidades)", `Objetivo: ${m.goal}`, async (fb) => JSON.stringify(await generateJSON<{ opps: Opp[] }>({
       system: `Você é o Radar do Time de IA: encontra oportunidades de produto que já estão vendendo. Com base no objetivo e nos anúncios ativos (os que estão no ar há mais tempo são os que dão lucro), proponha as 3 MELHORES oportunidades de produto para o cliente vender, preferindo produtos digitais simples de criar (e-book, guia, planilha, checklist, mini curso) ou serviços. Para cada uma: {"nome","formato","preco" (número em reais),"publico","dor","promessa","por_que" (por que vai vender, citando os sinais dos anúncios),"nota" (0 a 10, chance de vender)}. Responda em JSON {"opps":[...]}. Português do Brasil, nada de promessa de ganho garantido.`,
-      prompt: `${business(cfg)}\nObjetivo: ${m.goal}\n\nANÚNCIOS ATIVOS ENCONTRADOS:\n${ads}${fb ? `\n\n${fb}` : ""}`, temperature: 0.7,
+      prompt: `${biz}\nObjetivo: ${m.goal}\n\nANÚNCIOS ATIVOS ENCONTRADOS:\n${ads}${fb ? `\n\n${fb}` : ""}`, temperature: 0.7,
     })));
     d.opps = (JSON.parse(r.output).opps ?? []).slice(0, 3);
     d.steps.radar = { status: "done", text: d.opps!.map((o, i) => `${i + 1}. ${o.nome} · R$ ${o.preco} · nota ${o.nota}/10`).join("\n"), nota: r.review?.nota, motivo: r.review?.motivo, at: now };
@@ -82,7 +101,7 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
     const { HTML_RULES, extractHtml } = await import("./dev");
     const r = await supervised("dev", "Pedro (Desenvolvedor Web)", `Criar o produto: ${brief}`, async (fb) => extractHtml(await generateText({
       system: `${HTML_RULES}\nAgora você está criando o PRÓPRIO PRODUTO que o cliente vai vender (o conteúdo entregue a quem compra): se for e-book ou guia, escreva o conteúdo COMPLETO e de verdade (capa, sumário clicável, capítulos com passos práticos, exemplos, checklists e conclusão), bonito para ler no celular e com botão de imprimir/salvar em PDF; se for planilha/calculadora/checklist, faça a ferramenta funcionando.`,
-      prompt: `${business(cfg)}\n${brief}${fb ? `\n\n${fb}` : ""}`, temperature: 0.6, pro: true,
+      prompt: `${biz}\n${brief}${fb ? `\n\n${fb}` : ""}`, temperature: 0.6, pro: true,
     })), (h) => `Produto entregue (${h.length} caracteres):\n${h}`);
     const app = await prisma.devApp.create({ data: { organizationId: currentOrgId(), name: opp?.nome.slice(0, 80) ?? "Produto", request: brief.slice(0, 2000), html: r.output } });
     const { devAppUrl } = await import("./dev");
@@ -105,7 +124,7 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
   }
   if (key === "copy") {
     const { specialistReplyFull } = await import("./specialists");
-    const r = await specialistReplyFull("copywriter", [{ role: "user", text: `Escreva a copy COMPLETA da página de vendas deste produto (headline, subheadline, dores, solução, o que tem dentro, para quem é, bônus, garantia de 7 dias, FAQ com 5 perguntas e chamada final). ${brief}` }]);
+    const r = await specialistReplyFull("copywriter", [{ role: "user", text: `Escreva a copy COMPLETA da página de vendas deste produto (headline, subheadline, dores, solução, o que tem dentro, para quem é, bônus, garantia de 7 dias, FAQ com 5 perguntas e chamada final). ${brief}${adj}` }]);
     d.copy = r.text;
     d.steps.copy = { status: "done", text: r.text, nota: r.review?.nota, motivo: r.review?.motivo, at: now };
   }
@@ -113,17 +132,34 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
     const { HTML_RULES, extractHtml, devAppUrl } = await import("./dev");
     const r = await supervised("dev", "Pedro (Desenvolvedor Web)", `Página de vendas: ${brief}`, async (fb) => extractHtml(await generateText({
       system: `${HTML_RULES}\nCrie uma PÁGINA DE VENDAS de alta conversão usando a copy abaixo (não invente outra). Todos os botões de compra levam para: ${d.payUrl}`,
-      prompt: `${brief}\n\nCOPY:\n${d.copy ?? ""}${fb ? `\n\n${fb}` : ""}`, temperature: 0.5, pro: true,
+      prompt: `${biz}\n${brief}\n\nCOPY:\n${d.copy ?? ""}${fb ? `\n\n${fb}` : ""}`, temperature: 0.5, pro: true,
     })), (h) => `Página (${h.length} caracteres):\n${h}`);
     const app = await prisma.devApp.create({ data: { organizationId: currentOrgId(), name: `Página · ${opp?.nome ?? "Produto"}`.slice(0, 80), request: brief.slice(0, 2000), html: r.output } });
     d.pageUrl = devAppUrl(app.id);
     if (d.productId) await prisma.product.update({ where: { id: d.productId }, data: { salesUrl: d.pageUrl } }).catch(() => {});
     d.steps.pagina = { status: "done", text: "Página de vendas no ar, com os botões indo para o checkout.", link: d.pageUrl, nota: r.review?.nota, motivo: r.review?.motivo, at: now };
   }
+  if (key === "funil") {
+    // Funil no estilo das plataformas (página de vendas → checkout → oferta extra → oferta mais barata → obrigado)
+    const offers = await generateJSON<{ upsell: { name: string; price: number; description: string }; downsell: { name: string; price: number; description: string } }>({
+      system: `Você é o Thiago, estrategista digital. Monte a escada de valor do funil deste produto: uma OFERTA EXTRA (upsell) que complementa o produto principal e custa entre 1,5 e 3 vezes o preço dele, e uma OFERTA MAIS BARATA (downsell) para quem recusar a extra, custando entre 40% e 70% do preço da extra. Os dois precisam ser fáceis de entregar (versão completa, bônus, kit, acompanhamento). JSON {"upsell":{"name","price","description"},"downsell":{"name","price","description"}}. Preço em número (reais). Português do Brasil, sem promessa de ganho garantido.`,
+      prompt: `${biz}\n${brief}${adj}`, temperature: 0.6,
+    });
+    const { createFunnelWithAI, funnelUrl } = await import("./funnels");
+    const f = await createFunnelWithAI({
+      template: "upsell", name: `Funil · ${opp?.nome ?? "Missão"}`.slice(0, 80), product: { id: d.productId, name: opp?.nome, price: Number(opp?.preco) || 27 },
+      upsell: offers.upsell?.name ? { name: offers.upsell.name, price: Number(offers.upsell.price) || 0, description: offers.upsell.description } : undefined,
+      downsell: offers.downsell?.name ? { name: offers.downsell.name, price: Number(offers.downsell.price) || 0, description: offers.downsell.description } : undefined,
+      briefing: `${biz}\n${brief}\n\nCOPY APROVADA (use a mesma linha):\n${(d.copy ?? "").slice(0, 2500)}${adj}`,
+    });
+    d.funnelId = f.id; d.funnelUrl = funnelUrl(f.slug);
+    const money = (v: unknown) => `R$ ${(Number(v) || 0).toFixed(2).replace(".", ",")}`;
+    d.steps.funil = { status: "done", text: `Funil montado:\n1. Página de vendas\n2. Checkout${d.checkoutUrl ? " (da sua plataforma)" : ""}\n3. Oferta extra: ${offers.upsell?.name ?? "-"} (${money(offers.upsell?.price)})\n4. Oferta mais barata: ${offers.downsell?.name ?? "-"} (${money(offers.downsell?.price)})\n5. Página de obrigado\n\nO Rafael vai mandar o tráfego para a primeira página do funil.`, link: d.funnelUrl, links: [{ label: "Ver o funil no quadro", url: `/funis/${f.id}` }], at: now };
+  }
   if (key === "criativos") {
     const ai = await generateJSON<{ criativos: { imagem: string; titulo: string; texto: string }[] }>({
       system: `Você é a Bia, social media e diretora de arte. Crie 3 criativos de anúncio para a Meta com ângulos diferentes (dor, desejo, prova). Para cada um: "imagem" (descrição da arte para gerar a imagem: composição, cores, objeto principal, SEM textos e SEM logos de marcas), "titulo" (até 40 caracteres) e "texto" (texto principal do anúncio, até 3 linhas, com CTA). JSON {"criativos":[...]}. Português do Brasil.`,
-      prompt: brief, temperature: 0.8,
+      prompt: `${biz}\n${brief}${adj}`, temperature: 0.8,
     });
     const imgs: string[] = []; const lines: string[] = [];
     for (const c of (ai.criativos ?? []).slice(0, 3)) {
@@ -138,16 +174,22 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
   }
   if (key === "campanha") {
     const { specialistReplyFull } = await import("./specialists");
-    const r = await specialistReplyFull("trafego", [{ role: "user", text: `Monte a campanha na Meta para vender este produto pela página ${d.pageUrl}: objetivo, público (interesses e idade), verba diária de teste começando em R$ 20 a R$ 30, estrutura de campanha/conjuntos/anúncios usando os 3 criativos abaixo, e as regras de quando pausar e quando escalar. ${brief}\n\nCRIATIVOS:\n${d.steps.criativos?.text ?? ""}` }]);
+    const r = await specialistReplyFull("trafego", [{ role: "user", text: `Monte a campanha na Meta para vender este produto pelo funil ${d.funnelUrl ?? d.pageUrl}: objetivo, público (interesses e idade), verba diária de teste começando em R$ 20 a R$ 30, estrutura de campanha/conjuntos/anúncios usando os 3 criativos abaixo, e as regras de quando pausar e quando escalar. ${brief}\n\nCRIATIVOS:\n${d.steps.criativos?.text ?? ""}` }]);
     d.steps.campanha = { status: "done", text: r.text, nota: r.review?.nota, motivo: r.review?.motivo, links: [{ label: "Abrir Tráfego Pago", url: "/trafego" }], at: now };
   }
   if (key === "final") {
     const notas = Object.values(d.steps).map((s) => s.nota).filter((n): n is number => typeof n === "number");
     const media = notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : null;
-    const text = `Missão concluída${media != null ? ` com média ${media.toFixed(1)}/10 nas revisões` : ""}.\nProduto: ${d.productUrl}\nPágina de vendas: ${d.pageUrl}\nCheckout: ${d.payUrl}\nPróximo passo: revisar os criativos e ligar a campanha em Tráfego Pago com a verba de teste.`;
+    const text = `Missão concluída${media != null ? ` com média ${media.toFixed(1)}/10 nas revisões` : ""}.\nProduto: ${d.productUrl}\nPágina de vendas: ${d.pageUrl}\nFunil: ${d.funnelUrl ?? "-"}\nCheckout: ${d.payUrl}\nPróximo passo: revisar os criativos e ligar a campanha em Tráfego Pago com a verba de teste.`;
     d.steps.final = { status: "done", text, nota: media != null ? Math.round(media) : undefined, at: now };
     const { notifyOwner } = await import("./dev");
     await notifyOwner(`✅ *Missão do Time concluída*: ${opp?.nome ?? m.goal.slice(0, 60)}\n\n${text}`).catch(() => {});
+  }
+  if ((REVIEW as readonly string[]).includes(key) && d.steps[key]?.status === "done") {
+    d.review = key;
+    const { notifyOwner } = await import("./dev");
+    await notifyOwner(`👀 *Missão do Time* – ${STEPS[m.step].agent.split(" · ")[0]} terminou: ${STEPS[m.step].title.toLowerCase()}.\n\nA aprovação é sua: abra o painel em Escritório → Missão do Time e toque em Aprovar (ou peça um ajuste).`).catch(() => {});
+    return { data: d, pause: true };
   }
   return { data: d };
 }

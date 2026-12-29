@@ -83,7 +83,8 @@ export async function specialistReplyFull(id: SpecialistId, messages: ChatMsg[],
   const sp = SPECIALISTS.find((s) => s.id === id);
   if (!sp) throw new Error("Especialista não encontrado.");
   const cfg = await getConfig();
-  const empresa = [cfg.BUSINESS_NAME && `Empresa do cliente: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre a empresa: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n");
+  const { profileContext } = await import("./business-profile");
+  const empresa = [cfg.BUSINESS_NAME && `Empresa do cliente: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre a empresa: ${cfg.BUSINESS_DESCRIPTION}`, await profileContext()].filter(Boolean).join("\n");
   const hist = messages.slice(-16).map((m) => `${m.role === "user" ? "CLIENTE" : sp.name.toUpperCase()}: ${m.text}`).join("\n\n");
   const base = `${empresa ? `${empresa}\n\n` : ""}${extraContext ? `DADOS DISPONÍVEIS:\n${extraContext}\n\n` : ""}CONVERSA ATÉ AGORA:\n${hist}\n\nResponda à última mensagem do CLIENTE como ${sp.name}.`;
   const produce = async (feedback: string) => cleanText(await generateText({ system: `${ROLE[id]}\n\n${RULES}`, prompt: feedback ? `${base}\n\n${feedback}` : base, temperature: 0.7, pro: true }));
