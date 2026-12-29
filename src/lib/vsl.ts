@@ -123,13 +123,38 @@ export async function composeVsl() {
         if (!hasVideo) return { ok: "narrado" };
       }
       await setSetting(org, "VSL_NOVA_STATUS", `${VERSION}:montando`);
-      const plan = JSON.parse(await readFile(path.join(DIR, `plan-${VERSION}.json`), "utf8")) as { dur: number; lead?: number }[];
+      // o plano diz a ordem das cenas (src = qual fala) e onde tocar a caixa registradora (sfx, em segundos dentro da cena)
+      const plan = JSON.parse(await readFile(path.join(DIR, `plan-${VERSION}.json`), "utf8")) as { dur: number; lead?: number; src?: number; sfx?: number[] }[];
+      let cash = "";
+      if (plan.some((p) => p.sfx?.length)) {
+        cash = path.join(tmp, "caixa.mp3");
+        const got = await prisma.setting.findUnique({ where: { organizationId_key: { organizationId: org, key: "VSL_SFX_CAIXA" } } });
+        if (got?.value) await writeFile(cash, await readMedia(got.value));
+        else {
+          const { getConfig } = await import("./settings");
+          const key = (await getConfig()).ELEVENLABS_API_KEY;
+          const r = await fetch("https://api.elevenlabs.io/v1/sound-generation", { method: "POST", headers: { "xi-api-key": key, "Content-Type": "application/json" }, body: JSON.stringify({ text: "cash register ka-ching, a single crisp bell ding with coins, sale notification sound", duration_seconds: 1.2, prompt_influence: 0.7 }) });
+          if (r.ok) { const buf = Buffer.from(await r.arrayBuffer()); await writeFile(cash, buf); await setSetting(org, "VSL_SFX_CAIXA", await storeMedia(org, "vsl-sfx", "caixa.mp3", "audio/mpeg", buf)); }
+          else { console.warn("[vsl] efeito sonoro:", r.status, (await r.text()).slice(0, 200)); cash = ""; }
+        }
+      }
       const parts: string[] = [];
-      for (const [i, it] of narr.items.entries()) {
+      for (const [i, p] of plan.entries()) {
+        const it = narr.items[p.src ?? i]; if (!it) continue;
         const mp3 = path.join(tmp, `n${i}.mp3`), wav = path.join(tmp, `n${i}.wav`);
         await writeFile(mp3, await readMedia(it.media));
-        const slot = plan[i]?.dur ?? it.dur + 0.4, lead = Math.round((plan[i]?.lead ?? 0.15) * 1000);
-        await run("ffmpeg", ["-y", "-loglevel", "error", "-i", mp3, "-af", `adelay=${lead}|${lead},apad,atrim=0:${slot.toFixed(3)},aresample=44100`, "-ac", "2", wav]);
+        const slot = p.dur ?? it.dur + 0.4, lead = Math.round((p.lead ?? 0.15) * 1000);
+        const voice = `adelay=${lead}|${lead},apad,atrim=0:${slot.toFixed(3)},aresample=44100`;
+        if (cash && p.sfx?.length) {
+          const n = p.sfx.length;
+          const graph = `[0:a]${voice},aformat=channel_layouts=stereo[v];[1:a]aformat=channel_layouts=stereo,asplit=${n}${p.sfx.map((_, k) => `[c${k}]`).join("")};` +
+            p.sfx.map((t, k) => `[c${k}]adelay=${Math.round(t * 1000)}|${Math.round(t * 1000)},volume=0.55[s${k}]`).join(";") +
+            `;[v]${p.sfx.map((_, k) => `[s${k}]`).join("")}amix=inputs=${n + 1}:normalize=0:duration=first,atrim=0:${slot.toFixed(3)}[o]`;
+          await run("ffmpeg", ["-y", "-loglevel", "error", "-i", mp3, "-i", cash, "-filter_complex", graph, "-map", "[o]", "-ar", "44100", "-ac", "2", wav]).catch(async (e) => {
+            console.warn("[vsl] mixagem do efeito falhou, segue só com a voz:", (e as Error).message);
+            await run("ffmpeg", ["-y", "-loglevel", "error", "-i", mp3, "-af", voice, "-ac", "2", wav]);
+          });
+        } else await run("ffmpeg", ["-y", "-loglevel", "error", "-i", mp3, "-af", voice, "-ac", "2", wav]);
         parts.push(wav);
       }
       const list = path.join(tmp, "list.txt");
