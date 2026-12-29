@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { prisma } from "./db";
 import { withOrg, withSystem } from "./context";
 
-const VERSION = "v4";
+const VERSION = "v5";
 const DIR = path.join(process.cwd(), "assets", "vsl");
 const run = (cmd: string, args: string[]) => new Promise<string>((res, rej) => {
   const p = spawn(cmd, args); let out = "", err = "";
@@ -15,6 +15,42 @@ const run = (cmd: string, args: string[]) => new Promise<string>((res, rej) => {
   p.on("close", (c) => (c === 0 ? res(out) : rej(new Error(`${cmd} saiu com ${c}: ${err.slice(-400)}`))));
 });
 let busy = false;
+
+// Narrador: a voz clonada "Diego Rodrigues" da conta do ElevenLabs (ou a escolhida em Configurações → Voz)
+async function narrator(cfg: Record<string, string>) {
+  const key = cfg.ELEVENLABS_API_KEY;
+  if (!key) throw new Error("Configure a chave do ElevenLabs em Configurações → Voz.");
+  let voice = cfg.VSL_VOICE_ID || "", name = "";
+  if (!voice) {
+    const r = await fetch("https://api.elevenlabs.io/v1/voices", { headers: { "xi-api-key": key } });
+    const list = ((await r.json().catch(() => ({}))) as { voices?: { voice_id: string; name: string; category?: string }[] }).voices ?? [];
+    const v = list.find((x) => /diego/i.test(x.name)) ?? list.find((x) => x.category === "cloned");
+    if (v) { voice = v.voice_id; name = v.name; }
+  }
+  voice = voice || cfg.ELEVENLABS_VOICE_ID;
+  if (!voice) throw new Error("Escolha a voz em Configurações → Voz.");
+  return { key, voice, name };
+}
+async function tts(key: string, voice: string, text: string, prev = "", next = "") {
+  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`, {
+    method: "POST", headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
+    body: JSON.stringify({ text, model_id: "eleven_multilingual_v2", previous_text: prev.slice(-600) || undefined, next_text: next.slice(0, 300) || undefined, voice_settings: { stability: 0.42, similarity_boost: 0.88, style: 0.38, use_speaker_boost: true } }),
+  });
+  if (!r.ok) throw new Error(`ElevenLabs (HTTP ${r.status}): ${(await r.text()).slice(0, 300)}`);
+  return Buffer.from(await r.arrayBuffer());
+}
+let sample: { buf: Buffer; name: string } | null = null;
+// Amostra curta da voz para o Diego aprovar antes (gerada uma vez)
+export async function vslVoiceSample() {
+  if (sample) return sample;
+  const org = await masterId();
+  return withOrg(org, async () => {
+    const { getConfig } = await import("./settings");
+    const { key, voice, name } = await narrator(await getConfig());
+    sample = { buf: await tts(key, voice, "Olá, empreendedor. Eu sou o Diego, e hoje eu quero te ajudar a colocar o comercial da sua empresa no piloto automático."), name };
+    return sample;
+  });
+}
 
 async function masterId() {
   return (await withSystem(() => prisma.organization.findFirst({ where: { isMaster: true }, select: { id: true } })))?.id ?? "org_matriz";
@@ -39,16 +75,8 @@ export async function composeVsl() {
       // Voz de narrador de VSL: mais emoção (estabilidade baixa + estilo) e continuidade entre as falas
       const { getConfig } = await import("./settings");
       const cfg = await getConfig();
-      const voice = cfg.VSL_VOICE_ID || cfg.ELEVENLABS_VOICE_ID;
-      if (!cfg.ELEVENLABS_API_KEY || !voice) throw new Error("Configure a chave e a voz do ElevenLabs em Configurações → Voz.");
-      const speak = async (text: string, prev: string, next: string) => {
-        const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`, {
-          method: "POST", headers: { "xi-api-key": cfg.ELEVENLABS_API_KEY, "Content-Type": "application/json", Accept: "audio/mpeg" },
-          body: JSON.stringify({ text, model_id: "eleven_multilingual_v2", previous_text: prev.slice(-600), next_text: next.slice(0, 300), voice_settings: { stability: 0.32, similarity_boost: 0.8, style: 0.55, use_speaker_boost: true } }),
-        });
-        if (!r.ok) throw new Error(`ElevenLabs (HTTP ${r.status}): ${(await r.text()).slice(0, 300)}`);
-        return Buffer.from(await r.arrayBuffer());
-      };
+      const { key, voice } = await narrator(cfg);
+      const speak = (text: string, prev: string, next: string) => tts(key, voice, text, prev, next);
       const parts: string[] = [];
       for (const [i, s] of plan.entries()) {
         const mp3 = path.join(tmp, `${i}.mp3`), wav = path.join(tmp, `${i}.wav`);
