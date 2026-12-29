@@ -16,20 +16,30 @@ const run = (cmd: string, args: string[]) => new Promise<string>((res, rej) => {
 });
 let busy = false;
 
-// Narrador: a voz clonada "Diego Rodrigues" da conta do ElevenLabs (ou a escolhida em Configurações → Voz)
-async function narrator(cfg: Record<string, string>) {
+// Narrador: procura a voz pelo nome na conta do ElevenLabs (Bomfim primeiro) e, se não tiver, na biblioteca de vozes
+const WANT = ["bomfim", "diego"];
+async function narrator(cfg: Record<string, string>, want?: string) {
   const key = cfg.ELEVENLABS_API_KEY;
   if (!key) throw new Error("Configure a chave do ElevenLabs em Configurações → Voz.");
-  let voice = cfg.VSL_VOICE_ID || "", name = "";
-  if (!voice) {
-    const r = await fetch("https://api.elevenlabs.io/v1/voices", { headers: { "xi-api-key": key } });
-    const list = ((await r.json().catch(() => ({}))) as { voices?: { voice_id: string; name: string; category?: string }[] }).voices ?? [];
-    const v = list.find((x) => /diego/i.test(x.name)) ?? list.find((x) => x.category === "cloned");
-    if (v) { voice = v.voice_id; name = v.name; }
+  if (cfg.VSL_VOICE_ID && !want) return { key, voice: cfg.VSL_VOICE_ID, name: "" };
+  const names = want ? [want.toLowerCase()] : WANT;
+  const r = await fetch("https://api.elevenlabs.io/v1/voices", { headers: { "xi-api-key": key } });
+  const list = ((await r.json().catch(() => ({}))) as { voices?: { voice_id: string; name: string }[] }).voices ?? [];
+  for (const n of names) {
+    const v = list.find((x) => x.name.toLowerCase().includes(n));
+    if (v) return { key, voice: v.voice_id, name: v.name };
+    // biblioteca pública de vozes: adiciona na conta (se a chave permitir) e usa
+    const sr = await fetch(`https://api.elevenlabs.io/v1/shared-voices?page_size=5&search=${encodeURIComponent(n)}`, { headers: { "xi-api-key": key } }).catch(() => null);
+    const sh = ((await sr?.json().catch(() => ({}))) as { voices?: { voice_id: string; public_owner_id: string; name: string }[] })?.voices ?? [];
+    const hit = sh.find((x) => x.name.toLowerCase().includes(n)) ?? sh[0];
+    if (hit) {
+      const add = await fetch(`https://api.elevenlabs.io/v1/voices/add/${hit.public_owner_id}/${hit.voice_id}`, { method: "POST", headers: { "xi-api-key": key, "Content-Type": "application/json" }, body: JSON.stringify({ new_name: hit.name }) }).catch(() => null);
+      const added = ((await add?.json().catch(() => ({}))) as { voice_id?: string })?.voice_id;
+      return { key, voice: added || hit.voice_id, name: hit.name };
+    }
   }
-  voice = voice || cfg.ELEVENLABS_VOICE_ID;
-  if (!voice) throw new Error("Escolha a voz em Configurações → Voz.");
-  return { key, voice, name };
+  if (!cfg.ELEVENLABS_VOICE_ID) throw new Error("Não achei a voz. Escolha em Configurações → Voz.");
+  return { key, voice: cfg.ELEVENLABS_VOICE_ID, name: "" };
 }
 async function tts(key: string, voice: string, text: string, prev = "", next = "") {
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`, {
@@ -39,16 +49,18 @@ async function tts(key: string, voice: string, text: string, prev = "", next = "
   if (!r.ok) throw new Error(`ElevenLabs (HTTP ${r.status}): ${(await r.text()).slice(0, 300)}`);
   return Buffer.from(await r.arrayBuffer());
 }
-let sample: { buf: Buffer; name: string } | null = null;
-// Amostra curta da voz para o Diego aprovar antes (gerada uma vez)
-export async function vslVoiceSample() {
-  if (sample) return sample;
+const samples = new Map<string, { buf: Buffer; name: string }>();
+// Amostra curta da voz para o Diego aprovar antes (uma por nome de voz)
+export async function vslVoiceSample(want = "bomfim") {
+  const k = want.toLowerCase().slice(0, 40);
+  if (samples.has(k)) return samples.get(k)!;
   const org = await masterId();
   return withOrg(org, async () => {
     const { getConfig } = await import("./settings");
-    const { key, voice, name } = await narrator(await getConfig());
-    sample = { buf: await tts(key, voice, "Olá, empreendedor. Eu sou o Diego, e hoje eu quero te ajudar a colocar o comercial da sua empresa no piloto automático."), name };
-    return sample;
+    const { key, voice, name } = await narrator(await getConfig(), k);
+    const s = { buf: await tts(key, voice, "Olá, empreendedor. Eu sou o Diego, e hoje eu quero te ajudar a colocar o comercial da sua empresa no piloto automático."), name };
+    samples.set(k, s);
+    return s;
   });
 }
 
