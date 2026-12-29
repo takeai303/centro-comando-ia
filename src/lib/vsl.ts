@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { prisma } from "./db";
 import { withOrg, withSystem } from "./context";
 
-const VERSION = "v3";
+const VERSION = "v4";
 const DIR = path.join(process.cwd(), "assets", "vsl");
 const run = (cmd: string, args: string[]) => new Promise<string>((res, rej) => {
   const p = spawn(cmd, args); let out = "", err = "";
@@ -36,11 +36,23 @@ export async function composeVsl() {
     try {
       await setSetting(org, "VSL_NOVA_STATUS", `${VERSION}:montando`);
       const plan = JSON.parse(await readFile(path.join(DIR, `plan-${VERSION}.json`), "utf8")) as { id: string; text: string; dur: number }[];
-      const { generateSpeech } = await import("./elevenlabs");
+      // Voz de narrador de VSL: mais emoção (estabilidade baixa + estilo) e continuidade entre as falas
+      const { getConfig } = await import("./settings");
+      const cfg = await getConfig();
+      const voice = cfg.VSL_VOICE_ID || cfg.ELEVENLABS_VOICE_ID;
+      if (!cfg.ELEVENLABS_API_KEY || !voice) throw new Error("Configure a chave e a voz do ElevenLabs em Configurações → Voz.");
+      const speak = async (text: string, prev: string, next: string) => {
+        const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`, {
+          method: "POST", headers: { "xi-api-key": cfg.ELEVENLABS_API_KEY, "Content-Type": "application/json", Accept: "audio/mpeg" },
+          body: JSON.stringify({ text, model_id: "eleven_multilingual_v2", previous_text: prev.slice(-600), next_text: next.slice(0, 300), voice_settings: { stability: 0.32, similarity_boost: 0.8, style: 0.55, use_speaker_boost: true } }),
+        });
+        if (!r.ok) throw new Error(`ElevenLabs (HTTP ${r.status}): ${(await r.text()).slice(0, 300)}`);
+        return Buffer.from(await r.arrayBuffer());
+      };
       const parts: string[] = [];
       for (const [i, s] of plan.entries()) {
         const mp3 = path.join(tmp, `${i}.mp3`), wav = path.join(tmp, `${i}.wav`);
-        await writeFile(mp3, await generateSpeech(s.text, org));
+        await writeFile(mp3, await speak(s.text, plan[i - 1]?.text ?? "", plan[i + 1]?.text ?? ""));
         const aud = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mp3])).trim()) || s.dur;
         const target = Math.max(1, s.dur - 0.45); // fala começa 0,2 s depois da cena e termina antes da troca
         const r = Math.min(1.15, Math.max(0.88, aud / target));
@@ -49,9 +61,9 @@ export async function composeVsl() {
       }
       const list = path.join(tmp, "list.txt");
       await writeFile(list, parts.map((p) => `file '${p}'`).join("\n"));
-      const voice = path.join(tmp, "voz.wav"), out = path.join(tmp, "final.mp4");
-      await run("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "44100", voice]);
-      await run("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(DIR, `vsl-${VERSION}.mp4`), "-i", voice, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out]);
+      const vozWav = path.join(tmp, "voz.wav"), out = path.join(tmp, "final.mp4");
+      await run("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "44100", vozWav]);
+      await run("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(DIR, `vsl-${VERSION}.mp4`), "-i", vozWav, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out]);
       const buf = await readFile(out);
       const media = await prisma.productMedia.create({ data: { organizationId: org, productId: `vsl:${VERSION}`, kind: "video", mime: "video/mp4", name: `vsl-scala-ai-${VERSION}.mp4`, size: buf.length, chunks: 0, ready: false } });
       const CH = 2 * 1024 * 1024; let idx = 0;

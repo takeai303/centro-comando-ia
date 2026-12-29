@@ -140,6 +140,7 @@ export const SETTINGS: SettingDef[] = [
 
   { key: "ELEVENLABS_API_KEY", label: "ElevenLabs API Key", group: "voice", type: "password", placeholder: "sk_...", help: "elevenlabs.io > Developers > API Keys. Se a chave for restrita, libere Text to Speech, Voices (leitura) e User (leitura)." },
   { key: "ELEVENLABS_VOICE_ID", label: "Voz (Voice ID)", group: "voice", help: "Clique em 'Carregar vozes' para escolher da sua conta." },
+  { key: "VSL_VOICE_ID", label: "Voz do narrador da VSL (Voice ID, opcional)", group: "voice", help: "Se vazio, usa a mesma voz acima. Use um Voice ID do ElevenLabs (ex.: a sua voz clonada)." },
   {
     key: "ELEVENLABS_MODEL", label: "Modelo", group: "voice", type: "select", default: "eleven_multilingual_v2",
     options: [
