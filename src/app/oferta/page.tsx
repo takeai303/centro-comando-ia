@@ -507,17 +507,17 @@ function Offer() {
               <div className="mt-12 grid gap-4 text-left sm:grid-cols-2 lg:grid-cols-3">
                 {[
                   ["💬", "Atendente", "Responde em segundos, de dia, de noite e no domingo, e fecha a venda."],
-                  ["🎯", "SDR", "Vai atrás do cliente: acha empresas no Google e por CNAE e começa a conversa."],
+                  ["🎯", "Prospectador", "Vai atrás do cliente: acha empresas no Google e por CNAE e começa a conversa."],
                   ["📣", "Disparos", "WhatsApp com variações, SMS e e-mail marketing para a sua base."],
                   ["📅", "Agenda", "Oferece os horários livres e marca no seu Google Agenda, com o link da reunião."],
                   ["💰", "Financeiro e contador", "Cobra por Pix e cartão, cobra quem atrasou e te dá o resumo do caixa."],
-                  ["🧠", "Treinadora de vendas", "SPIN Selling, quebra de objeções e roteiros que vendem."],
+                  ["🧠", "Treinadora de vendas", "Lê as conversas, mostra onde a venda travou e ensina a contornar objeções."],
                   ["📸", "Social media", "Reels e Stories todo dia, publicados só com o seu sim."],
-                  ["✍️", "Copywriter", "Anúncios, páginas de vendas e mensagens que convertem."],
+                  ["✍️", "Redator de vendas", "Anúncios, páginas de vendas e mensagens que convertem."],
                   ["🚀", "Gestor de tráfego", "Lê os seus anúncios, pausa o que não vende e escala o que dá lucro."],
                   ["💻", "Desenvolvedor", "Cria sites, sistemas e aplicativos com o link pronto."],
-                  ["🛰️", "Radar", "Garimpa os produtos que mais vendem e os anúncios dos concorrentes."],
-                  ["🧭", "Estrategista", "Revisa tudo o que o time entrega e manda refazer o que ficar abaixo de nota 7."],
+                  ["🕵️", "Espião de mercado", "Lê os anúncios dos concorrentes e traz os produtos e as ideias que mais vendem."],
+                  ["🧭", "Estrategista", "Monta um funil de vendas pronto para lucrar e revisa o trabalho de todo o time."],
                   ["👥", "Recrutamento", "Recruta e qualifica candidatos para a sua equipe no WhatsApp."],
                   ["⚖️", "Jurídico", "Contratos, LGPD e direito do consumidor."],
                 ].map(([e, t, d]) => (
@@ -528,7 +528,7 @@ function Offer() {
                   </div>
                 ))}
               </div>
-              <p className="mx-auto mt-6 max-w-3xl text-sm text-white/50">Você começa com a atendente de IA, a agenda e o funil. O time completo (especialistas, Radar e missões) está no plano Grande Empresa &amp; Agência: é só subir de plano quando quiser.</p>
+              <p className="mx-auto mt-6 max-w-3xl text-sm text-white/50">Você começa com a atendente de IA, a agenda e o funil. O time completo de especialistas está no plano Grande Empresa &amp; Agência: é só subir de plano quando quiser.</p>
               <div className="mx-auto mt-10 max-w-3xl rounded-3xl bg-gradient-to-r from-[#6d4ce0]/30 to-[#3b82f6]/20 p-6 ring-1 ring-white/15">
                 <p className="text-xl font-black">Montar esse time com pessoas custaria <span className="text-[#c4b5fd]">mais de R$ 20 mil por mês</span>, e só em horário comercial.</p>
                 <p className="mt-1 text-white/70">Na Scala AI, ele começa a trabalhar hoje, por menos de R$ 1 por dia no primeiro mês.</p>
