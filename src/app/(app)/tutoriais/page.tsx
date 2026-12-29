@@ -9,7 +9,7 @@ import { FeatureTutorials } from "@/components/FeatureTutorials";
 import { Badge, Card, useApi } from "@/components/ui";
 import { cn } from "@/lib/format";
 
-type Status = { openai: boolean; gemini: boolean; comtele: boolean; brevo: boolean; google: boolean; asaas: boolean; maps: boolean; espiao: boolean };
+type Status = { openai: boolean; gemini: boolean; comtele: boolean; brevo: boolean; google: boolean; asaas: boolean; maps: boolean; espiao: boolean; voz: boolean };
 type Step = string;
 type Tut = {
   id: keyof Status; emoji: string; title: string; what: string; signup?: { label: string; url: string }; open?: { label: string; url: string };
@@ -114,20 +114,31 @@ const TUTS: Tut[] = [
     tip: "Capture com calma, em lotes de até 100 empresas. Muitas buscas seguidas podem fazer o Google pedir uma verificação; é só esperar alguns minutos.",
   },
   {
-    id: "espiao", emoji: "🕵️", title: "Espião de Anúncios (Spy Ads)", what: "Descubra os anúncios que concorrentes e grandes anunciantes estão escalando no Facebook, Instagram, Google e TikTok, e peça para a IA explicar a estratégia e criar uma versão original para você.",
-    cost: "Grátis: usa as bibliotecas oficiais da Meta, do Google e do TikTok. Disponível no plano Grande Empresa & Agência.",
-    open: { label: "Abrir a Biblioteca de Anúncios da Meta", url: "https://www.facebook.com/ads/library/" },
+    id: "espiao", emoji: "🛰️", title: "Apify (Central de Inteligência)", what: "Pesquisa preços e produtos na Shopee, Mercado Livre e Amazon, anúncios da Meta e do Google dos concorrentes e o que os clientes comentam no Instagram.",
+    cost: "A Apify dá US$ 5 grátis por mês; depois, paga só o que usar. Disponível no plano Grande Empresa & Agência.",
+    signup: { label: "Criar conta grátis na Apify", url: "https://console.apify.com/sign-up" },
+    open: { label: "Abrir a página da chave", url: "https://console.apify.com/settings/integrations" },
     steps: [
-      "No painel, vá em **Marketing & Prospecção → Espião de Anúncios**.",
-      "Digite uma **palavra-chave** do seu nicho (ex.: **harmonização facial**) ou o **nome do concorrente** e escolha o país.",
-      "Para o **Brasil**, clique em **Buscar**: abre a **Biblioteca de Anúncios da Meta** já filtrada, com os anúncios ativos. Use também **Central de Transparência do Google** e **Top anúncios do TikTok**.",
-      "Para achar um **anúncio vencedor**, olhe 2 sinais: **no ar há mais de 30 dias** (aparece como **Veiculação iniciada em**) e **muitas variações** (ex.: **12 anúncios usam este criativo e este texto**).",
-      "Achou um bom? Volte no painel, clique em **Salvar anúncio**, cole o **link do anúncio**, o **texto**, a **data de início**, o **nº de anúncios** e a **página de destino**, e clique em **Salvar**.",
-      "Clique em **Analisar com IA**: ela mostra o **gancho**, a **oferta**, o **ângulo**, **por que funciona** e cria um **anúncio original para o seu negócio**.",
-      "Para **Portugal e Europa**, escolha o país e clique em **Buscar aqui no painel**: a busca roda dentro do painel e o selo **🔥 Vencedor** aparece sozinho (precisa da conta do Facebook conectada em **Tráfego Pago**).",
+      "Crie a conta grátis na **Apify** (pode entrar com o Google).",
+      "No menu da esquerda, clique em **Settings** e depois em **API & Integrations**.",
+      "Em **Personal API tokens**, clique em **copiar** ao lado do token (começa com **apify_api_**).",
+      "No painel, abra **Escritório → Central de Inteligência**, cole a chave no campo **Conecte a sua Apify** e clique em **Salvar chave**.",
     ],
-    paste: { label: "Abrir o Espião de Anúncios", href: "/espiao" },
-    tip: "Nunca copie o anúncio do concorrente: use a estratégia (gancho, oferta e ângulo) e crie o seu. A IA já entrega a versão original pronta.",
+    paste: { label: "Abrir a Central de Inteligência", href: "/inteligencia" },
+    tip: "Cada pesquisa traz no máximo 20 resultados para não gastar o seu saldo. Reabrir uma pesquisa salva não gasta nada.",
+  },
+  {
+    id: "voz", emoji: "🎙️", title: "Voz da IA pela ElevenLabs", what: "Deixa a IA mandar áudios com voz natural no WhatsApp e narrar os Reels da Bia.",
+    cost: "Tem plano grátis para testar; os pagos começam em US$ 5 por mês.",
+    signup: { label: "Criar conta na ElevenLabs", url: "https://elevenlabs.io/sign-up" },
+    open: { label: "Abrir a página de chaves", url: "https://elevenlabs.io/app/settings/api-keys" },
+    steps: [
+      "Crie a conta na **ElevenLabs** e entre.",
+      "Clique em **Developers** e depois em **API Keys** → **Create API Key**.",
+      "Se aparecer permissões, libere **Text to Speech**, **Voices** (leitura) e **User** (leitura). Clique em **Create** e copie a chave (começa com **sk_**).",
+      "No painel, vá em **Configurações → Voz**, cole a chave, escolha a voz e clique em **Salvar**.",
+    ],
+    paste: { label: "Colar no painel (Configurações → Voz)", href: "/configuracoes#voice" },
   },
   {
     id: "asaas", emoji: "💳", title: "Receber pagamentos pelo Asaas", what: "Pix Automático, cartão, cobranças, links de pagamento e nota fiscal automática para os seus clientes.",
@@ -157,9 +168,7 @@ export default function Tutoriais() {
     <div>
       <PageHeader title="Tutoriais & Minhas Chaves" subtitle="Tour em vídeo de todas as funções, passo a passo de cada uma e das chaves, clique por clique."
         actions={<button onClick={startPanelTour} className="rounded-xl bg-green-500 px-4 py-2 text-sm font-bold text-white shadow hover:bg-green-600">🧭 Fazer o tour do painel</button>} />
-      <FeatureTutorials />
-
-      <Card className="mb-5" title="🔑 Minhas chaves e conexões" icon={<KeyRound className="h-4 w-4" />} actions={s ? <Badge tone={done === TUTS.length ? "ok" : "accent"}>{done} de {TUTS.length} prontas</Badge> : null}>
+      <Card className="mb-5" title="🔑 Conexões que você precisa colocar" icon={<KeyRound className="h-4 w-4" />} actions={s ? <Badge tone={done === TUTS.length ? "ok" : "accent"}>{done} de {TUTS.length} prontas</Badge> : null}>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {TUTS.map((t) => (
             <button key={t.id} onClick={() => { setOpen(t.id); setTimeout(() => document.getElementById(`t-${t.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
@@ -171,6 +180,9 @@ export default function Tutoriais() {
         </div>
         <p className="mt-3 flex items-start gap-2 text-xs text-muted"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-ok" />Suas chaves ficam guardadas com criptografia e nunca aparecem inteiras na tela. Nunca envie suas chaves por WhatsApp ou e-mail para ninguém.</p>
       </Card>
+
+      <FeatureTutorials />
+
 
       <div className="space-y-4">
         {TUTS.map((t) => {

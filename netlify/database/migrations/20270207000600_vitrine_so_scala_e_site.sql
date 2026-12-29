@@ -1,0 +1,6 @@
+-- Vitrine da Matriz: ficam só a Scala AI (com os funis já montados) e o Site Completo. O resto sai.
+-- Sem marcador de propósito: migrações antigas recriam esses produtos a cada início, então eles são apagados toda vez.
+DELETE FROM "ProductMedia" WHERE "organizationId" = 'org_matriz' AND "productId" IN ('prod_script_vendas','prod_sistemas_personalizados','prod_ba_online','prod_pagina_vendas','prod_ba_lancha','prod_link_bio','prod_ba_upgrade_lancha','prod_maquina_vendas');
+DELETE FROM "Product" WHERE "organizationId" = 'org_matriz' AND id IN ('prod_script_vendas','prod_sistemas_personalizados','prod_ba_online','prod_pagina_vendas','prod_ba_lancha','prod_link_bio','prod_ba_upgrade_lancha','prod_maquina_vendas');
+UPDATE "Product" SET "bumpProductId" = 'prod_criacao_sites', "bump2ProductId" = '', "bump3ProductId" = '', "upsellProductId" = CASE WHEN "upsellProductId" IN ('prod_ba_online','prod_ba_lancha','prod_maquina_vendas') THEN '' ELSE "upsellProductId" END, "downsellProductId" = CASE WHEN "downsellProductId" IN ('prod_ba_online','prod_ba_lancha','prod_maquina_vendas','prod_script_vendas','prod_pagina_vendas') THEN '' ELSE "downsellProductId" END
+  WHERE "organizationId" = 'org_matriz' AND id IN ('prod_scala_ai','prod_criacao_sites');

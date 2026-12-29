@@ -63,7 +63,7 @@ export default function Page() {
             <Metric label="Mensagens Enviadas" value={data.aiSent} sub={`Respostas geradas pela IA ${label}`} icon={<Send className="h-5 w-5" />} tint="bg-gradient-to-br from-emerald-500 to-transparent" />
             <Metric label="Follow-ups Enviados" value={data.followups} sub={`Mensagens de reengajamento ${label}`} icon={<TrendingUp className="h-5 w-5" />} tint="bg-gradient-to-br from-violet-500 to-transparent" />
             <Metric label="Instâncias Ativas" value={data.instances} sub="Conexões de WhatsApp" icon={<Users className="h-5 w-5" />} tint="bg-gradient-to-br from-amber-500 to-transparent" />
-            <Metric label="Novos Leads" value={data.leads} sub={`Contatos que entraram ${label}`} icon={<UserPlus className="h-5 w-5" />} tint="bg-gradient-to-br from-pink-500 to-transparent" />
+            <Metric label="Novos Leads" value={data.leads} sub={`Contatos que entraram ${label}`} icon={<UserPlus className="h-5 w-5" />} tint="bg-gradient-to-br from-blue-500 to-transparent" />
             <Metric label="Agendamentos" value={data.scheduled} sub="Pacientes com horário marcado" icon={<CalendarCheck className="h-5 w-5" />} tint="bg-gradient-to-br from-cyan-500 to-transparent" />
             <Metric label="Respostas Humanas" value={data.humanSent} sub="Mensagens de atendentes" icon={<Hand className="h-5 w-5" />} tint="bg-gradient-to-br from-orange-500 to-transparent" />
           </div>

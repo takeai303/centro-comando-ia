@@ -13,15 +13,11 @@ export const viewport = { themeColor: "#141414", width: "device-width", initialS
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Tema salvo em cookie para não "piscar" ao carregar. Padrão: claro.
   const jar = await cookies();
-  // Tema Black Batman (preto estilo Obsidian) usa a base do tema escuro
-  const black = jar.get("black")?.value === "1";
-  // Tema Roxo Neon (estilo Logzz)
-  const roxo = jar.get("black")?.value === "roxo";
-  const theme = black || roxo || jar.get("theme")?.value === "dark" ? "dark" : "light";
-  // Menu lateral: "light" (branco, padrão no tema claro) ou "dark" (azul escuro)
-  const sidebar = jar.get("sidebar")?.value === "dark" ? "dark" : "light";
+  // Só dois temas: Branco e Black (quem estava no escuro, Batman ou Roxo passa para o Black)
+  const black = ["1", "roxo"].includes(jar.get("black")?.value ?? "") || jar.get("theme")?.value === "dark";
+  const theme = black ? "dark" : "light";
   return (
-    <html lang="pt-BR" data-theme={theme} data-sidebar={sidebar} data-black={black ? "1" : roxo ? "roxo" : undefined}>
+    <html lang="pt-BR" data-theme={theme} data-sidebar="light" data-black={black ? "1" : undefined}>
       <body className="min-h-screen font-sans antialiased">{children}</body>
     </html>
   );

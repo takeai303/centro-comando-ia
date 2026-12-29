@@ -14,20 +14,21 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
     ob.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => ob.disconnect();
   }, []);
+  // Dois temas: Branco e Black (preto de verdade)
   function toggle() {
     const next: Theme = theme === "light" ? "dark" : "light";
-    document.documentElement.dataset.theme = next;
+    const root = document.documentElement;
+    root.dataset.theme = next;
+    if (next === "dark") root.dataset.black = "1"; else delete root.dataset.black;
     document.cookie = `theme=${next}; path=/; max-age=31536000; samesite=lax`;
-    // Trocar claro/escuro sai do Tema Black
-    delete document.documentElement.dataset.black;
-    document.cookie = "black=0; path=/; max-age=31536000; samesite=lax";
+    document.cookie = `black=${next === "dark" ? "1" : "0"}; path=/; max-age=31536000; samesite=lax`;
     setTheme(next);
   }
   return (
-    <button onClick={toggle} title={theme === "light" ? "Mudar para tema escuro" : "Mudar para tema claro"}
+    <button onClick={toggle} title={theme === "light" ? "Mudar para o tema Black" : "Mudar para o tema Branco"}
       className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted transition hover:bg-panel-2 hover:text-ink ${className}`}>
       {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-      {theme === "light" ? "Tema escuro" : "Tema claro"}
+      {theme === "light" ? "Tema Black" : "Tema Branco"}
     </button>
   );
 }
