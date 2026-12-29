@@ -81,14 +81,7 @@ export function FeatureTutorials() {
   return (
     <div className="mb-6 space-y-4">
       <Card title="🆕 Novidades: especialistas no WhatsApp e mais" actions={<Badge tone="ok">NOVO</Badge>}>
-        <div className="overflow-hidden rounded-2xl border border-line bg-black shadow">
-          <video ref={nov} src="/videos/tutoriais/novidades.mp4?v=1" poster="/videos/tutoriais/novidades.jpg?v=1" controls playsInline preload="none" className="aspect-video w-full" />
-        </div>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {[["Time de Especialistas", 20], ["Recrutadora (RH)", 32], ["Retorno no dia e hora", 44], ["Instagram com IA", 56]].map(([l, t]) => (
-            <button key={String(l)} onClick={() => seekNov(Number(t))} className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-xs font-semibold hover:border-accent/50"><PlayCircle className="h-3.5 w-3.5 text-accent" /> {l} ({mmss(Number(t))})</button>
-          ))}
-        </div>
+        <p className="text-sm text-muted">Agora os especialistas também respondem no WhatsApp, a Recrutadora cuida do RH, o retorno é marcado no dia e hora certos e o Instagram ganhou IA. Para conhecer tudo, faça o tour do painel.</p>
       </Card>
 
       <Card title="🎬 Tour completo do painel: todas as funções" actions={
@@ -134,9 +127,6 @@ export function FeatureTutorials() {
       </Card>
 
       <Card title="🤖 Comandar o painel pelo Claude (conector MCP)" actions={<Badge tone="ok">NOVO</Badge>}>
-        <div className="overflow-hidden rounded-2xl border border-line bg-black shadow">
-          <video src="/videos/tutoriais/claude.mp4" poster="/videos/tutoriais/claude.jpg" controls playsInline preload="none" className="aspect-video w-full" />
-        </div>
         <ol className="mt-4 space-y-2">
           {["No painel, abra **Integrações** e, no cartão **Claude (conector MCP)**, clique em **Gerar link do conector** e em **Copiar**. O link só aparece uma vez e dá acesso ao seu painel: não compartilhe.",
             "No Claude (site claude.ai ou aplicativo), abra **Configurações → Conectores** e clique em **Adicionar conector personalizado**.",

@@ -199,17 +199,6 @@ export default function Tutoriais() {
               </button>
               {isOpen && (
                 <div className="border-t border-line px-5 pb-6 pt-4">
-                  <div className="mb-5 overflow-hidden rounded-2xl border border-line bg-black shadow">
-                    <video src={`/videos/tutoriais/${t.id}.mp4`} poster={`/videos/tutoriais/${t.id}.jpg`} controls playsInline preload="none" className="aspect-video w-full" />
-                  </div>
-                  {t.extraVideo && (
-                    <div className="mb-5">
-                      <p className="mb-2 text-sm font-bold">▶ {t.extraVideo.title}</p>
-                      <div className="overflow-hidden rounded-2xl border border-line bg-black shadow">
-                        <video src={t.extraVideo.src} poster={t.extraVideo.poster} controls playsInline preload="none" className="aspect-video w-full" />
-                      </div>
-                    </div>
-                  )}
                   {t.cost && <p className="mb-4 text-sm"><b>Custo:</b> <span className="text-muted">{t.cost}</span></p>}
                   <div className="mb-5 flex flex-wrap gap-2">
                     {t.signup && <a href={t.signup.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-bold text-white shadow hover:opacity-90"><ExternalLink className="h-4 w-4" />{t.signup.label}</a>}
