@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { prisma } from "./db";
 import { withOrg, withSystem } from "./context";
 
-const VERSION = "v7";
+const VERSION = "v8";
 const DIR = path.join(process.cwd(), "assets", "vsl");
 const run = (cmd: string, args: string[]) => new Promise<string>((res, rej) => {
   const p = spawn(cmd, args); let out = "", err = "";
