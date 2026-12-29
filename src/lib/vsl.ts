@@ -9,7 +9,7 @@ import { withOrg, withSystem } from "./context";
 
 const VERSION = "v8";
 // troca quando só o vídeo muda (remonta sem gravar a voz de novo)
-const CUT = "b";
+const CUT = "c";
 const DIR = path.join(process.cwd(), "assets", "vsl");
 const run = (cmd: string, args: string[]) => new Promise<string>((res, rej) => {
   const p = spawn(cmd, args); let out = "", err = "";
