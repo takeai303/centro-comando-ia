@@ -168,7 +168,7 @@ export async function GET(req: Request) {
     // Depois do pagamento: oferta da mentoria (primeiro a mais completa, depois a Online)
     upsell: ["prod_ba_lancha", "prod_ba_online"].map((id) => ups.find((x) => x.id === id)).filter(Boolean),
     // Sem link cadastrado, usa os vídeos próprios publicados com o site
-    vsl: { url: cfg.VSL_VIDEO_URL || "/videos/vsl-scala-ai.mp4", poster: "/videos/vsl-poster.jpg", revealSeconds: Number(cfg.VSL_REVEAL_SECONDS || 0) || 0 },
+    vsl: { url: cfg.VSL_VIDEO_URL || "/videos/vsl-scala-ai.mp4", poster: cfg.VSL_POSTER_URL || "/videos/vsl-poster.jpg", revealSeconds: Number(cfg.VSL_REVEAL_SECONDS || 0) || 0 },
     tour: { url: cfg.TOUR_VIDEO_URL || "/videos/tour-painel-scala-ai.mp4?v=3", poster: "/videos/tour-poster.jpg?v=3" },
   });
 }

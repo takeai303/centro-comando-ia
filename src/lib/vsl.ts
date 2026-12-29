@@ -110,6 +110,9 @@ export async function composeVsl() {
       for (let o = 0; o < buf.length; o += CH) await prisma.mediaChunk.create({ data: { organizationId: org, mediaId: media.id, idx: idx++, data: buf.subarray(o, o + CH).toString("base64") } });
       await prisma.productMedia.update({ where: { id: media.id }, data: { chunks: idx, ready: true } });
       await setSetting(org, "VSL_NOVA_MEDIA", media.id);
+      // aprovada pelo Diego: já entra no lugar da VSL da página de vendas
+      await setSetting(org, "VSL_VIDEO_URL", `/api/public/media/${media.id}`);
+      await setSetting(org, "VSL_POSTER_URL", `/videos/vsl-poster-${VERSION}.jpg`);
       await setSetting(org, "VSL_NOVA_STATUS", `${VERSION}:ok`);
       return { ok: media.id };
     } catch (e) {

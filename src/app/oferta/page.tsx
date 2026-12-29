@@ -275,11 +275,11 @@ function Offer() {
       <section className="relative overflow-hidden bg-[#070b1f] text-white">
         <Glow />
         <div className="relative mx-auto max-w-5xl px-4 pb-16 pt-10 text-center md:pb-24 md:pt-16">
-          <Eyebrow dark><Zap className="h-3.5 w-3.5" /> Plataforma de marketing e vendas com IA</Eyebrow>
+          <Eyebrow dark><Zap className="h-3.5 w-3.5" /> Olá, empreendedor: assista até o final</Eyebrow>
           <h1 className="mx-auto mt-6 max-w-4xl text-[34px] font-black leading-[1.05] tracking-tight md:text-6xl">
-            Escale o seu negócio <span className="bg-gradient-to-r from-[#a78bfa] via-[#818cf8] to-[#38bdf8] bg-clip-text text-transparent">gastando menos, trabalhando menos e lucrando mais</span>
+            Quem disse que você precisa ficar preso ao seu negócio <span className="bg-gradient-to-r from-[#a78bfa] via-[#818cf8] to-[#38bdf8] bg-clip-text text-transparent">para ele vender?</span>
           </h1>
-          <p className="mx-auto mt-5 max-w-3xl text-lg text-white/75 md:text-xl">Não é só um atendimento de WhatsApp. É o comercial inteiro da sua empresa no piloto automático: vendas, agendamentos, marketing, tráfego pago, financeiro e equipe.</p>
+          <p className="mx-auto mt-5 max-w-3xl text-lg text-white/75 md:text-xl">Não é uma IA de WhatsApp. É um <b className="text-white">time comercial inteiro de inteligência artificial</b>, cada um com nome e função, que atende, prospecta, vende, cobra e faz o seu marketing 24 horas por dia. Para você reduzir custos, trabalhar menos e lucrar mais, do pequeno ao grande.</p>
           <div className="relative mx-auto mt-10 max-w-4xl">
             <div className="pointer-events-none absolute -inset-6 rounded-[40px] bg-gradient-to-r from-[#6d4ce0]/40 to-[#38bdf8]/30 blur-3xl" />
             <div className="relative"><Vsl url={info?.vsl.url ?? ""} poster={info?.vsl.poster} onEnd={reveal} lock /></div>
@@ -288,14 +288,14 @@ function Offer() {
             ? <p className="mt-5 flex items-center justify-center gap-2 text-sm font-semibold text-white/60"><Lock className="h-4 w-4" /> Assista até o final: a condição especial aparece logo abaixo do vídeo.</p>
             : <div className="mt-8"><Cta><Rocket className="h-5 w-5" /> Quero começar por {brl(PROMO.first)}</Cta><Trust dark /></div>}
           <div className="mx-auto mt-10 grid max-w-3xl grid-cols-3 gap-3">
-            {[["100", "vendedores trabalhando 24h"], ["50", "secretárias sem folga"], ["24/7", "inclusive domingo e madrugada"]].map(([n, t]) => (
+            {[["14", "funções de IA no seu time"], ["24/7", "inclusive domingo e madrugada"], ["< R$ 1", "por dia no 1º mês"]].map(([n, t]) => (
               <div key={t} className="rounded-2xl bg-white/[0.06] px-3 py-4 ring-1 ring-white/10 backdrop-blur">
                 <div className="bg-gradient-to-r from-[#c4b5fd] to-[#7dd3fc] bg-clip-text text-3xl font-black text-transparent md:text-4xl">{n}</div>
                 <div className="mt-1 text-[11px] font-semibold leading-tight text-white/65 md:text-xs">{t}</div>
               </div>
             ))}
           </div>
-          <p className="mt-3 text-xs text-white/45">É mais ou menos esse o poder de um só sistema.</p>
+          <p className="mt-3 text-xs text-white/45">Um time que nunca dorme, por menos que um cafezinho por dia.</p>
         </div>
       </section>
 
@@ -497,29 +497,43 @@ function Offer() {
             </div>
           </section>
 
-          {/* 100 vendedores e 50 secretárias */}
+          {/* O time comercial de IA, de 2 em 2 */}
           <section className="relative overflow-hidden bg-[#070b1f] py-20 text-white">
             <Glow />
             <div className="relative mx-auto max-w-6xl px-4 text-center">
-              <Eyebrow dark>Imagine ter esta equipe amanhã de manhã</Eyebrow>
-              <h2 className="mx-auto mt-5 max-w-4xl text-3xl font-black tracking-tight md:text-5xl">O poder de <span className="text-[#c4b5fd]">100 vendedores</span> e <span className="text-[#7dd3fc]">50 secretárias</span> trabalhando ao mesmo tempo</h2>
-              <p className="mx-auto mt-5 max-w-3xl text-lg text-white/70">Sem salário, sem encargos, sem férias, sem falta e sem “depois eu respondo”. A mesma qualidade na primeira e na milésima mensagem.</p>
-              <div className="mt-12 grid gap-4 md:grid-cols-2">
-                {[[Megaphone, "~100", "vendedores", ["Respondem cada lead na hora, sem fila", "Qualificam e quebram objeções", "Enviam produto, preço e link de pagamento", "Prospectam no Google e por CNAE", "Fazem follow-up de quem sumiu"]], [CalendarDays, "~50", "secretárias", ["Agendam no Google Agenda com link do Meet", "Confirmam horários e lembram o cliente", "Cobram e acompanham pagamentos", "Organizam o CRM e as conversas", "Avisam você de cada venda, na hora"]]].map(([I, n, l, xs]) => {
-                  const Ic = I as typeof Clock;
-                  return (
-                    <div key={l as string} className="rounded-[28px] bg-white/[0.06] p-7 text-left ring-1 ring-white/10 backdrop-blur">
-                      <div className="flex items-center gap-4"><span className={`flex h-14 w-14 items-center justify-center rounded-2xl ${GRAD}`}><Ic className="h-7 w-7" /></span><div><div className="bg-gradient-to-r from-[#c4b5fd] to-[#7dd3fc] bg-clip-text text-5xl font-black text-transparent">{n as string}</div><div className="text-xs font-black uppercase tracking-[0.2em] text-white/60">{l as string}</div></div></div>
-                      <ul className="mt-6 space-y-2.5 text-white/85">{(xs as string[]).map((x) => <li key={x} className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />{x}</li>)}</ul>
-                    </div>
-                  );
-                })}
+              <Eyebrow dark>Conheça o seu time</Eyebrow>
+              <h2 className="mx-auto mt-5 max-w-4xl text-3xl font-black tracking-tight md:text-5xl">Não é uma IA que atende. <span className="text-[#7dd3fc]">É um time comercial inteiro</span> trabalhando para você</h2>
+              <p className="mx-auto mt-5 max-w-3xl text-lg text-white/70">Cada um com nome, rosto e uma função, dentro de um escritório virtual. Sem salário, sem encargos, sem férias e sem falta.</p>
+              <div className="mt-12 grid gap-4 text-left sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  ["💬", "Atendente", "Responde em segundos, de dia, de noite e no domingo, e fecha a venda."],
+                  ["🎯", "SDR", "Vai atrás do cliente: acha empresas no Google e por CNAE e começa a conversa."],
+                  ["📣", "Disparos", "WhatsApp com variações, SMS e e-mail marketing para a sua base."],
+                  ["📅", "Agenda", "Oferece os horários livres e marca no seu Google Agenda, com o link da reunião."],
+                  ["💰", "Financeiro e contador", "Cobra por Pix e cartão, cobra quem atrasou e te dá o resumo do caixa."],
+                  ["🧠", "Treinadora de vendas", "SPIN Selling, quebra de objeções e roteiros que vendem."],
+                  ["📸", "Social media", "Reels e Stories todo dia, publicados só com o seu sim."],
+                  ["✍️", "Copywriter", "Anúncios, páginas de vendas e mensagens que convertem."],
+                  ["🚀", "Gestor de tráfego", "Lê os seus anúncios, pausa o que não vende e escala o que dá lucro."],
+                  ["💻", "Desenvolvedor", "Cria sites, sistemas e aplicativos com o link pronto."],
+                  ["🛰️", "Radar", "Garimpa os produtos que mais vendem e os anúncios dos concorrentes."],
+                  ["🧭", "Estrategista", "Revisa tudo o que o time entrega e manda refazer o que ficar abaixo de nota 7."],
+                  ["👥", "Recrutamento", "Recruta e qualifica candidatos para a sua equipe no WhatsApp."],
+                  ["⚖️", "Jurídico", "Contratos, LGPD e direito do consumidor."],
+                ].map(([e, t, d]) => (
+                  <div key={t} className="rounded-[24px] bg-white/[0.06] p-6 ring-1 ring-white/10 backdrop-blur">
+                    <div className="text-3xl">{e}</div>
+                    <b className="mt-3 block text-lg">{t}</b>
+                    <p className="mt-1 text-sm text-white/70">{d}</p>
+                  </div>
+                ))}
               </div>
+              <p className="mx-auto mt-6 max-w-3xl text-sm text-white/50">Você começa com a atendente de IA, a agenda e o funil. O time completo (especialistas, Radar e missões) está no plano Grande Empresa &amp; Agência: é só subir de plano quando quiser.</p>
               <div className="mx-auto mt-10 max-w-3xl rounded-3xl bg-gradient-to-r from-[#6d4ce0]/30 to-[#3b82f6]/20 p-6 ring-1 ring-white/15">
-                <p className="text-xl font-black">Montar essa equipe com pessoas custaria <span className="text-[#c4b5fd]">centenas de milhares de reais por mês</span>.</p>
-                <p className="mt-1 text-white/70">Na Scala AI, ela começa a trabalhar hoje, por menos do que o salário de um único funcionário.</p>
+                <p className="text-xl font-black">Montar esse time com pessoas custaria <span className="text-[#c4b5fd]">mais de R$ 20 mil por mês</span>, e só em horário comercial.</p>
+                <p className="mt-1 text-white/70">Na Scala AI, ele começa a trabalhar hoje, por menos de R$ 1 por dia no primeiro mês.</p>
               </div>
-              <div className="mt-10"><Cta><Rocket className="h-5 w-5" /> Quero minha equipe por {brl(PROMO.first)}</Cta><Trust dark /></div>
+              <div className="mt-10"><Cta><Rocket className="h-5 w-5" /> Quero meu time por {brl(PROMO.first)}</Cta><Trust dark /></div>
             </div>
           </section>
 
@@ -561,11 +575,11 @@ function Offer() {
           <section className="bg-white py-20">
             <div className="mx-auto max-w-4xl px-4 text-center">
               <Eyebrow>Faça a conta por dia</Eyebrow>
-              <h2 className="mx-auto mt-4 max-w-3xl text-3xl font-black tracking-tight md:text-5xl">Um vendedor 24h por <span className={TEXT_GRAD}>menos que um hambúrguer por dia</span></h2>
+              <h2 className="mx-auto mt-4 max-w-3xl text-3xl font-black tracking-tight md:text-5xl">Um time que nunca dorme por <span className={TEXT_GRAD}>menos que um cafezinho por dia</span></h2>
               <div className="mx-auto mt-12 grid max-w-3xl items-center gap-4 text-left md:grid-cols-2">
                 <div className="rounded-3xl bg-slate-50 p-7 ring-1 ring-slate-200">
-                  <b className="block text-2xl font-black text-slate-400 line-through decoration-red-400/70">Um lanche</b>
-                  <ul className="mt-4 space-y-2 text-sm text-slate-500">{["Acaba em 10 minutos", "Mata a fome de uma pessoa", "Amanhã você paga outro"].map((x) => <li key={x} className="flex gap-2"><X className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />{x}</li>)}</ul>
+                  <b className="block text-2xl font-black text-slate-400 line-through decoration-red-400/70">Um cafezinho</b>
+                  <ul className="mt-4 space-y-2 text-sm text-slate-500">{["Acaba em 5 minutos", "Não traz nenhum cliente", "Amanhã você paga outro"].map((x) => <li key={x} className="flex gap-2"><X className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />{x}</li>)}</ul>
                 </div>
                 <div className="rounded-3xl bg-gradient-to-br from-[#1b1446] to-[#0b1530] p-7 text-white shadow-[0_40px_80px_-30px_rgba(109,76,224,.8)] md:scale-105">
                   <div className="bg-gradient-to-r from-[#c4b5fd] to-[#7dd3fc] bg-clip-text text-5xl font-black text-transparent">{brlDay(perDay(PROMO.then))}</div>
@@ -574,7 +588,7 @@ function Offer() {
                 </div>
               </div>
               <p className="mt-10 text-xl font-black">E no 1º mês sai por só <span className={TEXT_GRAD}>{brlDay(perDay(PROMO.first))} por dia</span>.</p>
-              <p className="mx-auto mt-3 max-w-2xl text-slate-600">Parcelar um lanche não deixa ele mais barato: ele acaba no mesmo dia. Aqui é uma mensalidade, sem fidelidade, de uma ferramenta que trabalha para trazer dinheiro. Não fez sentido? Você cancela.</p>
+              <p className="mx-auto mt-3 max-w-2xl text-slate-600">O cafezinho acaba no mesmo dia. Aqui é uma mensalidade, sem fidelidade, de uma ferramenta que trabalha para trazer dinheiro. Não fez sentido? Você cancela.</p>
               <div className="mt-8"><Cta><Rocket className="h-5 w-5" /> Quero por {brl(PROMO.first)}</Cta></div>
               <p className="mt-3 text-xs text-slate-400">Plano Autônomo, cobrado por mês: {brl(PROMO.first)} no 1º mês e {brl(PROMO.then)}/mês depois. Valor por dia calculado em um mês de 30 dias.</p>
             </div>
