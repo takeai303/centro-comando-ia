@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { prisma } from "./db";
 import { currentOrgId } from "./context";
-import { generateJSON, generateText } from "./ai";
+import { generateCode, generateJSON } from "./ai";
 import { appUrl, getConfig } from "./settings";
 import type { ChatMsg } from "./specialists";
 import type { Review } from "./supervisor";
@@ -94,7 +94,7 @@ Responda em JSON: {"acao","nome" (nome curto do que será criado),"pedido","nich
       : `${empresa}\nWhatsApp do dono: ${plan.whatsapp || "não informado"}\n\nCRIE: ${name}\n${plan.pedido}`;
     const r = await supervise({
       specialist: "dev", label: "Pedro (Desenvolvedor Web)", ask: `${ask}\n\n(Pedido detalhado: ${plan.pedido})`,
-      produce: async (feedback) => extractHtml(await generateText({ system: HTML_RULES, prompt: feedback ? `${base}\n\n${feedback}` : base, temperature: 0.5, pro: true })),
+      produce: async (feedback) => extractHtml(await generateCode({ system: HTML_RULES, prompt: feedback ? `${base}\n\n${feedback}` : base })),
       snapshot: (html) => `Arquivo HTML entregue (${html.length} caracteres):\n${html}`,
     });
     const app = editing

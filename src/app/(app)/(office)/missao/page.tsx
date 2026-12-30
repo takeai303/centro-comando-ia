@@ -90,11 +90,15 @@ export default function Page() {
   const [list, setList] = useState<any[]>([]);
   const [sel, setSel] = useState<string>("");
   const [ficha, setFicha] = useState(false);
+  const [mode, setMode] = useState<"existente" | "novo">("existente");
+  const [prods, setProds] = useState<any[]>([]);
+  const [own, setOwn] = useState<any>({ productId: "", nome: "", preco: "", descricao: "", link: "", checkout: "" });
+  useEffect(() => { apiFetch<any>("/api/products").then((r) => setProds(Array.isArray(r) ? r : r.products ?? r.list ?? [])).catch(() => {}); }, []);
   const [goal, setGoal] = useState(""); const [ck, setCk] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const load = () => apiFetch<any>("/api/missions").then((r) => { setSteps(r.steps); setList(r.missions); setSel((s) => s || r.missions[0]?.id || ""); }).catch((e) => setErr(e.message));
   useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, []);
   const m = list.find((x) => x.id === sel);
-  const start = async () => { setBusy(true); setErr(""); try { const r = await apiFetch<any>("/api/missions", { method: "POST", json: { goal } }); setGoal(""); setSel(r.id); load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+  const start = async () => { setBusy(true); setErr(""); try { const r = await apiFetch<any>("/api/missions", { method: "POST", json: mode === "existente" ? { goal, own } : { goal } }); setGoal(""); setSel(r.id); load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
   const act = async (json: any) => { try { await apiFetch(`/api/missions/${m.id}`, { method: "POST", json }); load(); } catch (e) { setErr((e as Error).message); } };
   const del = async (id: string) => { await apiFetch(`/api/missions/${id}`, { method: "DELETE" }).catch(() => {}); setSel(""); load(); };
 
@@ -103,8 +107,25 @@ export default function Page() {
       <PageHeader title="Missão do Time" subtitle="Você responde a ficha uma vez só e diz o objetivo. O time trabalha ligado, um usando o trabalho do outro: Nando garimpa as oportunidades, Pedro cria o produto, o produto entra na vitrine com o checkout da sua plataforma, Lucas escreve a copy, Pedro monta a página, Thiago monta o funil (vendas, checkout, oferta extra e mais barata), Bia faz os criativos e Rafael monta a campanha. Você só aprova." />
       <Ficha onReady={setFicha} />
       <Card title="Nova missão" icon={<Rocket className="h-4 w-4" />}>
-        <Textarea rows={2} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Ex.: Quero vender um e-book de R$ 27 para mães que querem organizar a rotina dos filhos" />
-        <div className="mt-2 flex flex-wrap gap-1.5">{IDEAS.map((x) => <button key={x} onClick={() => setGoal(x)} className="rounded-full border border-line px-2.5 py-1 text-xs hover:border-accent/50">{x}</button>)}</div>
+        <div className="mb-3 flex gap-2">
+          <button onClick={() => setMode("existente")} className={cn("flex-1 rounded-xl border px-3 py-2 text-sm font-bold", mode === "existente" ? "border-accent bg-accent/10 text-accent" : "border-line")}>Já tenho o produto</button>
+          <button onClick={() => setMode("novo")} className={cn("flex-1 rounded-xl border px-3 py-2 text-sm font-bold", mode === "novo" ? "border-accent bg-accent/10 text-accent" : "border-line")}>Criar um produto novo</button>
+        </div>
+        {mode === "existente" ? (
+          <div className="space-y-2 text-sm">
+            {prods.length > 0 && <label className="block"><b>Escolha o produto da sua Vitrine</b>
+              <select value={own.productId} onChange={(e) => setOwn({ ...own, productId: e.target.value })} className="mt-1 w-full rounded-xl border border-line bg-panel px-3 py-2"><option value="">Não está na Vitrine (vou descrever abaixo)</option>{prods.map((p: any) => <option key={p.id} value={p.id}>{p.name} · R$ {Number(p.price).toFixed(2).replace(".", ",")}</option>)}</select></label>}
+            {!own.productId && <>
+              <div className="grid gap-2 md:grid-cols-[1fr_140px]"><input value={own.nome} onChange={(e) => setOwn({ ...own, nome: e.target.value })} placeholder="Nome do produto" className="rounded-xl border border-line bg-panel px-3 py-2" /><input value={own.preco} onChange={(e) => setOwn({ ...own, preco: e.target.value })} placeholder="Preço (R$)" className="rounded-xl border border-line bg-panel px-3 py-2" /></div>
+              <Textarea rows={3} value={own.descricao} onChange={(e) => setOwn({ ...own, descricao: e.target.value })} placeholder="O que o produto entrega, para quem é, diferenciais, bônus, garantia..." />
+              <div className="grid gap-2 md:grid-cols-2"><input value={own.link} onChange={(e) => setOwn({ ...own, link: e.target.value })} placeholder="Link do produto ou da página atual (opcional)" className="rounded-xl border border-line bg-panel px-3 py-2" /><input value={own.checkout} onChange={(e) => setOwn({ ...own, checkout: e.target.value })} placeholder="Link do checkout (Kiwify, Hotmart...)" className="rounded-xl border border-line bg-panel px-3 py-2" /></div>
+            </>}
+            <Textarea rows={2} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="O que você quer que o time faça? Ex.: Quero vender mais pelo Instagram para donos de pequenas empresas, com página nova, funil e campanha" />
+          </div>
+        ) : (<>
+          <Textarea rows={2} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Ex.: Quero vender um e-book de R$ 27 para mães que querem organizar a rotina dos filhos" />
+          <div className="mt-2 flex flex-wrap gap-1.5">{IDEAS.map((x) => <button key={x} onClick={() => setGoal(x)} className="rounded-full border border-line px-2.5 py-1 text-xs hover:border-accent/50">{x}</button>)}</div>
+        </>)}
         <div className="mt-3 flex items-center gap-3"><Button onClick={start} loading={busy} disabled={goal.trim().length < 8 || !ficha}><Rocket className="h-4 w-4" /> Começar a missão</Button><span className="text-xs text-muted">Cada etapa leva alguns minutos. O time te manda tudo no WhatsApp: você escolhe (1, 2 ou 3), aprova (SIM), pede ajuste (AJUSTE: ...) e liga a campanha (LIGAR) por lá mesmo.</span></div>
         {err && <p className="mt-2 text-sm text-bad">{err}</p>}
       </Card>
@@ -131,13 +152,13 @@ export default function Page() {
                     <div key={s.key} className={cn("rounded-2xl border p-3", o?.status === "done" ? "border-ok/30" : o?.status === "error" ? "border-bad/40" : active ? "border-accent/50 bg-accent/5" : "border-line opacity-60")}>
                       <div className="flex items-center gap-3">
                         <AgentFace name={NAME[sp] ?? s.agent} avatarUrl="face:4" realSrc={`/api/public/face/spec-${sp}`} size={40} badge={false} />
-                        <div className="min-w-0 flex-1"><b className="text-sm">{s.title}</b><span className="block text-xs text-muted">{s.agent}</span></div>
+                        <div className="min-w-0 flex-1"><b className="text-sm">{m.data?.mode === "existente" ? ({ radar: "Espiona os concorrentes e faz o raio-x do seu produto", produto: "Usa o seu produto (não cria outro)" } as Record<string, string>)[s.key] ?? s.title : s.title}</b><span className="block text-xs text-muted">{s.agent}</span></div>
                         {o?.nota != null && <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold", o.nota >= 7 ? "bg-ok/15 text-ok" : "bg-amber-500/15 text-amber-600")}>Thiago: {o.nota}/10</span>}
                         {o?.status === "done" ? <Check className="h-5 w-5 text-ok" /> : o?.status === "error" ? <AlertTriangle className="h-5 w-5 text-bad" /> : active ? <Loader2 className="h-5 w-5 animate-spin text-accent" /> : null}
                       </div>
                       {active && m.data?.doing && <p className="mt-2 flex items-center gap-2 text-xs text-accent"><Loader2 className="h-3.5 w-3.5 animate-spin" /> {m.data.doing}</p>}
                       {s.key === "radar" && <Refs refs={m.data?.refs} used={m.data?.chosen != null ? m.data?.opps?.[m.data.chosen]?.refs : undefined} />}
-                      {s.key === "radar" && m.status === "awaiting" && m.data?.opps && (
+                      {s.key === "radar" && m.status === "awaiting" && m.data?.opps && m.data?.mode !== "existente" && (
                         <div className="mt-3 grid gap-2 xl:grid-cols-3">
                           {m.data.opps.map((op: any, k: number) => (
                             <div key={k} className="rounded-xl border border-line p-3 text-xs">

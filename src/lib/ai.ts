@@ -117,6 +117,49 @@ export async function generateText(o: TextOpts): Promise<string> {
   return out;
 }
 
+// Programação (sites, apps, páginas e produtos do Pedro): feita pelo Claude quando houver a chave da Anthropic.
+// Sem a chave, cai no modelo de texto mais avançado. Usa streaming para aguentar arquivos grandes.
+export async function generateCode(o: { system: string; prompt: string; maxTokens?: number }): Promise<string> {
+  const cfg = await getConfig();
+  const key = cfg.ANTHROPIC_API_KEY;
+  if (!key) return generateText({ system: o.system, prompt: o.prompt, temperature: 0.5, pro: true, noBusiness: true });
+  const global = usesGlobal(cfg, "ANTHROPIC_API_KEY");
+  if (global) await (await import("./credits")).assertCredits("codigo");
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: cfg.ANTHROPIC_MODEL || "claude-opus-5-5", max_tokens: o.maxTokens ?? 32000, system: o.system, messages: [{ role: "user", content: o.prompt }], stream: true }),
+    signal: AbortSignal.timeout(15 * 60_000),
+  });
+  if (!res.ok || !res.body) {
+    const t = await res.text().catch(() => "");
+    let msg = t.slice(0, 300); try { msg = JSON.parse(t)?.error?.message ?? msg; } catch { /* texto */ }
+    throw new Error(`Claude: ${res.status} ${msg}`);
+  }
+  const reader = res.body.getReader(); const dec = new TextDecoder();
+  let buf = "", out = "", stop = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith("data:")) continue;
+      try {
+        const ev = JSON.parse(line.slice(5));
+        if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta") out += ev.delta.text;
+        else if (ev.type === "message_delta" && ev.delta?.stop_reason) stop = ev.delta.stop_reason;
+        else if (ev.type === "error") throw new Error(`Claude: ${ev.error?.message ?? "erro"}`);
+      } catch (e) { if ((e as Error).message.startsWith("Claude:")) throw e; }
+    }
+  }
+  if (!out.trim()) throw new Error("O Claude não devolveu o código. Tente de novo.");
+  if (stop === "max_tokens") console.warn("[claude] resposta cortada no limite de tokens");
+  if (global) await (await import("./credits")).chargeCredits("codigo").catch((e) => console.warn("[creditos]", e?.message));
+  return out;
+}
+
 export async function generateJSON<T>(o: Omit<TextOpts, "json">): Promise<T> {
   const text = await generateText({ ...o, json: true });
   const clean = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();

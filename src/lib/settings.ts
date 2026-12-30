@@ -73,6 +73,8 @@ export const SETTINGS: SettingDef[] = [
 
   { key: "OPENAI_API_KEY", label: "OpenAI API Key", group: "ai", type: "password", placeholder: "sk-..." },
   { key: "GEMINI_API_KEY", label: "Google Gemini API Key", group: "ai", type: "password", placeholder: "AIza..." },
+  { key: "ANTHROPIC_API_KEY", label: "Claude (Anthropic) API Key – programação de sites, apps e páginas do Pedro", group: "ai", type: "password", placeholder: "sk-ant-..." },
+  { key: "ANTHROPIC_MODEL", label: "Modelo do Claude para programação", group: "ai", default: "claude-opus-5-5", advanced: true },
   { key: "AI_TEXT_PROVIDER", label: "IA para textos, estratégias e análises", group: "ai", type: "select", options: AI_PROVIDERS, default: "openai" , advanced: true },
   { key: "AI_IMAGE_PROVIDER", label: "IA para imagens", group: "ai", type: "select", options: AI_PROVIDERS, default: "openai" , advanced: true },
   { key: "OPENAI_TEXT_MODEL", label: "Modelo de texto OpenAI", group: "ai", default: "gpt-4o" , advanced: true },
@@ -353,7 +355,7 @@ SETTINGS.push(
 );
 
 // Chaves que a clínica pode herdar do Super Admin (permissão "Usar Chaves Globais do Admin")
-export const GLOBAL_KEY_FALLBACK = ["OPENAI_API_KEY", "GEMINI_API_KEY", "ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID"];
+export const GLOBAL_KEY_FALLBACK = ["OPENAI_API_KEY", "GEMINI_API_KEY", "ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID"];
 export const MASTER_ORG = "org_matriz";
 
 // Credenciais globais (do Super Admin), definidas nas variáveis de ambiente da Netlify
