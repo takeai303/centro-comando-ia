@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @next/next/no-img-element */
 // Missão do Time: você dá o objetivo, o Atlas (Gerente do Time) escala os especialistas e o Thiago dá nota em cada etapa
 import { useEffect, useState } from "react";
-import { Rocket, Check, Loader2, AlertTriangle, ExternalLink, Trash2, RotateCcw, Copy, ClipboardList, ThumbsUp, PencilLine } from "lucide-react";
+import { Rocket, Check, Loader2, AlertTriangle, ExternalLink, Trash2, RotateCcw, Copy, ClipboardList, ThumbsUp, ThumbsDown } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { AgentFace } from "@/components/AgentFace";
 import { apiFetch, Button, Card, Textarea } from "@/components/ui";
@@ -41,14 +41,46 @@ function Ficha({ onReady }: { onReady: (ok: boolean) => void }) {
   );
 }
 
+// Referências reais que o Nando garimpou (anúncios no ar e produtos mais vendidos)
+function Refs({ refs, used }: { refs: any[]; used?: number[] }) {
+  if (!refs?.length) return null;
+  return (
+    <details className="mt-3" open>
+      <summary className="cursor-pointer text-xs font-bold text-accent">🔎 {refs.length} referências que o Nando garimpou</summary>
+      <div className="mt-2 grid gap-2 xl:grid-cols-2">
+        {refs.map((r: any, i: number) => (
+          <a key={i} href={r.url || undefined} target="_blank" rel="noreferrer" className={cn("flex gap-2 rounded-xl border p-2 text-xs hover:border-accent/60", used?.includes(i + 1) ? "border-accent bg-accent/5" : "border-line")}>
+            {r.img ? <img src={r.img} alt="" className="h-14 w-14 flex-none rounded-lg object-cover" /> : <div className="flex h-14 w-14 flex-none items-center justify-center rounded-lg bg-panel-2 text-lg">{r.fonte?.includes("Meta") ? "📣" : "🛒"}</div>}
+            <div className="min-w-0"><span className="text-[10px] font-bold uppercase text-muted">[{i + 1}] {r.fonte}</span><b className="line-clamp-2 block">{r.title}{r.sub ? ` – ${r.sub}` : ""}</b>
+              <span className="text-muted">{[r.price != null && `R$ ${r.price}`, r.sold != null && `${r.sold} vendidos`, r.rating != null && `nota ${r.rating}`, r.days != null && `no ar há ${r.days} dias`].filter(Boolean).join(" · ")}</span></div>
+          </a>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+// Rejeitar e comentar qualquer etapa (o time refaz ela e as seguintes)
+function Redo({ onRedo, radar }: { onRedo: (t: string) => void; radar?: boolean }) {
+  const [open, setOpen] = useState(false); const [t, setT] = useState("");
+  if (!open) return <button onClick={() => setOpen(true)} className="inline-flex items-center gap-1 rounded-lg border border-bad/40 px-2.5 py-1 text-xs text-bad"><ThumbsDown className="h-3.5 w-3.5" /> {radar ? "Nenhuma serve" : "Rejeitar e comentar"}</button>;
+  return (
+    <div className="mt-2 w-full rounded-xl border border-bad/30 bg-bad/5 p-3 text-xs">
+      <b>{radar ? "O que você quer no lugar?" : "O que ficou ruim?"}</b>
+      <p className="text-muted">{radar ? "O Nando garimpa de novo seguindo o seu comentário." : "O especialista refaz esta etapa seguindo o seu comentário. As etapas seguintes são refeitas também, porque dependem desta."}</p>
+      <div className="mt-2 flex gap-2"><input value={t} onChange={(e) => setT(e.target.value)} placeholder={radar ? "Ex.: quero algo para mulheres acima de 40, com receitas" : "Ex.: a página está feia, quero mais moderna, com mockup do e-book e prova"} className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-2 py-1.5" /><Button size="sm" onClick={() => { onRedo(t); setOpen(false); setT(""); }} disabled={t.trim().length < 3}>Refazer</Button></div>
+    </div>
+  );
+}
+
 function Review({ onApprove, onAdjust }: { onApprove: () => void; onAdjust: (t: string) => void }) {
   const [t, setT] = useState(""); const [adj, setAdj] = useState(false);
   return (
     <div className="mt-3 rounded-xl border border-accent/40 bg-accent/5 p-3 text-xs">
       <b className="text-sm">A aprovação é sua</b>
-      <p className="mt-0.5 text-muted">Veja a entrega abaixo. Aprovando, o time segue para a próxima etapa.</p>
-      <div className="mt-2 flex flex-wrap gap-2"><Button size="sm" onClick={onApprove}><ThumbsUp className="h-3.5 w-3.5" /> Aprovar</Button><Button size="sm" variant="ghost" onClick={() => setAdj((x) => !x)}><PencilLine className="h-3.5 w-3.5" /> Pedir ajuste</Button></div>
-      {adj && <div className="mt-2 flex gap-2"><input value={t} onChange={(e) => setT(e.target.value)} placeholder="Ex.: deixe a headline mais direta e fale do frete grátis" className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-2 py-1.5" /><Button size="sm" onClick={() => onAdjust(t)} disabled={t.trim().length < 3}>Refazer</Button></div>}
+      <p className="mt-0.5 text-muted">Abra e veja a entrega abaixo. Aprovando, o time segue. Rejeitando, o especialista refaz seguindo o seu comentário.</p>
+      <div className="mt-2 flex flex-wrap gap-2"><Button size="sm" onClick={onApprove}><ThumbsUp className="h-3.5 w-3.5" /> Aprovar</Button><Button size="sm" variant="ghost" onClick={() => setAdj((x) => !x)}><ThumbsDown className="h-3.5 w-3.5" /> Rejeitar e comentar</Button></div>
+      {adj && <div className="mt-2 flex gap-2"><input value={t} onChange={(e) => setT(e.target.value)} placeholder="O que ficou ruim? Ex.: a página está feia, quero mais moderna e com mockup do produto" className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-2 py-1.5" /><Button size="sm" onClick={() => onAdjust(t)} disabled={t.trim().length < 3}>Refazer</Button></div>}
     </div>
   );
 }
@@ -103,8 +135,10 @@ export default function Page() {
                         {o?.nota != null && <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold", o.nota >= 7 ? "bg-ok/15 text-ok" : "bg-amber-500/15 text-amber-600")}>Thiago: {o.nota}/10</span>}
                         {o?.status === "done" ? <Check className="h-5 w-5 text-ok" /> : o?.status === "error" ? <AlertTriangle className="h-5 w-5 text-bad" /> : active ? <Loader2 className="h-5 w-5 animate-spin text-accent" /> : null}
                       </div>
+                      {active && m.data?.doing && <p className="mt-2 flex items-center gap-2 text-xs text-accent"><Loader2 className="h-3.5 w-3.5 animate-spin" /> {m.data.doing}</p>}
+                      {s.key === "radar" && <Refs refs={m.data?.refs} used={m.data?.chosen != null ? m.data?.opps?.[m.data.chosen]?.refs : undefined} />}
                       {s.key === "radar" && m.status === "awaiting" && m.data?.opps && (
-                        <div className="mt-3 grid gap-2 md:grid-cols-3">
+                        <div className="mt-3 grid gap-2 xl:grid-cols-3">
                           {m.data.opps.map((op: any, k: number) => (
                             <div key={k} className="rounded-xl border border-line p-3 text-xs">
                               <div className="flex items-center justify-between"><b className="text-sm">{op.nome}</b><span className="rounded bg-accent px-1.5 font-bold text-white">{op.nota}/10</span></div>
@@ -112,6 +146,7 @@ export default function Page() {
                               <p className="mt-1"><b>Para:</b> {op.publico}</p>
                               <p className="mt-1"><b>Promessa:</b> {op.promessa}</p>
                               <p className="mt-1 text-muted">{op.por_que}</p>
+                              {op.refs?.length > 0 && <p className="mt-1 text-[10px] text-accent">Baseada nas referências {op.refs.map((n: number) => `[${n}]`).join(" ")}</p>}
                               <Button size="sm" className="mt-2 w-full" onClick={() => act({ index: k })}>Aprovar esta</Button>
                             </div>
                           ))}
@@ -124,7 +159,7 @@ export default function Page() {
                           <button onClick={() => act({ internal: true })} className="mt-2 text-accent underline">Prefiro usar o checkout do painel</button>
                         </div>
                       )}
-                      {m.status === "awaiting" && m.data?.review === s.key && <Review onApprove={() => act({ approve: true })} onAdjust={(t) => act({ adjust: t })} />}
+                      {m.status === "awaiting" && m.data?.review === s.key && <>{o?.nota != null && o.nota < 7 && <p className="mt-2 rounded-lg bg-amber-500/10 p-2 text-xs text-amber-700">⚠️ O Thiago não aprovou esta entrega ({o.nota}/10). Veja o motivo abaixo e peça um ajuste se concordar.</p>}<Review onApprove={() => act({ approve: true })} onAdjust={(t) => act({ adjust: t })} /></>}
                       {o?.text && s.key !== "radar" && <details className="mt-2 text-sm"><summary className="cursor-pointer text-xs text-accent">Ver a entrega</summary><div className="group relative mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-xl bg-panel-2 p-3 text-xs">{o.text}<button onClick={() => navigator.clipboard.writeText(o.text)} className="absolute right-2 top-2 rounded-full border border-line bg-panel p-1"><Copy className="h-3 w-3" /></button></div></details>}
                       {s.key === "radar" && o?.text && m.status !== "awaiting" && <p className="mt-2 whitespace-pre-wrap text-xs text-muted">{o.text}{m.data?.chosen != null ? `\n\nAprovada: ${m.data.opps?.[m.data.chosen]?.nome}` : ""}</p>}
                       {o?.motivo && <p className="mt-1 text-xs text-muted">🧭 {o.motivo}</p>}
@@ -134,6 +169,7 @@ export default function Page() {
                         {(o?.links ?? []).filter((l: any) => l.url !== o?.link).map((l: any) => <a key={l.url} href={l.url} target={l.url.startsWith("/") ? undefined : "_blank"} rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-xs">{l.label}</a>)}
                       </div>
                       {o?.status === "error" && <Button size="sm" variant="ghost" className="mt-2" onClick={() => act({ retry: true })}><RotateCcw className="h-3.5 w-3.5" /> Tentar de novo</Button>}
+                      {s.key !== "final" && !["queued", "running"].includes(m.status) && (o?.status === "done" || (s.key === "radar" && m.data?.opps)) && !(m.status === "awaiting" && m.data?.review === s.key) && <div className="mt-2"><Redo radar={s.key === "radar" && m.status === "awaiting"} onRedo={(t) => act({ redo: s.key, note: t })} /></div>}
                     </div>
                   );
                 })}

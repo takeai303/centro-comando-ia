@@ -3,7 +3,7 @@ import { getConfig, type Config } from "./settings";
 
 export type Provider = "openai" | "gemini";
 
-type TextOpts = { system?: string; prompt: string; json?: boolean; provider?: Provider; temperature?: number; pro?: boolean };
+type TextOpts = { system?: string; prompt: string; json?: boolean; provider?: Provider; temperature?: number; pro?: boolean; noBusiness?: boolean };
 
 async function fetchJSON(url: string, init: RequestInit, label: string) {
   const res = await fetch(url, init);
@@ -107,7 +107,7 @@ const usesGlobal = (cfg: Config, key: string) => (cfg.__GLOBAL_USED || "").split
 export async function generateText(o: TextOpts): Promise<string> {
   const cfg = await getConfig();
   const provider = (o.provider || cfg.AI_TEXT_PROVIDER || "openai") as Provider;
-  const ctx = businessContext(cfg);
+  const ctx = o.noBusiness ? "" : businessContext(cfg);
   const system = [o.system, ctx].filter(Boolean).join("\n\n");
   const global = usesGlobal(cfg, provider === "gemini" ? "GEMINI_API_KEY" : "OPENAI_API_KEY");
   const kind = o.pro ? "texto_pro" : "texto";

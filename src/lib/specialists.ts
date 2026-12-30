@@ -133,15 +133,16 @@ ENTREGA: plano de 90 dias dividido em semanas, com prioridades, responsável de 
 export type ChatMsg = { role: "user" | "assistant"; text: string };
 
 // Toda entrega passa pela supervisão do Thiago (Estrategista): nota de 0 a 10, abaixo de 7 é refeita.
-export async function specialistReplyFull(id: SpecialistId, messages: ChatMsg[], extraContext = "") {
+export async function specialistReplyFull(id: SpecialistId, messages: ChatMsg[], extraContext = "", opts: { context?: string } = {}) {
   const sp = SPECIALISTS.find((s) => s.id === id);
   if (!sp) throw new Error("Especialista não encontrado.");
   const cfg = await getConfig();
   const { profileContext } = await import("./business-profile");
-  const empresa = [cfg.BUSINESS_NAME && `Empresa do cliente: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre a empresa: ${cfg.BUSINESS_DESCRIPTION}`, await profileContext()].filter(Boolean).join("\n");
+  // Na Missão do Time o contexto é o produto da missão (não os outros produtos da empresa)
+  const empresa = opts.context ?? [cfg.BUSINESS_NAME && `Empresa do cliente: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre a empresa: ${cfg.BUSINESS_DESCRIPTION}`, await profileContext()].filter(Boolean).join("\n");
   const hist = messages.slice(-16).map((m) => `${m.role === "user" ? "CLIENTE" : sp.name.toUpperCase()}: ${m.text}`).join("\n\n");
   const base = `${empresa ? `${empresa}\n\n` : ""}${extraContext ? `DADOS DISPONÍVEIS:\n${extraContext}\n\n` : ""}CONVERSA ATÉ AGORA:\n${hist}\n\nResponda à última mensagem do CLIENTE como ${sp.name}.`;
-  const produce = async (feedback: string) => cleanText(await generateText({ system: `${ROLE[id]}\n\n${RULES}`, prompt: feedback ? `${base}\n\n${feedback}` : base, temperature: 0.7, pro: true }));
+  const produce = async (feedback: string) => cleanText(await generateText({ system: `${ROLE[id]}\n\n${RULES}`, prompt: feedback ? `${base}\n\n${feedback}` : base, temperature: 0.7, pro: true, noBusiness: opts.context != null }));
   if (id === "estrategista") return { text: await produce(""), review: null };
   const ask = [...messages].reverse().find((m) => m.role === "user")?.text ?? "";
   const { supervise } = await import("./supervisor");

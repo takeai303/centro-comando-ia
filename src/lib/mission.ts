@@ -19,10 +19,11 @@ export const STEPS = [
   { key: "final", agent: "Thiago · Estrategista", title: "Revisa tudo e entrega" },
 ] as const;
 // Etapas que param para o cliente aprovar ou pedir ajuste ("a aprovação é sua")
-export const REVIEW = ["copy", "funil", "criativos"] as const;
+export const REVIEW = ["produto", "copy", "pagina", "funil", "criativos", "campanha"] as const;
 type StepOut = { status: "done" | "error"; text?: string; link?: string; links?: { label: string; url: string }[]; images?: string[]; nota?: number; motivo?: string; at?: string };
-type Opp = { nome: string; formato: string; preco: number; publico: string; dor: string; promessa: string; por_que: string; nota: number };
-type Data = { checkoutUrl?: string; useInternal?: boolean; waitCheckout?: boolean; steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; funnelId?: string; funnelUrl?: string; review?: string; fb?: Record<string, string>; ads?: { titulo: string; texto: string; img?: string }[]; campaignId?: string; budget?: number; live?: boolean; error?: string };
+type Opp = { nome: string; formato: string; preco: number; publico: string; dor: string; promessa: string; por_que: string; nota: number; refs?: number[] };
+export type Ref = { fonte: string; title: string; sub?: string; text?: string; price?: number; sold?: number; rating?: number; days?: number; url?: string; img?: string };
+type Data = { checkoutUrl?: string; useInternal?: boolean; waitCheckout?: boolean; steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; funnelId?: string; funnelUrl?: string; review?: string; fb?: Record<string, string>; ads?: { titulo: string; texto: string; img?: string }[]; campaignId?: string; budget?: number; live?: boolean; refs?: Ref[]; doing?: string; error?: string };
 
 const business = (cfg: Record<string, string>) => [cfg.BUSINESS_NAME && `Empresa: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n");
 
@@ -61,6 +62,22 @@ export async function reviewMission(id: string, approve: boolean, note = "") {
   const steps = { ...(d.steps ?? {}) }; delete steps[key];
   return prisma.mission.update({ where: { id }, data: { status: "queued", data: { ...d, review: undefined, steps, fb: { ...(d.fb ?? {}), [key]: note.trim().slice(0, 800) } } as object } });
 }
+// Rejeitar/refazer QUALQUER etapa, a qualquer momento, com o comentário do cliente.
+// As etapas seguintes dependem dela, então são refeitas também (na ordem).
+export async function redoStep(id: string, key: string, note: string) {
+  const m = await prisma.mission.findFirst({ where: { id } });
+  if (!m) throw new Error("Missão não encontrada.");
+  if (m.status === "running" || m.status === "queued") throw new Error("O time está trabalhando nesta missão agora. Espere terminar a etapa atual.");
+  const idx = STEPS.findIndex((x) => x.key === key);
+  if (idx < 0 || key === "final") throw new Error("Etapa inválida.");
+  if (note.trim().length < 3) throw new Error("Diga o que ficou ruim ou o que você quer.");
+  const d = { ...(m.data as Data) };
+  const steps = { ...(d.steps ?? {}) };
+  for (const s2 of STEPS.slice(idx)) delete steps[s2.key];
+  if (idx === 0) { d.opps = undefined; d.chosen = undefined; d.refs = undefined; }
+  if (idx <= STEPS.findIndex((x) => x.key === "campanha")) { d.campaignId = undefined; d.live = undefined; }
+  return prisma.mission.update({ where: { id }, data: { status: "queued", step: idx, data: { ...d, steps, review: undefined, waitCheckout: false, error: undefined, fb: { ...(d.fb ?? {}), [key]: note.trim().slice(0, 800) } } as object } });
+}
 export async function deleteMission(id: string) { await prisma.mission.deleteMany({ where: { id } }); return { ok: true }; }
 
 // Manda para o WhatsApp de aprovações (texto ou imagem com legenda)
@@ -93,6 +110,8 @@ export async function handleMissionReply(raw: string): Promise<string | null> {
       if (/^(painel|checkout do painel|usar o painel)$/.test(t)) { await setCheckout(m.id, "", true); kick(); return "🛒 Combinado, vamos usar o checkout do painel. O time continua."; }
       return null;
     }
+    const none = raw.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/^(nenhuma|nenhum|nao gostei|garimpar de novo)\s*[:,-]?\s*(.*)$/i);
+    if (d.opps?.length && none) { await redoStep(m.id, "radar", none[2].trim().length >= 3 ? none[2] : "Nenhuma das 3 serviu. Traga oportunidades diferentes e mais fortes."); kick(); return "🔎 Certo! O Nando vai garimpar de novo com o seu comentário e eu te mando novas opções."; }
     if (d.opps?.length && /^[1-3]$/.test(t) && d.opps[Number(t) - 1]) { await chooseOpportunity(m.id, Number(t) - 1); kick(); return `👍 Escolhida: ${d.opps[Number(t) - 1].nome}. O Pedro já começa a criar o produto.`; }
     return null;
   }
@@ -108,6 +127,10 @@ export async function handleMissionReply(raw: string): Promise<string | null> {
   return null;
 }
 
+// Toda IA da missão trabalha só com o produto da missão (sem misturar com os outros produtos da empresa)
+const gT = (o: Parameters<typeof generateText>[0]) => generateText({ ...o, noBusiness: true });
+const gJ = <T,>(o: Parameters<typeof generateJSON>[0]) => generateJSON<T>({ ...o, noBusiness: true });
+
 async function supervised(specialist: string, label: string, ask: string, produce: (fb: string) => Promise<string>, snapshot?: (o: string) => string) {
   const { supervise } = await import("./supervisor");
   return supervise({ specialist, label, ask, produce, snapshot });
@@ -117,34 +140,53 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
   const cfg = await getConfig();
   const d = { ...(m.data as Data) }; d.steps = { ...(d.steps ?? {}) };
   const key = STEPS[m.step].key;
-  const { profileContext } = await import("./business-profile");
-  const biz = [business(cfg), await profileContext()].filter(Boolean).join("\n");
+  const { getProfile } = await import("./business-profile");
+  const pf = await getProfile().catch(() => ({} as Record<string, string>));
+  const biz = [
+    "QUEM VENDE (use só o tom e as regras; o produto desta missão é o descrito no OBJETIVO/PRODUTO, não fale dos outros produtos ou serviços da empresa):",
+    cfg.BUSINESS_NAME && `- Marca: ${cfg.BUSINESS_NAME}`,
+    pf.compram && `- Como os clientes compram: ${pf.compram}`,
+    pf.jeito && `- Tom de voz: ${pf.jeito}`,
+    pf.proibido && `- NUNCA dizer ou prometer: ${pf.proibido}`,
+  ].filter(Boolean).join("\n");
+  void business;
+  const doing = async (t: string) => { d.doing = t; await prisma.mission.update({ where: { id: m.id }, data: { data: d as object } }).catch(() => {}); };
   const adj = d.fb?.[key] ? `\n\nAJUSTE PEDIDO PELO CLIENTE (obrigatório seguir): ${d.fb[key]}` : "";
   const opp = d.opps?.[d.chosen ?? 0];
-  const brief = opp ? `Produto: ${opp.nome} (${opp.formato}), preço R$ ${opp.preco}. Público: ${opp.publico}. Dor: ${opp.dor}. Promessa: ${opp.promessa}.` : "";
+  const brief = opp ? `OBJETIVO DO CLIENTE: ${m.goal}\nPRODUTO: ${opp.nome} (${opp.formato}), preço R$ ${opp.preco}. Público: ${opp.publico}. Dor: ${opp.dor}. Promessa: ${opp.promessa}. Por que vende: ${opp.por_que}` : `OBJETIVO DO CLIENTE: ${m.goal}`;
   const now = new Date().toISOString();
 
   if (key === "radar") {
-    let ads = "";
+    // Nando garimpa referências REAIS (anúncios no ar há mais tempo e produtos que mais vendem) e mostra tudo no painel
+    const refs: Ref[] = [];
+    const kw = (await gT({ prompt: `Objetivo: ${m.goal}${adj}\nResponda só com 2 a 4 palavras-chave curtas em português, do jeito que o público pesquisa (ex.: "emagrecer rápido", "receitas fit"). Sem aspas.`, temperature: 0.2 })).replace(/["\n]/g, " ").trim().slice(0, 60);
+    const { runIntel, mineProducts } = await import("./intel");
+    await doing(`Nando está pesquisando anúncios ativos na Biblioteca de Anúncios da Meta sobre "${kw}"...`);
     try {
-      const { runIntel } = await import("./intel");
-      const kw = (await generateText({ prompt: `Objetivo: ${m.goal}\nResponda só com 2 a 4 palavras-chave curtas em português para pesquisar anúncios na Biblioteca de Anúncios da Meta.`, temperature: 0.2 })).replace(/["\n]/g, " ").trim().slice(0, 60);
       const r = await runIntel("metaads", kw);
-      ads = (r.items as any[]).slice(0, 15).map((a) => `- ${a.title}: ${String(a.sub ?? "")} ${String(a.text ?? "").slice(0, 160)}${a.days ? ` (no ar há ${a.days} dias)` : ""}`).join("\n");
-    } catch (e) { ads = `(sem dados de anúncios: ${(e as Error).message})`; }
-    const r = await supervised("estrategista", "Radar (oportunidades)", `Objetivo: ${m.goal}`, async (fb) => JSON.stringify(await generateJSON<{ opps: Opp[] }>({
-      system: `Você é o Radar do Time de IA: encontra oportunidades de produto que já estão vendendo. Com base no objetivo e nos anúncios ativos (os que estão no ar há mais tempo são os que dão lucro), proponha as 3 MELHORES oportunidades de produto para o cliente vender, preferindo produtos digitais simples de criar (e-book, guia, planilha, checklist, mini curso) ou serviços. Para cada uma: {"nome","formato","preco" (número em reais),"publico","dor","promessa","por_que" (por que vai vender, citando os sinais dos anúncios),"nota" (0 a 10, chance de vender)}. Responda em JSON {"opps":[...]}. Português do Brasil, nada de promessa de ganho garantido.`,
-      prompt: `${biz}\nObjetivo: ${m.goal}\n\nANÚNCIOS ATIVOS ENCONTRADOS:\n${ads}${fb ? `\n\n${fb}` : ""}`, temperature: 0.7,
+      for (const a of (r.items as Record<string, unknown>[]).sort((x, y) => Number(y.days ?? 0) - Number(x.days ?? 0)).slice(0, 8)) refs.push({ fonte: "Anúncio da Meta", title: String(a.title ?? ""), sub: String(a.sub ?? ""), text: String(a.text ?? "").slice(0, 300), days: a.days as number | undefined, url: a.url as string | undefined, img: a.img as string | undefined });
+    } catch (e) { console.warn("[missao] anuncios:", (e as Error).message); }
+    await doing(`Nando está garimpando os produtos mais vendidos sobre "${kw}" na Shopee, no Mercado Livre e na Amazon...`);
+    try {
+      const r = await mineProducts(kw);
+      for (const p of (r.items as Record<string, unknown>[]).slice(0, 8)) refs.push({ fonte: String(p.market ?? p.source ?? "Marketplace"), title: String(p.title ?? ""), price: p.price as number | undefined, sold: p.sold as number | undefined, rating: p.rating as number | undefined, url: p.url as string | undefined, img: p.img as string | undefined });
+    } catch (e) { console.warn("[missao] produtos:", (e as Error).message); }
+    d.refs = refs;
+    await doing(refs.length ? `Nando achou ${refs.length} referências. Thiago está escolhendo as 3 melhores oportunidades...` : "Não encontrei referências agora. Thiago está montando as oportunidades com o que sabe do mercado...");
+    const lista = refs.map((x, i) => `[${i + 1}] ${x.fonte}: ${x.title}${x.sub ? ` – ${x.sub}` : ""}${x.price ? ` · R$ ${x.price}` : ""}${x.sold ? ` · ${x.sold} vendidos` : ""}${x.days != null ? ` · anúncio no ar há ${x.days} dias` : ""}${x.text ? ` · "${x.text.slice(0, 160)}"` : ""}`).join("\n");
+    const r = await supervised("estrategista", "Nando e Thiago (oportunidades)", `${biz}\nObjetivo: ${m.goal}${adj}\n\nREFERÊNCIAS:\n${lista}`, async (fb) => JSON.stringify(await gJ<{ opps: Opp[] }>({
+      system: `Você é Thiago, estrategista, com o Nando (espião de mercado). Com base no OBJETIVO e nas REFERÊNCIAS reais (anúncios no ar há mais tempo dão lucro; produtos com mais vendas mostram demanda), proponha as 3 MELHORES oportunidades de produto para o cliente vender. Prefira produtos digitais simples de criar e entregar (e-book/guia, planilha, checklist, desafio, mini curso) ou serviços, coerentes com o objetivo e a faixa de preço pedida. Cada oportunidade precisa ser ESPECÍFICA (nome que vende, público bem definido, dor real, promessa concreta sem garantia de resultado) e citar as referências que a sustentam pelos números entre colchetes. JSON {"opps":[{"nome","formato","preco" (número em reais),"publico","dor","promessa","por_que" (cite os sinais das referências),"nota" (0 a 10, chance de vender),"refs" (lista dos números das referências usadas)}]}. Português do Brasil.`,
+      prompt: `${biz}\nOBJETIVO: ${m.goal}${adj}\n\nREFERÊNCIAS ENCONTRADAS:\n${lista || "(nenhuma)"}${fb ? `\n\n${fb}` : ""}`, temperature: 0.7,
     })));
     d.opps = (JSON.parse(r.output).opps ?? []).slice(0, 3);
+    d.chosen = undefined; d.doing = undefined;
     d.steps.radar = { status: "done", text: d.opps!.map((o, i) => `${i + 1}. ${o.nome} · R$ ${o.preco} · nota ${o.nota}/10`).join("\n"), nota: r.review?.nota, motivo: r.review?.motivo, at: now };
-    const { notifyOwner } = await import("./dev");
-    await notifyOwner(`🧭 *Missão do Time* – o Radar achou 3 oportunidades para: "${m.goal.slice(0, 80)}"\n\n${d.steps.radar.text}\n\nResponda aqui com *1*, *2* ou *3* para escolher (ou escolha no painel, em Escritório → Missão do Time).`).catch(() => {});
+    await sendOwner(`🧭 *Missão do Time* – o Nando garimpou ${refs.length} referências e o Thiago separou 3 oportunidades para: "${m.goal.slice(0, 80)}"\n\n${d.opps!.map((o, i) => `*${i + 1}. ${o.nome}* · R$ ${o.preco}\n${o.por_que}`).join("\n\n")}\n\nResponda *1*, *2* ou *3* para escolher. Se nenhuma servir, responda *NENHUMA:* e o que você quer (ex.: _nenhuma: quero algo para mulheres acima de 40_). As referências estão no painel, em Escritório → Missão do Time.`).catch(() => {});
     return { data: d, pause: true };
   }
   if (key === "produto") {
     const { HTML_RULES, extractHtml } = await import("./dev");
-    const r = await supervised("dev", "Pedro (Desenvolvedor Web)", `Criar o produto: ${brief}`, async (fb) => extractHtml(await generateText({
+    const r = await supervised("dev", "Pedro (Desenvolvedor Web)", `Criar o produto: ${brief}`, async (fb) => extractHtml(await gT({
       system: `${HTML_RULES}\nAgora você está criando o PRÓPRIO PRODUTO que o cliente vai vender (o conteúdo entregue a quem compra): se for e-book ou guia, escreva o conteúdo COMPLETO e de verdade (capa, sumário clicável, capítulos com passos práticos, exemplos, checklists e conclusão), bonito para ler no celular e com botão de imprimir/salvar em PDF; se for planilha/calculadora/checklist, faça a ferramenta funcionando.`,
       prompt: `${biz}\n${brief}${fb ? `\n\n${fb}` : ""}`, temperature: 0.6, pro: true,
     })), (h) => `Produto entregue (${h.length} caracteres):\n${h}`);
@@ -169,14 +211,23 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
   }
   if (key === "copy") {
     const { specialistReplyFull } = await import("./specialists");
-    const r = await specialistReplyFull("copywriter", [{ role: "user", text: `Escreva a copy COMPLETA da página de vendas deste produto (headline, subheadline, dores, solução, o que tem dentro, para quem é, bônus, garantia de 7 dias, FAQ com 5 perguntas e chamada final). ${brief}${adj}` }]);
+    const r = await specialistReplyFull("copywriter", [{ role: "user", text: `Escreva a copy COMPLETA da página de vendas deste produto (headline, subheadline, dores, solução, o que tem dentro, para quem é, bônus, garantia de 7 dias, FAQ com 5 perguntas e chamada final). ${brief}${adj}` }], "", { context: biz });
     d.copy = r.text;
     d.steps.copy = { status: "done", text: r.text, nota: r.review?.nota, motivo: r.review?.motivo, at: now };
   }
   if (key === "pagina") {
     const { HTML_RULES, extractHtml, devAppUrl } = await import("./dev");
-    const r = await supervised("dev", "Pedro (Desenvolvedor Web)", `Página de vendas: ${brief}`, async (fb) => extractHtml(await generateText({
-      system: `${HTML_RULES}\nCrie uma PÁGINA DE VENDAS de alta conversão usando a copy abaixo (não invente outra). Todos os botões de compra levam para: ${d.payUrl}`,
+    const r = await supervised("dev", "Pedro (Desenvolvedor Web)", `Página de vendas: ${brief}`, async (fb) => extractHtml(await gT({
+      system: `${HTML_RULES}
+Agora você é Pedro, desenvolvedor e designer de páginas de vendas de alto nível (padrão das melhores páginas de lançamento do Brasil). Crie uma PÁGINA DE VENDAS de alta conversão usando a COPY abaixo (não invente outra copy nem números, depoimentos ou resultados).
+DESIGN OBRIGATÓRIO:
+- Paleta coerente com o nicho (defina 1 cor principal forte, 1 cor de destaque para os botões e fundos claros alternando com 1 seção escura), tipografia Google Fonts (títulos fortes como Poppins/Montserrat 800, texto Inter 400), títulos grandes (40-56px no computador, 30-36px no celular), muito espaço em branco, largura máxima de 1100px.
+- HERO: headline enorme, subheadline, um mockup do produto feito em HTML/CSS (capa de e-book em 3D com sombra, ou tela de celular/planilha), botão grande de compra e selos (compra segura, acesso imediato, garantia de 7 dias).
+- Seções, nesta ordem, cada uma com fundo diferente e ícones SVG: dores (cards), virada/solução, o que você recebe (lista com ícones e o benefício de cada item), para quem é / para quem não é (duas colunas), bônus (cards com "valor" riscado só se estiver na copy), oferta (card central destacado com preço ancorado, parcelamento, botão pulsando e selos), garantia (selo circular de 7 dias), FAQ em acordeão funcionando, chamada final.
+- Botão de compra fixo no rodapé no celular, aparecendo depois do hero. Todos os botões de compra levam para: ${d.payUrl}
+- Animações suaves ao rolar (IntersectionObserver), hover nos botões, nada pesado. Imagens de apoio: https://images.unsplash.com com tema do nicho (pessoas reais, sem marcas), sempre com alt e object-fit.
+- Sem depoimentos inventados: se a copy não tiver depoimentos, use uma seção "Como funciona em 3 passos" no lugar.
+- Rodapé com aviso de que os resultados variam de pessoa para pessoa e links de Termos e Privacidade.`,
       prompt: `${biz}\n${brief}\n\nCOPY:\n${d.copy ?? ""}${fb ? `\n\n${fb}` : ""}`, temperature: 0.5, pro: true,
     })), (h) => `Página (${h.length} caracteres):\n${h}`);
     const app = await prisma.devApp.create({ data: { organizationId: currentOrgId(), name: `Página · ${opp?.nome ?? "Produto"}`.slice(0, 80), request: brief.slice(0, 2000), html: r.output } });
@@ -186,7 +237,7 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
   }
   if (key === "funil") {
     // Funil no estilo das plataformas (página de vendas → checkout → oferta extra → oferta mais barata → obrigado)
-    const offers = await generateJSON<{ upsell: { name: string; price: number; description: string }; downsell: { name: string; price: number; description: string } }>({
+    const offers = await gJ<{ upsell: { name: string; price: number; description: string }; downsell: { name: string; price: number; description: string } }>({
       system: `Você é o Thiago, estrategista digital. Monte a escada de valor do funil deste produto: uma OFERTA EXTRA (upsell) que complementa o produto principal e custa entre 1,5 e 3 vezes o preço dele, e uma OFERTA MAIS BARATA (downsell) para quem recusar a extra, custando entre 40% e 70% do preço da extra. Os dois precisam ser fáceis de entregar (versão completa, bônus, kit, acompanhamento). JSON {"upsell":{"name","price","description"},"downsell":{"name","price","description"}}. Preço em número (reais). Português do Brasil, sem promessa de ganho garantido.`,
       prompt: `${biz}\n${brief}${adj}`, temperature: 0.6,
     });
@@ -202,7 +253,7 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
     d.steps.funil = { status: "done", text: `Funil montado:\n1. Página de vendas\n2. Checkout${d.checkoutUrl ? " (da sua plataforma)" : ""}\n3. Oferta extra: ${offers.upsell?.name ?? "-"} (${money(offers.upsell?.price)})\n4. Oferta mais barata: ${offers.downsell?.name ?? "-"} (${money(offers.downsell?.price)})\n5. Página de obrigado\n\nO Rafael vai mandar o tráfego para a primeira página do funil.`, link: d.funnelUrl, links: [{ label: "Ver o funil no quadro", url: `/funis/${f.id}` }], at: now };
   }
   if (key === "criativos") {
-    const ai = await generateJSON<{ criativos: { imagem: string; titulo: string; texto: string }[] }>({
+    const ai = await gJ<{ criativos: { imagem: string; titulo: string; texto: string }[] }>({
       system: `Você é a Bia, social media sênior e diretora de arte de anúncios de alta conversão. Crie 3 criativos de anúncio para a Meta com ângulos diferentes (1: dor/problema, 2: desejo/resultado, 3: prova/identificação). A imagem precisa parar o scroll no celular: um foco só, contraste alto, pessoa do público ou o resultado em evidência, enquadramento vertical. O texto começa com um gancho forte na 1ª linha e termina com uma chamada única. Para cada um: "imagem" (descrição da arte para gerar a imagem: composição, cores, objeto principal, SEM textos e SEM logos de marcas), "titulo" (até 40 caracteres) e "texto" (texto principal do anúncio, até 3 linhas, com CTA). JSON {"criativos":[...]}. Português do Brasil.`,
       prompt: `${biz}\n${brief}${adj}`, temperature: 0.8,
     });
@@ -221,7 +272,7 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
   }
   if (key === "campanha") {
     const { specialistReplyFull } = await import("./specialists");
-    const r = await specialistReplyFull("trafego", [{ role: "user", text: `Monte a campanha na Meta para vender este produto pelo funil ${d.funnelUrl ?? d.pageUrl}: objetivo, público (interesses e idade), verba diária de teste começando em R$ 20 a R$ 30, estrutura de campanha/conjuntos/anúncios usando os 3 criativos abaixo, e as regras de quando pausar e quando escalar. ${brief}\n\nCRIATIVOS:\n${d.steps.criativos?.text ?? ""}` }]);
+    const r = await specialistReplyFull("trafego", [{ role: "user", text: `Monte a campanha na Meta para vender este produto pelo funil ${d.funnelUrl ?? d.pageUrl}: objetivo, público (interesses e idade), verba diária de teste começando em R$ 20 a R$ 30, estrutura de campanha/conjuntos/anúncios usando os 3 criativos abaixo, e as regras de quando pausar e quando escalar. ${brief}\n\nCRIATIVOS:\n${d.steps.criativos?.text ?? ""}${adj}` }], "", { context: biz });
     let meta = "";
     if (cfg.META_ADS_ACCOUNT_ID && d.ads?.length) {
       // Conta da Meta conectada: o Rafael já cria a campanha lá, PAUSADA. Só vai ao ar quando o cliente mandar LIGAR.
@@ -253,7 +304,9 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
   if ((REVIEW as readonly string[]).includes(key) && d.steps[key]?.status === "done") {
     d.review = key;
     const who = STEPS[m.step].agent.split(" · ")[0];
-    const how = "\n\n✅ Responda *SIM* para aprovar, ou *AJUSTE* e o que mudar (ex.: _ajuste: headline mais direta_). Também dá para aprovar no painel, em Escritório → Missão do Time.";
+    const st = d.steps[key];
+    const thiago = st?.nota != null ? `\n\n🧭 Nota do Thiago: ${st.nota}/10${st.nota < 7 ? " (ele não aprovou: " + (st.motivo ?? "") + ")" : ""}` : "";
+    const how = `${thiago}\n\n✅ Responda *SIM* para aprovar, ou *AJUSTE:* e o que mudar (ex.: _ajuste: deixe a página mais bonita e com mais prova_). Também dá para aprovar, rejeitar e comentar no painel, em Escritório → Missão do Time.`;
     if (key === "criativos" && d.ads?.length) {
       for (const [i, a] of d.ads.entries()) {
         const img = a.img ? await prisma.storedImage.findFirst({ where: { id: a.img } }) : null;
@@ -281,6 +334,7 @@ export async function runMissions() {
       const m = await prisma.mission.findUniqueOrThrow({ where: { id: r.id } });
       try {
         const out = await runStep(m);
+        out.data.doing = undefined;
         const next = m.step + 1;
         await prisma.mission.update({ where: { id: m.id }, data: { data: out.data as object, step: out.pause ? m.step : next, status: out.pause ? "awaiting" : next >= STEPS.length ? "done" : "queued" } });
         n++;

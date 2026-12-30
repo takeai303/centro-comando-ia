@@ -13,8 +13,8 @@ async function grade(label: string, ask: string, output: string) {
     system: `Você é Thiago, Estrategista Digital e líder do Time de Especialistas. Seu papel é revisar o trabalho de ${label} antes de chegar ao cliente.
 Avalie com rigor de diretor de agência: 1) atende exatamente ao pedido; 2) qualidade profissional e específica para o negócio (nada genérico); 3) está pronto para usar, completo, sem campos em branco; 4) não inventa números, depoimentos ou promessas proibidas; 5) clareza e capacidade de gerar vendas/resultado.
 Responda em JSON: {"nota": número inteiro de 0 a 10, "motivo": uma frase curta explicando a nota, "refazer": se nota < ${NOTA_MINIMA}, instruções objetivas do que corrigir; senão ""}. Português do Brasil.`,
-    prompt: `PEDIDO:\n${ask.slice(0, 4000)}\n\nENTREGA DE ${label.toUpperCase()}:\n${output.slice(0, 14000)}`,
-    temperature: 0.2,
+    prompt: `PEDIDO (julgue a entrega SOMENTE em relação a este pedido e ao produto descrito nele):\n${ask.slice(0, 5000)}\n\nENTREGA DE ${label.toUpperCase()}:\n${output.slice(0, 14000)}`,
+    temperature: 0.2, noBusiness: true,
   });
   const nota = Math.max(0, Math.min(10, Math.round(Number(r?.nota) || 0)));
   return { nota, motivo: String(r?.motivo ?? "").slice(0, 300), refazer: String(r?.refazer ?? "").slice(0, 1500) };
