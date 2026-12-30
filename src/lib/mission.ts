@@ -335,6 +335,8 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
       downsell: offers.downsell?.name ? { name: offers.downsell.name, price: Number(offers.downsell.price) || 0, description: offers.downsell.description } : undefined,
       briefing: `${biz}\n${brief}\n\nCOPY APROVADA (use exatamente esta linha, headline e argumentos):\n${(d.copy ?? "").slice(0, 3500)}${extra}`,
     });
+    // Publica na hora (rascunho dá 404 para quem abre)
+    await prisma.funnel.update({ where: { id: f.id }, data: { status: "published" } }).catch(() => {}); await (await import("./funnels")).linkProducts(f.id).catch(() => {});
     d.funnelId = f.id; d.funnelUrl = funnelUrl(f.slug); d.pageUrl = d.funnelUrl;
     d.offers = { up: offers.upsell, down: offers.downsell };
     if (d.productId) await prisma.product.update({ where: { id: d.productId }, data: { salesUrl: d.pageUrl } }).catch(() => {});
@@ -349,6 +351,7 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
   if (key === "funil") {
     // Funil no estilo das plataformas (página de vendas → checkout → oferta extra → oferta mais barata → obrigado)
     if (!d.funnelId || d.fb?.funil) await buildFunnel(adj);
+    else await prisma.funnel.update({ where: { id: d.funnelId }, data: { status: "published" } }).then(() => import("./funnels")).then((x) => x.linkProducts(d.funnelId!)).catch(() => {});
     const money = (v: unknown) => `R$ ${(Number(v) || 0).toFixed(2).replace(".", ",")}`;
     d.steps.funil = { status: "done", text: `Funil montado:\n1. Página de vendas\n2. Checkout${d.checkoutUrl ? " (da sua plataforma)" : ""}\n3. Oferta extra: ${d.offers?.up?.name ?? "-"} (${money(d.offers?.up?.price)})\n4. Oferta mais barata: ${d.offers?.down?.name ?? "-"} (${money(d.offers?.down?.price)})\n5. Página de obrigado\n\nO Rafael vai mandar o tráfego para a primeira página do funil.`, link: d.funnelUrl, preview: d.funnelUrl, links: [{ label: "Ver e editar o funil no quadro", url: `/funis/${d.funnelId}` }], at: now };
   }

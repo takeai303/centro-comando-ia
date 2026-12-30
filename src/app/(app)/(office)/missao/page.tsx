@@ -81,7 +81,7 @@ function Preview({ url }: { url: string }) {
   return (
     <div className="mt-2">
       <button onClick={() => setOpen((x) => !x)} className="inline-flex items-center gap-1 rounded-lg border border-accent/50 bg-accent/5 px-2.5 py-1 text-xs font-bold text-accent">{open ? "Fechar a visualização" : "👀 Ver aqui no painel"}</button>
-      {open && <div className="mt-2 overflow-hidden rounded-2xl border border-line bg-white"><iframe src={url} title="Visualização" className="h-[680px] w-full" /></div>}
+      {open && <div className="mt-2 overflow-hidden rounded-2xl border border-line bg-white"><iframe src={url.includes("/f/") ? `${url}${url.includes("?") ? "&" : "?"}preview=1` : url} title="Visualização" className="h-[680px] w-full" /></div>}
     </div>
   );
 }

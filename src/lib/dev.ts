@@ -91,6 +91,7 @@ Responda em JSON: {"acao","nome" (nome curto do que será criado),"pedido","nich
     // Páginas de vendas saem do construtor de funis (mesma qualidade das páginas do painel: fotos, vídeo, oferta e checkout)
     const { createFunnelWithAI, funnelUrl } = await import("./funnels");
     const f = await createFunnelWithAI({ template: /captura|isca|gr[aá]tis/i.test(plan.pedido) ? "isca" : "vendas", name: (plan.nome || plan.produto || "Página de vendas").slice(0, 80), product: { name: plan.produto || plan.nome || "Produto", price: Number(plan.preco) || 47 }, briefing: `${empresa}\n\nPEDIDO DO CLIENTE: ${plan.pedido}${plan.checkout ? `\nCheckout: ${plan.checkout}` : ""}` } as Parameters<typeof createFunnelWithAI>[0]);
+    await prisma.funnel.update({ where: { id: f.id }, data: { status: "published" } }).catch(() => {}); await (await import("./funnels")).linkProducts(f.id).catch(() => {});
     const link = funnelUrl(f.slug);
     await notifyOwner(`💻 *Pedro · Desenvolvedor Web* – página pronta: *${plan.nome || plan.produto}*\n${link}\n\nPara editar textos, fotos, vídeo e preço: Funis de Vendas.`);
     return { reply: `Pronto! Montei a página "${plan.nome || plan.produto}" no construtor de funis, com fotos, oferta e botão de compra. Está no ar: ${link}\n\nVocê pode editar tudo (textos, fotos, vídeo, preço e checkout) em Funis de Vendas. Quer mudar alguma coisa? É só me falar.`, review: null, link, name: plan.nome };
