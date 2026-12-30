@@ -23,7 +23,7 @@ export const REVIEW = ["produto", "copy", "pagina", "funil", "criativos", "campa
 type StepOut = { status: "done" | "error"; text?: string; link?: string; links?: { label: string; url: string }[]; images?: string[]; preview?: string; nota?: number; motivo?: string; at?: string };
 type Opp = { nome: string; formato: string; preco: number; publico: string; dor: string; promessa: string; por_que: string; nota: number; refs?: number[]; provas?: string[]; como_vender?: string };
 export type Ref = { fonte: string; title: string; sub?: string; text?: string; price?: number; sold?: number; rating?: number; reviews?: number; days?: number; url?: string; img?: string; video?: string; images?: string[]; cta?: string; dest?: string; libUrl?: string; platforms?: string[]; variants?: number; pageAds?: number; pageTotal?: number; scale?: boolean; score?: number; heat?: string; sid?: string; idx?: number };
-type Data = { checkoutUrl?: string; useInternal?: boolean; waitCheckout?: boolean; steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; funnelId?: string; funnelUrl?: string; review?: string; fb?: Record<string, string>; ads?: { titulo: string; texto: string; img?: string }[]; campaignId?: string; budget?: number; live?: boolean; refs?: Ref[]; doing?: string; mode?: "novo" | "existente"; offers?: { up?: { name: string; price: number; description: string }; down?: { name: string; price: number; description: string } }; own?: { nome: string; preco: number; descricao: string; link?: string }; error?: string };
+type Data = { checkoutUrl?: string; useInternal?: boolean; waitCheckout?: boolean; steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; funnelId?: string; funnelUrl?: string; review?: string; fb?: Record<string, string>; ads?: { titulo: string; texto: string; img?: string; story?: string }[]; campaignId?: string; budget?: number; live?: boolean; refs?: Ref[]; doing?: string; mode?: "novo" | "existente"; coverId?: string; offers?: { up?: { name: string; price: number; description: string }; down?: { name: string; price: number; description: string } }; own?: { nome: string; preco: number; descricao: string; link?: string }; error?: string };
 
 const business = (cfg: Record<string, string>) => [cfg.BUSINESS_NAME && `Empresa: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n");
 
@@ -286,7 +286,7 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
     try {
       const g = await generateImage(`Capa de e-book profissional, fotografia editorial de alta qualidade, sem texto escrito, sem logotipos, tema: ${eb.titulo}. ${opp?.publico ?? ""}. Iluminação bonita, cores harmoniosas com ${eb.cor ?? "roxo"}.`);
       const st = await prisma.storedImage.create({ data: { organizationId: currentOrgId(), data: g.base64, mimeType: g.mimeType, prompt: `missao:${m.id}:capa` } });
-      coverId = st.id; cover = `${appUrl()}/api/public/ig-image/${st.id}`;
+      coverId = st.id; d.coverId = st.id; cover = `${appUrl()}/api/public/ig-image/${st.id}`;
     } catch (e) { console.warn("[missao] capa:", (e as Error).message); }
     const app = await prisma.devApp.create({ data: { organizationId: currentOrgId(), name: (eb.titulo || opp?.nome || "Produto").slice(0, 80), request: brief.slice(0, 2000), html: renderEbook(eb, cover) } });
     const { devAppUrl } = await import("./dev");
@@ -356,19 +356,33 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
     d.steps.funil = { status: "done", text: `Funil montado:\n1. Página de vendas\n2. Checkout${d.checkoutUrl ? " (da sua plataforma)" : ""}\n3. Oferta extra: ${d.offers?.up?.name ?? "-"} (${money(d.offers?.up?.price)})\n4. Oferta mais barata: ${d.offers?.down?.name ?? "-"} (${money(d.offers?.down?.price)})\n5. Página de obrigado\n\nO Rafael vai mandar o tráfego para a primeira página do funil.`, link: d.funnelUrl, preview: d.funnelUrl, links: [{ label: "Ver e editar o funil no quadro", url: `/funis/${d.funnelId}` }], at: now };
   }
   if (key === "criativos") {
-    const ai = await gJ<{ criativos: { imagem: string; titulo: string; texto: string }[] }>({
-      system: `Você é a Bia, social media sênior e diretora de arte de anúncios de alta conversão. Crie 3 criativos de anúncio para a Meta com ângulos diferentes (1: dor/problema, 2: desejo/resultado, 3: prova/identificação). A imagem precisa parar o scroll no celular: um foco só, contraste alto, pessoa do público ou o resultado em evidência, enquadramento vertical. O texto começa com um gancho forte na 1ª linha e termina com uma chamada única. Para cada um: "imagem" (descrição da arte para gerar a imagem: composição, cores, objeto principal, SEM textos e SEM logos de marcas), "titulo" (até 40 caracteres) e "texto" (texto principal do anúncio, até 3 linhas, com CTA). JSON {"criativos":[...]}. Português do Brasil.`,
-      prompt: `${biz}\n${brief}${adj}`, temperature: 0.8,
+    // Anúncio de verdade, no estilo dos anúncios quentes que o Nando achou: headline, destaque, selo, botão e mockup do produto
+    const hot = (d.refs ?? []).map((r, i) => ({ r, n: i + 1 })).filter((x) => x.r.fonte?.includes("Meta")).slice(0, 5);
+    const refTxt = hot.map(({ r, n }) => `[${n}] ${r.title}${r.sub ? ` – ${r.sub}` : ""} · ${r.video ? "vídeo" : (r.images?.length ?? 0) > 1 ? "carrossel" : "imagem"} · no ar há ${r.days ?? "?"} dias · ${r.variants ?? 1} versões · botão "${r.cta ?? "-"}"\nCOPY: ${(r.text ?? "").slice(0, 500).replace(/\s+/g, " ")}`).join("\n\n");
+    await doing("Bia está estudando os anúncios quentes dos concorrentes e criando os seus no mesmo estilo...");
+    const ai = await gJ<{ criativos: { ref?: number; angulo: string; headline: string; destaque: string; sub: string; cta: string; selo: string; titulo: string; texto: string; imagem: string; cor: string; por_que: string }[] }>({
+      system: `Você é a Bia, diretora de arte de anúncios de alta conversão, com o Lucas (copy). Crie 3 ANÚNCIOS completos para o produto, cada um MODELADO em um dos anúncios quentes dos concorrentes (mesmo ângulo, mesma estrutura de gancho e oferta, mesmo tipo de promessa), mas com texto ORIGINAL, sobre o produto do cliente, sem copiar frases, marcas ou promessas proibidas. Se não houver referências, use 3 ângulos: dor, desejo e prova.
+Para cada anúncio: "ref" (número da referência em que se baseou ou 0),"angulo","headline" (o texto GRANDE da arte: 4 a 9 palavras, forte, para parar o scroll),"destaque" (1 a 3 palavras da headline para pintar de amarelo),"sub" (frase curta embaixo da headline, até 12 palavras),"cta" (botão da arte, 2 ou 3 palavras),"selo" (etiqueta curta no topo, ex.: "E-book", "Só hoje", "Método SPIN", até 3 palavras; não invente preço que não foi informado),"titulo" (título do anúncio na Meta, até 40 caracteres),"texto" (texto principal: gancho na 1ª linha, 2 a 4 linhas, CTA),"imagem" (FOTO de fundo realista: pessoa do público na situação do ângulo ou o resultado; composição com espaço vazio embaixo para o texto; SEM texto e SEM logos),"cor" (hex da cor principal da marca/nicho),"por_que" (em 1 frase: o que você pegou do anúncio de referência e por que funciona)}. JSON {"criativos":[...]}. Português do Brasil, dentro das regras da Meta.`,
+      prompt: `${biz}\n${brief}${adj}\n\nANÚNCIOS QUENTES DOS CONCORRENTES:\n${refTxt || "(nenhum encontrado)"}`, temperature: 0.8,
     });
+    const { composeAd } = await import("./ad-creative");
+    const coverImg = d.coverId ? await prisma.storedImage.findFirst({ where: { id: d.coverId } }) : null;
     const imgs: string[] = []; const lines: string[] = []; d.ads = [];
-    for (const c of (ai.criativos ?? []).slice(0, 3)) {
-      lines.push(`${c.titulo}\n${c.texto}`);
-      const ad: { titulo: string; texto: string; img?: string } = { titulo: String(c.titulo ?? "").slice(0, 40), texto: String(c.texto ?? "").slice(0, 400) };
+    for (const [i, c] of (ai.criativos ?? []).slice(0, 3).entries()) {
+      await doing(`Bia está montando o anúncio ${i + 1} de 3...`);
+      const ad: { titulo: string; texto: string; img?: string; story?: string } = { titulo: String(c.titulo ?? "").slice(0, 40), texto: String(c.texto ?? "").slice(0, 500) };
+      const refName = c.ref && hot.find((h) => h.n === c.ref) ? ` (modelado no anúncio [${c.ref}] ${hot.find((h) => h.n === c.ref)!.r.title})` : "";
+      lines.push(`ANÚNCIO ${i + 1} · ${c.angulo}${refName}\nArte: "${c.headline}" / ${c.sub} / botão "${c.cta}"\nTítulo: ${ad.titulo}\nTexto: ${ad.texto}${c.por_que ? `\nPor quê: ${c.por_que}` : ""}`);
       try {
-        const g = await generateImage(`Criativo profissional para anúncio no Instagram, estilo fotográfico moderno, alta qualidade, sem texto escrito, sem logotipos. ${c.imagem}`);
-        const st = await prisma.storedImage.create({ data: { organizationId: currentOrgId(), data: g.base64, mimeType: g.mimeType, prompt: `missao:${m.id}`.slice(0, 900) } });
-        imgs.push(`/api/images/${st.id}`); ad.img = st.id;
-      } catch (e) { console.warn("[missao] imagem:", (e as Error).message); }
+        const g = await generateImage(`Fotografia publicitária realista para anúncio vertical no Instagram, alta qualidade, sem nenhum texto escrito, sem logotipos. Deixe a metade de baixo da imagem mais limpa para receber texto. ${c.imagem}`);
+        const spec = { headline: c.headline, destaque: c.destaque, sub: c.sub, cta: c.cta, selo: c.selo, marca: cfg.BUSINESS_NAME || undefined, primary: c.cor, accent: "#facc15", produto: opp?.nome };
+        const cov = coverImg ? { base64: coverImg.data } : undefined;
+        const feed = await composeAd({ base64: g.base64 }, spec, "feed", cov);
+        const story = await composeAd({ base64: g.base64 }, spec, "story", cov);
+        const sf = await prisma.storedImage.create({ data: { organizationId: currentOrgId(), data: feed, mimeType: "image/jpeg", prompt: `missao:${m.id}:anuncio${i + 1}` } });
+        const ss = await prisma.storedImage.create({ data: { organizationId: currentOrgId(), data: story, mimeType: "image/jpeg", prompt: `missao:${m.id}:story${i + 1}` } });
+        imgs.push(`/api/images/${sf.id}`, `/api/images/${ss.id}`); ad.img = sf.id; ad.story = ss.id;
+      } catch (e) { console.warn("[missao] anúncio:", (e as Error).message); }
       d.ads.push(ad);
     }
     d.steps.criativos = { status: "done", text: lines.join("\n\n"), images: imgs, at: now };
