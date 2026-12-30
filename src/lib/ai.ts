@@ -349,6 +349,32 @@ export async function brainJSON<T>(brain: Brain, o: { system: string; prompt: st
   }
   throw new Error(errs.join(" | ") || "Nenhuma IA com chave cadastrada.");
 }
+// Ilustração desenhada pelo Claude (SVG → PNG). Não precisa de gerador de imagem: o Claude "desenha" em código.
+export async function claudeIllustration(desc: string, w = 1080, h = 1920, accent = "#ff8a3d"): Promise<Buffer> {
+  const cfg = await getConfig();
+  if (!cfg.ANTHROPIC_API_KEY) throw new Error("Para o Claude desenhar as cenas, cadastre a chave da Anthropic em Configurações.");
+  if (usesGlobal(cfg, "ANTHROPIC_API_KEY")) { const c = await import("./credits"); await c.assertCredits("texto_pro"); await c.chargeCredits("texto_pro").catch(() => {}); }
+  const data = await fetchJSON("https://api.anthropic.com/v1/messages", {
+    method: "POST", headers: { "x-api-key": cfg.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: cfg.ANTHROPIC_MODEL || "claude-opus-5-5", max_tokens: 12000,
+      system: `Você é um ilustrador de anúncios para Reels. Desenhe UMA cena em SVG puro, viewBox="0 0 ${w} ${h}", width="${w}" height="${h}". Estilo: ilustração flat moderna e premium, com profundidade (gradientes, sombras suaves, luz), cores vivas combinando com ${accent}, fundo preenchendo a tela inteira. Pessoas e objetos simples e bonitos, bem desenhados. PROIBIDO: qualquer texto ou letra, <text>, fontes, <image>, links externos, scripts. Deixe o terço de cima e a faixa de baixo mais calmos (vão receber texto). Responda SOMENTE com o código <svg>...</svg>.`,
+      messages: [{ role: "user", content: `Cena: ${desc}` }] }),
+    signal: AbortSignal.timeout(5 * 60_000),
+  }, "Claude");
+  const txt = ((data.content ?? []) as { text?: string }[]).map((c) => c.text ?? "").join("");
+  const m = txt.match(/<svg[\s\S]*<\/svg>/i);
+  if (!m) throw new Error("O Claude não devolveu o desenho.");
+  const svg = m[0].replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<(image|text|foreignObject)\b[\s\S]*?(\/>|<\/\1>)/gi, "").replace(/(href|xlink:href)="(?!#)[^"]*"/gi, "");
+  const sharp = (await import("sharp")).default;
+  return sharp(Buffer.from(svg)).resize(w, h, { fit: "cover" }).jpeg({ quality: 90 }).toBuffer();
+}
+// Fundo de reserva (sem nenhuma IA): gradiente com formas, para o vídeo sair mesmo assim
+export async function fallbackBackground(i: number, w = 1080, h = 1920, accent = "#ff8a3d"): Promise<Buffer> {
+  const sharp = (await import("sharp")).default;
+  const pal = [["#1e1b4b", "#7c3aed"], ["#0f172a", "#0ea5e9"], ["#1c1917", accent], ["#022c22", "#10b981"]][i % 4];
+  const svg = `<svg width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${pal[0]}"/><stop offset="1" stop-color="${pal[1]}"/></linearGradient><radialGradient id="r"><stop offset="0" stop-color="#fff" stop-opacity="0.35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="${w}" height="${h}" fill="url(#g)"/><circle cx="${w * 0.8}" cy="${h * 0.25}" r="${w * 0.55}" fill="url(#r)"/><circle cx="${w * 0.15}" cy="${h * 0.75}" r="${w * 0.4}" fill="url(#r)"/></svg>`;
+  return sharp(Buffer.from(svg)).jpeg({ quality: 90 }).toBuffer();
+}
 async function brainOnce<T>(pick: "claude" | "gpt" | "gemini", cfg: Config, o: { system: string; prompt: string }): Promise<{ data: T; used: string }> {
   if (pick === "claude") {
     if (!cfg.ANTHROPIC_API_KEY) throw new Error("Para usar o Claude, cadastre a chave da Anthropic em Configurações (ou escolha ChatGPT ou Gemini).");

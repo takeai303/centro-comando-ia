@@ -69,21 +69,23 @@ async function start(kind: Job["kind"], title: string, work: (doing: (t: string)
 export async function startMotion(p: { produto: string; descricao: string; publico?: string; estilo?: string; cerebro?: string }) {
   if (!p.produto?.trim() || (p.descricao ?? "").trim().length < 10) throw new Error("Conte o nome do produto e o que ele entrega.");
   return start("motion", p.produto.trim(), async (doing) => {
-    const { brainJSON, generateImage } = await import("./ai");
-    const brain = (["claude", "gpt", "gemini"].includes(String(p.cerebro)) ? p.cerebro : "auto") as import("./ai").Brain;
+    const { brainJSON, generateImage, claudeIllustration, fallbackBackground } = await import("./ai");
+    const brain: import("./ai").Brain = "claude"; // sempre o Claude (se estiver sem chave/saldo, usa outra IA para não parar)
     const cfg = await getConfig();
     await doing("Bia e Lucas estão escrevendo o roteiro...");
     const { data: sc } = await brainJSON<{ cenas: { fala: string; titulo: string; destaque: string; imagem: string }[] }>(brain, {
-      system: `Você é a Bia (diretora de arte) com o Lucas (copywriter). Escreva o roteiro de um anúncio em VÍDEO de 20 a 35 segundos para Reels/Stories. 5 ou 6 cenas: 1ª = gancho que para o scroll (dor ou curiosidade), problema, solução (o produto), benefício/prova e a última = chamada para ação. Cada cena: "fala" (o narrador fala, 8 a 18 palavras, natural), "titulo" (texto grande na tela, 2 a 6 palavras), "destaque" (1 ou 2 palavras do título para pintar de amarelo), "imagem" (foto realista de fundo para a cena, sem texto e sem logos). Não invente preço, números ou depoimentos que não foram informados. JSON {"cenas":[...]}. Português do Brasil, dentro das regras da Meta.`,
+      system: `Você é a Bia (diretora de arte) com o Lucas (copywriter). Escreva o roteiro de um anúncio em VÍDEO de 20 a 35 segundos para Reels/Stories. 5 ou 6 cenas: 1ª = gancho que para o scroll (dor ou curiosidade), problema, solução (o produto), benefício/prova e a última = chamada para ação. Cada cena: "fala" (o narrador fala, 8 a 18 palavras, natural), "titulo" (texto grande na tela, 2 a 6 palavras), "destaque" (1 ou 2 palavras do título para pintar de amarelo), "imagem" (descrição visual da cena para o ilustrador: quem aparece, fazendo o quê, onde, objetos e clima; sem texto). Não invente preço, números ou depoimentos que não foram informados. JSON {"cenas":[...]}. Português do Brasil, dentro das regras da Meta.`,
       prompt: `PRODUTO: ${p.produto}\nO QUE ENTREGA: ${p.descricao}\nPÚBLICO: ${p.publico || "-"}\nESTILO PEDIDO: ${p.estilo || "-"}`,
     });
     const cenas = (sc.cenas ?? []).filter((c) => c.fala && c.titulo).slice(0, 6);
     if (cenas.length < 3) throw new Error("A IA não conseguiu escrever o roteiro. Tente de novo com mais detalhes do produto.");
     const photos: Buffer[] = [];
     for (const [i, c] of cenas.slice(0, 3).entries()) {
-      await doing(`Bia está criando a foto ${i + 1} de 3...`);
-      const g = await generateImage(`Fotografia publicitária realista vertical 9:16, alta qualidade, sem nenhum texto escrito, sem logotipos. ${c.imagem}`);
-      photos.push(Buffer.from(g.base64, "base64"));
+      await doing(`O Claude está desenhando a cena ${i + 1} de 3...`);
+      // 1º o Claude desenha; se não der, tenta foto de IA; se nada der, fundo de reserva (o vídeo sai mesmo assim)
+      let img: Buffer | null = await claudeIllustration(String(c.imagem || c.titulo)).catch((e) => { console.warn("[estudio] desenho:", e.message); return null; });
+      if (!img) img = await generateImage(`Fotografia publicitária realista vertical 9:16, sem texto. ${c.imagem}`).then((g) => Buffer.from(g.base64, "base64")).catch(() => null);
+      photos.push(img ?? await fallbackBackground(i));
     }
     await doing("Gravando a narração e animando as cenas...");
     const { renderMotion } = await import("./motion");
@@ -98,9 +100,7 @@ export async function startMotion(p: { produto: string; descricao: string; publi
 export async function startEdit(p: { mediaId: string; cortar?: boolean; marca?: boolean; cerebro?: string; pedido?: string }) {
   const src = await prisma.productMedia.findFirst({ where: { id: p.mediaId, productId: "estudio:src" } });
   if (!src || !src.ready) throw new Error("Envie o vídeo primeiro.");
-  const brain = (["claude", "gpt", "gemini"].includes(String(p.cerebro)) ? p.cerebro : "auto") as import("./ai").Brain;
-  const cfg0 = await getConfig();
-  if (brain === "claude" && !cfg0.ANTHROPIC_API_KEY) throw new Error("Para o Edu usar o Claude, cadastre a chave da Anthropic em Configurações. Ou escolha ChatGPT ou Gemini.");
+  const brain: import("./ai").Brain = "claude"; // sempre o Claude (se estiver sem chave/saldo, usa outra IA para não parar)
   return start("editor", src.name || "Meu vídeo", async (doing) => {
     const chunks = await prisma.mediaChunk.findMany({ where: { mediaId: src.id }, orderBy: { idx: "asc" }, select: { data: true } });
     const input = Buffer.concat(chunks.map((c) => Buffer.from(c.data, "base64")));
