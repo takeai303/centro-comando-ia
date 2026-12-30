@@ -20,10 +20,10 @@ export const STEPS = [
 ] as const;
 // Etapas que param para o cliente aprovar ou pedir ajuste ("a aprovação é sua")
 export const REVIEW = ["produto", "copy", "pagina", "funil", "criativos", "campanha"] as const;
-type StepOut = { status: "done" | "error"; text?: string; link?: string; links?: { label: string; url: string }[]; images?: string[]; preview?: string; nota?: number; motivo?: string; at?: string };
+type StepOut = { status: "done" | "error"; text?: string; video?: string; link?: string; links?: { label: string; url: string }[]; images?: string[]; preview?: string; nota?: number; motivo?: string; at?: string };
 type Opp = { nome: string; formato: string; preco: number; publico: string; dor: string; promessa: string; por_que: string; nota: number; refs?: number[]; provas?: string[]; como_vender?: string };
 export type Ref = { fonte: string; title: string; sub?: string; text?: string; price?: number; sold?: number; rating?: number; reviews?: number; days?: number; url?: string; img?: string; video?: string; images?: string[]; cta?: string; dest?: string; libUrl?: string; platforms?: string[]; variants?: number; pageAds?: number; pageTotal?: number; scale?: boolean; score?: number; heat?: string; sid?: string; idx?: number };
-type Data = { checkoutUrl?: string; useInternal?: boolean; waitCheckout?: boolean; steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; funnelId?: string; funnelUrl?: string; review?: string; fb?: Record<string, string>; ads?: { titulo: string; texto: string; img?: string; story?: string }[]; campaignId?: string; budget?: number; live?: boolean; refs?: Ref[]; doing?: string; mode?: "novo" | "existente"; coverId?: string; offers?: { up?: { name: string; price: number; description: string }; down?: { name: string; price: number; description: string } }; own?: { nome: string; preco: number; descricao: string; link?: string }; error?: string };
+type Data = { checkoutUrl?: string; useInternal?: boolean; waitCheckout?: boolean; steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; funnelId?: string; funnelUrl?: string; review?: string; fb?: Record<string, string>; ads?: { titulo: string; texto: string; img?: string; story?: string }[]; campaignId?: string; budget?: number; live?: boolean; video?: string; refs?: Ref[]; doing?: string; mode?: "novo" | "existente"; coverId?: string; offers?: { up?: { name: string; price: number; description: string }; down?: { name: string; price: number; description: string } }; own?: { nome: string; preco: number; descricao: string; link?: string }; error?: string };
 
 const business = (cfg: Record<string, string>) => [cfg.BUSINESS_NAME && `Empresa: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n");
 
@@ -367,7 +367,7 @@ Para cada anúncio: "ref" (número da referência em que se baseou ou 0),"angulo
     });
     const { composeAd } = await import("./ad-creative");
     const coverImg = d.coverId ? await prisma.storedImage.findFirst({ where: { id: d.coverId } }) : null;
-    const imgs: string[] = []; const lines: string[] = []; d.ads = [];
+    const imgs: string[] = []; const lines: string[] = []; d.ads = []; d.video = undefined; const photos: Buffer[] = [];
     for (const [i, c] of (ai.criativos ?? []).slice(0, 3).entries()) {
       await doing(`Bia está montando o anúncio ${i + 1} de 3...`);
       const ad: { titulo: string; texto: string; img?: string; story?: string } = { titulo: String(c.titulo ?? "").slice(0, 40), texto: String(c.texto ?? "").slice(0, 500) };
@@ -375,6 +375,7 @@ Para cada anúncio: "ref" (número da referência em que se baseou ou 0),"angulo
       lines.push(`ANÚNCIO ${i + 1} · ${c.angulo}${refName}\nArte: "${c.headline}" / ${c.sub} / botão "${c.cta}"\nTítulo: ${ad.titulo}\nTexto: ${ad.texto}${c.por_que ? `\nPor quê: ${c.por_que}` : ""}`);
       try {
         const g = await generateImage(`Fotografia publicitária realista para anúncio vertical no Instagram, alta qualidade, sem nenhum texto escrito, sem logotipos. Deixe a metade de baixo da imagem mais limpa para receber texto. ${c.imagem}`);
+        photos.push(Buffer.from(g.base64, "base64"));
         const spec = { headline: c.headline, destaque: c.destaque, sub: c.sub, cta: c.cta, selo: c.selo, marca: cfg.BUSINESS_NAME || undefined, primary: c.cor, accent: "#facc15", produto: opp?.nome };
         const cov = coverImg ? { base64: coverImg.data } : undefined;
         const feed = await composeAd({ base64: g.base64 }, spec, "feed", cov);
@@ -385,7 +386,31 @@ Para cada anúncio: "ref" (número da referência em que se baseou ou 0),"angulo
       } catch (e) { console.warn("[missao] anúncio:", (e as Error).message); }
       d.ads.push(ad);
     }
-    d.steps.criativos = { status: "done", text: lines.join("\n\n"), images: imgs, at: now };
+    // Anúncio em VÍDEO (Reels/Stories 9:16): roteiro curto, cenas animadas com as fotos dos anúncios, narração e legenda
+    let videoTxt = "";
+    if (photos.length) {
+      try {
+        await doing("Bia está montando o anúncio em vídeo (narração, cenas animadas e legenda)...");
+        const sc = await gJ<{ cenas: { fala: string; titulo: string; destaque: string }[] }>({
+          system: `Você é a Bia com o Lucas. Escreva o roteiro de um anúncio em VÍDEO de 20 a 35 segundos para Reels/Stories, modelado no anúncio quente de melhor desempenho (mesmo gancho e estrutura), com texto original. 5 ou 6 cenas: 1ª = gancho que para o scroll (dor ou curiosidade), depois problema, solução (o produto), benefício/prova e a última = chamada para ação. Cada cena: "fala" (o que o narrador fala, 8 a 18 palavras, natural, falado), "titulo" (texto grande na tela, 2 a 6 palavras), "destaque" (1 ou 2 palavras do título para pintar de amarelo). Não invente preço que não foi informado. JSON {"cenas":[...]}. Português do Brasil.`,
+          prompt: `${biz}\n${brief}${adj}\n\nANÚNCIOS QUENTES DOS CONCORRENTES:\n${refTxt || "(nenhum)"}\n\nANÚNCIOS DE IMAGEM QUE VOCÊ JÁ FEZ:\n${lines.join("\n\n").slice(0, 2500)}`, temperature: 0.8,
+        });
+        const cenas = (sc.cenas ?? []).filter((c) => c.fala && c.titulo).slice(0, 6);
+        if (cenas.length >= 3) {
+          const { renderMotion } = await import("./motion");
+          const { generateSpeech } = await import("./elevenlabs");
+          const org = currentOrgId();
+          const vid = await renderMotion(cenas.map((c, i) => ({ fala: String(c.fala), titulo: String(c.titulo), destaque: c.destaque, img: photos[i % photos.length] })), { tts: (t) => generateSpeech(t, org), marca: cfg.BUSINESS_NAME || undefined });
+          const media = await prisma.productMedia.create({ data: { organizationId: org, productId: `missao:${m.id}`, kind: "video", mime: "video/mp4", name: `anuncio-video-${m.id}.mp4`, size: vid.length, chunks: 0, ready: false } });
+          const CH = 2 * 1024 * 1024; let ix = 0;
+          for (let o = 0; o < vid.length; o += CH) await prisma.mediaChunk.create({ data: { organizationId: org, mediaId: media.id, idx: ix++, data: vid.subarray(o, o + CH).toString("base64") } });
+          await prisma.productMedia.update({ where: { id: media.id }, data: { chunks: ix, ready: true } });
+          d.video = `/api/public/media/${media.id}`;
+          videoTxt = `\n\nANÚNCIO EM VÍDEO (Reels/Stories)\n${cenas.map((c, i) => `${i + 1}. ${c.fala}`).join("\n")}`;
+        }
+      } catch (e) { videoTxt = `\n\n(O anúncio em vídeo não saiu desta vez: ${(e as Error).message.slice(0, 160)})`; }
+    }
+    d.steps.criativos = { status: "done", text: lines.join("\n\n") + videoTxt, images: imgs, video: d.video, at: now };
   }
   if (key === "campanha") {
     const { specialistReplyFull } = await import("./specialists");
@@ -429,7 +454,14 @@ Para cada anúncio: "ref" (número da referência em que se baseou ou 0),"angulo
         const img = a.img ? await prisma.storedImage.findFirst({ where: { id: a.img } }) : null;
         await sendOwner(`🎨 *Criativo ${i + 1}* · ${a.titulo}\n${a.texto}`, img ? { base64: img.data, mime: img.mimeType } : undefined).catch(() => {});
       }
-      await sendOwner(`👀 *Missão do Time* – ${who} fez os ${d.ads.length} criativos dos anúncios.${how}`).catch(() => {});
+      if (d.video) {
+        const vm = await prisma.productMedia.findFirst({ where: { id: d.video.split("/").pop() } });
+        if (vm && vm.size < 15 * 1024 * 1024) {
+          const { mediaBase64 } = await import("./product-media");
+          await sendOwner("🎬 *Anúncio em vídeo* (Reels/Stories)", { base64: await mediaBase64(vm.id), mime: "video/mp4", kind: "video" }).catch(() => {});
+        }
+      }
+      await sendOwner(`👀 *Missão do Time* – ${who} fez os ${d.ads.length} criativos dos anúncios${d.video ? " e o anúncio em vídeo" : ""}.${how}`).catch(() => {});
     } else {
       const o = d.steps[key];
       await sendOwner(`👀 *Missão do Time* – ${who} terminou: ${STEPS[m.step].title.toLowerCase()}.\n\n${(o?.text ?? "").slice(0, 2800)}${o?.link ? `\n\n🔗 ${o.link}` : ""}${how}`).catch(() => {});

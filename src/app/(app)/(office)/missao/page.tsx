@@ -213,6 +213,7 @@ export default function Page() {
                       {o?.motivo && <p className="mt-1 text-xs text-muted">🧭 {o.motivo}</p>}
                       {o?.preview && <Preview url={o.preview} />}
                       {o?.images?.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{o.images.map((u: string) => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="" className="h-28 w-28 rounded-xl object-cover" /></a>)}</div>}
+                      {o?.video && <div className="mt-3"><div className="mb-1 text-xs font-semibold text-slate-500">🎬 Anúncio em vídeo (Reels/Stories)</div><video src={o.video} controls playsInline preload="metadata" className="h-[420px] w-auto max-w-full rounded-xl bg-black" /><a href={o.video} download className="mt-1 block text-xs text-violet-600 underline">Baixar o vídeo</a></div>}
                       <div className="mt-2 flex flex-wrap gap-2">
                         {o?.link && <a href={o.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1 text-xs font-bold text-white"><ExternalLink className="h-3.5 w-3.5" /> Abrir</a>}
                         {(o?.links ?? []).filter((l: any) => l.url !== o?.link).map((l: any) => <a key={l.url} href={l.url} target={l.url.startsWith("/") ? undefined : "_blank"} rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-xs">{l.label}</a>)}

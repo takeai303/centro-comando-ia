@@ -5,9 +5,9 @@ import { prisma } from "./db";
 import { currentOrgId, withSystem } from "./context";
 import { getMasterConfig } from "./settings";
 
-export type CreditKind = "texto" | "texto_pro" | "imagem" | "voz" | "pesquisa" | "audio" | "codigo";
+export type CreditKind = "texto" | "texto_pro" | "imagem" | "voz" | "pesquisa" | "audio" | "codigo" | "video";
 // Custo de cada uso em créditos (a Matriz pode mudar em Configurações → CREDITS_COST, JSON)
-export const DEFAULT_COST: Record<CreditKind, number> = { texto: 1, texto_pro: 5, imagem: 20, voz: 3, pesquisa: 30, audio: 1, codigo: 40 };
+export const DEFAULT_COST: Record<CreditKind, number> = { texto: 1, texto_pro: 5, imagem: 20, voz: 3, pesquisa: 30, audio: 1, codigo: 40, video: 30 };
 // Créditos por mês de cada plano (CREDITS_PLAN, JSON) e pacotes extras (CREDITS_PACKS, JSON)
 export const DEFAULT_PLAN: Record<string, number> = { essencial: 2000, negocio: 6000, agencia: 15000, empresa: 8000, start: 1000, "": 2000 };
 export const DEFAULT_PACKS = [
@@ -15,7 +15,7 @@ export const DEFAULT_PACKS = [
   { id: "p2", credits: 10000, price: 79.9 },
   { id: "p3", credits: 30000, price: 197 },
 ];
-export const LABEL: Record<CreditKind, string> = { texto: "Textos e respostas", texto_pro: "Entregas dos especialistas", imagem: "Imagens", voz: "Voz", pesquisa: "Pesquisas (Central e produtos)", audio: "Áudios transcritos", codigo: "Sites, apps e páginas (Pedro)" };
+export const LABEL: Record<CreditKind, string> = { texto: "Textos e respostas", texto_pro: "Entregas dos especialistas", imagem: "Imagens", voz: "Voz", pesquisa: "Pesquisas (Central e produtos)", audio: "Áudios transcritos", codigo: "Sites, apps e páginas (Pedro)", video: "Vídeos montados (Estúdio e Missão)" };
 
 const month = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 7);
 const json = <T,>(v: string | undefined, d: T): T => { try { return v ? { ...d, ...JSON.parse(v) } : d; } catch { return d; } };

@@ -4,7 +4,7 @@ import path from "path";
 import { mkdirSync, writeFileSync, existsSync } from "fs";
 
 // Fontes do próprio projeto (Poppins e Anton), para o texto sair igual em qualquer servidor
-function setupFonts() {
+export function setupFonts() {
   try {
     const dir = path.join(process.cwd(), "assets", "fonts");
     const conf = path.join("/tmp", "scala-fonts", "fonts.conf");

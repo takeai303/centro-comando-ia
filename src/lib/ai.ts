@@ -302,6 +302,27 @@ export async function testProvider(provider: Provider) {
 }
 
 // Transcrição de áudio (mensagens de voz dos pacientes / comandos de voz)
+// Transcrição com o tempo de cada frase (para legenda de vídeo). Sem OpenAI: divide o texto pelo tempo do áudio.
+export async function transcribeSegments(audio: Buffer, durationSec: number): Promise<{ start: number; end: number; text: string }[]> {
+  const cfg = await getConfig();
+  if (cfg.OPENAI_API_KEY) {
+    if (usesGlobal(cfg, "OPENAI_API_KEY")) { const c = await import("./credits"); await c.assertCredits("audio"); await c.chargeCredits("audio").catch(() => {}); }
+    const form = new FormData();
+    form.append("file", new Blob([new Uint8Array(audio)], { type: "audio/mpeg" }), "audio.mp3");
+    form.append("model", "whisper-1");
+    form.append("language", "pt");
+    form.append("response_format", "verbose_json");
+    form.append("timestamp_granularities[]", "segment");
+    const data = await fetchJSON("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}` }, body: form }, "Transcrição");
+    const segs = (data.segments ?? []) as { start: number; end: number; text: string }[];
+    if (segs.length) return segs.map((x) => ({ start: Number(x.start), end: Number(x.end), text: String(x.text ?? "").trim() }));
+    return data.text ? [{ start: 0, end: durationSec, text: String(data.text) }] : [];
+  }
+  const text = await transcribeAudio(audio.toString("base64"), "audio/mpeg");
+  const words = text.split(/\s+/).filter(Boolean); if (!words.length) return [];
+  const n = Math.max(1, Math.ceil(words.length / 8)); const per = durationSec / n;
+  return Array.from({ length: n }, (_, i) => ({ start: i * per, end: (i + 1) * per, text: words.slice(i * 8, (i + 1) * 8).join(" ") }));
+}
 export async function transcribeAudio(base64: string, mimeType = "audio/ogg"): Promise<string> {
   const cfg = await getConfig();
   if (usesGlobal(cfg, cfg.OPENAI_API_KEY ? "OPENAI_API_KEY" : "GEMINI_API_KEY")) { const c = await import("./credits"); await c.assertCredits("audio"); await c.chargeCredits("audio").catch(() => {}); }
