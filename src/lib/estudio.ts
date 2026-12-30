@@ -55,7 +55,10 @@ async function start(kind: Job["kind"], title: string, work: (doing: (t: string)
       await patch(id, { status: "pronto", doing: undefined, mediaId: mid, url: `/api/public/media/${mid}`, info: out.info });
     } catch (e) {
       console.error("[estudio]", (e as Error).message);
-      const msg = (e as Error).message === "fetch failed" ? "Não consegui falar com a IA agora (falha de conexão). Tente de novo em instantes." : (e as Error).message;
+      const raw = (e as Error).message;
+      const msg = raw === "fetch failed" ? "Não consegui falar com a IA agora (falha de conexão). Tente de novo em instantes."
+        : /OpenAI.*(429|quota|credits)/i.test(raw) && !/Gemini|Google/i.test(raw) ? "A conta do ChatGPT (OpenAI) está sem saldo e não há outra IA com chave para usar no lugar. Coloque saldo na OpenAI ou cadastre a chave do Gemini em Configurações."
+        : raw;
       await patch(id, { status: "erro", doing: undefined, error: msg.slice(0, 300) });
     }
   });

@@ -112,10 +112,19 @@ export async function generateText(o: TextOpts): Promise<string> {
   const global = usesGlobal(cfg, provider === "gemini" ? "GEMINI_API_KEY" : "OPENAI_API_KEY");
   const kind = o.pro ? "texto_pro" : "texto";
   if (global) await (await import("./credits")).assertCredits(kind);
-  const out = await (provider === "gemini" ? geminiText(cfg, { ...o, system }) : openaiText(cfg, { ...o, system }));
+  let out: string;
+  try { out = await (provider === "gemini" ? geminiText(cfg, { ...o, system }) : openaiText(cfg, { ...o, system })); }
+  catch (e) {
+    // uma IA sem saldo ou com a chave recusada: usa a outra, se tiver chave (o painel não para)
+    const other: Provider = provider === "gemini" ? "openai" : "gemini";
+    if (!isOutOfCredit(e) || !(other === "gemini" ? cfg.GEMINI_API_KEY : cfg.OPENAI_API_KEY)) throw e;
+    console.warn(`[ia] ${provider} sem saldo, usando ${other}`);
+    out = await (other === "gemini" ? geminiText(cfg, { ...o, system }) : openaiText(cfg, { ...o, system }));
+  }
   if (global) await (await import("./credits")).chargeCredits(kind).catch((e) => console.warn("[creditos]", e?.message));
   return out;
 }
+export const isOutOfCredit = (e: unknown) => /\b(429|401|402|403)\b|quota|credit|billing|insufficient|exceeded|RESOURCE_EXHAUSTED|invalid.*key/i.test(String((e as Error)?.message ?? e));
 
 // Programação (sites, apps, páginas e produtos do Pedro): feita pelo Claude quando houver a chave da Anthropic.
 // Sem a chave, cai no modelo de texto mais avançado. Usa streaming para aguentar arquivos grandes.
@@ -314,9 +323,11 @@ export async function transcribeWords(audio: Buffer, durationSec: number): Promi
     form.append("response_format", "verbose_json");
     form.append("timestamp_granularities[]", "word");
     form.append("timestamp_granularities[]", "segment");
-    const data = await fetchJSON("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}` }, body: form }, "Transcrição");
-    const words = (data.words ?? []) as { word: string; start: number; end: number }[];
-    if (words.length) return words.map((x) => ({ w: String(x.word).trim(), start: Number(x.start), end: Number(x.end) })).filter((x) => x.w);
+    try {
+      const data = await fetchJSON("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}` }, body: form }, "Transcrição");
+      const words = (data.words ?? []) as { word: string; start: number; end: number }[];
+      if (words.length) return words.map((x) => ({ w: String(x.word).trim(), start: Number(x.start), end: Number(x.end) })).filter((x) => x.w);
+    } catch (e) { if (!cfg.GEMINI_API_KEY || !isOutOfCredit(e)) throw e; return spread(await transcribeAudio(audio.toString("base64"), "audio/mpeg"), durationSec); }
   }
   // sem tempo por palavra: espalha as palavras de cada frase pelo tempo da frase
   const segs = await transcribeSegments(audio, durationSec);
@@ -327,7 +338,18 @@ export async function transcribeWords(audio: Buffer, durationSec: number): Promi
 export type Brain = "auto" | "claude" | "gpt" | "gemini";
 export async function brainJSON<T>(brain: Brain, o: { system: string; prompt: string }): Promise<{ data: T; used: string }> {
   const cfg = await getConfig();
-  const pick = brain === "auto" ? (cfg.ANTHROPIC_API_KEY ? "claude" : cfg.OPENAI_API_KEY ? "gpt" : "gemini") : brain;
+  // a escolhida primeiro; se estiver sem saldo/chave, as outras que tiverem chave
+  const has = { claude: Boolean(cfg.ANTHROPIC_API_KEY), gpt: Boolean(cfg.OPENAI_API_KEY), gemini: Boolean(cfg.GEMINI_API_KEY) };
+  const order = (brain === "auto" ? ["claude", "gpt", "gemini"] : [brain, ...["claude", "gpt", "gemini"].filter((b) => b !== brain)]) as ("claude" | "gpt" | "gemini")[];
+  const list = order.filter((b, i) => (i === 0 && brain !== "auto") || has[b]);
+  const errs: string[] = [];
+  for (const b of list) {
+    try { return await brainOnce<T>(b, cfg, o); }
+    catch (e) { errs.push((e as Error).message); if (!isOutOfCredit(e) && !/não devolveu|cadastre/i.test((e as Error).message)) throw e; }
+  }
+  throw new Error(errs.join(" | ") || "Nenhuma IA com chave cadastrada.");
+}
+async function brainOnce<T>(pick: "claude" | "gpt" | "gemini", cfg: Config, o: { system: string; prompt: string }): Promise<{ data: T; used: string }> {
   if (pick === "claude") {
     if (!cfg.ANTHROPIC_API_KEY) throw new Error("Para usar o Claude, cadastre a chave da Anthropic em Configurações (ou escolha ChatGPT ou Gemini).");
     if (usesGlobal(cfg, "ANTHROPIC_API_KEY")) { const c = await import("./credits"); await c.assertCredits("texto_pro"); await c.chargeCredits("texto_pro").catch(() => {}); }
@@ -354,15 +376,22 @@ export async function transcribeSegments(audio: Buffer, durationSec: number): Pr
     form.append("language", "pt");
     form.append("response_format", "verbose_json");
     form.append("timestamp_granularities[]", "segment");
-    const data = await fetchJSON("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}` }, body: form }, "Transcrição");
-    const segs = (data.segments ?? []) as { start: number; end: number; text: string }[];
-    if (segs.length) return segs.map((x) => ({ start: Number(x.start), end: Number(x.end), text: String(x.text ?? "").trim() }));
-    return data.text ? [{ start: 0, end: durationSec, text: String(data.text) }] : [];
+    try {
+      const data = await fetchJSON("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}` }, body: form }, "Transcrição");
+      const segs = (data.segments ?? []) as { start: number; end: number; text: string }[];
+      if (segs.length) return segs.map((x) => ({ start: Number(x.start), end: Number(x.end), text: String(x.text ?? "").trim() }));
+      return data.text ? [{ start: 0, end: durationSec, text: String(data.text) }] : [];
+    } catch (e) { if (!cfg.GEMINI_API_KEY || !isOutOfCredit(e)) throw e; }
   }
   const text = await transcribeAudio(audio.toString("base64"), "audio/mpeg");
   const words = text.split(/\s+/).filter(Boolean); if (!words.length) return [];
   const n = Math.max(1, Math.ceil(words.length / 8)); const per = durationSec / n;
   return Array.from({ length: n }, (_, i) => ({ start: i * per, end: (i + 1) * per, text: words.slice(i * 8, (i + 1) * 8).join(" ") }));
+}
+// Sem tempo por palavra: espalha as palavras pelo tempo do áudio, pulando os silêncios entre frases
+function spread(text: string, dur: number) {
+  const ws = text.split(/\s+/).filter(Boolean); const per = dur / Math.max(1, ws.length);
+  return ws.map((w, i) => ({ w, start: i * per, end: (i + 1) * per }));
 }
 export async function transcribeAudio(base64: string, mimeType = "audio/ogg"): Promise<string> {
   const cfg = await getConfig();
@@ -374,8 +403,10 @@ export async function transcribeAudio(base64: string, mimeType = "audio/ogg"): P
     form.append("file", new Blob([new Uint8Array(bytes)], { type: mimeType }), `audio.${ext}`);
     form.append("model", "gpt-4o-mini-transcribe");
     form.append("language", "pt");
-    const data = await fetchJSON("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}` }, body: form }, "Transcrição");
-    return String(data.text ?? "").trim();
+    try {
+      const data = await fetchJSON("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}` }, body: form }, "Transcrição");
+      return String(data.text ?? "").trim();
+    } catch (e) { if (!cfg.GEMINI_API_KEY || !isOutOfCredit(e)) throw e; }
   }
   if (cfg.GEMINI_API_KEY) {
     const model = cfg.GEMINI_TEXT_MODEL || "gemini-2.5-flash";
