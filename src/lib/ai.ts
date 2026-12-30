@@ -302,6 +302,47 @@ export async function testProvider(provider: Provider) {
 }
 
 // Transcrição de áudio (mensagens de voz dos pacientes / comandos de voz)
+// Transcrição com o tempo de CADA PALAVRA (legenda palavra por palavra). Precisa da chave da OpenAI (Whisper).
+export async function transcribeWords(audio: Buffer, durationSec: number): Promise<{ w: string; start: number; end: number }[]> {
+  const cfg = await getConfig();
+  if (cfg.OPENAI_API_KEY) {
+    if (usesGlobal(cfg, "OPENAI_API_KEY")) { const c = await import("./credits"); await c.assertCredits("audio"); await c.chargeCredits("audio").catch(() => {}); }
+    const form = new FormData();
+    form.append("file", new Blob([new Uint8Array(audio)], { type: "audio/mpeg" }), "audio.mp3");
+    form.append("model", "whisper-1");
+    form.append("language", "pt");
+    form.append("response_format", "verbose_json");
+    form.append("timestamp_granularities[]", "word");
+    form.append("timestamp_granularities[]", "segment");
+    const data = await fetchJSON("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${cfg.OPENAI_API_KEY}` }, body: form }, "Transcrição");
+    const words = (data.words ?? []) as { word: string; start: number; end: number }[];
+    if (words.length) return words.map((x) => ({ w: String(x.word).trim(), start: Number(x.start), end: Number(x.end) })).filter((x) => x.w);
+  }
+  // sem tempo por palavra: espalha as palavras de cada frase pelo tempo da frase
+  const segs = await transcribeSegments(audio, durationSec);
+  return segs.flatMap((sg) => { const ws = sg.text.split(/\s+/).filter(Boolean); const per = (sg.end - sg.start) / Math.max(1, ws.length); return ws.map((w, i) => ({ w, start: sg.start + i * per, end: sg.start + (i + 1) * per })); });
+}
+
+// "Cérebro" escolhido pelo cliente para decidir algo e devolver JSON: Claude, ChatGPT ou Gemini (auto = o melhor que tiver chave)
+export type Brain = "auto" | "claude" | "gpt" | "gemini";
+export async function brainJSON<T>(brain: Brain, o: { system: string; prompt: string }): Promise<{ data: T; used: string }> {
+  const cfg = await getConfig();
+  const pick = brain === "auto" ? (cfg.ANTHROPIC_API_KEY ? "claude" : cfg.OPENAI_API_KEY ? "gpt" : "gemini") : brain;
+  if (pick === "claude") {
+    if (!cfg.ANTHROPIC_API_KEY) throw new Error("Para usar o Claude, cadastre a chave da Anthropic em Configurações (ou escolha ChatGPT ou Gemini).");
+    if (usesGlobal(cfg, "ANTHROPIC_API_KEY")) { const c = await import("./credits"); await c.assertCredits("texto_pro"); await c.chargeCredits("texto_pro").catch(() => {}); }
+    const data = await fetchJSON("https://api.anthropic.com/v1/messages", {
+      method: "POST", headers: { "x-api-key": cfg.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: cfg.ANTHROPIC_MODEL || "claude-opus-5-5", max_tokens: 8000, system: o.system + "\nResponda SOMENTE com o JSON, sem texto antes ou depois.", messages: [{ role: "user", content: o.prompt }] }),
+    }, "Claude");
+    const txt = ((data.content ?? []) as { type: string; text?: string }[]).map((c) => c.text ?? "").join("");
+    const m = txt.match(/\{[\s\S]*\}/);
+    if (!m) throw new Error("O Claude não devolveu o plano da edição. Tente de novo.");
+    return { data: JSON.parse(m[0]) as T, used: "Claude" };
+  }
+  const data = await generateJSON<T>({ system: o.system, prompt: o.prompt, provider: pick === "gpt" ? "openai" : "gemini", pro: true, noBusiness: true, temperature: 0.6 });
+  return { data, used: pick === "gpt" ? "ChatGPT" : "Gemini" };
+}
 // Transcrição com o tempo de cada frase (para legenda de vídeo). Sem OpenAI: divide o texto pelo tempo do áudio.
 export async function transcribeSegments(audio: Buffer, durationSec: number): Promise<{ start: number; end: number; text: string }[]> {
   const cfg = await getConfig();

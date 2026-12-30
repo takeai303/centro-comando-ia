@@ -55,21 +55,22 @@ async function start(kind: Job["kind"], title: string, work: (doing: (t: string)
       await patch(id, { status: "pronto", doing: undefined, mediaId: mid, url: `/api/public/media/${mid}`, info: out.info });
     } catch (e) {
       console.error("[estudio]", (e as Error).message);
-      await patch(id, { status: "erro", doing: undefined, error: (e as Error).message.slice(0, 300) });
+      const msg = (e as Error).message === "fetch failed" ? "Não consegui falar com a IA agora (falha de conexão). Tente de novo em instantes." : (e as Error).message;
+      await patch(id, { status: "erro", doing: undefined, error: msg.slice(0, 300) });
     }
   });
   return job;
 }
 
 // (1) Vídeo animado: roteiro → fotos → narração → cenas animadas com legenda
-export async function startMotion(p: { produto: string; descricao: string; publico?: string; estilo?: string }) {
+export async function startMotion(p: { produto: string; descricao: string; publico?: string; estilo?: string; cerebro?: string }) {
   if (!p.produto?.trim() || (p.descricao ?? "").trim().length < 10) throw new Error("Conte o nome do produto e o que ele entrega.");
   return start("motion", p.produto.trim(), async (doing) => {
-    const { generateJSON, generateImage } = await import("./ai");
+    const { brainJSON, generateImage } = await import("./ai");
+    const brain = (["claude", "gpt", "gemini"].includes(String(p.cerebro)) ? p.cerebro : "auto") as import("./ai").Brain;
     const cfg = await getConfig();
     await doing("Bia e Lucas estão escrevendo o roteiro...");
-    const sc = await generateJSON<{ cenas: { fala: string; titulo: string; destaque: string; imagem: string }[] }>({
-      noBusiness: true, temperature: 0.8,
+    const { data: sc } = await brainJSON<{ cenas: { fala: string; titulo: string; destaque: string; imagem: string }[] }>(brain, {
       system: `Você é a Bia (diretora de arte) com o Lucas (copywriter). Escreva o roteiro de um anúncio em VÍDEO de 20 a 35 segundos para Reels/Stories. 5 ou 6 cenas: 1ª = gancho que para o scroll (dor ou curiosidade), problema, solução (o produto), benefício/prova e a última = chamada para ação. Cada cena: "fala" (o narrador fala, 8 a 18 palavras, natural), "titulo" (texto grande na tela, 2 a 6 palavras), "destaque" (1 ou 2 palavras do título para pintar de amarelo), "imagem" (foto realista de fundo para a cena, sem texto e sem logos). Não invente preço, números ou depoimentos que não foram informados. JSON {"cenas":[...]}. Português do Brasil, dentro das regras da Meta.`,
       prompt: `PRODUTO: ${p.produto}\nO QUE ENTREGA: ${p.descricao}\nPÚBLICO: ${p.publico || "-"}\nESTILO PEDIDO: ${p.estilo || "-"}`,
     });
@@ -90,10 +91,13 @@ export async function startMotion(p: { produto: string; descricao: string; publi
   });
 }
 
-// (2) Editor: o vídeo que o cliente subiu → corta as pausas, legenda e marca
-export async function startEdit(p: { mediaId: string; cortar?: boolean; marca?: boolean }) {
+// (2) Edu · Editor de Vídeo com IA: o vídeo que o cliente gravou → cortes, legenda palavra por palavra, zooms, cartões e moldura
+export async function startEdit(p: { mediaId: string; cortar?: boolean; marca?: boolean; cerebro?: string; pedido?: string }) {
   const src = await prisma.productMedia.findFirst({ where: { id: p.mediaId, productId: "estudio:src" } });
   if (!src || !src.ready) throw new Error("Envie o vídeo primeiro.");
+  const brain = (["claude", "gpt", "gemini"].includes(String(p.cerebro)) ? p.cerebro : "auto") as import("./ai").Brain;
+  const cfg0 = await getConfig();
+  if (brain === "claude" && !cfg0.ANTHROPIC_API_KEY) throw new Error("Para o Edu usar o Claude, cadastre a chave da Anthropic em Configurações. Ou escolha ChatGPT ou Gemini.");
   return start("editor", src.name || "Meu vídeo", async (doing) => {
     const chunks = await prisma.mediaChunk.findMany({ where: { mediaId: src.id }, orderBy: { idx: "asc" }, select: { data: true } });
     const input = Buffer.concat(chunks.map((c) => Buffer.from(c.data, "base64")));
@@ -101,12 +105,19 @@ export async function startEdit(p: { mediaId: string; cortar?: boolean; marca?: 
     await prisma.mediaChunk.deleteMany({ where: { mediaId: src.id } }).catch(() => {});
     await prisma.productMedia.delete({ where: { id: src.id } }).catch(() => {});
     const cfg = await getConfig();
-    const { editVideo } = await import("./motion");
-    const { transcribeSegments } = await import("./ai");
-    await doing(p.cortar === false ? "Escrevendo a legenda..." : "Cortando as pausas e escrevendo a legenda...");
-    const r = await editVideo(input, { transcribe: async (audio) => { const { probeAudio } = await import("./motion"); return transcribeSegments(audio, await probeAudio(audio)); }, cutSilence: p.cortar !== false, marca: p.marca === false ? undefined : cfg.BUSINESS_NAME || undefined });
+    const { editVideoAI, EDU_SYSTEM } = await import("./video-ai");
+    const { transcribeWords, brainJSON } = await import("./ai");
+    let used = "";
+    const r = await editVideoAI(input, {
+      doing, cutSilence: p.cortar !== false, marca: p.marca === false ? undefined : cfg.BUSINESS_NAME || undefined,
+      transcribe: (audio, dur) => transcribeWords(audio, dur),
+      plan: async (transcript, dur) => {
+        const out = await brainJSON<import("./video-ai").EditPlan>(brain, { system: EDU_SYSTEM, prompt: `DURAÇÃO DO VÍDEO: ${dur.toFixed(1)} segundos.${p.pedido?.trim() ? `\nPEDIDO DO CLIENTE PARA A EDIÇÃO: ${p.pedido.trim().slice(0, 500)}` : ""}\n\nTRANSCRIÇÃO:\n${transcript.slice(0, 20000)}` });
+        used = out.used; return out.data;
+      },
+    });
     const cut = r.before - r.after;
-    return { buf: r.video, info: `${cut > 0.5 ? `Cortei ${cut.toFixed(0)} segundos de pausas (de ${r.before.toFixed(0)}s para ${r.after.toFixed(0)}s). ` : ""}Legenda: ${r.text.slice(0, 600)}` };
+    return { buf: r.video, info: `Edu editou${used ? ` com o ${used}` : ""}: ${cut > 0.5 ? `cortou ${cut.toFixed(0)}s de pausas (de ${r.before.toFixed(0)}s para ${r.after.toFixed(0)}s), ` : ""}${r.zooms} zooms e ${r.cards} cartões.${r.resumo ? ` ${r.resumo}` : ""}\n\nLegenda: ${r.text.slice(0, 600)}` };
   });
 }
 

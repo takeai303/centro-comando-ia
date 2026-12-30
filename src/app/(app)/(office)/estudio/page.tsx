@@ -20,6 +20,8 @@ export default function Page() {
   const [pct, setPct] = useState(0);
   const [cortar, setCortar] = useState(true);
   const [marca, setMarca] = useState(true);
+  const [cerebro, setCerebro] = useState("auto");
+  const [pedido, setPedido] = useState("");
   const inp = useRef<HTMLInputElement>(null);
 
   const load = () => apiFetch<{ jobs: Job[] }>("/api/estudio").then((r) => setJobs(r.jobs)).catch(() => {});
@@ -31,7 +33,7 @@ export default function Page() {
 
   async function criar() {
     setBusy(true);
-    try { await apiFetch("/api/estudio", { method: "POST", json: { acao: "criar", ...f } }); toast("O time começou a montar o seu vídeo. Leva de 2 a 4 minutos."); load(); }
+    try { await apiFetch("/api/estudio", { method: "POST", json: { acao: "criar", ...f, cerebro } }); toast("O time começou a montar o seu vídeo. Leva de 2 a 4 minutos."); load(); }
     catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(false); }
   }
   async function editar() {
@@ -45,7 +47,7 @@ export default function Page() {
         setPct(Math.round(((i + 1) / parts) * 100));
       }
       await apiFetch(`/api/estudio/${m.id}`, { method: "POST", json: { chunks: parts } });
-      await apiFetch("/api/estudio", { method: "POST", json: { acao: "editar", mediaId: m.id, cortar, marca } });
+      await apiFetch("/api/estudio", { method: "POST", json: { acao: "editar", mediaId: m.id, cortar, marca, cerebro, pedido } });
       toast("Vídeo enviado! Estamos editando. Leva de 1 a 4 minutos."); setFile(null); load();
     } catch (e) { toast((e as Error).message, "bad"); } finally { setBusy(false); setPct(0); }
   }
@@ -59,7 +61,7 @@ export default function Page() {
       {node}
       <PageHeader title="Estúdio de Vídeo" subtitle="Anúncios em vídeo prontos para Reels e Stories, sem precisar de nenhum programa: o time cria um vídeo animado do zero ou edita o vídeo que você gravou (corta as pausas, coloca legenda e a sua marca)." />
       <div className="flex gap-2">
-        {([["motion", "Criar vídeo animado", Clapperboard], ["editor", "Editar o meu vídeo", Scissors]] as const).map(([k, label, Icon]) => (
+        {([["motion", "Criar vídeo animado", Clapperboard], ["editor", "Edu · Editar o meu vídeo com IA", Scissors]] as const).map(([k, label, Icon]) => (
           <button key={k} onClick={() => setTab(k)} className={cn("flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold", tab === k ? "border-accent bg-accent/15 text-accent" : "border-line text-muted hover:bg-panel-2")}><Icon className="h-4 w-4" />{label}</button>
         ))}
       </div>
@@ -71,13 +73,25 @@ export default function Page() {
             <div><Label>Nome do produto</Label><Input value={f.produto} onChange={(e) => setF({ ...f, produto: e.target.value })} placeholder="Ex.: Script de Vendas SPIN" /></div>
             <div><Label>Para quem é</Label><Input value={f.publico} onChange={(e) => setF({ ...f, publico: e.target.value })} placeholder="Ex.: vendedores que perdem venda no preço" /></div>
             <div className="md:col-span-2"><Label>O que ele entrega</Label><Textarea rows={3} value={f.descricao} onChange={(e) => setF({ ...f, descricao: e.target.value })} placeholder="Conte o produto, a promessa e o que a pessoa recebe" /></div>
+            <div className="md:col-span-2"><Label>Quem escreve o roteiro</Label><div className="flex flex-wrap gap-2">{([["auto", "Automático"], ["claude", "Claude"], ["gpt", "ChatGPT"], ["gemini", "Gemini"]] as const).map(([k, l]) => (
+              <button key={k} type="button" onClick={() => setCerebro(k)} className={cn("rounded-lg border px-3 py-1.5 text-xs font-semibold", cerebro === k ? "border-accent bg-accent/15 text-accent" : "border-line text-muted hover:bg-panel-2")}>{l}</button>
+            ))}</div></div>
             <div className="md:col-span-2"><Label>Estilo (opcional)</Label><Input value={f.estilo} onChange={(e) => setF({ ...f, estilo: e.target.value })} placeholder="Ex.: direto, com humor, igual ao anúncio do concorrente X" /></div>
           </div>
           <Button className="mt-3" loading={busy} onClick={criar}>Criar o vídeo</Button>
         </Card>
       ) : (
-        <Card title="Editar o meu vídeo" icon={<Scissors className="h-4 w-4" />}>
-          <p className="mb-3 text-sm text-muted">Grave com o celular e envie aqui (até 3 minutos). O time corta as pausas e os silêncios, escreve a legenda automática no estilo dos Reels e coloca o nome da sua marca.</p>
+        <Card title="Edu · Editor de Vídeo com IA" icon={<Scissors className="h-4 w-4" />}>
+          <p className="mb-3 text-sm text-muted">Grave com o celular e envie aqui (até 3 minutos). O Edu ouve a sua fala e edita no estilo dos Reels que mais prendem: corta as pausas, legenda palavra por palavra com a palavra da vez colorida, zoom nas frases fortes, cartões com os números e frases que você fala, o vídeo encolhendo numa moldura nas explicações e o efeito de som de cada cartão.</p>
+          <div className="mb-3 grid gap-3 md:grid-cols-2">
+            <div><Label>Cérebro do Edu</Label>
+              <div className="flex flex-wrap gap-2">{([["auto", "Automático"], ["claude", "Claude"], ["gpt", "ChatGPT"], ["gemini", "Gemini"]] as const).map(([k, l]) => (
+                <button key={k} type="button" onClick={() => setCerebro(k)} className={cn("rounded-lg border px-3 py-1.5 text-xs font-semibold", cerebro === k ? "border-accent bg-accent/15 text-accent" : "border-line text-muted hover:bg-panel-2")}>{l}</button>
+              ))}</div>
+              <p className="mt-1 text-xs text-muted">Quem decide a edição. Automático usa o Claude se a chave estiver cadastrada; senão o ChatGPT; senão o Gemini.</p>
+            </div>
+            <div><Label>Pedido para o Edu (opcional)</Label><Input value={pedido} onChange={(e) => setPedido(e.target.value)} placeholder="Ex.: mais dinâmico, destaque o preço, poucos cartões" /></div>
+          </div>
           <input ref={inp} type="file" accept="video/*" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           <button onClick={() => inp.current?.click()} className="flex w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-line p-6 text-sm text-muted hover:bg-panel-2">
             <Upload className="h-6 w-6" />{file ? <b className="text-ink">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</b> : "Toque para escolher o vídeo"}
