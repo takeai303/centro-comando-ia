@@ -117,7 +117,8 @@ Responda APENAS com JSON no formato {"palette":{"primary":"#hex","accent":"#hex"
     },
   });
   await linkProducts(funnel.id);
-  await addStockPhotos(funnel.id, `${product?.name ?? ""} ${input.briefing}`);
+  // Fotos de acordo com o PRODUTO (só o nome e a descrição dele; o briefing tem palavras soltas que confundem o nicho)
+  await addStockPhotos(funnel.id, `${product?.name ?? ""} ${product?.description ?? ""} ${input.leadMagnet ?? ""}`, `${input.briefing}`.slice(0, 1500));
   await logActivity("funis", `Funil criado pela IA: ${name}`);
   return funnel;
 }
@@ -353,19 +354,29 @@ export async function runCheckoutRemarketing(limit = 40) {
 }
 
 // Fotos profissionais do segmento já nas páginas (topo e cartões); o cliente troca clicando na foto
-export async function addStockPhotos(funnelId: string, about: string) {
+export async function addStockPhotos(funnelId: string, about: string, context = "") {
   const { guessNiche, nichePhotos } = await import("./site-niches");
   const f = await prisma.funnel.findUnique({ where: { id: funnelId } });
   if (!f) return;
-  const photos = nichePhotos(guessNiche(about).id, 1400);
-  if (!photos.length) return;
+  const niche = guessNiche(about);
+  let photos = niche.id === "outro" ? [] : nichePhotos(niche.id, 1400);
+  // Produto que não é de nenhum nicho de loja (e-book, curso, software, serviço digital): a IA cria a imagem do próprio produto
+  if (!photos.length) {
+    try {
+      const { generateImage } = await import("./ai");
+      const g = await generateImage(`Fotografia publicitária profissional, realista, alta qualidade, sem texto escrito e sem logotipos, para a página de vendas deste produto: ${about.slice(0, 300)}. ${context.replace(/\s+/g, " ").slice(0, 400)}. Mostre a pessoa do público usando o produto ou o resultado que ele traz, iluminação bonita.`);
+      const st = await prisma.storedImage.create({ data: { organizationId: f.organizationId, data: g.base64, mimeType: g.mimeType, prompt: `missao:funil:${funnelId}` } });
+      photos = [`${appUrl()}/api/public/ig-image/${st.id}`];
+    } catch (e) { console.warn("[funis] imagem do produto:", (e as Error).message); return; }
+  }
+  const onlyHero = niche.id === "outro";
   let n = 0;
   const pick = () => photos[n++ % photos.length];
   const pages = (f.pages as unknown as FunnelPage[]).map((p) => ({
     ...p,
     blocks: p.blocks.map((b) => {
       if (b.type === "hero" && !b.image && !b.video && p.kind !== "thanks" && p.kind !== "quiz") return { ...b, image: pick() };
-      if (b.type === "cards" && b.items.length >= 3 && b.items.length <= 6 && n < 6 && p.kind === "sales") return { ...b, items: b.items.map((it) => ({ ...it, image: it.image || pick() })) };
+      if (!onlyHero && b.type === "cards" && b.items.length >= 3 && b.items.length <= 6 && n < 6 && p.kind === "sales") return { ...b, items: b.items.map((it) => ({ ...it, image: it.image || pick() })) };
       return b;
     }),
   }));

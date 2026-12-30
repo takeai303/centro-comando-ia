@@ -226,7 +226,8 @@ export function guessNiche(category: string): Niche {
     [/buffet|evento|festa/, "eventos"], [/roupa|moda|boutique|vestu/, "moda"], [/confeit|doce|bolo|padaria/, "confeitaria"], [/limpeza|diarista/, "limpeza"],
     [/clinic|medic|saude|laborat/, "clinica"],
   ];
-  const hit = rules.find(([r]) => r.test(c));
+  // Só conta palavra que COMEÇA com o termo (evita "incomoda" virar moda, "competir" virar pet etc.)
+  const hit = rules.find(([r]) => new RegExp(`(^|[^a-z])(?:${r.source})`).test(c));
   return NICHE_BY_ID[hit?.[1] ?? "outro"];
 }
 
