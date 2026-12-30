@@ -46,11 +46,14 @@ export const SOURCES: Source[] = [
       const link = pick(sn, "link_url") ?? card?.link_url;
       let dest: string | undefined; try { dest = link ? new URL(String(link)).hostname.replace(/^www\./, "") : String(pick(sn, "caption") ?? "") || undefined; } catch { dest = String(pick(sn, "caption") ?? "") || undefined; }
       const plats = pick(x, "publisher_platform", "publisherPlatform", "publisher_platforms");
+      const body = String(pick(sn, "body.text") ?? card?.body ?? pick(x, "ad_creative_body") ?? "");
+      // Sem id, sem texto e sem mídia não é anúncio de verdade (ex.: página de busca vazia): descarta
+      if (!adId && !body.trim() && !imgs.length && !video) return null;
       return {
         img: imgs[0] ?? firstImg(vids[0]?.video_preview_image_url), images: imgs, video,
         title: String(pick(sn, "page_name") ?? pick(x, "page_name", "pageName") ?? "Anúncio"), sub: String(pick(sn, "title") ?? card?.title ?? ""),
         text: String(pick(sn, "body.text") ?? card?.body ?? pick(x, "ad_creative_body") ?? "").slice(0, 3000),
-        cta: String(pick(sn, "cta_text") ?? card?.cta_text ?? "") || undefined, dest, url: link ?? pick(x, "url", "ad_library_url"),
+        cta: String(pick(sn, "cta_text") ?? card?.cta_text ?? "") || undefined, dest, url: link || undefined,
         libUrl: adId ? `https://www.facebook.com/ads/library/?id=${adId}` : pick(x, "ad_library_url"), adId, pageId: String(pick(x, "page_id", "pageID", "pageId") ?? "") || undefined,
         platforms: Array.isArray(plats) ? plats.map((p: any) => String(p).toLowerCase()) : undefined,
         variants: num(pick(x, "collation_count", "collationCount")) ?? 1, collation: String(pick(x, "collation_id", "collationID") ?? "") || undefined,

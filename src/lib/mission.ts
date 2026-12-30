@@ -142,6 +142,31 @@ export async function handleMissionReply(raw: string): Promise<string | null> {
   return null;
 }
 
+// Termos de busca curtos (a Biblioteca da Meta não acha nada com frases longas ou listas): tenta um por vez
+async function searchTerms(about: string) {
+  const raw = await gT({ prompt: `${about}\nResponda com 3 termos de busca DIFERENTES, um por linha, cada um com 1 a 3 palavras em português, do jeito que aparecem em anúncios do nicho (ex.: emagrecer / dieta / receitas fit). Sem números, aspas, vírgulas ou explicação.`, temperature: 0.3 });
+  return [...new Set(raw.split(/\n|,|;|\//).map((x) => x.replace(/["'*\-\d.]/g, "").trim().toLowerCase()).filter((x) => x.length >= 3 && x.split(/\s+/).length <= 3))].slice(0, 3);
+}
+async function findAds(terms: string[], want: number, doing: (t: string) => Promise<void>) {
+  const { runIntel } = await import("./intel");
+  const refs: Ref[] = []; const seen = new Set<string>();
+  for (const kw of terms) {
+    if (refs.length >= want) break;
+    await doing(`Nando está pesquisando anúncios ativos na Biblioteca de Anúncios da Meta sobre "${kw}"... (${refs.length} encontrados até agora)`);
+    try {
+      const r = await runIntel("metaads", kw);
+      (r.items as Ref[]).forEach((a, i) => { const k = (a.libUrl ?? "") + a.title + (a.text ?? "").slice(0, 40); if (!seen.has(k) && (a.text || a.img || a.video)) { seen.add(k); refs.push({ ...a, fonte: "Anúncio da Meta", sid: r.id, idx: i }); } });
+    } catch (e) { console.warn("[missao] anuncios:", (e as Error).message); }
+  }
+  return refs.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 12);
+}
+// Só vale o que existe: tira referências e provas que citam números de referência que não existem
+function honest(o: Opp, total: number) {
+  o.refs = (o.refs ?? []).filter((n) => Number.isInteger(n) && n >= 1 && n <= total);
+  o.provas = (o.provas ?? []).filter((p) => { const ns = [...p.matchAll(/\[(\d+)\]/g)].map((x) => Number(x[1])); return total > 0 && ns.length > 0 && ns.every((n) => n >= 1 && n <= total); });
+  return o;
+}
+
 // Uma linha por referência com os sinais que mostram que vende (para o Thiago justificar a escolha)
 const refLine = (x: Ref, i: number) => `[${i + 1}] ${x.fonte}: ${x.title}${x.sub ? ` – ${x.sub}` : ""}${x.price ? ` · R$ ${x.price}` : ""}${x.sold ? ` · ${x.sold} vendidos` : ""}${x.rating ? ` · nota ${x.rating}` : ""}${x.days != null ? ` · no ar há ${x.days} dias` : ""}${(x.variants ?? 1) > 1 ? ` · ${x.variants} versões do criativo rodando` : ""}${(x.pageAds ?? 1) > 1 ? ` · ${x.pageAds} anúncios da página` : ""}${x.score != null ? ` · nota de anúncio quente ${x.score}/100` : ""}${x.cta ? ` · botão "${x.cta}"` : ""}${x.dest ? ` · leva para ${x.dest}` : ""}${x.text ? ` · copy: "${x.text.slice(0, 220).replace(/\s+/g, " ")}"` : ""}`;
 
@@ -182,22 +207,15 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
   if (key === "radar" && d.mode === "existente" && d.own) {
     const own = d.own;
     // Produto do cliente: Nando espiona os concorrentes e o Thiago monta o raio-x do produto para o cliente conferir
-    const refs: Ref[] = [];
-    const kw = (await gT({ prompt: `Produto: ${own.nome}\n${own.descricao.slice(0, 800)}\nResponda só com 2 a 4 palavras-chave curtas em português que o público pesquisaria para achar produtos concorrentes. Sem aspas.`, temperature: 0.2 })).replace(/["\n]/g, " ").trim().slice(0, 60);
-    await doing(`Nando está espionando os anúncios dos concorrentes na Biblioteca de Anúncios da Meta ("${kw}")...`);
-    try {
-      const { runIntel } = await import("./intel");
-      const r = await runIntel("metaads", kw);
-      (r.items as Ref[]).slice(0, 12).forEach((a, i) => refs.push({ ...a, fonte: "Anúncio da Meta", sid: r.id, idx: i }));
-    } catch (e) { console.warn("[missao] anuncios:", (e as Error).message); }
+    const refs = await findAds(await searchTerms(`Produto: ${own.nome}\n${own.descricao.slice(0, 800)}\nPedido: ${m.goal}\nQue termos o público e os concorrentes usam nos anúncios deste nicho?`), 10, doing);
     d.refs = refs;
     await doing("Thiago está montando o raio-x do seu produto (público, dor, promessa e diferencial)...");
     const lista = refs.map(refLine).join("\n");
     const r = await supervised("estrategista", "Thiago (raio-x do produto)", `${biz}\nPEDIDO DO CLIENTE: ${m.goal}${adj}\nPRODUTO DO CLIENTE: ${own.nome} · R$ ${own.preco}\n${own.descricao}`, async (fb) => JSON.stringify(await gJ<Opp>({
       system: `Você é Thiago, estrategista. O cliente JÁ TEM este produto; não invente outro produto, não mude o que ele entrega nem o preço. Monte o raio-x de marketing dele para o time trabalhar: {"nome" (o nome do produto do cliente),"formato","preco" (o preço informado),"publico" (público ideal bem específico),"dor","promessa" (concreta, sem garantia de resultado),"por_que" (diferencial frente aos concorrentes das referências e o ângulo de venda),"nota" (0 a 10, força da oferta hoje),"refs" (números das referências de concorrentes usadas),"provas" (3 a 5 frases curtas citando os sinais reais das referências, ex.: "[3] Fulano roda este anúncio há 128 dias com 12 versões: o ângulo de antes e depois está dando retorno"),"como_vender" (o plano de ataque em 2 frases: ângulo, formato do criativo e oferta, baseado no que funciona nos concorrentes)}. JSON. Português do Brasil.`,
-      prompt: `${biz}\nPEDIDO DO CLIENTE: ${m.goal}${adj}\nPRODUTO: ${own.nome} · R$ ${own.preco}${own.link ? ` · ${own.link}` : ""}\n${own.descricao}\n\nCONCORRENTES ENCONTRADOS:\n${lista || "(nenhum)"}${fb ? `\n\n${fb}` : ""}`, temperature: 0.5,
+      prompt: `${biz}\nPEDIDO DO CLIENTE: ${m.goal}${adj}\nPRODUTO: ${own.nome} · R$ ${own.preco}${own.link ? ` · ${own.link}` : ""}\n${own.descricao}\n\nCONCORRENTES ENCONTRADOS:\n${lista || "(nenhum: NÃO invente provas nem cite referências; deixe provas vazio e diga em por_que que a pesquisa não achou anúncios ativos)"}${fb ? `\n\n${fb}` : ""}`, temperature: 0.5,
     })));
-    const o = JSON.parse(r.output) as Opp; o.nome = own.nome; if (own.preco) o.preco = own.preco;
+    const o = honest(JSON.parse(r.output) as Opp, refs.length); o.nome = own.nome; if (own.preco) o.preco = own.preco;
     d.opps = [o]; d.chosen = 0; d.doing = undefined;
     d.steps.radar = { status: "done", text: `Raio-x do seu produto:\nPúblico: ${o.publico}\nDor: ${o.dor}\nPromessa: ${o.promessa}\nÂngulo de venda: ${o.por_que}${o.como_vender ? `\nComo vender: ${o.como_vender}` : ""}${o.provas?.length ? `\n\nO que os concorrentes mostram:\n${o.provas.map((x) => `• ${x}`).join("\n")}` : ""}`, nota: r.review?.nota, motivo: r.review?.motivo, at: now };
     d.review = "radar";
@@ -206,17 +224,12 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
   }
   if (key === "radar") {
     // Nando garimpa referências REAIS (anúncios no ar há mais tempo e produtos que mais vendem) e mostra tudo no painel
-    const refs: Ref[] = [];
-    const kw = (await gT({ prompt: `Objetivo: ${m.goal}${adj}\nResponda só com 2 a 4 palavras-chave curtas em português, do jeito que o público pesquisa (ex.: "emagrecer rápido", "receitas fit"). Sem aspas.`, temperature: 0.2 })).replace(/["\n]/g, " ").trim().slice(0, 60);
-    const { runIntel, mineProducts } = await import("./intel");
-    await doing(`Nando está pesquisando anúncios ativos na Biblioteca de Anúncios da Meta sobre "${kw}"...`);
-    try {
-      const r = await runIntel("metaads", kw);
-      (r.items as Ref[]).slice(0, 9).forEach((a, i) => refs.push({ ...a, fonte: "Anúncio da Meta", sid: r.id, idx: i }));
-    } catch (e) { console.warn("[missao] anuncios:", (e as Error).message); }
+    const terms = await searchTerms(`Objetivo: ${m.goal}${adj}`);
+    const kw = terms[0] ?? m.goal.slice(0, 30);
+    const refs = await findAds(terms, 9, doing);
     await doing(`Nando está garimpando os produtos mais vendidos sobre "${kw}" na Shopee, no Mercado Livre e na Amazon...`);
     try {
-      const r = await mineProducts(kw);
+      const { mineProducts } = await import("./intel"); const r = await mineProducts(kw);
       for (const p of (r.items as (Ref & { market?: string })[]).slice(0, 9)) refs.push({ ...p, fonte: String(p.market ?? "Marketplace") });
     } catch (e) { console.warn("[missao] produtos:", (e as Error).message); }
     d.refs = refs;
@@ -224,9 +237,9 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
     const lista = refs.map(refLine).join("\n");
     const r = await supervised("estrategista", "Nando e Thiago (oportunidades)", `${biz}\nObjetivo: ${m.goal}${adj}\n\nREFERÊNCIAS:\n${lista}`, async (fb) => JSON.stringify(await gJ<{ opps: Opp[] }>({
       system: `Você é Thiago, estrategista, com o Nando (espião de mercado). Com base no OBJETIVO e nas REFERÊNCIAS reais (anúncios no ar há mais tempo dão lucro; produtos com mais vendas mostram demanda), proponha as 3 MELHORES oportunidades de produto para o cliente vender. Prefira produtos digitais simples de criar e entregar (e-book/guia, planilha, checklist, desafio, mini curso) ou serviços, coerentes com o objetivo e a faixa de preço pedida. Cada oportunidade precisa ser ESPECÍFICA (nome que vende, público bem definido, dor real, promessa concreta sem garantia de resultado) e citar as referências que a sustentam pelos números entre colchetes. JSON {"opps":[{"nome","formato","preco" (número em reais),"publico","dor","promessa","por_que" (cite os sinais das referências),"nota" (0 a 10, chance de vender),"refs" (lista dos números das referências usadas),"provas" (3 a 5 frases curtas com os sinais REAIS das referências que provam a demanda, ex.: "[2] 1.240 vendidos no Mercado Livre a R$ 19,90", "[5] anúncio no ar há 94 dias com 8 versões"),"como_vender" (ângulo, formato do criativo e oferta em 2 frases, inspirado no que já funciona)}]}. Use só números que aparecem nas referências. Português do Brasil.`,
-      prompt: `${biz}\nOBJETIVO: ${m.goal}${adj}\n\nREFERÊNCIAS ENCONTRADAS:\n${lista || "(nenhuma)"}${fb ? `\n\n${fb}` : ""}`, temperature: 0.7,
+      prompt: `${biz}\nOBJETIVO: ${m.goal}${adj}\n\nREFERÊNCIAS ENCONTRADAS:\n${lista || "(nenhuma: NÃO invente provas nem cite referências; deixe provas e refs vazios)"}${fb ? `\n\n${fb}` : ""}`, temperature: 0.7,
     })));
-    d.opps = (JSON.parse(r.output).opps ?? []).slice(0, 3);
+    d.opps = ((JSON.parse(r.output).opps ?? []) as Opp[]).slice(0, 3).map((o) => honest(o, refs.length));
     d.chosen = undefined; d.doing = undefined;
     d.steps.radar = { status: "done", text: d.opps!.map((o, i) => `${i + 1}. ${o.nome} · R$ ${o.preco} · nota ${o.nota}/10`).join("\n"), nota: r.review?.nota, motivo: r.review?.motivo, at: now };
     await sendOwner(`🧭 *Missão do Time* – o Nando garimpou ${refs.length} referências e o Thiago separou 3 oportunidades para: "${m.goal.slice(0, 80)}"\n\n${d.opps!.map((o, i) => `*${i + 1}. ${o.nome}* · R$ ${o.preco} · nota ${o.nota}/10\n${o.por_que}${o.provas?.length ? `\n${o.provas.slice(0, 3).map((x) => `• ${x}`).join("\n")}` : ""}`).join("\n\n")}\n\nResponda *1*, *2* ou *3* para escolher. Se nenhuma servir, responda *NENHUMA:* e o que você quer (ex.: _nenhuma: quero algo para mulheres acima de 40_). As referências estão no painel, em Escritório → Missão do Time.`).catch(() => {});
