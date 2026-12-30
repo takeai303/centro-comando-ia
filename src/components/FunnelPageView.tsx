@@ -345,7 +345,7 @@ function BlockView({ b, i, set, upload, edit, links, pal, card, muted, slug, pag
                 </div>
                 {/* Preço girando do "De" até o preço (quando tem preço "De" maior); no editor, texto normal */}
                 {!edit && num(b.price) > 0
-                  ? <div className="text-6xl font-black sm:text-7xl" style={{ color: pal.primary }}><RollingPrice from={num(b.oldPrice) > num(b.price) ? num(b.oldPrice) : Math.max(97, Math.round(num(b.price) * 10))} to={num(b.price)} digitClassName="fx-grad" prefixClassName="mt-2 text-2xl sm:text-3xl" centsClassName="text-3xl sm:text-4xl" /></div>
+                  ? <div className="text-6xl font-black sm:text-7xl" style={{ color: pal.primary }}><RollingPrice from={num(b.price) < 3997 ? Math.max(3997, num(b.oldPrice)) : Math.max(num(b.oldPrice), Math.round(num(b.price) * 5))} to={num(b.price)} digitClassName="fx-grad" prefixClassName="mt-2 text-2xl sm:text-3xl" centsClassName="text-3xl sm:text-4xl" /></div>
                   : <T v={b.price} set={(v) => s({ price: v })} edit={edit} as="div" className="fx-grad text-6xl font-black sm:text-7xl" />}
                 <T v={b.priceNote} set={(v) => s({ priceNote: v })} edit={edit} as="div" ph="à vista no Pix ou em até 12x" className={`mt-1 text-sm ${muted}`} />
               </div>

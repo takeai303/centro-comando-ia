@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SitePixel } from "@/components/SitePixel";
+import { RollingPrice } from "@/components/RollingPrice";
 import { Check, Clock, Copy, FileText, MessageCircle, RefreshCw, ShieldCheck, Target, X } from "lucide-react";
 import { CHECKOUT_LINKS } from "@/lib/modules";
 
@@ -86,7 +87,7 @@ export default function ScriptsDeVendas() {
             <p className="text-sm font-black uppercase tracking-wider text-[#5b21b6]">Scripts de Vendas para WhatsApp</p>
             <p className="mt-1 text-xs text-slate-500">3 roteiros completos em PDF</p>
             <p className="mt-5 text-sm font-bold text-slate-400 line-through decoration-red-400/70">R$ 97,00</p>
-            <p className={`text-6xl font-black ${TEXT_GRAD}`}>{PRICE}</p>
+            <p className="text-6xl font-black text-[#6d4ce0]"><RollingPrice from={3997} to={9.9} digitClassName={TEXT_GRAD} prefixClassName="mt-2 text-2xl" centsClassName="text-4xl" /></p>
             <p className="text-xs text-slate-500">pagamento único · sem mensalidade</p>
             <p className="mt-4 rounded-2xl bg-[#f6f4ff] p-3 text-sm font-bold text-[#4c1d95] ring-1 ring-[#6d4ce0]/15">O hambúrguer acaba em 10 minutos. Os scripts você usa em toda venda.</p>
             <ul className="mx-auto mt-5 max-w-xs space-y-2 text-left text-sm">{["Script de Atendimento Receptivo", "Script de SDR de Prospecção", "Script de Follow-up e Recuperação", "Guia de como usar na sua IA", "Acesso imediato"].map((t) => <li key={t} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />{t}</li>)}</ul>
