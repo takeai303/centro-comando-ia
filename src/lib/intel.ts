@@ -6,7 +6,7 @@ import { getConfig, getMasterConfig } from "./settings";
 import { generateJSON } from "./ai";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export type Row = { img?: string; title: string; sub?: string; price?: number; oldPrice?: number; discount?: number; sold?: number; rating?: number; reviews?: number; shop?: string; url?: string; tag?: string; phone?: string; site?: string; start?: string; days?: number; text?: string };
+export type Row = { video?: string; images?: string[]; cta?: string; dest?: string; platforms?: string[]; variants?: number; pageAds?: number; score?: number; heat?: string; adId?: string; libUrl?: string; pageId?: string; format?: string; collation?: string; img?: string; title: string; sub?: string; price?: number; oldPrice?: number; discount?: number; sold?: number; rating?: number; reviews?: number; shop?: string; url?: string; tag?: string; phone?: string; site?: string; start?: string; days?: number; text?: string };
 type Source = { id: string; group: string; label: string; actor: string; hint: string; extraLabel?: string; extraHint?: string; input: (q: string, extra: string, limit: number) => any; map: (x: any) => Row | null; postLimit?: boolean; filter?: boolean };
 
 const num = (v: any): number | undefined => {
@@ -35,7 +35,29 @@ export const SOURCES: Source[] = [
     map: (x) => ({ img: firstImg(pick(x, "thumbnailImage", "image", "images", "imageUrl")), title: String(pick(x, "title", "name") ?? ""), sub: pick(x, "asin") ? `ASIN ${pick(x, "asin")}` : undefined, price: num(pick(x, "price.value", "price", "priceValue")), oldPrice: num(pick(x, "listPrice.value", "listPrice")), rating: num(pick(x, "stars", "rating")), reviews: num(pick(x, "reviewsCount", "ratingsCount")), shop: pick(x, "brand", "seller.name"), url: pick(x, "url") }) },
   { id: "metaads", group: "ads", label: "Anúncios da Meta", actor: "curious_coder~facebook-ads-library-scraper", hint: "Palavra-chave, link da página ou link da Biblioteca de Anúncios",
     input: (q, _e, n) => ({ urls: [{ url: isUrl(q) ? q : `https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=BR&q=${encodeURIComponent(q)}&search_type=keyword_unordered&media_type=all` }], count: n, limitPerSource: n, "scrapePageAds.activeStatus": "active", "scrapePageAds.countryCode": "BR" }), postLimit: true,
-    map: (x) => { const sn = x.snapshot ?? x; const card = Array.isArray(sn.cards) ? sn.cards[0] : null; const start = pick(x, "start_date_formatted", "startDate", "start_date"); const t = start ? (typeof start === "number" ? start * 1000 : Date.parse(String(start))) : NaN; const days = isFinite(t) ? Math.floor((Date.now() - t) / 86400000) : undefined; return { img: firstImg(sn.images) ?? firstImg(card?.resized_image_url ?? card?.original_image_url) ?? firstImg(sn.videos?.[0]?.video_preview_image_url), title: String(pick(sn, "page_name") ?? pick(x, "page_name", "pageName") ?? "Anúncio"), sub: String(pick(sn, "title") ?? card?.title ?? ""), text: String(pick(sn, "body.text") ?? card?.body ?? pick(x, "ad_creative_body") ?? "").slice(0, 600), url: pick(sn, "link_url") ?? card?.link_url ?? pick(x, "url", "ad_library_url"), start: isFinite(t) ? new Date(t).toISOString().slice(0, 10) : undefined, days, tag: days != null && days >= 30 ? `Ativo há ${days} dias` : undefined }; } },
+    map: (x) => {
+      const sn = x.snapshot ?? x; const cards: any[] = Array.isArray(sn.cards) ? sn.cards : []; const card = cards[0] ?? null;
+      const start = pick(x, "start_date_formatted", "startDate", "start_date"); const t = start ? (typeof start === "number" ? start * 1000 : Date.parse(String(start))) : NaN;
+      const days = isFinite(t) ? Math.floor((Date.now() - t) / 86400000) : undefined;
+      const vids: any[] = [...(Array.isArray(sn.videos) ? sn.videos : []), ...cards.filter((c) => c?.video_hd_url || c?.video_sd_url)];
+      const video = vids.map((v) => v?.video_hd_url || v?.video_sd_url).find(Boolean);
+      const imgs = [...(Array.isArray(sn.images) ? sn.images : []).map((i: any) => i?.original_image_url || i?.resized_image_url), ...cards.map((c) => c?.original_image_url || c?.resized_image_url)].filter(Boolean).slice(0, 6) as string[];
+      const adId = String(pick(x, "ad_archive_id", "adArchiveID", "adArchiveId", "id") ?? "");
+      const link = pick(sn, "link_url") ?? card?.link_url;
+      let dest: string | undefined; try { dest = link ? new URL(String(link)).hostname.replace(/^www\./, "") : String(pick(sn, "caption") ?? "") || undefined; } catch { dest = String(pick(sn, "caption") ?? "") || undefined; }
+      const plats = pick(x, "publisher_platform", "publisherPlatform", "publisher_platforms");
+      return {
+        img: imgs[0] ?? firstImg(vids[0]?.video_preview_image_url), images: imgs, video,
+        title: String(pick(sn, "page_name") ?? pick(x, "page_name", "pageName") ?? "Anúncio"), sub: String(pick(sn, "title") ?? card?.title ?? ""),
+        text: String(pick(sn, "body.text") ?? card?.body ?? pick(x, "ad_creative_body") ?? "").slice(0, 3000),
+        cta: String(pick(sn, "cta_text") ?? card?.cta_text ?? "") || undefined, dest, url: link ?? pick(x, "url", "ad_library_url"),
+        libUrl: adId ? `https://www.facebook.com/ads/library/?id=${adId}` : pick(x, "ad_library_url"), adId, pageId: String(pick(x, "page_id", "pageID", "pageId") ?? "") || undefined,
+        platforms: Array.isArray(plats) ? plats.map((p: any) => String(p).toLowerCase()) : undefined,
+        variants: num(pick(x, "collation_count", "collationCount")) ?? 1, collation: String(pick(x, "collation_id", "collationID") ?? "") || undefined,
+        format: String(pick(sn, "display_format") ?? "") || undefined,
+        start: isFinite(t) ? new Date(t).toISOString().slice(0, 10) : undefined, days,
+      };
+    } },
   { id: "googleads", group: "ads", label: "Anúncios do Google", actor: "alkausari_mujahid~google-ads-transparency-scraper", hint: "Site do concorrente (ex.: concorrente.com.br)",
     input: (q) => ({ domains: q.split(/[\s,]+/).filter(Boolean).slice(0, 5), region: "BR", maxDomainsPerRun: 5 }),
     map: (x) => ({ title: String(pick(x, "domain", "advertiser", "advertiserName") ?? ""), sub: String(pick(x, "runningAds", "isRunningAds", "hasAds", "running_ads") ?? "") ? `Anunciando: ${pick(x, "runningAds", "isRunningAds", "hasAds", "running_ads")}` : undefined, reviews: num(pick(x, "adsCount", "adCount", "numberOfAds", "ads_count")), text: [pick(x, "lastShown", "last_shown") && `Última vez visto: ${pick(x, "lastShown", "last_shown")}`, pick(x, "format", "adFormat") && `Formato: ${pick(x, "format", "adFormat")}`].filter(Boolean).join(" · "), url: pick(x, "adLink", "adsUrl", "url", "link") }) },
@@ -86,6 +108,24 @@ async function token() { return (await tokenInfo()).tk; }
 const chargeSearch = async (global: boolean) => { if (global) await (await import("./credits")).chargeCredits("pesquisa").catch(() => {}); };
 export async function intelConnected() { return Boolean(await token()); }
 
+// Anúncios "quentes": quem roda há muito tempo, com várias versões do mesmo criativo e muitos anúncios ativos
+// é quem está tendo retorno (ninguém paga meses de anúncio que não vende). Nota de 0 a 100.
+function rankAds(rows: Row[]) {
+  const byPage = new Map<string, number>();
+  for (const r of rows) { const k = r.pageId || r.title; byPage.set(k, (byPage.get(k) ?? 0) + 1); }
+  const seen = new Set<string>(); const out: Row[] = [];
+  for (const r of rows) {
+    if (r.collation) { if (seen.has(r.collation)) continue; seen.add(r.collation); }
+    r.pageAds = byPage.get(r.pageId || r.title) ?? 1;
+    const d = Math.min(r.days ?? 0, 180), v = Math.min(r.variants ?? 1, 30), p = Math.min(r.pageAds, 15), pl = r.platforms?.length ?? 1;
+    r.score = Math.round(40 * Math.log1p(d) / Math.log1p(180) + 35 * Math.log1p(v - 1) / Math.log1p(29) + 15 * Math.log1p(p - 1) / Math.log1p(14) + 10 * Math.min(1, (pl - 1) / 3));
+    r.heat = r.score >= 65 ? "🔥 Quente" : r.score >= 40 ? "Bom sinal" : "Em teste";
+    r.tag = r.days != null ? `Ativo há ${r.days} dias` : undefined;
+    out.push(r);
+  }
+  return out.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+}
+
 function insights(source: string, rows: Row[]) {
   const prices = rows.map((r) => r.price).filter((x): x is number => typeof x === "number" && x > 0);
   const avg = prices.length ? prices.reduce((a, b) => a + b, 0) / prices.length : undefined;
@@ -93,6 +133,11 @@ function insights(source: string, rows: Row[]) {
   const disc = rows.reduce((m, r) => Math.max(m, r.discount ?? 0), 0);
   const top = [...rows].filter((r) => r.sold).sort((a, b) => b.sold! - a.sold!)[0];
   const old = rows.filter((r) => (r.days ?? 0) >= 30).length;
+  if (source === "metaads") {
+    const pages = new Map<string, number>(); for (const r of rows) pages.set(r.title, Math.max(pages.get(r.title) ?? 0, r.pageAds ?? 1));
+    const days = rows.map((r) => r.days ?? 0).filter((x) => x > 0);
+    return { total: rows.length, hot: rows.filter((r) => (r.score ?? 0) >= 65).length, longRunning: old, avgDays: days.length ? Math.round(days.reduce((a, b) => a + b, 0) / days.length) : undefined, videos: rows.filter((r) => r.video).length, topAdvertisers: [...pages.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, c]) => `${n} (${c} anúncios)`) };
+  }
   if (source === "igcomments") return { total: rows.length, topComment: [...rows].sort((a, b) => (b.reviews ?? 0) - (a.reviews ?? 0))[0]?.text?.slice(0, 90) };
   return { total: rows.length, avgPrice: avg, minPrice: prices.length ? Math.min(...prices) : undefined, maxDiscount: disc || undefined, bestRated: best, topSeller: top ? `${top.title.slice(0, 60)} (${top.sold} vendidos)` : undefined, longRunning: source === "metaads" ? old : undefined };
 }
@@ -179,6 +224,7 @@ export async function runIntel(sourceId: string, q: string, extra = "") {
     const words = extra.toLowerCase().split(/[,;]+/).map((w) => w.trim()).filter(Boolean);
     rows = rows.filter((r) => words.some((w) => (r.text ?? "").toLowerCase().includes(w)));
   }
+  if (src.id === "metaads") rows = rankAds(rows);
   rows = rows.slice(0, src.filter ? limit * 5 : limit);
   const ins = insights(src.id, rows);
   await chargeSearch(global);
@@ -196,3 +242,18 @@ export async function intelGet(id: string) {
 }
 export async function intelDelete(id: string) { await prisma.intelSearch.deleteMany({ where: { id } }); return { ok: true }; }
 export const sourcesPublic = () => SOURCES.map(({ id, group, label, hint, extraLabel, extraHint }) => ({ id, group, label, hint, extraLabel, extraHint }));
+
+// Raio-x de um anúncio: por que está funcionando e uma versão para o produto do cliente (Lucas + Rafael)
+export async function analyzeAd(searchId: string, index: number) {
+  const sr = await prisma.intelSearch.findFirst({ where: { id: searchId } });
+  const ad = (sr?.items as Row[] | undefined)?.[index];
+  if (!ad) throw new Error("Anúncio não encontrado.");
+  const { generateJSON } = await import("./ai");
+  const { profileContext } = await import("./business-profile");
+  const out = await generateJSON<{ gancho: string; angulo: string; estrutura: string; por_que: string; oferta: string; versao: string; roteiro: string }>({
+    system: `Você é o Lucas (copywriter) com o Rafael (gestor de tráfego). Faça o raio-x deste anúncio que está no ar há bastante tempo (sinal de retorno) e crie uma versão ORIGINAL para o produto do cliente, usando a mesma estrutura e o mesmo ângulo, sem copiar frases, marca ou promessas proibidas. JSON {"gancho" (qual é o gancho e por que prende),"angulo" (dor, desejo, prova, curiosidade...),"estrutura" (passo a passo da copy),"por_que" (por que provavelmente está dando resultado: tempo no ar, versões, oferta, formato),"oferta" (como a oferta é apresentada),"versao" (texto de anúncio pronto para o produto do cliente, com gancho, corpo e CTA),"roteiro" (se for vídeo: roteiro cena a cena para o cliente gravar; se for imagem: descrição do criativo)}. Português do Brasil.`,
+    prompt: `${await profileContext()}\n\nANÚNCIO (${ad.title}${ad.sub ? ` – ${ad.sub}` : ""}):\nNo ar há ${ad.days ?? "?"} dias · ${ad.variants ?? 1} versões do criativo · ${ad.pageAds ?? 1} anúncios da página na busca · formato ${ad.video ? "vídeo" : "imagem"} · botão: ${ad.cta ?? "-"} · destino: ${ad.dest ?? "-"}\nCOPY:\n${ad.text ?? ""}`,
+    temperature: 0.6, pro: true,
+  });
+  return out;
+}

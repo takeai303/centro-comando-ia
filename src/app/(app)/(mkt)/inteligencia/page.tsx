@@ -4,9 +4,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Radar, Search, Download, History, Trash2, Star, ExternalLink, Users } from "lucide-react";
 import { apiFetch, Card, Button, Input, Label } from "@/components/ui";
+import { AdCard } from "@/components/AdCard";
 import { PageHeader } from "@/components/PageHeader";
 
-type Row = { market?: string; score?: number; why?: string; publico?: string; legenda?: string; whatsapp?: string; affUrl?: string; img?: string; title: string; sub?: string; price?: number; oldPrice?: number; discount?: number; sold?: number; rating?: number; reviews?: number; shop?: string; url?: string; tag?: string; phone?: string; site?: string; start?: string; days?: number; text?: string };
+type Row = { video?: string; images?: string[]; cta?: string; dest?: string; platforms?: string[]; variants?: number; pageAds?: number; heat?: string; libUrl?: string; format?: string; market?: string; score?: number; why?: string; publico?: string; legenda?: string; whatsapp?: string; affUrl?: string; img?: string; title: string; sub?: string; price?: number; oldPrice?: number; discount?: number; sold?: number; rating?: number; reviews?: number; shop?: string; url?: string; tag?: string; phone?: string; site?: string; start?: string; days?: number; text?: string };
 type Src = { id: string; group: string; label: string; hint: string; extraLabel?: string; extraHint?: string };
 type Res = { id: string; source: string; query: string; items: Row[]; insights: any; createdAt: string };
 
@@ -76,7 +77,10 @@ export default function InteligenciaPage() {
     if (ins.avgPrice) c.push({ k: "Preço médio", v: brl(ins.avgPrice) });
     if (ins.minPrice) c.push({ k: "Menor preço", v: brl(ins.minPrice) });
     if (ins.maxDiscount) c.push({ k: "Maior desconto", v: `${ins.maxDiscount}%` });
+    if (ins.hot != null) c.push({ k: "🔥 Anúncios quentes", v: String(ins.hot) });
     if (ins.longRunning != null) c.push({ k: "Ativos há +30 dias", v: String(ins.longRunning) });
+    if (ins.avgDays != null) c.push({ k: "Tempo médio no ar", v: `${ins.avgDays} dias` });
+    if (ins.videos != null) c.push({ k: "Em vídeo", v: String(ins.videos) });
     if (ins.business != null) c.push({ k: "Contas comerciais", v: String(ins.business) });
     return c;
   }, [res, ins]);
@@ -139,16 +143,19 @@ export default function InteligenciaPage() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {cards.map((c) => <div key={c.k} className="rounded-2xl border border-line bg-panel p-4"><p className="text-xs text-muted">{c.k}</p><p className="mt-1 text-xl font-bold">{c.v}</p></div>)}
           </div>
-          {(ins.bestRated?.length || ins.topSeller || ins.topComment) && (
+          {(ins.bestRated?.length || ins.topSeller || ins.topComment || ins.topAdvertisers?.length) && (
             <div className="mt-3 rounded-2xl border border-line bg-panel p-4 text-sm">
               {ins.topSeller && <p><b>Campeão de vendas:</b> {ins.topSeller}</p>}
               {ins.bestRated?.length > 0 && <p className="mt-1"><b>Mais bem avaliados:</b> {ins.bestRated.join(" · ")}</p>}
               {ins.topComment && <p><b>Comentário mais curtido:</b> “{ins.topComment}”</p>}
+              {ins.topAdvertisers?.length > 0 && <p className="mt-1"><b>Quem mais anuncia:</b> {ins.topAdvertisers.join(" · ")}</p>}
             </div>
           )}
           {!res.items.length && <p className="mt-4 text-sm text-muted">Nada encontrado. Tente outro termo ou um link direto.</p>}
+          {res.source === "metaads" && <p className="mt-3 text-xs text-muted">Ordenados pela nota de anúncio quente: tempo no ar, quantas versões do mesmo criativo estão rodando, quantos anúncios a página tem ativos e em quantas plataformas aparece. Ninguém mantém por meses um anúncio que não dá retorno, mas a Meta não mostra o faturamento: são sinais, não garantia.</p>}
           <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {res.items.map((r, i) => {
+            {res.source === "metaads" && res.items.map((r, i) => <AdCard key={i} r={r} searchId={res.id} index={i} />)}
+            {res.source !== "metaads" && res.items.map((r, i) => {
               const user = r.title.replace(/^@/, "");
               return (
                 <div key={i} className="flex gap-3 rounded-2xl border border-line bg-panel p-3">

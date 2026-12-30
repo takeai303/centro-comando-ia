@@ -21,8 +21,8 @@ export const STEPS = [
 // Etapas que param para o cliente aprovar ou pedir ajuste ("a aprovação é sua")
 export const REVIEW = ["produto", "copy", "pagina", "funil", "criativos", "campanha"] as const;
 type StepOut = { status: "done" | "error"; text?: string; link?: string; links?: { label: string; url: string }[]; images?: string[]; nota?: number; motivo?: string; at?: string };
-type Opp = { nome: string; formato: string; preco: number; publico: string; dor: string; promessa: string; por_que: string; nota: number; refs?: number[] };
-export type Ref = { fonte: string; title: string; sub?: string; text?: string; price?: number; sold?: number; rating?: number; days?: number; url?: string; img?: string };
+type Opp = { nome: string; formato: string; preco: number; publico: string; dor: string; promessa: string; por_que: string; nota: number; refs?: number[]; provas?: string[]; como_vender?: string };
+export type Ref = { fonte: string; title: string; sub?: string; text?: string; price?: number; sold?: number; rating?: number; reviews?: number; days?: number; url?: string; img?: string; video?: string; images?: string[]; cta?: string; dest?: string; libUrl?: string; platforms?: string[]; variants?: number; pageAds?: number; score?: number; heat?: string; sid?: string; idx?: number };
 type Data = { checkoutUrl?: string; useInternal?: boolean; waitCheckout?: boolean; steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; funnelId?: string; funnelUrl?: string; review?: string; fb?: Record<string, string>; ads?: { titulo: string; texto: string; img?: string }[]; campaignId?: string; budget?: number; live?: boolean; refs?: Ref[]; doing?: string; mode?: "novo" | "existente"; own?: { nome: string; preco: number; descricao: string; link?: string }; error?: string };
 
 const business = (cfg: Record<string, string>) => [cfg.BUSINESS_NAME && `Empresa: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n");
@@ -142,13 +142,19 @@ export async function handleMissionReply(raw: string): Promise<string | null> {
   return null;
 }
 
+// Uma linha por referência com os sinais que mostram que vende (para o Thiago justificar a escolha)
+const refLine = (x: Ref, i: number) => `[${i + 1}] ${x.fonte}: ${x.title}${x.sub ? ` – ${x.sub}` : ""}${x.price ? ` · R$ ${x.price}` : ""}${x.sold ? ` · ${x.sold} vendidos` : ""}${x.rating ? ` · nota ${x.rating}` : ""}${x.days != null ? ` · no ar há ${x.days} dias` : ""}${(x.variants ?? 1) > 1 ? ` · ${x.variants} versões do criativo rodando` : ""}${(x.pageAds ?? 1) > 1 ? ` · ${x.pageAds} anúncios da página` : ""}${x.score != null ? ` · nota de anúncio quente ${x.score}/100` : ""}${x.cta ? ` · botão "${x.cta}"` : ""}${x.dest ? ` · leva para ${x.dest}` : ""}${x.text ? ` · copy: "${x.text.slice(0, 220).replace(/\s+/g, " ")}"` : ""}`;
+
+// O Thiago avalia SÓ a etapa (o resto do pedido é feito pelas próximas etapas do time)
+const supervised: typeof supervisedRaw = (sp, label, ask, produce, ...rest) => supervisedRaw(sp, label, `${ask}\n\nIMPORTANTE PARA A NOTA: avalie somente o trabalho desta etapa (${label}). Funil, página, criativos, campanha e outras partes do pedido são feitos pelas próximas etapas do time e não contam aqui.`, produce, ...rest);
+
 // Toda IA da missão trabalha só com o produto da missão (sem misturar com os outros produtos da empresa)
 const gT = (o: Parameters<typeof generateText>[0]) => generateText({ ...o, noBusiness: true });
 const gJ = <T,>(o: Parameters<typeof generateJSON>[0]) => generateJSON<T>({ ...o, noBusiness: true });
 // Código (produto e página): Claude
 const gC = async (o: { system?: string; prompt: string; temperature?: number; pro?: boolean }) => (await import("./ai")).generateCode({ system: o.system ?? "", prompt: o.prompt });
 
-async function supervised(specialist: string, label: string, ask: string, produce: (fb: string) => Promise<string>, snapshot?: (o: string) => string) {
+async function supervisedRaw(specialist: string, label: string, ask: string, produce: (fb: string) => Promise<string>, snapshot?: (o: string) => string) {
   const { supervise } = await import("./supervisor");
   return supervise({ specialist, label, ask, produce, snapshot });
 }
@@ -182,18 +188,18 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
     try {
       const { runIntel } = await import("./intel");
       const r = await runIntel("metaads", kw);
-      for (const a of (r.items as Record<string, unknown>[]).sort((x, y) => Number(y.days ?? 0) - Number(x.days ?? 0)).slice(0, 10)) refs.push({ fonte: "Anúncio da Meta", title: String(a.title ?? ""), sub: String(a.sub ?? ""), text: String(a.text ?? "").slice(0, 300), days: a.days as number | undefined, url: a.url as string | undefined, img: a.img as string | undefined });
+      (r.items as Ref[]).slice(0, 12).forEach((a, i) => refs.push({ ...a, fonte: "Anúncio da Meta", sid: r.id, idx: i }));
     } catch (e) { console.warn("[missao] anuncios:", (e as Error).message); }
     d.refs = refs;
     await doing("Thiago está montando o raio-x do seu produto (público, dor, promessa e diferencial)...");
-    const lista = refs.map((x, i) => `[${i + 1}] ${x.title}${x.sub ? ` – ${x.sub}` : ""}${x.days != null ? ` · no ar há ${x.days} dias` : ""}${x.text ? ` · "${x.text.slice(0, 160)}"` : ""}`).join("\n");
+    const lista = refs.map(refLine).join("\n");
     const r = await supervised("estrategista", "Thiago (raio-x do produto)", `${biz}\nPEDIDO DO CLIENTE: ${m.goal}${adj}\nPRODUTO DO CLIENTE: ${own.nome} · R$ ${own.preco}\n${own.descricao}`, async (fb) => JSON.stringify(await gJ<Opp>({
-      system: `Você é Thiago, estrategista. O cliente JÁ TEM este produto; não invente outro produto, não mude o que ele entrega nem o preço. Monte o raio-x de marketing dele para o time trabalhar: {"nome" (o nome do produto do cliente),"formato","preco" (o preço informado),"publico" (público ideal bem específico),"dor","promessa" (concreta, sem garantia de resultado),"por_que" (diferencial frente aos concorrentes das referências e o ângulo de venda),"nota" (0 a 10, força da oferta hoje),"refs" (números das referências de concorrentes usadas)}. JSON. Português do Brasil.`,
+      system: `Você é Thiago, estrategista. O cliente JÁ TEM este produto; não invente outro produto, não mude o que ele entrega nem o preço. Monte o raio-x de marketing dele para o time trabalhar: {"nome" (o nome do produto do cliente),"formato","preco" (o preço informado),"publico" (público ideal bem específico),"dor","promessa" (concreta, sem garantia de resultado),"por_que" (diferencial frente aos concorrentes das referências e o ângulo de venda),"nota" (0 a 10, força da oferta hoje),"refs" (números das referências de concorrentes usadas),"provas" (3 a 5 frases curtas citando os sinais reais das referências, ex.: "[3] Fulano roda este anúncio há 128 dias com 12 versões: o ângulo de antes e depois está dando retorno"),"como_vender" (o plano de ataque em 2 frases: ângulo, formato do criativo e oferta, baseado no que funciona nos concorrentes)}. JSON. Português do Brasil.`,
       prompt: `${biz}\nPEDIDO DO CLIENTE: ${m.goal}${adj}\nPRODUTO: ${own.nome} · R$ ${own.preco}${own.link ? ` · ${own.link}` : ""}\n${own.descricao}\n\nCONCORRENTES ENCONTRADOS:\n${lista || "(nenhum)"}${fb ? `\n\n${fb}` : ""}`, temperature: 0.5,
     })));
     const o = JSON.parse(r.output) as Opp; o.nome = own.nome; if (own.preco) o.preco = own.preco;
     d.opps = [o]; d.chosen = 0; d.doing = undefined;
-    d.steps.radar = { status: "done", text: `Raio-x do seu produto:\nPúblico: ${o.publico}\nDor: ${o.dor}\nPromessa: ${o.promessa}\nÂngulo de venda: ${o.por_que}`, nota: r.review?.nota, motivo: r.review?.motivo, at: now };
+    d.steps.radar = { status: "done", text: `Raio-x do seu produto:\nPúblico: ${o.publico}\nDor: ${o.dor}\nPromessa: ${o.promessa}\nÂngulo de venda: ${o.por_que}${o.como_vender ? `\nComo vender: ${o.como_vender}` : ""}${o.provas?.length ? `\n\nO que os concorrentes mostram:\n${o.provas.map((x) => `• ${x}`).join("\n")}` : ""}`, nota: r.review?.nota, motivo: r.review?.motivo, at: now };
     d.review = "radar";
     await sendOwner(`🧭 *Missão do Time* – o Nando espionou ${refs.length} anúncios de concorrentes e o Thiago montou o raio-x do *${own.nome}*:\n\n${d.steps.radar.text}\n\n✅ Responda *SIM* se entendemos bem o seu produto, ou *AJUSTE:* e o que corrigir.`).catch(() => {});
     return { data: d, pause: true };
@@ -206,24 +212,24 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
     await doing(`Nando está pesquisando anúncios ativos na Biblioteca de Anúncios da Meta sobre "${kw}"...`);
     try {
       const r = await runIntel("metaads", kw);
-      for (const a of (r.items as Record<string, unknown>[]).sort((x, y) => Number(y.days ?? 0) - Number(x.days ?? 0)).slice(0, 8)) refs.push({ fonte: "Anúncio da Meta", title: String(a.title ?? ""), sub: String(a.sub ?? ""), text: String(a.text ?? "").slice(0, 300), days: a.days as number | undefined, url: a.url as string | undefined, img: a.img as string | undefined });
+      (r.items as Ref[]).slice(0, 9).forEach((a, i) => refs.push({ ...a, fonte: "Anúncio da Meta", sid: r.id, idx: i }));
     } catch (e) { console.warn("[missao] anuncios:", (e as Error).message); }
     await doing(`Nando está garimpando os produtos mais vendidos sobre "${kw}" na Shopee, no Mercado Livre e na Amazon...`);
     try {
       const r = await mineProducts(kw);
-      for (const p of (r.items as Record<string, unknown>[]).slice(0, 8)) refs.push({ fonte: String(p.market ?? p.source ?? "Marketplace"), title: String(p.title ?? ""), price: p.price as number | undefined, sold: p.sold as number | undefined, rating: p.rating as number | undefined, url: p.url as string | undefined, img: p.img as string | undefined });
+      for (const p of (r.items as (Ref & { market?: string })[]).slice(0, 9)) refs.push({ ...p, fonte: String(p.market ?? "Marketplace") });
     } catch (e) { console.warn("[missao] produtos:", (e as Error).message); }
     d.refs = refs;
     await doing(refs.length ? `Nando achou ${refs.length} referências. Thiago está escolhendo as 3 melhores oportunidades...` : "Não encontrei referências agora. Thiago está montando as oportunidades com o que sabe do mercado...");
-    const lista = refs.map((x, i) => `[${i + 1}] ${x.fonte}: ${x.title}${x.sub ? ` – ${x.sub}` : ""}${x.price ? ` · R$ ${x.price}` : ""}${x.sold ? ` · ${x.sold} vendidos` : ""}${x.days != null ? ` · anúncio no ar há ${x.days} dias` : ""}${x.text ? ` · "${x.text.slice(0, 160)}"` : ""}`).join("\n");
+    const lista = refs.map(refLine).join("\n");
     const r = await supervised("estrategista", "Nando e Thiago (oportunidades)", `${biz}\nObjetivo: ${m.goal}${adj}\n\nREFERÊNCIAS:\n${lista}`, async (fb) => JSON.stringify(await gJ<{ opps: Opp[] }>({
-      system: `Você é Thiago, estrategista, com o Nando (espião de mercado). Com base no OBJETIVO e nas REFERÊNCIAS reais (anúncios no ar há mais tempo dão lucro; produtos com mais vendas mostram demanda), proponha as 3 MELHORES oportunidades de produto para o cliente vender. Prefira produtos digitais simples de criar e entregar (e-book/guia, planilha, checklist, desafio, mini curso) ou serviços, coerentes com o objetivo e a faixa de preço pedida. Cada oportunidade precisa ser ESPECÍFICA (nome que vende, público bem definido, dor real, promessa concreta sem garantia de resultado) e citar as referências que a sustentam pelos números entre colchetes. JSON {"opps":[{"nome","formato","preco" (número em reais),"publico","dor","promessa","por_que" (cite os sinais das referências),"nota" (0 a 10, chance de vender),"refs" (lista dos números das referências usadas)}]}. Português do Brasil.`,
+      system: `Você é Thiago, estrategista, com o Nando (espião de mercado). Com base no OBJETIVO e nas REFERÊNCIAS reais (anúncios no ar há mais tempo dão lucro; produtos com mais vendas mostram demanda), proponha as 3 MELHORES oportunidades de produto para o cliente vender. Prefira produtos digitais simples de criar e entregar (e-book/guia, planilha, checklist, desafio, mini curso) ou serviços, coerentes com o objetivo e a faixa de preço pedida. Cada oportunidade precisa ser ESPECÍFICA (nome que vende, público bem definido, dor real, promessa concreta sem garantia de resultado) e citar as referências que a sustentam pelos números entre colchetes. JSON {"opps":[{"nome","formato","preco" (número em reais),"publico","dor","promessa","por_que" (cite os sinais das referências),"nota" (0 a 10, chance de vender),"refs" (lista dos números das referências usadas),"provas" (3 a 5 frases curtas com os sinais REAIS das referências que provam a demanda, ex.: "[2] 1.240 vendidos no Mercado Livre a R$ 19,90", "[5] anúncio no ar há 94 dias com 8 versões"),"como_vender" (ângulo, formato do criativo e oferta em 2 frases, inspirado no que já funciona)}]}. Use só números que aparecem nas referências. Português do Brasil.`,
       prompt: `${biz}\nOBJETIVO: ${m.goal}${adj}\n\nREFERÊNCIAS ENCONTRADAS:\n${lista || "(nenhuma)"}${fb ? `\n\n${fb}` : ""}`, temperature: 0.7,
     })));
     d.opps = (JSON.parse(r.output).opps ?? []).slice(0, 3);
     d.chosen = undefined; d.doing = undefined;
     d.steps.radar = { status: "done", text: d.opps!.map((o, i) => `${i + 1}. ${o.nome} · R$ ${o.preco} · nota ${o.nota}/10`).join("\n"), nota: r.review?.nota, motivo: r.review?.motivo, at: now };
-    await sendOwner(`🧭 *Missão do Time* – o Nando garimpou ${refs.length} referências e o Thiago separou 3 oportunidades para: "${m.goal.slice(0, 80)}"\n\n${d.opps!.map((o, i) => `*${i + 1}. ${o.nome}* · R$ ${o.preco}\n${o.por_que}`).join("\n\n")}\n\nResponda *1*, *2* ou *3* para escolher. Se nenhuma servir, responda *NENHUMA:* e o que você quer (ex.: _nenhuma: quero algo para mulheres acima de 40_). As referências estão no painel, em Escritório → Missão do Time.`).catch(() => {});
+    await sendOwner(`🧭 *Missão do Time* – o Nando garimpou ${refs.length} referências e o Thiago separou 3 oportunidades para: "${m.goal.slice(0, 80)}"\n\n${d.opps!.map((o, i) => `*${i + 1}. ${o.nome}* · R$ ${o.preco} · nota ${o.nota}/10\n${o.por_que}${o.provas?.length ? `\n${o.provas.slice(0, 3).map((x) => `• ${x}`).join("\n")}` : ""}`).join("\n\n")}\n\nResponda *1*, *2* ou *3* para escolher. Se nenhuma servir, responda *NENHUMA:* e o que você quer (ex.: _nenhuma: quero algo para mulheres acima de 40_). As referências estão no painel, em Escritório → Missão do Time.`).catch(() => {});
     return { data: d, pause: true };
   }
   if (key === "produto" && d.mode === "existente") {

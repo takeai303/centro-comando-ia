@@ -3,6 +3,7 @@
 // Missão do Time: você dá o objetivo, o Atlas (Gerente do Time) escala os especialistas e o Thiago dá nota em cada etapa
 import { useEffect, useState } from "react";
 import { Rocket, Check, Loader2, AlertTriangle, ExternalLink, Trash2, RotateCcw, Copy, ClipboardList, ThumbsUp, ThumbsDown } from "lucide-react";
+import { AdCard, ProductRefCard } from "@/components/AdCard";
 import { PageHeader } from "@/components/PageHeader";
 import { AgentFace } from "@/components/AgentFace";
 import { apiFetch, Button, Card, Textarea } from "@/components/ui";
@@ -41,22 +42,36 @@ function Ficha({ onReady }: { onReady: (ok: boolean) => void }) {
   );
 }
 
-// Referências reais que o Nando garimpou (anúncios no ar e produtos mais vendidos)
+// Referências reais que o Nando garimpou: tudo aqui mesmo (vídeo/imagem, copy inteira, sinais de anúncio quente e vendas)
 function Refs({ refs, used }: { refs: any[]; used?: number[] }) {
+  const [all, setAll] = useState(false);
   if (!refs?.length) return null;
+  const ads = refs.map((r, i) => ({ r, n: i + 1 })).filter((x) => x.r.fonte?.includes("Meta"));
+  const prods = refs.map((r, i) => ({ r, n: i + 1 })).filter((x) => !x.r.fonte?.includes("Meta"));
+  const sortU = (l: { r: any; n: number }[]) => [...l].sort((a, b) => Number(used?.includes(b.n) ?? 0) - Number(used?.includes(a.n) ?? 0));
+  const show = (l: { r: any; n: number }[]) => (all ? sortU(l) : sortU(l).slice(0, 6));
   return (
-    <details className="mt-3" open>
-      <summary className="cursor-pointer text-xs font-bold text-accent">🔎 {refs.length} referências que o Nando garimpou</summary>
-      <div className="mt-2 grid gap-2 xl:grid-cols-2">
-        {refs.map((r: any, i: number) => (
-          <a key={i} href={r.url || undefined} target="_blank" rel="noreferrer" className={cn("flex gap-2 rounded-xl border p-2 text-xs hover:border-accent/60", used?.includes(i + 1) ? "border-accent bg-accent/5" : "border-line")}>
-            {r.img ? <img src={r.img} alt="" className="h-14 w-14 flex-none rounded-lg object-cover" /> : <div className="flex h-14 w-14 flex-none items-center justify-center rounded-lg bg-panel-2 text-lg">{r.fonte?.includes("Meta") ? "📣" : "🛒"}</div>}
-            <div className="min-w-0"><span className="text-[10px] font-bold uppercase text-muted">[{i + 1}] {r.fonte}</span><b className="line-clamp-2 block">{r.title}{r.sub ? ` – ${r.sub}` : ""}</b>
-              <span className="text-muted">{[r.price != null && `R$ ${r.price}`, r.sold != null && `${r.sold} vendidos`, r.rating != null && `nota ${r.rating}`, r.days != null && `no ar há ${r.days} dias`].filter(Boolean).join(" · ")}</span></div>
-          </a>
-        ))}
-      </div>
-    </details>
+    <div className="mt-3 space-y-3">
+      {ads.length > 0 && <div><p className="mb-2 text-xs font-bold">📣 {ads.length} anúncios ativos que o Nando espionou {used?.length ? <span className="font-normal text-muted">(os destacados embasam a escolha do Thiago)</span> : null}</p>
+        <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">{show(ads).map(({ r, n }) => <div key={n}><span className="mb-1 block text-[10px] font-bold text-muted">[{n}]</span><AdCard r={r} searchId={r.sid} index={r.idx} highlight={used?.includes(n)} /></div>)}</div></div>}
+      {prods.length > 0 && <div><p className="mb-2 text-xs font-bold">🛒 {prods.length} produtos que mais vendem</p>
+        <div className="grid gap-2 md:grid-cols-2">{show(prods).map(({ r, n }) => <div key={n}><span className="mb-1 block text-[10px] font-bold text-muted">[{n}]</span><ProductRefCard r={r} highlight={used?.includes(n)} /></div>)}</div></div>}
+      {(ads.length > 6 || prods.length > 6) && <button onClick={() => setAll((x) => !x)} className="text-xs text-accent underline">{all ? "Mostrar menos" : "Mostrar todas as referências"}</button>}
+    </div>
+  );
+}
+
+// Por que esta oportunidade é a campeã: provas tiradas das referências reais
+function Why({ op }: { op: any }) {
+  return (
+    <div className="mt-2 space-y-1 text-xs">
+      <p><b>Para:</b> {op.publico}</p>
+      {op.dor && <p><b>Dor:</b> {op.dor}</p>}
+      <p><b>Promessa:</b> {op.promessa}</p>
+      <p><b>Por que é campeã:</b> {op.por_que}</p>
+      {op.provas?.length > 0 && <ul className="mt-1 space-y-0.5 rounded-lg bg-ok/10 p-2">{op.provas.map((x: string, i: number) => <li key={i}>✅ {x}</li>)}</ul>}
+      {op.como_vender && <p className="rounded-lg bg-accent/10 p-2"><b>Como vender:</b> {op.como_vender}</p>}
+    </div>
   );
 }
 
@@ -157,16 +172,16 @@ export default function Page() {
                         {o?.status === "done" ? <Check className="h-5 w-5 text-ok" /> : o?.status === "error" ? <AlertTriangle className="h-5 w-5 text-bad" /> : active ? <Loader2 className="h-5 w-5 animate-spin text-accent" /> : null}
                       </div>
                       {active && m.data?.doing && <p className="mt-2 flex items-center gap-2 text-xs text-accent"><Loader2 className="h-3.5 w-3.5 animate-spin" /> {m.data.doing}</p>}
-                      {s.key === "radar" && <Refs refs={m.data?.refs} used={m.data?.chosen != null ? m.data?.opps?.[m.data.chosen]?.refs : undefined} />}
+                      {s.key === "radar" && m.data?.mode === "existente" && m.data?.opps?.[0] && <div className="mt-2 rounded-xl border border-line p-3"><b className="text-sm">Raio-x do {m.data.opps[0].nome}</b><Why op={m.data.opps[0]} /></div>}
+                      {s.key === "radar" && m.data?.mode !== "existente" && m.data?.chosen != null && m.data?.opps?.[m.data.chosen] && m.status !== "awaiting" && <div className="mt-2 rounded-xl border border-accent/40 p-3"><b className="text-sm">Escolhida: {m.data.opps[m.data.chosen].nome} · R$ {m.data.opps[m.data.chosen].preco}</b><Why op={m.data.opps[m.data.chosen]} /></div>}
+                      {s.key === "radar" && <Refs refs={m.data?.refs} used={m.data?.chosen != null ? m.data?.opps?.[m.data.chosen]?.refs : m.data?.opps?.flatMap((x: any) => x.refs ?? [])} />}
                       {s.key === "radar" && m.status === "awaiting" && m.data?.opps && m.data?.mode !== "existente" && (
                         <div className="mt-3 grid gap-2 xl:grid-cols-3">
                           {m.data.opps.map((op: any, k: number) => (
                             <div key={k} className="rounded-xl border border-line p-3 text-xs">
                               <div className="flex items-center justify-between"><b className="text-sm">{op.nome}</b><span className="rounded bg-accent px-1.5 font-bold text-white">{op.nota}/10</span></div>
                               <p className="mt-1 text-muted">{op.formato} · R$ {op.preco}</p>
-                              <p className="mt-1"><b>Para:</b> {op.publico}</p>
-                              <p className="mt-1"><b>Promessa:</b> {op.promessa}</p>
-                              <p className="mt-1 text-muted">{op.por_que}</p>
+                              <Why op={op} />
                               {op.refs?.length > 0 && <p className="mt-1 text-[10px] text-accent">Baseada nas referências {op.refs.map((n: number) => `[${n}]`).join(" ")}</p>}
                               <Button size="sm" className="mt-2 w-full" onClick={() => act({ index: k })}>Aprovar esta</Button>
                             </div>
@@ -182,7 +197,7 @@ export default function Page() {
                       )}
                       {m.status === "awaiting" && m.data?.review === s.key && <>{o?.nota != null && o.nota < 7 && <p className="mt-2 rounded-lg bg-amber-500/10 p-2 text-xs text-amber-700">⚠️ O Thiago não aprovou esta entrega ({o.nota}/10). Veja o motivo abaixo e peça um ajuste se concordar.</p>}<Review onApprove={() => act({ approve: true })} onAdjust={(t) => act({ adjust: t })} /></>}
                       {o?.text && s.key !== "radar" && <details className="mt-2 text-sm"><summary className="cursor-pointer text-xs text-accent">Ver a entrega</summary><div className="group relative mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-xl bg-panel-2 p-3 text-xs">{o.text}<button onClick={() => navigator.clipboard.writeText(o.text)} className="absolute right-2 top-2 rounded-full border border-line bg-panel p-1"><Copy className="h-3 w-3" /></button></div></details>}
-                      {s.key === "radar" && o?.text && m.status !== "awaiting" && <p className="mt-2 whitespace-pre-wrap text-xs text-muted">{o.text}{m.data?.chosen != null ? `\n\nAprovada: ${m.data.opps?.[m.data.chosen]?.nome}` : ""}</p>}
+                      {s.key === "radar" && o?.text && !m.data?.opps?.length && <p className="mt-2 whitespace-pre-wrap text-xs text-muted">{o.text}</p>}
                       {o?.motivo && <p className="mt-1 text-xs text-muted">🧭 {o.motivo}</p>}
                       {o?.images?.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{o.images.map((u: string) => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="" className="h-28 w-28 rounded-xl object-cover" /></a>)}</div>}
                       <div className="mt-2 flex flex-wrap gap-2">
