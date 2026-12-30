@@ -101,12 +101,20 @@ async function geminiText(cfg: Config, o: TextOpts) {
   return (data.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("");
 }
 
+// Usando a chave da Matriz? Então desconta créditos de IA do cliente (quem usa a própria chave não gasta)
+const usesGlobal = (cfg: Config, key: string) => (cfg.__GLOBAL_USED || "").split(",").includes(key);
+
 export async function generateText(o: TextOpts): Promise<string> {
   const cfg = await getConfig();
   const provider = (o.provider || cfg.AI_TEXT_PROVIDER || "openai") as Provider;
   const ctx = businessContext(cfg);
   const system = [o.system, ctx].filter(Boolean).join("\n\n");
-  return provider === "gemini" ? geminiText(cfg, { ...o, system }) : openaiText(cfg, { ...o, system });
+  const global = usesGlobal(cfg, provider === "gemini" ? "GEMINI_API_KEY" : "OPENAI_API_KEY");
+  const kind = o.pro ? "texto_pro" : "texto";
+  if (global) await (await import("./credits")).assertCredits(kind);
+  const out = await (provider === "gemini" ? geminiText(cfg, { ...o, system }) : openaiText(cfg, { ...o, system }));
+  if (global) await (await import("./credits")).chargeCredits(kind).catch((e) => console.warn("[creditos]", e?.message));
+  return out;
 }
 
 export async function generateJSON<T>(o: Omit<TextOpts, "json">): Promise<T> {
@@ -233,7 +241,13 @@ export async function generateImage(prompt: string, provider?: Provider): Promis
   for (const prov of provider ? [p] : order) {
     if (prov === "openai" && !cfg.OPENAI_API_KEY && !provider) { errs.push("ChatGPT: sem chave cadastrada"); continue; }
     if (prov === "gemini" && !cfg.GEMINI_API_KEY && !provider) { errs.push("Google: sem chave cadastrada"); continue; }
-    try { return prov === "gemini" ? await geminiImage(cfg, prompt) : await openaiImage(cfg, prompt); }
+    const global = usesGlobal(cfg, prov === "gemini" ? "GEMINI_API_KEY" : "OPENAI_API_KEY");
+    if (global) await (await import("./credits")).assertCredits("imagem");
+    try {
+      const img = prov === "gemini" ? await geminiImage(cfg, prompt) : await openaiImage(cfg, prompt);
+      if (global) await (await import("./credits")).chargeCredits("imagem").catch((e) => console.warn("[creditos]", e?.message));
+      return img;
+    }
     catch (e) { errs.push(`${prov === "gemini" ? "Google" : "ChatGPT"}: ${e instanceof Error ? e.message : e}`); }
   }
   throw new Error(errs.join(" | "));
@@ -247,6 +261,7 @@ export async function testProvider(provider: Provider) {
 // Transcrição de áudio (mensagens de voz dos pacientes / comandos de voz)
 export async function transcribeAudio(base64: string, mimeType = "audio/ogg"): Promise<string> {
   const cfg = await getConfig();
+  if (usesGlobal(cfg, cfg.OPENAI_API_KEY ? "OPENAI_API_KEY" : "GEMINI_API_KEY")) { const c = await import("./credits"); await c.assertCredits("audio"); await c.chargeCredits("audio").catch(() => {}); }
   const bytes = Buffer.from(base64, "base64");
   if (cfg.OPENAI_API_KEY) {
     const form = new FormData();

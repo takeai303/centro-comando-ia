@@ -885,3 +885,17 @@ model LinkedinLead {
 
   @@index([organizationId, nextAt])
 }
+
+// Créditos de IA (uso das chaves da Matriz): "uso" (do mês), "uso_extra" (dos comprados), "compra" (pacote pago)
+model CreditLedger {
+  id             String   @id @default(cuid())
+  organizationId String
+  month          String // AAAA-MM
+  kind           String
+  amount         Int
+  source         String   @default("")
+  note           String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, month])
+}

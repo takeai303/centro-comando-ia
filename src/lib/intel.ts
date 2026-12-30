@@ -48,7 +48,7 @@ export const SOURCES: Source[] = [
 export async function enrichProfiles(usernames: string[]) {
   const list = [...new Set(usernames.map((u) => u.replace(/^@/, "").trim()).filter((u) => /^[a-z0-9._]{1,30}$/i.test(u)))].slice(0, 30);
   if (!list.length) throw new Error("Selecione pelo menos um perfil.");
-  const tk = await token();
+  const { tk, global } = await tokenInfo();
   if (!tk) throw new Error("Coloque a sua chave da Apify no topo desta página para começar.");
   const r = await fetch(`https://api.apify.com/v2/acts/apify~instagram-profile-scraper/run-sync-get-dataset-items?timeout=240&clean=true&maxItems=${list.length}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${tk}` }, body: JSON.stringify({ usernames: list }), signal: AbortSignal.timeout(280000) });
   if (r.status === 402) throw new Error("A conta da Apify está sem créditos.");
@@ -58,6 +58,7 @@ export async function enrichProfiles(usernames: string[]) {
     const biz = Boolean(x.isBusinessAccount || x.businessEmail || x.businessPhoneNumber);
     return { img: firstImg(x.profilePicUrl ?? x.profilePicUrlHD), title: `@${x.username ?? ""}`, sub: x.fullName ?? "", text: String(x.biography ?? ""), reviews: num(x.followersCount), tag: biz ? (x.businessCategoryName || "Conta comercial") : "Conta pessoal", phone: biz ? x.businessPhoneNumber || undefined : undefined, site: x.externalUrl || undefined, shop: biz ? x.businessEmail || undefined : undefined, url: x.username ? `https://www.instagram.com/${x.username}/` : undefined };
   });
+  await chargeSearch(global);
   const saved = await prisma.intelSearch.create({ data: { organizationId: currentOrgId(), source: "igprofiles", query: list.map((u) => "@" + u).join(" ").slice(0, 300), params: {} as object, items: rows as object, insights: { total: rows.length, business: rows.filter((r) => r.tag !== "Conta pessoal").length } as object } });
   return { id: saved.id, source: "igprofiles", query: saved.query, items: rows, insights: saved.insights, createdAt: saved.createdAt };
 }
@@ -70,11 +71,19 @@ async function limitFor() {
 }
 
 // Sempre a chave da Apify do próprio cliente (a Matriz usa a dela)
-async function token() {
-  const org = await prisma.organization.findUnique({ where: { id: currentOrgId() }, select: { isMaster: true } }).catch(() => null);
+async function tokenInfo(): Promise<{ tk?: string; global: boolean }> {
+  const org = await prisma.organization.findUnique({ where: { id: currentOrgId() }, select: { isMaster: true, modules: true } }).catch(() => null);
   const { APIFY_TOKEN } = org?.isMaster ? await getMasterConfig() : await getConfig();
-  return APIFY_TOKEN || undefined;
+  if (APIFY_TOKEN) return { tk: APIFY_TOKEN, global: false };
+  // Sem chave própria: usa a da Matriz e desconta créditos de IA
+  if (Array.isArray(org?.modules) && (org!.modules as string[]).includes("global_keys")) {
+    const m = await getMasterConfig();
+    if (m.APIFY_TOKEN) { await (await import("./credits")).assertCredits("pesquisa"); return { tk: m.APIFY_TOKEN, global: true }; }
+  }
+  return { global: false };
 }
+async function token() { return (await tokenInfo()).tk; }
+const chargeSearch = async (global: boolean) => { if (global) await (await import("./credits")).chargeCredits("pesquisa").catch(() => {}); };
 export async function intelConnected() { return Boolean(await token()); }
 
 function insights(source: string, rows: Row[]) {
@@ -108,7 +117,7 @@ function affiliateUrl(market: string, url: string | undefined, cfg: Record<strin
 }
 export async function mineProducts(q: string) {
   if (!q.trim()) throw new Error("Digite o nicho ou produto (ex.: cozinha, pet, beleza, fitness).");
-  const tk = await token();
+  const { tk, global } = await tokenInfo();
   if (!tk) throw new Error("Coloque a sua chave da Apify no topo desta página para começar.");
   const limit = await limitFor();
   const markets: [string, string][] = [["shopee", "Shopee"], ["mercadolivre", "Mercado Livre"], ["amazon", "Amazon"]];
@@ -135,6 +144,7 @@ export async function mineProducts(q: string) {
   } catch (e) { console.warn("[radar] análise IA:", (e as Error).message); }
   for (const r of top) r.affUrl = affiliateUrl(r.market, r.url, cfg);
   const ins = { total: top.length, avgPrice: top.filter((r) => r.price).reduce((a, r) => a + (r.price ?? 0), 0) / Math.max(1, top.filter((r) => r.price).length) || undefined, bestRated: top.slice(0, 3).map((r) => r.title.slice(0, 60)), topSeller: top[0] ? `${top[0].title.slice(0, 60)} (nota ${top[0].score}/100)` : undefined };
+  await chargeSearch(global);
   const saved = await prisma.intelSearch.create({ data: { organizationId: currentOrgId(), source: "campeoes", query: q.trim().slice(0, 300), params: { limit } as object, items: top as object, insights: ins as object } });
   return { id: saved.id, source: "campeoes", query: saved.query, items: top, insights: ins, createdAt: saved.createdAt };
 }
@@ -154,7 +164,7 @@ export async function runIntel(sourceId: string, q: string, extra = "") {
   const src = SOURCES.find((s) => s.id === sourceId);
   if (!src) throw new Error("Escolha onde pesquisar.");
   if (!q.trim()) throw new Error("Digite o que você quer pesquisar.");
-  const tk = await token();
+  const { tk, global } = await tokenInfo();
   if (!tk) throw new Error("Coloque a sua chave da Apify no topo desta página para começar.");
   const limit = await limitFor();
   const url = `https://api.apify.com/v2/acts/${src.actor}/run-sync-get-dataset-items?timeout=240&clean=true&maxItems=${limit}`;
@@ -171,6 +181,7 @@ export async function runIntel(sourceId: string, q: string, extra = "") {
   }
   rows = rows.slice(0, src.filter ? limit * 5 : limit);
   const ins = insights(src.id, rows);
+  await chargeSearch(global);
   const saved = await prisma.intelSearch.create({ data: { organizationId: currentOrgId(), source: src.id, query: q.trim().slice(0, 300), params: { extra, limit } as object, items: rows as object, insights: ins as object } });
   return { id: saved.id, source: src.id, query: saved.query, items: rows, insights: ins, createdAt: saved.createdAt, limit };
 }

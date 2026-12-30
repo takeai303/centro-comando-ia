@@ -81,8 +81,9 @@ export const SECTORS: Record<string, { label: string; hide: ModuleId[] }> = {
 export function planModules(tier: PlanTier, keys: boolean, sector = ""): ModuleId[] {
   const hide = SECTORS[sector]?.hide ?? [];
   const mods = PLAN_BY_ID[tier].modules.filter((m) => !hide.includes(m));
-  // Chaves de IA da Matriz quando o plano inclui (keys=true): oferta do Autônomo, opção "Use a nossa chave" e teste antigo.
-  return keys ? [...mods, "global_keys"] : mods;
+  // Todos os planos usam as chaves de IA da Matriz, controladas por créditos de IA (quem coloca a própria chave não gasta créditos).
+  void keys;
+  return [...mods, "global_keys"];
 }
 
 // Preços padrão (editáveis no Super Admin). "keys" = com as chaves de IA da Matriz inclusas

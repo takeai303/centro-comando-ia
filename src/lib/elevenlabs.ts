@@ -57,6 +57,13 @@ export async function generateSpeech(text: string, organizationId: string): Prom
     const voice = currentAgentVoice() || cfg.ELEVENLABS_VOICE_ID;
     requireKeys({ ...cfg, ELEVENLABS_VOICE_ID: voice }, ["ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID"], "ElevenLabs");
     if (!text.trim()) throw new Error("Texto vazio.");
+    // Voz pela chave da Matriz: desconta créditos de IA (1 uso de voz a cada 500 caracteres)
+    const global = (cfg.__GLOBAL_USED || "").split(",").includes("ELEVENLABS_API_KEY");
+    if (global) {
+      const c = await import("./credits");
+      await c.assertCredits("voz");
+      for (let i = 0; i < Math.max(1, Math.ceil(Math.min(text.length, 5000) / 500)); i++) await c.chargeCredits("voz").catch(() => {});
+    }
     const res = await el(`/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`, cfg.ELEVENLABS_API_KEY, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "audio/mpeg" },

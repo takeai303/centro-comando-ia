@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
-import { GraduationCap, Menu, X, Lock, Search, Workflow, Plug } from "lucide-react";
+import { GraduationCap, Menu, X, Lock, Search, Workflow, Plug, Coins } from "lucide-react";
 import { BadgeCheck, LayoutDashboard, Wallet, CalendarDays, Settings, LogOut, AudioLines, Users, KanbanSquare, BrainCircuit, BarChart3, Send, UserCog, FileSpreadsheet, Globe, Store, MessagesSquare, LayoutGrid, Trophy, Bot, Building, MapPin, Building2, Upload, MessageSquareText, ChevronDown } from "lucide-react";
 import { IconTile, CalendarTile } from "./IconTile";
 import { WhatsAppLogo, InstagramLogo, FacebookLogo } from "./BrandLogos";
@@ -31,6 +31,7 @@ const NAV: Item[] = [
 
   { group: "Sistema", href: "/assinatura", label: "Meu Plano & Upgrade", icon: BadgeCheck, color: "green", clientOnly: true },
   { group: "Sistema", href: "/integracoes", label: "Integrações", icon: Plug, color: "green" },
+  { group: "Sistema", href: "/creditos", label: "Créditos de IA", icon: Coins, color: "green" },
   { group: "Sistema", href: "/tutoriais", label: "Tutoriais & Chaves", icon: GraduationCap, color: "green" },
   { group: "Sistema", href: "/configuracoes", label: "Configurações", icon: Settings, color: "slate" },
   { group: "Sistema", href: "/admin/clientes", label: "Gerenciar Clientes", icon: Users, color: "indigo", superAdmin: true },

@@ -97,6 +97,11 @@ export async function POST(req: Request) {
           });
           if (msg) { await logActivity("financeiro", msg); await alert(msg, "pagamento").catch(() => {}); }
         }
+        // Pacote de créditos de IA (vendido pela Matriz): "CRED_<pacote>_<cliente>"
+        if (ref.startsWith("CRED_")) {
+          const msg = await (await import("@/lib/credits")).onCreditPayment(ref, payment.id).catch((e) => `Erro ao liberar créditos: ${(e as Error).message}`);
+          if (msg) { await logActivity("financeiro", msg); await alert(msg, "pagamento").catch(() => {}); }
+        }
         // Painel Scala AI pago (cadastro pelo link ou renovação): libera/renova automaticamente
         const panel = productOrderRef(ref) ? null : await panelOrgOf(ref, subId); // pedido da Vitrine nunca é assinatura do painel
         if (panel) {
