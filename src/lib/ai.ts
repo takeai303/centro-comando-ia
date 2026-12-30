@@ -186,7 +186,7 @@ export type GeneratedImage = { base64: string; mimeType: string };
 // Modelos de imagem que a chave da OpenAI enxerga, do mais novo para o mais antigo
 // (a OpenAI troca os nomes com frequência: gpt-image-1 → 1.5 → 2.x…). Guarda por 1 hora.
 const imgModelCache = new Map<string, { at: number; list: string[] }>();
-export async function openaiImageModels(key: string, pref?: string) {
+export async function openaiImageModels(key: string, pref?: string, economy = true) {
   const k = key.slice(-12);
   let list = imgModelCache.get(k)?.at && Date.now() - imgModelCache.get(k)!.at < 3600_000 ? imgModelCache.get(k)!.list : null;
   if (!list) {
@@ -200,14 +200,17 @@ export async function openaiImageModels(key: string, pref?: string) {
       if (ids.length) imgModelCache.set(k, { at: Date.now(), list: ids });
     } catch { list = []; }
   }
-  return [...new Set([pref?.trim(), ...(list ?? []), "gpt-image-1.5", "gpt-image-1", "gpt-image-1-mini", "dall-e-3"].filter((x): x is string => !!x && !x.startsWith("dall-e-2")))].slice(0, 6);
+  // Econômico (padrão): as versões "mini" primeiro, que custam bem menos por imagem
+  const all = [...(list ?? []), "gpt-image-1.5", "gpt-image-1", "gpt-image-1-mini", "dall-e-3"];
+  const ordered = economy ? [...all.filter((x) => x.includes("mini")), ...all.filter((x) => !x.includes("mini"))] : all;
+  return [...new Set([pref?.trim(), ...ordered].filter((x): x is string => !!x && !x.startsWith("dall-e-2")))].slice(0, 6);
 }
 
 async function openaiImage(cfg: Config, prompt: string): Promise<GeneratedImage> {
   if (!cfg.OPENAI_API_KEY) throw new Error("OpenAI: cadastre a OpenAI API Key em Configurações.");
   // Modelo escolhido em Configurações (se houver) e depois os que a chave enxerga, do mais novo ao mais antigo
   const pref = cfg.OPENAI_IMAGE_MODEL && cfg.OPENAI_IMAGE_MODEL !== "gpt-image-1" ? cfg.OPENAI_IMAGE_MODEL : "";
-  const tries = await openaiImageModels(cfg.OPENAI_API_KEY, pref);
+  const tries = await openaiImageModels(cfg.OPENAI_API_KEY, pref, cfg.OPENAI_IMAGE_ECONOMY !== "0");
   const errs: string[] = [];
   for (const m of tries) {
     try { return await openaiImageModel(cfg, prompt, m); } catch (e) {
