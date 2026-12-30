@@ -1,4 +1,5 @@
 "use client";
+import { RollingPrice } from "@/components/RollingPrice";
 import { TrialButton } from "@/components/TrialButton";
 // Página de vendas Scala AI com VSL: a oferta (copy SPIN + storytelling, áreas da plataforma, planos, garantia) só aparece quando o vídeo termina.
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -308,7 +309,9 @@ function Offer() {
                 <div className="relative">
                   <div className="inline-block text-6xl" style={{ animation: "floaty 2.4s ease-in-out infinite" }}>🎁</div>
                   <div className="mt-2"><Eyebrow>Seu presente foi liberado</Eyebrow></div>
-                  <h2 className="mt-4 text-3xl font-black tracking-tight md:text-5xl">Seu primeiro mês por <span className={TEXT_GRAD}>R$ 29,90</span></h2>
+                  <p className="mt-4 text-sm font-semibold text-slate-500">Montar esse time por fora custaria mais de <span className="line-through decoration-red-400/70">R$ 3.997 por mês</span></p>
+                  <h2 className="mt-2 text-3xl font-black tracking-tight md:text-5xl">Seu primeiro mês por</h2>
+                  <div className="mt-2 text-6xl font-black tracking-tight text-[#6d4ce0] md:text-8xl"><RollingPrice from={3997} to={29.9} digitClassName={TEXT_GRAD} prefixClassName="mt-2 text-2xl md:text-4xl" centsClassName="text-3xl md:text-5xl" /></div>
                   <p className="mx-auto mt-4 max-w-xl text-slate-600 md:text-lg">Plano Autônomo com a IA já ligada: 1 WhatsApp, vendedor de IA 24h, CRM e agenda. Você só conecta o seu WhatsApp. Depois R$ 97,00/mês, sem fidelidade.</p>
                   <p className="mt-2 text-sm font-bold text-[#b45309]">Vagas limitadas: garanta a sua agora.</p>
                   <TrialButton className="mt-7" gw={gw} />

@@ -53,13 +53,14 @@ export async function devReply(messages: ChatMsg[], lastAppId?: string): Promise
   const empresa = [cfg.BUSINESS_NAME && `Empresa do cliente: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre a empresa: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n");
   const hist = messages.slice(-12).map((m) => `${m.role === "user" ? "CLIENTE" : "PEDRO"}: ${m.text.slice(0, 1500)}`).join("\n\n");
   const last = lastAppId ? await prisma.devApp.findFirst({ where: { id: lastAppId } }) : null;
-  const plan = await generateJSON<{ acao: "app" | "editar" | "site" | "conversa"; nome: string; pedido: string; nicho: string; cidade: string; whatsapp: string; formato: string; resposta: string }>({
+  const plan = await generateJSON<{ acao: "app" | "editar" | "site" | "pagina" | "conversa"; nome: string; pedido: string; nicho: string; cidade: string; whatsapp: string; formato: string; resposta: string; produto: string; preco: number; checkout: string }>({
     system: `Você é Pedro, Desenvolvedor Web do Time de Especialistas. Decida o que fazer com a última mensagem do cliente:
 - "site": ele quer um SITE de apresentação para uma empresa/negócio (dele ou de um cliente dele) → nicho entre: ${NICHES}; formato "site", "bio" (link na bio) ou "vendas" (página de vendas).
+- "pagina": ele quer uma PÁGINA DE VENDAS, landing page de produto, página de captura ou funil (vendas, upsell, downsell) → preencha "produto" (nome), "preco" (número, se informado), "checkout" (link, se informado) e em "pedido" tudo o que ele pediu.
 - "app": ele quer um programa, aplicativo, sistema, calculadora, jogo, cardápio digital, formulário, landing page sob medida ou qualquer ferramenta → descreva em "pedido" tudo o que o arquivo deve ter (telas, campos, funções, cores, textos), bem completo.
 - "editar": ele quer mudar o último programa/app que você entregou${last ? ` ("${last.name}")` : " (não há nenhum ainda: use app)"} → em "pedido" descreva a alteração.
 - "conversa": dúvida, conversa ou falta informação essencial → escreva a "resposta" (curta, sem markdown, no máximo 2 perguntas). Se der para fazer uma primeira versão, prefira fazer.
-Responda em JSON: {"acao","nome" (nome curto do que será criado),"pedido","nicho","cidade","whatsapp" (só dígitos, se informado),"formato","resposta"}.`,
+Responda em JSON: {"acao","nome" (nome curto do que será criado),"pedido","nicho","cidade","whatsapp" (só dígitos, se informado),"formato","resposta","produto","preco","checkout"}.`,
     prompt: `${empresa}\n\n${hist}`, temperature: 0.3,
   });
   const ask = [...messages].reverse().find((m) => m.role === "user")?.text ?? "";
@@ -84,6 +85,15 @@ Responda em JSON: {"acao","nome" (nome curto do que será criado),"pedido","nich
     const link = siteUrl(slug);
     await notifyOwner(`💻 *Pedro · Desenvolvedor Web* – site pronto: *${plan.nome}*\n${link}\n\nPara editar, fotos, domínio e cobrança: Escritório → Pedro → Sites dos clientes.`);
     return { reply: `Pronto! Criei o site "${plan.nome}". Está no ar neste link: ${link}\n\nVocê pode editar textos, fotos e cores em "Sites dos clientes", aqui no meu painel. Também te mandei o link no WhatsApp.`, review: r.review, link, siteId, name: plan.nome };
+  }
+
+  if (plan.acao === "pagina") {
+    // Páginas de vendas saem do construtor de funis (mesma qualidade das páginas do painel: fotos, vídeo, oferta e checkout)
+    const { createFunnelWithAI, funnelUrl } = await import("./funnels");
+    const f = await createFunnelWithAI({ template: /captura|isca|gr[aá]tis/i.test(plan.pedido) ? "isca" : "vendas", name: (plan.nome || plan.produto || "Página de vendas").slice(0, 80), product: { name: plan.produto || plan.nome || "Produto", price: Number(plan.preco) || 47 }, briefing: `${empresa}\n\nPEDIDO DO CLIENTE: ${plan.pedido}${plan.checkout ? `\nCheckout: ${plan.checkout}` : ""}` } as Parameters<typeof createFunnelWithAI>[0]);
+    const link = funnelUrl(f.slug);
+    await notifyOwner(`💻 *Pedro · Desenvolvedor Web* – página pronta: *${plan.nome || plan.produto}*\n${link}\n\nPara editar textos, fotos, vídeo e preço: Funis de Vendas.`);
+    return { reply: `Pronto! Montei a página "${plan.nome || plan.produto}" no construtor de funis, com fotos, oferta e botão de compra. Está no ar: ${link}\n\nVocê pode editar tudo (textos, fotos, vídeo, preço e checkout) em Funis de Vendas. Quer mudar alguma coisa? É só me falar.`, review: null, link, name: plan.nome };
   }
 
   if (plan.acao === "app" || plan.acao === "editar") {

@@ -1,6 +1,7 @@
 "use client";
 // Página de vendas da Mentoria Black Arkan (funil 2): Online (porta de entrada) e Lancha (imersão completa).
 // Os botões levam ao checkout da PerfectPay. Vindo do funil da Scala AI (?de=funil), é o upsell 2: mostra o aviso e o "Não, obrigado".
+import { RollingPrice } from "@/components/RollingPrice";
 import { useEffect, useRef, useState } from "react";
 import { Check, CreditCard, Plus, Minus } from "lucide-react";
 import { GoogleReviews } from "@/components/GoogleReviews";
@@ -547,7 +548,7 @@ export default function Mentoria() {
             <div className="kicker">Porta de entrada</div>
             <h3 className="serif mt-2 text-4xl text-white">Online Mentorship</h3>
             <div className="kicker mt-1 !text-[#8d949b]">Até 3 horas ao vivo</div>
-            <div className="mt-8 flex items-start gap-1"><span className="serif mt-3 text-2xl text-[#8d949b]">R$</span><span className="serif metal text-7xl">3.997</span></div>
+            <div className="mt-8 flex items-start gap-1"><span className="serif mt-3 text-2xl text-[#8d949b]">R$</span><RollingPrice from={50000} to={3997} prefix="" showCents={false} className="serif text-7xl" digitClassName="metal" /></div>
             <div className="mt-4 border-l-2 border-[#2fd08d] pl-4"><div className="serif text-3xl text-white">R$ 10,95 <span className="text-xl">por dia</span></div><p className="mt-1 text-[13px] leading-5 text-[#a7acb1]">Diluído em 1 ano de uso: menos que um hambúrguer por dia. Valor total de R$ 3.997, pago uma única vez.</p></div>
             <ul className="mt-8 flex-1 space-y-0 text-[15px]">
               {["Até 3 horas de mentoria online ao vivo", "Técnica de vendas e quebra de objeções", "Funil de vendas com esteira de produtos: o cliente compra de você várias vezes", "Bate-papo para tirar as suas dúvidas", "Acompanhamento pelo WhatsApp", "Materiais de apoio"].map((t) => <li key={t} className="flex gap-3 border-b py-4 line text-[#e3e5e8]"><span className="green">—</span>{t}</li>)}
@@ -562,7 +563,7 @@ export default function Mentoria() {
             <div className="kicker">Imersão completa</div>
             <h3 className="serif mt-2 text-4xl text-white">Yacht Mentorship</h3>
             <div className="kicker mt-1 !text-[#8d949b]">1 dia inteiro na lancha</div>
-            <div className="mt-8 flex items-start gap-1"><span className="serif mt-3 text-2xl text-[#8d949b]">R$</span><span className="serif metal text-7xl">10.846</span></div>
+            <div className="mt-8 flex items-start gap-1"><span className="serif mt-3 text-2xl text-[#8d949b]">R$</span><RollingPrice from={50000} to={10846} prefix="" showCents={false} className="serif text-7xl" digitClassName="metal" /></div>
             <div className="mt-4 border-l-2 border-[#2fd08d] pl-4"><div className="serif text-3xl text-white">R$ 29,72 <span className="text-xl">por dia</span></div><p className="mt-1 text-[13px] leading-5 text-[#a7acb1]">Diluído em 1 ano, o mesmo prazo do painel incluso: o valor de um lanche por dia. Valor total de R$ 10.846, pago uma única vez.</p></div>
             <ul className="mt-8 space-y-0 text-[15px]">
               {["Um dia inteiro de mentoria exclusiva na lancha", "Transporte black: buscamos e levamos você em casa", "Churrasco, frios, bebidas e drinks, tudo pago pela DRB", "Técnica de vendas e quebra de objeções", "Funil de vendas com esteira de produtos: o cliente compra de você várias vezes", "Acesso direto ao WhatsApp do mentor e materiais de apoio"].map((t) => <li key={t} className="flex gap-3 border-b py-4 line text-[#e3e5e8]"><span className="green">—</span>{t}</li>)}

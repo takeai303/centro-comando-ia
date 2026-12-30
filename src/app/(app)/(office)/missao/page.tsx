@@ -75,6 +75,17 @@ function Why({ op }: { op: any }) {
   );
 }
 
+// Ver o produto / a página aqui mesmo, sem sair do painel
+function Preview({ url }: { url: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-2">
+      <button onClick={() => setOpen((x) => !x)} className="inline-flex items-center gap-1 rounded-lg border border-accent/50 bg-accent/5 px-2.5 py-1 text-xs font-bold text-accent">{open ? "Fechar a visualização" : "👀 Ver aqui no painel"}</button>
+      {open && <div className="mt-2 overflow-hidden rounded-2xl border border-line bg-white"><iframe src={url} title="Visualização" className="h-[680px] w-full" /></div>}
+    </div>
+  );
+}
+
 // Rejeitar e comentar qualquer etapa (o time refaz ela e as seguintes)
 function Redo({ onRedo, radar }: { onRedo: (t: string) => void; radar?: boolean }) {
   const [open, setOpen] = useState(false); const [t, setT] = useState("");
@@ -200,6 +211,7 @@ export default function Page() {
                       {o?.text && s.key !== "radar" && <details className="mt-2 text-sm"><summary className="cursor-pointer text-xs text-accent">Ver a entrega</summary><div className="group relative mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-xl bg-panel-2 p-3 text-xs">{o.text}<button onClick={() => navigator.clipboard.writeText(o.text)} className="absolute right-2 top-2 rounded-full border border-line bg-panel p-1"><Copy className="h-3 w-3" /></button></div></details>}
                       {s.key === "radar" && o?.text && !m.data?.opps?.length && <p className="mt-2 whitespace-pre-wrap text-xs text-muted">{o.text}</p>}
                       {o?.motivo && <p className="mt-1 text-xs text-muted">🧭 {o.motivo}</p>}
+                      {o?.preview && <Preview url={o.preview} />}
                       {o?.images?.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{o.images.map((u: string) => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="" className="h-28 w-28 rounded-xl object-cover" /></a>)}</div>}
                       <div className="mt-2 flex flex-wrap gap-2">
                         {o?.link && <a href={o.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1 text-xs font-bold text-white"><ExternalLink className="h-3.5 w-3.5" /> Abrir</a>}

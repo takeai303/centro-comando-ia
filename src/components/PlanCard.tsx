@@ -1,4 +1,5 @@
 // Card de plano no mesmo modelo do site oficial (oferta, upsell e downsell)
+import { RollingPrice } from "@/components/RollingPrice";
 import { Check, Rocket } from "lucide-react";
 import { PLAN_BY_ID, PROMO, type PlanTier } from "@/lib/modules";
 import { DayValue } from "./DayValue";
@@ -20,7 +21,7 @@ export function PlanCard({ tier, price, oldPrice, href, cta, badge, top = true }
       <div className="text-xs text-slate-500">{p.tagline}</div>
       {oldPrice ? <div className="mt-3 text-sm font-bold text-slate-400 line-through decoration-red-400/70">{brl(oldPrice)}/mês</div> : null}
       {promo
-        ? <><div className="mt-1 text-3xl font-black">{brl(PROMO.first)}<span className="text-sm font-semibold text-slate-400"> no 1º mês</span></div><div className="text-[11px] font-semibold text-[#5b21b6]">depois {brl(PROMO.then)}/mês · IA já ligada, sem configurar chave</div></>
+        ? <><div className="mt-1 text-3xl font-black"><RollingPrice from={3997} to={PROMO.first} /><span className="text-sm font-semibold text-slate-400"> no 1º mês</span></div><div className="text-[11px] font-semibold text-[#5b21b6]">depois {brl(PROMO.then)}/mês · IA já ligada, sem configurar chave</div></>
         : <><div className="mt-1 text-3xl font-black">{brl(price)}<span className="text-sm font-semibold text-slate-400">/mês</span></div>{!p.keysOption && <div className="text-[11px] text-slate-400">usa a sua própria chave de IA</div>}</>}
       <DayValue tier={tier} price={pays} promo={promo} />
       <PlanChannels wa={p.wa} social={p.modules.includes("instagram")} />

@@ -1,5 +1,6 @@
 "use client";
 // Página do funil: a mesma tela é a página pública e o editor (no editor, clique em qualquer texto, foto, botão ou vídeo).
+import { RollingPrice } from "@/components/RollingPrice";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, ChevronDown, Clock, Copy, ImagePlus, Link2, Lock, Plus, ShieldCheck, Star, Trash2, Video, X, Zap } from "lucide-react";
 import type { Block, BlockType, Cta, FunnelPage, Palette, QuizQuestion } from "@/lib/funnel-blocks";
@@ -342,7 +343,10 @@ function BlockView({ b, i, set, upload, edit, links, pal, card, muted, slug, pag
                   <T v={b.oldPrice} set={(v) => s({ oldPrice: v })} edit={edit} as="div" ph="De R$ ... (opcional)" className={`text-lg line-through ${muted}`} />
                   {off > 0 && <span className="rounded-full px-2.5 py-0.5 text-xs font-extrabold text-white" style={{ background: "#ef4444" }}>-{off}%</span>}
                 </div>
-                <T v={b.price} set={(v) => s({ price: v })} edit={edit} as="div" className="fx-grad text-6xl font-black sm:text-7xl" />
+                {/* Preço girando do "De" até o preço (quando tem preço "De" maior); no editor, texto normal */}
+                {!edit && num(b.price) > 0
+                  ? <div className="text-6xl font-black sm:text-7xl" style={{ color: pal.primary }}><RollingPrice from={num(b.oldPrice) > num(b.price) ? num(b.oldPrice) : Math.max(97, Math.round(num(b.price) * 10))} to={num(b.price)} digitClassName="fx-grad" prefixClassName="mt-2 text-2xl sm:text-3xl" centsClassName="text-3xl sm:text-4xl" /></div>
+                  : <T v={b.price} set={(v) => s({ price: v })} edit={edit} as="div" className="fx-grad text-6xl font-black sm:text-7xl" />}
                 <T v={b.priceNote} set={(v) => s({ priceNote: v })} edit={edit} as="div" ph="à vista no Pix ou em até 12x" className={`mt-1 text-sm ${muted}`} />
               </div>
               <div className="mt-8 flex justify-center"><Btn cta={b.cta} set={(c) => s({ cta: c ?? { text: "Quero agora", href: "#checkout" } })} edit={edit} links={links} pal={pal} big /></div>

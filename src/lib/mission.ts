@@ -5,7 +5,7 @@
 import { prisma } from "./db";
 import { currentOrgId, withOrg, withSystem } from "./context";
 import { generateJSON, generateText, generateImage } from "./ai";
-import { getConfig } from "./settings";
+import { appUrl, getConfig } from "./settings";
 
 export const STEPS = [
   { key: "radar", agent: "Nando · Espião de mercado + Thiago", title: "Garimpa as 3 melhores oportunidades" },
@@ -20,10 +20,10 @@ export const STEPS = [
 ] as const;
 // Etapas que param para o cliente aprovar ou pedir ajuste ("a aprovação é sua")
 export const REVIEW = ["produto", "copy", "pagina", "funil", "criativos", "campanha"] as const;
-type StepOut = { status: "done" | "error"; text?: string; link?: string; links?: { label: string; url: string }[]; images?: string[]; nota?: number; motivo?: string; at?: string };
+type StepOut = { status: "done" | "error"; text?: string; link?: string; links?: { label: string; url: string }[]; images?: string[]; preview?: string; nota?: number; motivo?: string; at?: string };
 type Opp = { nome: string; formato: string; preco: number; publico: string; dor: string; promessa: string; por_que: string; nota: number; refs?: number[]; provas?: string[]; como_vender?: string };
 export type Ref = { fonte: string; title: string; sub?: string; text?: string; price?: number; sold?: number; rating?: number; reviews?: number; days?: number; url?: string; img?: string; video?: string; images?: string[]; cta?: string; dest?: string; libUrl?: string; platforms?: string[]; variants?: number; pageAds?: number; pageTotal?: number; scale?: boolean; score?: number; heat?: string; sid?: string; idx?: number };
-type Data = { checkoutUrl?: string; useInternal?: boolean; waitCheckout?: boolean; steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; funnelId?: string; funnelUrl?: string; review?: string; fb?: Record<string, string>; ads?: { titulo: string; texto: string; img?: string }[]; campaignId?: string; budget?: number; live?: boolean; refs?: Ref[]; doing?: string; mode?: "novo" | "existente"; own?: { nome: string; preco: number; descricao: string; link?: string }; error?: string };
+type Data = { checkoutUrl?: string; useInternal?: boolean; waitCheckout?: boolean; steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; funnelId?: string; funnelUrl?: string; review?: string; fb?: Record<string, string>; ads?: { titulo: string; texto: string; img?: string }[]; campaignId?: string; budget?: number; live?: boolean; refs?: Ref[]; doing?: string; mode?: "novo" | "existente"; offers?: { up?: { name: string; price: number; description: string }; down?: { name: string; price: number; description: string } }; own?: { nome: string; preco: number; descricao: string; link?: string }; error?: string };
 
 const business = (cfg: Record<string, string>) => [cfg.BUSINESS_NAME && `Empresa: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n");
 
@@ -274,15 +274,28 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
     return { data: d };
   }
   if (key === "produto") {
-    const { HTML_RULES, extractHtml } = await import("./dev");
-    const r = await supervised("dev", "Pedro (Desenvolvedor Web)", `Criar o produto: ${brief}`, async (fb) => extractHtml(await gC({
-      system: `${HTML_RULES}\nAgora você está criando o PRÓPRIO PRODUTO que o cliente vai vender (o conteúdo entregue a quem compra): se for e-book ou guia, escreva o conteúdo COMPLETO e de verdade (capa, sumário clicável, capítulos com passos práticos, exemplos, checklists e conclusão), bonito para ler no celular e com botão de imprimir/salvar em PDF; se for planilha/calculadora/checklist, faça a ferramenta funcionando.`,
-      prompt: `${biz}\n${brief}${fb ? `\n\n${fb}` : ""}`, temperature: 0.6, pro: true,
-    })), (h) => `Produto entregue (${h.length} caracteres):\n${h}`);
-    const app = await prisma.devApp.create({ data: { organizationId: currentOrgId(), name: opp?.nome.slice(0, 80) ?? "Produto", request: brief.slice(0, 2000), html: r.output } });
+    // Conteúdo escrito pela IA (completo, de verdade) dentro do modelo de e-book com design profissional e capa
+    const { renderEbook } = await import("./ebook");
+    const r = await supervised("dev", "Pedro (produto: e-book/guia)", `Criar o produto: ${brief}`, async (fb) => JSON.stringify(await gJ<import("./ebook").Ebook>({
+      system: `Você é Pedro com o Lucas: escreva o CONTEÚDO COMPLETO do produto digital que o cliente vai vender (e-book/guia). É o que o comprador recebe, então precisa entregar de verdade: prático, específico, com passos aplicáveis, exemplos reais do dia a dia do público e linguagem simples. Nada de texto genérico ou enrolação. Entre 5 e 8 capítulos; cada capítulo com 3 a 6 parágrafos substanciais, 3 a 7 passos práticos, 1 exemplo e 1 dica. Checklist com 8 a 12 itens. Respeite as regras do nicho (saúde: sem promessa de resultado garantido, sem substituir profissional). JSON {"titulo","subtitulo","autor" (rótulo curto, ex.: "Guia prático"),"cor" (hex que combina com o nicho),"introducao","capitulos":[{"titulo","resumo","texto":[parágrafos],"passos":[...],"exemplo","dica"}],"checklist":[...],"bonus":{"titulo","itens":[...]},"conclusao","aviso"}. Português do Brasil.`,
+      prompt: `${biz}\n${brief}${adj}${fb ? `\n\n${fb}` : ""}`, temperature: 0.6, pro: true,
+    })), (j) => `Conteúdo do produto (JSON):\n${j.slice(0, 14000)}`);
+    const eb = JSON.parse(r.output) as import("./ebook").Ebook;
+    await doing("Bia está criando a capa do produto...");
+    let cover: string | undefined, coverId: string | undefined;
+    try {
+      const g = await generateImage(`Capa de e-book profissional, fotografia editorial de alta qualidade, sem texto escrito, sem logotipos, tema: ${eb.titulo}. ${opp?.publico ?? ""}. Iluminação bonita, cores harmoniosas com ${eb.cor ?? "roxo"}.`);
+      const st = await prisma.storedImage.create({ data: { organizationId: currentOrgId(), data: g.base64, mimeType: g.mimeType, prompt: `missao:${m.id}:capa` } });
+      coverId = st.id; cover = `${appUrl()}/api/public/ig-image/${st.id}`;
+    } catch (e) { console.warn("[missao] capa:", (e as Error).message); }
+    const app = await prisma.devApp.create({ data: { organizationId: currentOrgId(), name: (eb.titulo || opp?.nome || "Produto").slice(0, 80), request: brief.slice(0, 2000), html: renderEbook(eb, cover) } });
     const { devAppUrl } = await import("./dev");
     d.productUrl = devAppUrl(app.id);
-    d.steps.produto = { status: "done", text: `Produto pronto: ${opp?.nome}`, link: d.productUrl, nota: r.review?.nota, motivo: r.review?.motivo, at: now };
+    d.steps.produto = { status: "done", text: `Produto pronto: ${eb.titulo}\n${eb.subtitulo}\n\n${eb.capitulos.map((c, i) => `${i + 1}. ${c.titulo}`).join("\n")}${eb.checklist?.length ? `\n+ Checklist com ${eb.checklist.length} itens` : ""}${eb.bonus?.itens?.length ? `\n+ Bônus: ${eb.bonus.titulo}` : ""}`, link: d.productUrl, images: coverId ? [`/api/images/${coverId}`] : undefined, preview: d.productUrl, nota: r.review?.nota, motivo: r.review?.motivo, at: now };
+    if (coverId) {
+      const img = await prisma.storedImage.findFirst({ where: { id: coverId } });
+      if (img) await sendOwner(`📘 *Produto pronto para você ver:* ${eb.titulo}\n${eb.subtitulo}\n\n${eb.capitulos.map((c, i) => `${i + 1}. ${c.titulo}`).join("\n")}\n\n👉 Abra e leia: ${d.productUrl}`, { base64: img.data, mime: img.mimeType }).catch(() => {});
+    }
   }
   if (key === "vitrine" && d.productId && d.payUrl) {
     d.steps.vitrine = { status: "done", text: "Produto já está na sua Vitrine, com o checkout que você usa.", link: d.payUrl, at: now };
@@ -308,42 +321,36 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
     d.copy = r.text;
     d.steps.copy = { status: "done", text: r.text, nota: r.review?.nota, motivo: r.review?.motivo, at: now };
   }
-  if (key === "pagina") {
-    const { HTML_RULES, extractHtml, devAppUrl } = await import("./dev");
-    const r = await supervised("dev", "Pedro (Desenvolvedor Web)", `Página de vendas: ${brief}`, async (fb) => extractHtml(await gC({
-      system: `${HTML_RULES}
-Agora você é Pedro, desenvolvedor e designer de páginas de vendas de alto nível (padrão das melhores páginas de lançamento do Brasil). Crie uma PÁGINA DE VENDAS de alta conversão usando a COPY abaixo (não invente outra copy nem números, depoimentos ou resultados).
-DESIGN OBRIGATÓRIO:
-- Paleta coerente com o nicho (defina 1 cor principal forte, 1 cor de destaque para os botões e fundos claros alternando com 1 seção escura), tipografia Google Fonts (títulos fortes como Poppins/Montserrat 800, texto Inter 400), títulos grandes (40-56px no computador, 30-36px no celular), muito espaço em branco, largura máxima de 1100px.
-- HERO: headline enorme, subheadline, um mockup do produto feito em HTML/CSS (capa de e-book em 3D com sombra, ou tela de celular/planilha), botão grande de compra e selos (compra segura, acesso imediato, garantia de 7 dias).
-- Seções, nesta ordem, cada uma com fundo diferente e ícones SVG: dores (cards), virada/solução, o que você recebe (lista com ícones e o benefício de cada item), para quem é / para quem não é (duas colunas), bônus (cards com "valor" riscado só se estiver na copy), oferta (card central destacado com preço ancorado, parcelamento, botão pulsando e selos), garantia (selo circular de 7 dias), FAQ em acordeão funcionando, chamada final.
-- Botão de compra fixo no rodapé no celular, aparecendo depois do hero. Todos os botões de compra levam para: ${d.payUrl}
-- Animações suaves ao rolar (IntersectionObserver), hover nos botões, nada pesado. Imagens de apoio: https://images.unsplash.com com tema do nicho (pessoas reais, sem marcas), sempre com alt e object-fit.
-- Sem depoimentos inventados: se a copy não tiver depoimentos, use uma seção "Como funciona em 3 passos" no lugar.
-- Rodapé com aviso de que os resultados variam de pessoa para pessoa e links de Termos e Privacidade.`,
-      prompt: `${biz}\n${brief}\n\nCOPY:\n${d.copy ?? ""}${fb ? `\n\n${fb}` : ""}`, temperature: 0.5, pro: true,
-    })), (h) => `Página (${h.length} caracteres):\n${h}`);
-    const app = await prisma.devApp.create({ data: { organizationId: currentOrgId(), name: `Página · ${opp?.nome ?? "Produto"}`.slice(0, 80), request: brief.slice(0, 2000), html: r.output } });
-    d.pageUrl = devAppUrl(app.id);
-    if (d.productId) await prisma.product.update({ where: { id: d.productId }, data: { salesUrl: d.pageUrl } }).catch(() => {});
-    d.steps.pagina = { status: "done", text: "Página de vendas no ar, com os botões indo para o checkout.", link: d.pageUrl, nota: r.review?.nota, motivo: r.review?.motivo, at: now };
-  }
-  if (key === "funil") {
-    // Funil no estilo das plataformas (página de vendas → checkout → oferta extra → oferta mais barata → obrigado)
+  // Página de vendas e funil: feitos no MESMO construtor de funis do painel (páginas bonitas, com fotos, vídeo,
+  // contagem, oferta e checkout), não em HTML solto. A página de vendas já é a 1ª página do funil.
+  const buildFunnel = async (extra = "") => {
     const offers = await gJ<{ upsell: { name: string; price: number; description: string }; downsell: { name: string; price: number; description: string } }>({
       system: `Você é o Thiago, estrategista digital. Monte a escada de valor do funil deste produto: uma OFERTA EXTRA (upsell) que complementa o produto principal e custa entre 1,5 e 3 vezes o preço dele, e uma OFERTA MAIS BARATA (downsell) para quem recusar a extra, custando entre 40% e 70% do preço da extra. Os dois precisam ser fáceis de entregar (versão completa, bônus, kit, acompanhamento). JSON {"upsell":{"name","price","description"},"downsell":{"name","price","description"}}. Preço em número (reais). Português do Brasil, sem promessa de ganho garantido.`,
-      prompt: `${biz}\n${brief}${adj}`, temperature: 0.6,
+      prompt: `${biz}\n${brief}${extra}`, temperature: 0.6,
     });
     const { createFunnelWithAI, funnelUrl } = await import("./funnels");
     const f = await createFunnelWithAI({
       template: "upsell", name: `Funil · ${opp?.nome ?? "Missão"}`.slice(0, 80), product: { id: d.productId, name: opp?.nome, price: Number(opp?.preco) || 27 },
       upsell: offers.upsell?.name ? { name: offers.upsell.name, price: Number(offers.upsell.price) || 0, description: offers.upsell.description } : undefined,
       downsell: offers.downsell?.name ? { name: offers.downsell.name, price: Number(offers.downsell.price) || 0, description: offers.downsell.description } : undefined,
-      briefing: `${biz}\n${brief}\n\nCOPY APROVADA (use a mesma linha):\n${(d.copy ?? "").slice(0, 2500)}${adj}`,
+      briefing: `${biz}\n${brief}\n\nCOPY APROVADA (use exatamente esta linha, headline e argumentos):\n${(d.copy ?? "").slice(0, 3500)}${extra}`,
     });
-    d.funnelId = f.id; d.funnelUrl = funnelUrl(f.slug);
+    d.funnelId = f.id; d.funnelUrl = funnelUrl(f.slug); d.pageUrl = d.funnelUrl;
+    d.offers = { up: offers.upsell, down: offers.downsell };
+    if (d.productId) await prisma.product.update({ where: { id: d.productId }, data: { salesUrl: d.pageUrl } }).catch(() => {});
+    return f;
+  };
+  if (key === "pagina") {
+    await doing("Pedro está montando a página de vendas no construtor de funis (com fotos, vídeo, oferta e checkout)...");
+    const f = await buildFunnel(adj);
+    d.steps.pagina = { status: "done", text: "Página de vendas pronta, no mesmo padrão das páginas do construtor de funis: fotos, vídeo, contagem, oferta com o preço girando e botões indo para o checkout.", link: d.pageUrl, preview: d.pageUrl, links: [{ label: "Editar a página", url: `/funis/${f.id}` }], at: now };
+    await sendOwner(`📄 *Página de vendas pronta para você ver:* ${opp?.nome ?? ""}\n👉 ${d.pageUrl}`).catch(() => {});
+  }
+  if (key === "funil") {
+    // Funil no estilo das plataformas (página de vendas → checkout → oferta extra → oferta mais barata → obrigado)
+    if (!d.funnelId || d.fb?.funil) await buildFunnel(adj);
     const money = (v: unknown) => `R$ ${(Number(v) || 0).toFixed(2).replace(".", ",")}`;
-    d.steps.funil = { status: "done", text: `Funil montado:\n1. Página de vendas\n2. Checkout${d.checkoutUrl ? " (da sua plataforma)" : ""}\n3. Oferta extra: ${offers.upsell?.name ?? "-"} (${money(offers.upsell?.price)})\n4. Oferta mais barata: ${offers.downsell?.name ?? "-"} (${money(offers.downsell?.price)})\n5. Página de obrigado\n\nO Rafael vai mandar o tráfego para a primeira página do funil.`, link: d.funnelUrl, links: [{ label: "Ver o funil no quadro", url: `/funis/${f.id}` }], at: now };
+    d.steps.funil = { status: "done", text: `Funil montado:\n1. Página de vendas\n2. Checkout${d.checkoutUrl ? " (da sua plataforma)" : ""}\n3. Oferta extra: ${d.offers?.up?.name ?? "-"} (${money(d.offers?.up?.price)})\n4. Oferta mais barata: ${d.offers?.down?.name ?? "-"} (${money(d.offers?.down?.price)})\n5. Página de obrigado\n\nO Rafael vai mandar o tráfego para a primeira página do funil.`, link: d.funnelUrl, preview: d.funnelUrl, links: [{ label: "Ver e editar o funil no quadro", url: `/funis/${d.funnelId}` }], at: now };
   }
   if (key === "criativos") {
     const ai = await gJ<{ criativos: { imagem: string; titulo: string; texto: string }[] }>({
