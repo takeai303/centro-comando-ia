@@ -7,7 +7,7 @@ import { apiFetch, Card, Button, Input, Label } from "@/components/ui";
 import { AdCard } from "@/components/AdCard";
 import { PageHeader } from "@/components/PageHeader";
 
-type Row = { video?: string; images?: string[]; cta?: string; dest?: string; platforms?: string[]; variants?: number; pageAds?: number; heat?: string; libUrl?: string; format?: string; market?: string; score?: number; why?: string; publico?: string; legenda?: string; whatsapp?: string; affUrl?: string; img?: string; title: string; sub?: string; price?: number; oldPrice?: number; discount?: number; sold?: number; rating?: number; reviews?: number; shop?: string; url?: string; tag?: string; phone?: string; site?: string; start?: string; days?: number; text?: string };
+type Row = { pageTotal?: number; scale?: boolean; video?: string; images?: string[]; cta?: string; dest?: string; platforms?: string[]; variants?: number; pageAds?: number; heat?: string; libUrl?: string; format?: string; market?: string; score?: number; why?: string; publico?: string; legenda?: string; whatsapp?: string; affUrl?: string; img?: string; title: string; sub?: string; price?: number; oldPrice?: number; discount?: number; sold?: number; rating?: number; reviews?: number; shop?: string; url?: string; tag?: string; phone?: string; site?: string; start?: string; days?: number; text?: string };
 type Src = { id: string; group: string; label: string; hint: string; extraLabel?: string; extraHint?: string };
 type Res = { id: string; source: string; query: string; items: Row[]; insights: any; createdAt: string };
 
@@ -78,6 +78,7 @@ export default function InteligenciaPage() {
     if (ins.minPrice) c.push({ k: "Menor preço", v: brl(ins.minPrice) });
     if (ins.maxDiscount) c.push({ k: "Maior desconto", v: `${ins.maxDiscount}%` });
     if (ins.hot != null) c.push({ k: "🔥 Anúncios quentes", v: String(ins.hot) });
+    if (ins.scale != null) c.push({ k: "📈 Dá para escalar", v: String(ins.scale) });
     if (ins.longRunning != null) c.push({ k: "Ativos há +30 dias", v: String(ins.longRunning) });
     if (ins.avgDays != null) c.push({ k: "Tempo médio no ar", v: `${ins.avgDays} dias` });
     if (ins.videos != null) c.push({ k: "Em vídeo", v: String(ins.videos) });
@@ -152,7 +153,7 @@ export default function InteligenciaPage() {
             </div>
           )}
           {!res.items.length && <p className="mt-4 text-sm text-muted">Nada encontrado. Tente outro termo ou um link direto.</p>}
-          {res.source === "metaads" && <p className="mt-3 text-xs text-muted">Ordenados pela nota de anúncio quente: tempo no ar, quantas versões do mesmo criativo estão rodando, quantos anúncios a página tem ativos e em quantas plataformas aparece. Ninguém mantém por meses um anúncio que não dá retorno, mas a Meta não mostra o faturamento: são sinais, não garantia.</p>}
+          {res.source === "metaads" && <p className="mt-3 text-xs text-muted">Ordenados pela nota de anúncio quente: tempo no ar, quantos anúncios usam o mesmo criativo, quantos anúncios ativos a página tem no total e em quantas plataformas aparece. "Dá para escalar" = já roda há 30+ dias e o anunciante está multiplicando (3+ versões do criativo ou 5+ anúncios ativos). Ninguém mantém por meses um anúncio que não dá retorno, mas a Meta não mostra o faturamento: são sinais, não garantia.</p>}
           <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {res.source === "metaads" && res.items.map((r, i) => <AdCard key={i} r={r} searchId={res.id} index={i} />)}
             {res.source !== "metaads" && res.items.map((r, i) => {

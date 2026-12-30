@@ -22,7 +22,7 @@ export const STEPS = [
 export const REVIEW = ["produto", "copy", "pagina", "funil", "criativos", "campanha"] as const;
 type StepOut = { status: "done" | "error"; text?: string; link?: string; links?: { label: string; url: string }[]; images?: string[]; nota?: number; motivo?: string; at?: string };
 type Opp = { nome: string; formato: string; preco: number; publico: string; dor: string; promessa: string; por_que: string; nota: number; refs?: number[]; provas?: string[]; como_vender?: string };
-export type Ref = { fonte: string; title: string; sub?: string; text?: string; price?: number; sold?: number; rating?: number; reviews?: number; days?: number; url?: string; img?: string; video?: string; images?: string[]; cta?: string; dest?: string; libUrl?: string; platforms?: string[]; variants?: number; pageAds?: number; score?: number; heat?: string; sid?: string; idx?: number };
+export type Ref = { fonte: string; title: string; sub?: string; text?: string; price?: number; sold?: number; rating?: number; reviews?: number; days?: number; url?: string; img?: string; video?: string; images?: string[]; cta?: string; dest?: string; libUrl?: string; platforms?: string[]; variants?: number; pageAds?: number; pageTotal?: number; scale?: boolean; score?: number; heat?: string; sid?: string; idx?: number };
 type Data = { checkoutUrl?: string; useInternal?: boolean; waitCheckout?: boolean; steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; funnelId?: string; funnelUrl?: string; review?: string; fb?: Record<string, string>; ads?: { titulo: string; texto: string; img?: string }[]; campaignId?: string; budget?: number; live?: boolean; refs?: Ref[]; doing?: string; mode?: "novo" | "existente"; own?: { nome: string; preco: number; descricao: string; link?: string }; error?: string };
 
 const business = (cfg: Record<string, string>) => [cfg.BUSINESS_NAME && `Empresa: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n");
@@ -96,12 +96,12 @@ export async function redoStep(id: string, key: string, note: string) {
 export async function deleteMission(id: string) { await prisma.mission.deleteMany({ where: { id } }); return { ok: true }; }
 
 // Manda para o WhatsApp de aprovações (texto ou imagem com legenda)
-async function sendOwner(text: string, image?: { base64: string; mime: string }) {
+async function sendOwner(text: string, image?: { base64: string; mime: string; kind?: "image" | "video" }) {
   const cfg = await getConfig();
   const phones = String(cfg.AUTOPILOT_PHONE || "").split(/[,;\s]+/).map((p) => p.replace(/\D/g, "")).filter((p) => p.length >= 10);
   const { sendText, sendMedia } = await import("./whatsapp");
   for (const p of phones) {
-    await (image ? sendMedia(p, { mediatype: "image", mimetype: image.mime, base64: image.base64, fileName: "criativo.jpg", caption: text.slice(0, 1000) }) : sendText(p, text)).catch((e) => console.warn("[missao] whatsapp", e?.message));
+    await (image ? sendMedia(p, { mediatype: image.kind ?? "image", mimetype: image.mime, base64: image.base64, fileName: image.kind === "video" ? "anuncio.mp4" : "criativo.jpg", caption: text.slice(0, 1000) }) : sendText(p, text)).catch((e) => console.warn("[missao] whatsapp", e?.message));
   }
 }
 
@@ -160,6 +160,28 @@ async function findAds(terms: string[], want: number, doing: (t: string) => Prom
   }
   return refs.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 12);
 }
+// Manda no WhatsApp os anúncios que o Nando achou: o vídeo ou a imagem de verdade, com os números (não só link)
+async function sendAdsToOwner(refs: Ref[], max = 4) {
+  const ads = refs.filter((r) => r.fonte?.includes("Meta")).slice(0, max);
+  for (const [i, a] of ads.entries()) {
+    const cap = `📣 *Anúncio ${i + 1} · ${a.title}*${a.sub ? ` – ${a.sub}` : ""}\n${a.heat ?? ""} · nota ${a.score ?? 0}/100${a.scale ? " · 📈 *dá para escalar*" : ""}\n⏱️ No ar há ${a.days ?? "?"} dias\n🧬 ${a.variants ?? 1} anúncios com este criativo\n📊 A página tem ${a.pageTotal != null ? (a.pageTotal >= 60 ? "60+" : a.pageTotal) : a.pageAds ?? 1} anúncios ativos${a.cta ? `\n🔘 Botão: ${a.cta}` : ""}${a.dest ? ` · leva para ${a.dest}` : ""}\n\n${(a.text ?? "").slice(0, 600)}`;
+    let sent = false;
+    for (const [url, kind] of [[a.video, "video"], [a.img, "image"]] as const) {
+      if (!url || sent) continue;
+      try {
+        const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
+        const len = Number(r.headers.get("content-length") || 0);
+        if (!r.ok || (kind === "video" && len > 15_000_000)) continue;
+        const buf = Buffer.from(await r.arrayBuffer());
+        if (kind === "video" && buf.length > 15_000_000) continue;
+        await sendOwner(cap, { base64: buf.toString("base64"), mime: kind === "video" ? "video/mp4" : (r.headers.get("content-type") || "image/jpeg"), kind });
+        sent = true;
+      } catch { /* tenta a próxima mídia */ }
+    }
+    if (!sent) await sendOwner(cap).catch(() => {});
+  }
+}
+
 // Só vale o que existe: tira referências e provas que citam números de referência que não existem
 function honest(o: Opp, total: number) {
   o.refs = (o.refs ?? []).filter((n) => Number.isInteger(n) && n >= 1 && n <= total);
@@ -168,7 +190,7 @@ function honest(o: Opp, total: number) {
 }
 
 // Uma linha por referência com os sinais que mostram que vende (para o Thiago justificar a escolha)
-const refLine = (x: Ref, i: number) => `[${i + 1}] ${x.fonte}: ${x.title}${x.sub ? ` – ${x.sub}` : ""}${x.price ? ` · R$ ${x.price}` : ""}${x.sold ? ` · ${x.sold} vendidos` : ""}${x.rating ? ` · nota ${x.rating}` : ""}${x.days != null ? ` · no ar há ${x.days} dias` : ""}${(x.variants ?? 1) > 1 ? ` · ${x.variants} versões do criativo rodando` : ""}${(x.pageAds ?? 1) > 1 ? ` · ${x.pageAds} anúncios da página` : ""}${x.score != null ? ` · nota de anúncio quente ${x.score}/100` : ""}${x.cta ? ` · botão "${x.cta}"` : ""}${x.dest ? ` · leva para ${x.dest}` : ""}${x.text ? ` · copy: "${x.text.slice(0, 220).replace(/\s+/g, " ")}"` : ""}`;
+const refLine = (x: Ref, i: number) => `[${i + 1}] ${x.fonte}: ${x.title}${x.sub ? ` – ${x.sub}` : ""}${x.price ? ` · R$ ${x.price}` : ""}${x.sold ? ` · ${x.sold} vendidos` : ""}${x.rating ? ` · nota ${x.rating}` : ""}${x.days != null ? ` · no ar há ${x.days} dias` : ""}${(x.variants ?? 1) > 1 ? ` · ${x.variants} versões do criativo rodando` : ""}${x.pageTotal != null ? ` · a página tem ${x.pageTotal} anúncios ativos` : (x.pageAds ?? 1) > 1 ? ` · ${x.pageAds} anúncios da página` : ""}${x.scale ? " · dá para escalar" : ""}${x.score != null ? ` · nota de anúncio quente ${x.score}/100` : ""}${x.cta ? ` · botão "${x.cta}"` : ""}${x.dest ? ` · leva para ${x.dest}` : ""}${x.text ? ` · copy: "${x.text.slice(0, 220).replace(/\s+/g, " ")}"` : ""}`;
 
 // O Thiago avalia SÓ a etapa (o resto do pedido é feito pelas próximas etapas do time)
 const supervised: typeof supervisedRaw = (sp, label, ask, produce, ...rest) => supervisedRaw(sp, label, `${ask}\n\nIMPORTANTE PARA A NOTA: avalie somente o trabalho desta etapa (${label}). Funil, página, criativos, campanha e outras partes do pedido são feitos pelas próximas etapas do time e não contam aqui.`, produce, ...rest);
@@ -219,6 +241,7 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
     d.opps = [o]; d.chosen = 0; d.doing = undefined;
     d.steps.radar = { status: "done", text: `Raio-x do seu produto:\nPúblico: ${o.publico}\nDor: ${o.dor}\nPromessa: ${o.promessa}\nÂngulo de venda: ${o.por_que}${o.como_vender ? `\nComo vender: ${o.como_vender}` : ""}${o.provas?.length ? `\n\nO que os concorrentes mostram:\n${o.provas.map((x) => `• ${x}`).join("\n")}` : ""}`, nota: r.review?.nota, motivo: r.review?.motivo, at: now };
     d.review = "radar";
+    await sendAdsToOwner(refs).catch(() => {});
     await sendOwner(`🧭 *Missão do Time* – o Nando espionou ${refs.length} anúncios de concorrentes e o Thiago montou o raio-x do *${own.nome}*:\n\n${d.steps.radar.text}\n\n✅ Responda *SIM* se entendemos bem o seu produto, ou *AJUSTE:* e o que corrigir.`).catch(() => {});
     return { data: d, pause: true };
   }
@@ -242,6 +265,7 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
     d.opps = ((JSON.parse(r.output).opps ?? []) as Opp[]).slice(0, 3).map((o) => honest(o, refs.length));
     d.chosen = undefined; d.doing = undefined;
     d.steps.radar = { status: "done", text: d.opps!.map((o, i) => `${i + 1}. ${o.nome} · R$ ${o.preco} · nota ${o.nota}/10`).join("\n"), nota: r.review?.nota, motivo: r.review?.motivo, at: now };
+    await sendAdsToOwner(refs).catch(() => {});
     await sendOwner(`🧭 *Missão do Time* – o Nando garimpou ${refs.length} referências e o Thiago separou 3 oportunidades para: "${m.goal.slice(0, 80)}"\n\n${d.opps!.map((o, i) => `*${i + 1}. ${o.nome}* · R$ ${o.preco} · nota ${o.nota}/10\n${o.por_que}${o.provas?.length ? `\n${o.provas.slice(0, 3).map((x) => `• ${x}`).join("\n")}` : ""}`).join("\n\n")}\n\nResponda *1*, *2* ou *3* para escolher. Se nenhuma servir, responda *NENHUMA:* e o que você quer (ex.: _nenhuma: quero algo para mulheres acima de 40_). As referências estão no painel, em Escritório → Missão do Time.`).catch(() => {});
     return { data: d, pause: true };
   }

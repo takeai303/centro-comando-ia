@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ExternalLink, Star } from "lucide-react";
 import { apiFetch } from "@/components/ui";
 
-export type AdRow = { title: string; sub?: string; text?: string; img?: string; images?: string[]; video?: string; cta?: string; dest?: string; url?: string; libUrl?: string; platforms?: string[]; variants?: number; pageAds?: number; score?: number; heat?: string; days?: number; price?: number; oldPrice?: number; sold?: number; rating?: number; reviews?: number; shop?: string; fonte?: string; market?: string };
+export type AdRow = { pageTotal?: number; scale?: boolean; title: string; sub?: string; text?: string; img?: string; images?: string[]; video?: string; cta?: string; dest?: string; url?: string; libUrl?: string; platforms?: string[]; variants?: number; pageAds?: number; score?: number; heat?: string; days?: number; price?: number; oldPrice?: number; sold?: number; rating?: number; reviews?: number; shop?: string; fonte?: string; market?: string };
 type Row = AdRow;
 
 export function AdCard({ r, searchId, index, highlight }: { r: Row; searchId?: string; index?: number; highlight?: boolean }) {
@@ -27,7 +27,8 @@ export function AdCard({ r, searchId, index, highlight }: { r: Row; searchId?: s
         <div className="flex flex-wrap gap-1.5">
           {r.days != null && <span className="rounded bg-accent/10 px-1.5 py-0.5 font-semibold text-accent">No ar há {r.days} dias</span>}
           {(r.variants ?? 1) > 1 && <span className="rounded bg-accent/10 px-1.5 py-0.5 font-semibold text-accent">{r.variants} anúncios com este criativo</span>}
-          {(r.pageAds ?? 1) > 1 && <span className="rounded bg-panel-2 px-1.5 py-0.5">{r.pageAds} anúncios da página nesta busca</span>}
+          {r.pageTotal != null ? <span className="rounded bg-panel-2 px-1.5 py-0.5 font-semibold">A página tem {r.pageTotal >= 60 ? "60+" : r.pageTotal} anúncios ativos</span> : (r.pageAds ?? 1) > 1 && <span className="rounded bg-panel-2 px-1.5 py-0.5">{r.pageAds} anúncios da página nesta busca</span>}
+          {r.scale && <span className="rounded bg-ok/15 px-1.5 py-0.5 font-bold text-ok">📈 Dá para escalar</span>}
           {r.platforms?.length ? <span className="rounded bg-panel-2 px-1.5 py-0.5">{r.platforms.join(", ")}</span> : null}
           <span className="rounded bg-panel-2 px-1.5 py-0.5">{r.video ? "Vídeo" : (r.images?.length ?? 0) > 1 ? "Carrossel" : "Imagem"}</span>
         </div>

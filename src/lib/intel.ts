@@ -6,7 +6,7 @@ import { getConfig, getMasterConfig } from "./settings";
 import { generateJSON } from "./ai";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export type Row = { video?: string; images?: string[]; cta?: string; dest?: string; platforms?: string[]; variants?: number; pageAds?: number; score?: number; heat?: string; adId?: string; libUrl?: string; pageId?: string; format?: string; collation?: string; img?: string; title: string; sub?: string; price?: number; oldPrice?: number; discount?: number; sold?: number; rating?: number; reviews?: number; shop?: string; url?: string; tag?: string; phone?: string; site?: string; start?: string; days?: number; text?: string };
+export type Row = { pageTotal?: number; scale?: boolean; video?: string; images?: string[]; cta?: string; dest?: string; platforms?: string[]; variants?: number; pageAds?: number; score?: number; heat?: string; adId?: string; libUrl?: string; pageId?: string; format?: string; collation?: string; img?: string; title: string; sub?: string; price?: number; oldPrice?: number; discount?: number; sold?: number; rating?: number; reviews?: number; shop?: string; url?: string; tag?: string; phone?: string; site?: string; start?: string; days?: number; text?: string };
 type Source = { id: string; group: string; label: string; actor: string; hint: string; extraLabel?: string; extraHint?: string; input: (q: string, extra: string, limit: number) => any; map: (x: any) => Row | null; postLimit?: boolean; filter?: boolean };
 
 const num = (v: any): number | undefined => {
@@ -120,13 +120,34 @@ function rankAds(rows: Row[]) {
   for (const r of rows) {
     if (r.collation) { if (seen.has(r.collation)) continue; seen.add(r.collation); }
     r.pageAds = byPage.get(r.pageId || r.title) ?? 1;
-    const d = Math.min(r.days ?? 0, 180), v = Math.min(r.variants ?? 1, 30), p = Math.min(r.pageAds, 15), pl = r.platforms?.length ?? 1;
-    r.score = Math.round(40 * Math.log1p(d) / Math.log1p(180) + 35 * Math.log1p(v - 1) / Math.log1p(29) + 15 * Math.log1p(p - 1) / Math.log1p(14) + 10 * Math.min(1, (pl - 1) / 3));
-    r.heat = r.score >= 65 ? "🔥 Quente" : r.score >= 40 ? "Bom sinal" : "Em teste";
-    r.tag = r.days != null ? `Ativo há ${r.days} dias` : undefined;
+    scoreAd(r);
     out.push(r);
   }
   return out.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+}
+function scoreAd(r: Row) {
+  const d = Math.min(r.days ?? 0, 180), v = Math.min(r.variants ?? 1, 30), p = Math.min(r.pageTotal ?? r.pageAds ?? 1, 30), pl = r.platforms?.length ?? 1;
+  r.score = Math.round(40 * Math.log1p(d) / Math.log1p(180) + 30 * Math.log1p(v - 1) / Math.log1p(29) + 20 * Math.log1p(p - 1) / Math.log1p(29) + 10 * Math.min(1, (pl - 1) / 3));
+  r.heat = r.score >= 65 ? "🔥 Quente" : r.score >= 40 ? "Bom sinal" : "Em teste";
+  // Dá para escalar: já validou (30+ dias) e o anunciante está multiplicando (várias versões ou muitos anúncios ativos)
+  r.scale = (r.days ?? 0) >= 30 && ((r.variants ?? 1) >= 3 || (r.pageTotal ?? 0) >= 5);
+  r.tag = r.days != null ? `Ativo há ${r.days} dias` : undefined;
+}
+
+// Quantos anúncios ATIVOS cada página tem no total (igual às ferramentas de espionagem): busca as páginas dos melhores anúncios
+async function countPageAds(rows: Row[], tk: string) {
+  const pages = [...new Set(rows.filter((r) => r.pageId).map((r) => r.pageId!))].slice(0, 6);
+  if (!pages.length) return;
+  const per = 60;
+  const url = `https://api.apify.com/v2/acts/curious_coder~facebook-ads-library-scraper/run-sync-get-dataset-items?timeout=240&clean=true&maxItems=${per * pages.length}`;
+  const body = { urls: pages.map((id) => ({ url: `https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=BR&view_all_page_id=${id}&media_type=all` })), count: per * pages.length, limitPerSource: per, "scrapePageAds.activeStatus": "active", "scrapePageAds.countryCode": "BR" };
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${tk}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(280000) });
+  if (!r.ok) return;
+  const data: any[] = await r.json().catch(() => []);
+  const count = new Map<string, number>();
+  for (const x of Array.isArray(data) ? data : []) { const id = String(x?.page_id ?? x?.pageID ?? x?.snapshot?.page_id ?? ""); if (id) count.set(id, (count.get(id) ?? 0) + 1); }
+  for (const row of rows) if (row.pageId && count.has(row.pageId)) { row.pageTotal = count.get(row.pageId); scoreAd(row); }
+  rows.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 }
 
 function insights(source: string, rows: Row[]) {
@@ -137,9 +158,9 @@ function insights(source: string, rows: Row[]) {
   const top = [...rows].filter((r) => r.sold).sort((a, b) => b.sold! - a.sold!)[0];
   const old = rows.filter((r) => (r.days ?? 0) >= 30).length;
   if (source === "metaads") {
-    const pages = new Map<string, number>(); for (const r of rows) pages.set(r.title, Math.max(pages.get(r.title) ?? 0, r.pageAds ?? 1));
+    const pages = new Map<string, number>(); for (const r of rows) pages.set(r.title, Math.max(pages.get(r.title) ?? 0, r.pageTotal ?? r.pageAds ?? 1));
     const days = rows.map((r) => r.days ?? 0).filter((x) => x > 0);
-    return { total: rows.length, hot: rows.filter((r) => (r.score ?? 0) >= 65).length, longRunning: old, avgDays: days.length ? Math.round(days.reduce((a, b) => a + b, 0) / days.length) : undefined, videos: rows.filter((r) => r.video).length, topAdvertisers: [...pages.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, c]) => `${n} (${c} anúncios)`) };
+    return { total: rows.length, hot: rows.filter((r) => (r.score ?? 0) >= 65).length, scale: rows.filter((r) => r.scale).length, longRunning: old, avgDays: days.length ? Math.round(days.reduce((a, b) => a + b, 0) / days.length) : undefined, videos: rows.filter((r) => r.video).length, topAdvertisers: [...pages.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, c]) => `${n} (${c} anúncios)`) };
   }
   if (source === "igcomments") return { total: rows.length, topComment: [...rows].sort((a, b) => (b.reviews ?? 0) - (a.reviews ?? 0))[0]?.text?.slice(0, 90) };
   return { total: rows.length, avgPrice: avg, minPrice: prices.length ? Math.min(...prices) : undefined, maxDiscount: disc || undefined, bestRated: best, topSeller: top ? `${top.title.slice(0, 60)} (${top.sold} vendidos)` : undefined, longRunning: source === "metaads" ? old : undefined };
@@ -227,7 +248,7 @@ export async function runIntel(sourceId: string, q: string, extra = "") {
     const words = extra.toLowerCase().split(/[,;]+/).map((w) => w.trim()).filter(Boolean);
     rows = rows.filter((r) => words.some((w) => (r.text ?? "").toLowerCase().includes(w)));
   }
-  if (src.id === "metaads") rows = rankAds(rows);
+  if (src.id === "metaads") { rows = rankAds(rows); await countPageAds(rows, tk).catch((e) => console.warn("[intel] contagem de anúncios da página:", e?.message)); }
   rows = rows.slice(0, src.filter ? limit * 5 : limit);
   const ins = insights(src.id, rows);
   await chargeSearch(global);
@@ -255,7 +276,7 @@ export async function analyzeAd(searchId: string, index: number) {
   const { profileContext } = await import("./business-profile");
   const out = await generateJSON<{ gancho: string; angulo: string; estrutura: string; por_que: string; oferta: string; versao: string; roteiro: string }>({
     system: `Você é o Lucas (copywriter) com o Rafael (gestor de tráfego). Faça o raio-x deste anúncio que está no ar há bastante tempo (sinal de retorno) e crie uma versão ORIGINAL para o produto do cliente, usando a mesma estrutura e o mesmo ângulo, sem copiar frases, marca ou promessas proibidas. JSON {"gancho" (qual é o gancho e por que prende),"angulo" (dor, desejo, prova, curiosidade...),"estrutura" (passo a passo da copy),"por_que" (por que provavelmente está dando resultado: tempo no ar, versões, oferta, formato),"oferta" (como a oferta é apresentada),"versao" (texto de anúncio pronto para o produto do cliente, com gancho, corpo e CTA),"roteiro" (se for vídeo: roteiro cena a cena para o cliente gravar; se for imagem: descrição do criativo)}. Português do Brasil.`,
-    prompt: `${await profileContext()}\n\nANÚNCIO (${ad.title}${ad.sub ? ` – ${ad.sub}` : ""}):\nNo ar há ${ad.days ?? "?"} dias · ${ad.variants ?? 1} versões do criativo · ${ad.pageAds ?? 1} anúncios da página na busca · formato ${ad.video ? "vídeo" : "imagem"} · botão: ${ad.cta ?? "-"} · destino: ${ad.dest ?? "-"}\nCOPY:\n${ad.text ?? ""}`,
+    prompt: `${await profileContext()}\n\nANÚNCIO (${ad.title}${ad.sub ? ` – ${ad.sub}` : ""}):\nNo ar há ${ad.days ?? "?"} dias · ${ad.variants ?? 1} anúncios com este criativo · a página tem ${ad.pageTotal ?? ad.pageAds ?? 1} anúncios ativos${ad.scale ? " · sinal de que dá para escalar" : ""} · formato ${ad.video ? "vídeo" : "imagem"} · botão: ${ad.cta ?? "-"} · destino: ${ad.dest ?? "-"}\nCOPY:\n${ad.text ?? ""}`,
     temperature: 0.6, pro: true,
   });
   return out;
