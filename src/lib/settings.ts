@@ -161,7 +161,7 @@ export const SETTINGS: SettingDef[] = [
 // Treinamento & Comando da IA (atendimento automático no WhatsApp/Instagram)
 SETTINGS.push(
   { key: "AGENT_ENABLED", label: "IA respondendo pacientes", group: "agent", type: "select", default: "on", options: [ { value: "on", label: "Ativada" }, { value: "off", label: "Desativada" } ] },
-  { key: "AGENT_NAME", label: "Nome da assistente", group: "agent", default: "Assistente" },
+  { key: "AGENT_NAME", label: "Nome da assistente", group: "agent", default: "Carla" },
   { key: "AGENT_PROMPT", label: "Instruções do atendimento", group: "agent", type: "textarea" },
   { key: "AGENT_MODEL", label: "Modelo", group: "agent", type: "select", default: "openai", options: [ { value: "openai", label: "ChatGPT (OpenAI)" }, { value: "gemini", label: "Google Gemini" } ] },
   { key: "AGENT_AUDIO_REPLY", label: "(legado) áudio", group: "agent", default: "off", hidden: true },

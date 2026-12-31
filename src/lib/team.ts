@@ -46,15 +46,21 @@ export async function teamMembers() {
   // Time de vendas IA: um agente por conexão de WhatsApp (o que atende aquele número)
   const conns = (await withSystem(() => prisma.waConnection.findMany({ where: { organizationId }, orderBy: { slot: "asc" }, select: { id: true, slot: true, name: true, agentId: true } }))).slice(0, 4);
   const short = (n: string) => n.split(/\s[–-]\s/)[0];
-  const defName = cfg.AGENT_NAME || "Assistente";
+  // Sem nome escolhido, a atendente é a Carla (mesmo nome do vídeo de apresentação)
+  const defName = cfg.AGENT_NAME && cfg.AGENT_NAME !== "Assistente" ? cfg.AGENT_NAME : "Carla";
   const salesBots: { id: string; conn: string; name: string }[] = conns.length
     ? conns.map((c) => { const a = agents.find((x) => x.id === c.agentId); return { id: `ai:wa:${c.id}`, conn: c.id, name: short(a?.name || defName), label: c.name || `WhatsApp ${c.slot}`, avatar: a?.avatarUrl || "" }; }).map((b) => { bot(b.id, b.name, `Vendedor IA · ${b.label}`, "comercial", b.avatar); return b; })
-    : [(() => { bot("ai:wa:main", short(defName), "Vendedor IA · WhatsApp", "comercial"); return { id: "ai:wa:main", conn: "", name: defName }; })()];
-  for (const a of agents.filter((x) => x.type === "rh")) bot(`ai:${a.id}`, short(a.name), "Recrutadora IA", "reuniao", a.avatarUrl);
+    : [(() => { bot("ai:wa:main", short(defName), "Atendente IA · WhatsApp", "comercial"); return { id: "ai:wa:main", conn: "", name: defName }; })()];
+  const rh = agents.filter((x) => x.type === "rh");
+  for (const a of rh) bot(`ai:${a.id}`, short(a.name), "Recrutadora IA", "reuniao", a.avatarUrl);
+  if (!rh.length) bot("ai:rh", "Sofia", "Recrutamento IA", "reuniao", "face:5");
+  // O mesmo time do vídeo de apresentação
+  bot("ai:sdr", "Vitor", "SDR IA · Prospecção por CNPJ", "comercial", "face:2");
+  bot("ai:disparo", "Nina", "Disparos IA · WhatsApp, SMS e e-mail", "comercial", "face:9");
+  bot("ai:secretaria", "Lia", "Secretária IA · Google Agenda", "diretoria", "face:11", "diretoria");
+  bot("ai:espiao", "Nando", "Espião de Mercado IA", "lounge", "face:6");
   for (const sp of SPECIALISTS) bot(`sp:${sp.id}`, sp.person, sp.name, ["juridico", "contabil"].includes(sp.id) ? "contabilidade" : ["estrategista"].includes(sp.id) ? "ceo" : ["trafego", "socialmedia", "webdesigner", "copywriter", "dev", "video"].includes(sp.id) ? "lounge" : "lazer", `face:${sp.face}`, "comercial", `/api/public/face/spec-${sp.id}`);
   bot("ai:alfred", "Alfred", "Assistente IA", "diretoria", "face:0", "diretoria");
-  bot("ai:financeiro", "Fernanda", "Financeiro IA (Asaas)", "contabilidade", "face:11", "contabilidade");
-  bot("ai:treino", "Carla", "Treinamento IA", "reuniao", "face:9");
 
   // Atendimento ao vivo: conversas com mensagem nos últimos 10 minutos, com quem está atendendo (IA ou humano)
   for (const l of await liveSessions(organizationId)) {
