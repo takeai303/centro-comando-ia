@@ -148,7 +148,7 @@ export async function tickCampaign(campaignId: string) {
       } else text = base;
       if (c.channel === "sms") await sendComteleSms(item.phone, text);
       else if (c.channel === "call") throw new Error("Ligação por voz foi removida do painel. Crie a campanha pelo WhatsApp ou SMS.");
-      else await sendText(item.phone, text);
+      else { const mid = await sendText(item.phone, text); if (mid) await prisma.broadcastItem.update({ where: { id: item.id }, data: { externalId: mid } }).catch(() => {}); }
     }
     if (c.audioText.trim() && c.channel === "whatsapp") {
       const personal = /\{nome\}|\{empresa\}/i.test(c.audioText);

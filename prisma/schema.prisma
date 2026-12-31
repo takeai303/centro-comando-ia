@@ -899,3 +899,21 @@ model CreditLedger {
 
   @@index([organizationId, month])
 }
+
+// Quem visualizou: mensagens enviadas pelo WhatsApp (Evolution) e os avisos de entregue/lida/ouvida
+model WaReceipt {
+  id             String    @id @default(cuid())
+  organizationId String
+  messageId      String
+  phone          String    @default("")
+  preview        String    @default("")
+  kind           String    @default("texto") // texto | áudio | mídia
+  status         String    @default("enviada") // enviada | entregue | lida | ouvida
+  sentAt         DateTime  @default(now())
+  deliveredAt    DateTime?
+  readAt         DateTime?
+  playedAt       DateTime?
+
+  @@unique([organizationId, messageId])
+  @@index([organizationId, sentAt])
+}

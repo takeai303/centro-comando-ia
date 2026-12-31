@@ -84,6 +84,11 @@ async function processEvent(body: any, cfg: Config, connectionId: string) {
       if (state === "close") await logActivity("whatsapp", "WhatsApp desconectado", "warn");
       return NextResponse.json({ ok: true });
     }
+    // Quem visualizou: entregue / lida / ouvida das mensagens que o painel mandou
+    if (event === "messages.update") {
+      await (await import("@/lib/receipts")).applyReceiptUpdates(body.data).catch((e) => console.warn("[recibos]", e?.message));
+      return NextResponse.json({ ok: true });
+    }
     if (event !== "messages.upsert") return NextResponse.json({ ok: true });
 
     const items = Array.isArray(body.data) ? body.data : [body.data];

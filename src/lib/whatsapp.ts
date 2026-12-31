@@ -9,7 +9,7 @@ import { logActivity } from "./db";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-const EVENTS = ["MESSAGES_UPSERT", "CONNECTION_UPDATE", "QRCODE_UPDATED"];
+const EVENTS = ["MESSAGES_UPSERT", "MESSAGES_UPDATE", "CONNECTION_UPDATE", "QRCODE_UPDATED"]; // MESSAGES_UPDATE: entregue / lida / ouvida (Quem visualizou)
 
 // Conexões extras (até 4 números): cada uma pode ter servidor Evolution próprio (URL + API Key) e instância própria.
 // Tudo que roda dentro de withConnection() usa essa conexão; fora dela continua usando a conexão principal.
@@ -223,6 +223,7 @@ export async function sendText(to: string, text: string): Promise<string | undef
   if (isCloud()) return (await import("./wa-cloud")).cloudSendText(to, text);
   const instance = await instanceOrThrow();
   const { data } = await postWithDelay(`/message/sendText/${instance}`, { number: waNumber(to), text });
+  await (await import("./receipts")).recordSent(data?.key?.id, to, text, "texto");
   return data?.key?.id;
 }
 
@@ -230,6 +231,7 @@ export async function sendAudio(to: string, mp3Base64: string): Promise<string |
   if (isCloud()) return (await import("./wa-cloud")).cloudSendAudio(to, mp3Base64);
   const instance = await instanceOrThrow();
   const { data } = await postWithDelay(`/message/sendWhatsAppAudio/${instance}`, { number: to, audio: mp3Base64 });
+  await (await import("./receipts")).recordSent(data?.key?.id, to, "🎤 Áudio", "áudio");
   return data?.key?.id;
 }
 
@@ -238,6 +240,7 @@ export async function sendMedia(to: string, m: { mediatype: "image" | "video" | 
   const { data } = await postWithDelay(`/message/sendMedia/${instance}`, {
     number: to, mediatype: m.mediatype, mimetype: m.mimetype, media: m.base64, fileName: m.fileName, caption: m.caption ?? "",
   });
+  await (await import("./receipts")).recordSent(data?.key?.id, to, `${m.mediatype === "image" ? "🖼️" : m.mediatype === "video" ? "🎬" : "📄"} ${m.caption || m.fileName}`, "mídia");
   return data?.key?.id as string | undefined;
 }
 

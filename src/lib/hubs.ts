@@ -12,6 +12,7 @@ const OFFICE: { title: string; home: string; items: HubItem[] } = {
 
     { section: "Marketing e Prospecção", href: "/inteligencia", label: "Central de Inteligência", icon: "radar", module: "especialistas", desc: "Preços, anúncios e o que os clientes pedem" },
     { section: "Marketing e Prospecção", href: "/prospeccao?canal=whatsapp", label: "Disparo WhatsApp", icon: "whatsapp", anyModule: ["disparo", "prospeccao"], desc: "Disparos em massa com variações da IA" },
+    { section: "Marketing e Prospecção", href: "/visualizacoes", label: "Quem visualizou", icon: "eye", anyModule: ["disparo", "prospeccao", "crm"], desc: "Quem recebeu, leu e ouviu as mensagens do WhatsApp" },
     { section: "Marketing e Prospecção", href: "/prospeccao?canal=sms", label: "Disparo SMS", icon: "sms", module: "sms", desc: "Campanhas de SMS" },
     { section: "Marketing e Prospecção", href: "/email-marketing", label: "E-mail Marketing", icon: "mail", module: "marketing", desc: "Campanhas e sequências de e-mail" },
     { section: "Marketing e Prospecção", href: "/trafego", label: "Tráfego Pago", icon: "ads", module: "trafego", desc: "Anúncios na Meta" },
