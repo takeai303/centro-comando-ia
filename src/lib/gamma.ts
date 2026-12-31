@@ -21,6 +21,15 @@ async function call(key: string, path: string, init?: RequestInit) {
   return j;
 }
 
+// Testa a chave sem gastar crédito: lista os temas da conta
+export async function testGamma() {
+  const cfg = await getConfig();
+  if (!cfg.GAMMA_API_KEY) throw new Error("A chave do Gamma não está salva em Configurações.");
+  const j = await call(cfg.GAMMA_API_KEY, "/themes?limit=50");
+  const list = (Array.isArray(j) ? j : j.data ?? j.themes ?? []) as { id?: string; name?: string }[];
+  return `Gamma conectado! A chave funciona${list.length ? ` e a conta tem ${list.length} tema(s) (ex.: ${list.slice(0, 3).map((t) => t.name).filter(Boolean).join(", ")})` : ""}.`;
+}
+
 export async function gammaEnabled() { return Boolean((await getConfig()).GAMMA_API_KEY); }
 
 export type GammaOut = { gammaUrl?: string; pdfMediaId?: string; pdfUrl?: string; credits?: { deducted?: number; remaining?: number } };
