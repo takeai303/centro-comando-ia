@@ -73,6 +73,9 @@ export const SETTINGS: SettingDef[] = [
 
   { key: "OPENAI_API_KEY", label: "OpenAI API Key", group: "ai", type: "password", placeholder: "sk-..." },
   { key: "GEMINI_API_KEY", label: "Google Gemini API Key", group: "ai", type: "password", placeholder: "AIza..." },
+  { key: "GAMMA_API_KEY", label: "Gamma API Key – e-books e apresentações diagramados pelo Gamma", group: "ai", type: "password", placeholder: "sk-gamma-...", help: "gamma.app > Configurações > Chaves API (precisa do plano Pro ou maior no Gamma). Com a chave, a Missão do Time faz o e-book pelo Gamma e entrega em PDF." },
+  { key: "GAMMA_THEME_ID", label: "Gamma – tema (ID, opcional)", group: "ai", advanced: true },
+  { key: "GAMMA_IMAGES", label: "Gamma – imagens do e-book (aiGenerated, pexels, noImages…)", group: "ai", default: "aiGenerated", advanced: true },
   { key: "ANTHROPIC_API_KEY", label: "Claude (Anthropic) API Key – programação de sites, apps e páginas do Pedro", group: "ai", type: "password", placeholder: "sk-ant-..." },
   { key: "ANTHROPIC_MODEL", label: "Modelo do Claude para programação", group: "ai", default: "claude-opus-5-5", advanced: true },
   { key: "AI_TEXT_PROVIDER", label: "IA para textos, estratégias e análises", group: "ai", type: "select", options: AI_PROVIDERS, default: "openai" , advanced: true },

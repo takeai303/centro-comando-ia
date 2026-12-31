@@ -23,7 +23,7 @@ export const REVIEW = ["produto", "copy", "pagina", "funil", "criativos", "campa
 type StepOut = { status: "done" | "error"; text?: string; video?: string; link?: string; links?: { label: string; url: string }[]; images?: string[]; preview?: string; nota?: number; motivo?: string; at?: string };
 type Opp = { nome: string; formato: string; preco: number; publico: string; dor: string; promessa: string; por_que: string; nota: number; refs?: number[]; provas?: string[]; como_vender?: string };
 export type Ref = { fonte: string; title: string; sub?: string; text?: string; price?: number; sold?: number; rating?: number; reviews?: number; days?: number; url?: string; img?: string; video?: string; images?: string[]; cta?: string; dest?: string; libUrl?: string; platforms?: string[]; variants?: number; pageAds?: number; pageTotal?: number; scale?: boolean; score?: number; heat?: string; sid?: string; idx?: number };
-type Data = { checkoutUrl?: string; useInternal?: boolean; waitCheckout?: boolean; steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; funnelId?: string; funnelUrl?: string; review?: string; fb?: Record<string, string>; ads?: { titulo: string; texto: string; img?: string; story?: string }[]; campaignId?: string; budget?: number; live?: boolean; video?: string; refs?: Ref[]; doing?: string; mode?: "novo" | "existente"; coverId?: string; offers?: { up?: { name: string; price: number; description: string }; down?: { name: string; price: number; description: string } }; own?: { nome: string; preco: number; descricao: string; link?: string }; error?: string };
+type Data = { checkoutUrl?: string; useInternal?: boolean; waitCheckout?: boolean; steps?: Record<string, StepOut>; opps?: Opp[]; chosen?: number; productId?: string; productUrl?: string; payUrl?: string; copy?: string; pageUrl?: string; funnelId?: string; funnelUrl?: string; review?: string; fb?: Record<string, string>; ads?: { titulo: string; texto: string; img?: string; story?: string }[]; campaignId?: string; budget?: number; live?: boolean; video?: string; gammaUrl?: string; refs?: Ref[]; doing?: string; mode?: "novo" | "existente"; coverId?: string; offers?: { up?: { name: string; price: number; description: string }; down?: { name: string; price: number; description: string } }; own?: { nome: string; preco: number; descricao: string; link?: string }; error?: string };
 
 const business = (cfg: Record<string, string>) => [cfg.BUSINESS_NAME && `Empresa: ${cfg.BUSINESS_NAME}.`, cfg.BUSINESS_DESCRIPTION && `Sobre: ${cfg.BUSINESS_DESCRIPTION}`].filter(Boolean).join("\n");
 
@@ -291,7 +291,17 @@ async function runStep(m: { id: string; goal: string; step: number; data: unknow
     const app = await prisma.devApp.create({ data: { organizationId: currentOrgId(), name: (eb.titulo || opp?.nome || "Produto").slice(0, 80), request: brief.slice(0, 2000), html: renderEbook(eb, cover) } });
     const { devAppUrl } = await import("./dev");
     d.productUrl = devAppUrl(app.id);
-    d.steps.produto = { status: "done", text: `Produto pronto: ${eb.titulo}\n${eb.subtitulo}\n\n${eb.capitulos.map((c, i) => `${i + 1}. ${c.titulo}`).join("\n")}${eb.checklist?.length ? `\n+ Checklist com ${eb.checklist.length} itens` : ""}${eb.bonus?.itens?.length ? `\n+ Bônus: ${eb.bonus.titulo}` : ""}`, link: d.productUrl, images: coverId ? [`/api/images/${coverId}`] : undefined, preview: d.productUrl, nota: r.review?.nota, motivo: r.review?.motivo, at: now };
+    // Com a chave do Gamma: o Gamma diagrama o e-book e o comprador recebe o PDF (se o Gamma falhar, fica o e-book do painel)
+    let gammaNote = "";
+    const gm = await import("./gamma");
+    if (await gm.gammaEnabled()) {
+      try {
+        await doing("O Gamma está diagramando o e-book...");
+        const g = await gm.gammaGenerate({ inputText: gm.ebookToGammaText(eb), title: eb.titulo, format: "document", instructions: `E-book profissional para vender, em português do Brasil. Capa marcante, títulos fortes, cor principal ${eb.cor ?? "roxo"}. Mantenha todo o texto.`, doing });
+        if (g.pdfUrl) { d.productUrl = `${appUrl()}${g.pdfUrl}`; d.gammaUrl = g.gammaUrl; gammaNote = `\nDiagramado pelo Gamma (PDF)${g.gammaUrl ? ` · editar no Gamma: ${g.gammaUrl}` : ""}`; }
+      } catch (e) { gammaNote = `\n(O Gamma não respondeu: ${(e as Error).message.slice(0, 140)}. Ficou o e-book do painel.)`; }
+    }
+    d.steps.produto = { status: "done", text: `Produto pronto: ${eb.titulo}\n${eb.subtitulo}\n\n${eb.capitulos.map((c, i) => `${i + 1}. ${c.titulo}`).join("\n")}${eb.checklist?.length ? `\n+ Checklist com ${eb.checklist.length} itens` : ""}${eb.bonus?.itens?.length ? `\n+ Bônus: ${eb.bonus.titulo}` : ""}${gammaNote}`, link: d.productUrl, images: coverId ? [`/api/images/${coverId}`] : undefined, preview: d.productUrl, nota: r.review?.nota, motivo: r.review?.motivo, at: now };
     if (coverId) {
       const img = await prisma.storedImage.findFirst({ where: { id: coverId } });
       if (img) await sendOwner(`📘 *Produto pronto para você ver:* ${eb.titulo}\n${eb.subtitulo}\n\n${eb.capitulos.map((c, i) => `${i + 1}. ${c.titulo}`).join("\n")}\n\n👉 Abra e leia: ${d.productUrl}`, { base64: img.data, mime: img.mimeType }).catch(() => {});
