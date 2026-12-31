@@ -28,6 +28,7 @@ export const POST = api(async (req) => {
     manychat: testManyChat,
     comtele: testComtele,
     facebook: testFacebook,
+    recibos: async () => (await import("@/lib/whatsapp")).checkReceiptWebhook(),
     gamma: async () => (await import("@/lib/gamma")).testGamma(),
     elevenlabs: async () => (await testElevenLabs(apiKey)).message,
   };

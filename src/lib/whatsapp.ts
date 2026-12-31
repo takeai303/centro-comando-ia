@@ -378,6 +378,17 @@ export async function removeConnection(c: WaConnRow) {
   });
 }
 
+// Quem visualizou: garante que o webhook da instância recebe MESSAGES_UPDATE e mostra o que a Evolution tem configurado
+export async function checkReceiptWebhook() {
+  const cfg = await getConfig();
+  if (!cfg.WA_INSTANCE) throw new Error("Nenhum WhatsApp conectado.");
+  await setWebhook(cfg.WA_INSTANCE, await webhookUrl());
+  const { data } = await evo(`/webhook/find/${cfg.WA_INSTANCE}`, {}, true);
+  const w = data?.webhook ?? data ?? {};
+  const events: string[] = w.events ?? [];
+  return `Webhook ${w.enabled === false ? "DESLIGADO" : "ligado"} · eventos: ${events.join(", ") || "(nenhum informado)"} · recibos ${events.map((e) => String(e).toUpperCase()).includes("MESSAGES_UPDATE") ? "ATIVOS" : "NÃO ativos"}`;
+}
+
 // Ao trocar de servidor (ex.: Netlify → Railway), reaponta o webhook de todas as instâncias para o endereço atual (APP_URL).
 // Só atualiza a URL do webhook: não cria, não apaga e não desconecta nenhuma instância, nem mexe na URL Mestra ou na chave da Evolution.
 export async function repointAllWebhooks() {
