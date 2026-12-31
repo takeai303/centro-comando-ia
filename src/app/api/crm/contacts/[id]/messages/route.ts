@@ -23,7 +23,11 @@ export const GET = api(async (req, ctx) => {
       if (ev) meeting = { title: ev.title, start: ev.start, end: ev.end, meetLink: ev.meetLink ?? null };
     }
   }
-  return { contact, messages, meeting };
+  // Quem visualizou: entregue / lida / ouvida de cada mensagem enviada
+  const ids = messages.filter((m) => m.direction === "out" && m.externalId).map((m) => m.externalId!);
+  const recs = ids.length ? await prisma.waReceipt.findMany({ where: { messageId: { in: ids } }, select: { messageId: true, status: true, deliveredAt: true, readAt: true, playedAt: true } }).catch(() => []) : [];
+  const withSeen = messages.map((m) => ({ ...m, seen: m.externalId ? recs.find((r) => r.messageId === m.externalId) ?? null : null }));
+  return { contact, messages: withSeen, meeting };
 }, { module: "crm" });
 
 // Atendente envia mensagem: a IA é pausada automaticamente para este contato

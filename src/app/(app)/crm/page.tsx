@@ -14,7 +14,7 @@ type Stage = { id: string; name: string; color: string; position: number; system
 type Tag = { id: string; name: string; color: string };
 type Contact = {
   id: string; name: string; phone: string; email?: string; channel: "whatsapp" | "instagram" | "facebook" | "manual"; dealValue?: number; waConnection?: string; stageId: string | null; procedure: string;
-  appointmentAt: string | null; tags: string[]; aiPaused: boolean; origin: string; notes: string; unread: number; lastMessageAt: string | null; lastMessagePreview: string; createdAt: string; attendant?: string;
+  appointmentAt: string | null; tags: string[]; aiPaused: boolean; origin: string; notes: string; unread: number; lastMessageAt: string | null; lastMessagePreview: string; createdAt: string; attendant?: string; seen?: Seen | null;
 };
 type Board = { stages: Stage[]; contacts: Contact[]; tags: Tag[] };
 type Toast = (t: string, tone?: "ok" | "bad") => void;
@@ -57,6 +57,18 @@ function ago(iso?: string | null) {
 }
 
 // Card premium (estilo Kanban da referência): avatar, título, prévia, etiquetas e rodapé com status
+type Seen = { status: string; sentAt?: string; deliveredAt: string | null; readAt: string | null; playedAt: string | null };
+const hm = (s: string | null | undefined) => (s ? new Date(s).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
+// Quem visualizou a última mensagem enviada ao contato
+function SeenBadge({ s, small }: { s?: Seen | null; small?: boolean }) {
+  if (!s) return null;
+  const cls = small ? "text-[10px]" : "text-[11px]";
+  if (s.status === "ouvida") return <span className={cn("rounded-full bg-violet-500/15 px-2 py-0.5 font-semibold text-violet-600", cls)} title="Ouviu o áudio">🎧 Ouviu {hm(s.playedAt)}</span>;
+  if (s.status === "lida") return <span className={cn("rounded-full bg-green-500/15 px-2 py-0.5 font-semibold text-green-600", cls)} title="Visualizou a última mensagem">👁️ Visualizou {hm(s.readAt)}</span>;
+  if (s.status === "entregue") return <span className={cn("rounded-full bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-600", cls)} title="Recebeu, mas ainda não abriu (ou desligou a confirmação de leitura)">✓✓ Recebeu, não abriu</span>;
+  return <span className={cn("rounded-full bg-slate-500/10 px-2 py-0.5 font-semibold text-muted", cls)} title="Enviada, ainda não chegou no celular">✓ Enviada</span>;
+}
+
 function CardItem({ c, tags, onOpen, onDragStart }: { c: Contact; tags: Tag[]; onOpen: () => void; onDragStart: (e: React.DragEvent) => void }) {
   const name = c.name || c.phone || "Sem nome";
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?";
@@ -73,6 +85,7 @@ function CardItem({ c, tags, onOpen, onDragStart }: { c: Contact; tags: Tag[]; o
       </div>
       {c.procedure && <div className="mt-2 text-[13px] font-medium">{c.procedure}</div>}
       {c.lastMessagePreview && <div className="mt-1 line-clamp-3 text-[12px] leading-snug text-muted">{c.lastMessagePreview}</div>}
+      {c.seen && <div className="mt-1.5"><SeenBadge s={c.seen} /></div>}
       {c.appointmentAt && <div className="mt-2 flex items-center gap-1 text-[11px] font-medium text-[#38bdf8]"><CalendarClock className="h-3 w-3" /> {dateTimeBR(c.appointmentAt)}</div>}
       <div className="mt-2 flex items-center gap-2">
         <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-600">● {c.aiPaused ? "Humano" : "Atendendo"}</span>
@@ -231,6 +244,7 @@ function ContactDrawer({ id, board, onClose, onChanged, toast }: { id: string; b
                           <span className="normal-case">· {dateTimeBR(m.createdAt)}</span>
                         </div>
                         <div className="whitespace-pre-wrap">{m.text}</div>
+                        {m.direction === "out" && m.seen && <div className="mt-1 text-right text-[10px] font-semibold">{m.seen.status === "ouvida" ? <span className="text-violet-600">🎧 ouviu {hm(m.seen.playedAt)}</span> : m.seen.status === "lida" ? <span className="text-sky-500">✓✓ visualizou {hm(m.seen.readAt)}</span> : m.seen.status === "entregue" ? <span className="text-muted">✓✓ entregue {hm(m.seen.deliveredAt)}</span> : <span className="text-muted">✓ enviada</span>}</div>}
                       </div>
                     </div>
                   ))}
@@ -458,6 +472,7 @@ function Conversations({ board, onOpen }: { board: Board; onOpen: (id: string) =
                 {c.unread > 0 && <span className="rounded-full bg-accent px-1.5 text-[10px] font-bold text-on-accent">{c.unread}</span>}
               </div>
               <div className="mt-2 line-clamp-2 text-[12px] leading-snug text-muted">{c.lastMessagePreview || "—"}</div>
+              {c.seen && <div className="mt-1"><SeenBadge s={c.seen} small /></div>}
               {c.appointmentAt && <div className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-[#38bdf8]"><CalendarClock className="h-3 w-3" /> {dateTimeBR(c.appointmentAt)}</div>}
               <div className="mt-2 flex items-center gap-2">
                 <span className={cn("truncate rounded-full px-2 py-0.5 text-[10.5px] font-semibold", c.aiPaused ? "bg-warn/15 text-warn" : "bg-sky-500/10 text-sky-600")}>{c.aiPaused ? "👤" : "🤖"} {c.attendant ?? (c.aiPaused ? "Atendente humano" : "IA")}</span>
@@ -482,6 +497,7 @@ export default function Page() {
   const router = useRouter();
   const view = sp.get("view") === "conversas" ? "conversas" : "kanban";
   const [filters, setFilters] = useState({ q: "", tag: "", stage: "", channel: "", origin: "", dateField: "created", from: "", to: "" });
+  const [seenF, setSeenF] = useState("");
   const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -544,6 +560,7 @@ export default function Page() {
       <Card className={cn("mb-4", !showFilters && "max-md:hidden")}>
         <div className="flex flex-wrap items-end gap-2">
           <div className="relative min-w-48 flex-1"><Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" /><Input value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} placeholder="Buscar nome, telefone, procedimento" className="pl-8" /></div>
+          <div><Label>Visualização</Label><Select value={seenF} onChange={(e) => setSeenF(e.target.value)} className="py-1.5"><option value="">Todos</option><option value="lida">👁️ Visualizaram</option><option value="entregue">✓✓ Receberam e não abriram</option><option value="enviada">✓ Só enviadas</option></Select></div>
           <div><Label>Etiqueta</Label><Select value={filters.tag} onChange={(e) => setFilters({ ...filters, tag: e.target.value })} className="py-1.5"><option value="">Todas</option>{board?.tags.map((t) => <option key={t.id}>{t.name}</option>)}</Select></div>
           <div><Label>Status</Label><Select value={filters.stage} onChange={(e) => setFilters({ ...filters, stage: e.target.value })} className="py-1.5"><option value="">Todas as colunas</option>{board?.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></div>
           <div><Label>Canal</Label><Select value={filters.channel} onChange={(e) => setFilters({ ...filters, channel: e.target.value })} className="py-1.5"><option value="">Todos</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="manual">Manual</option></Select></div>
@@ -559,7 +576,7 @@ export default function Page() {
       {error ? <ErrorBox error={error} /> : !board ? <Loading /> : view === "conversas" ? <Conversations board={board} onOpen={setOpen} /> : (
         <div className="flex gap-3 overflow-x-auto pb-4">
           {visibleStages.map((s, idx) => {
-            const cards = board.contacts.filter((c) => c.stageId === s.id || (!c.stageId && s.position === 0));
+            const cards = board.contacts.filter((c) => c.stageId === s.id || (!c.stageId && s.position === 0)).filter((c) => !seenF || (seenF === "lida" ? ["lida", "ouvida"].includes(c.seen?.status ?? "") : c.seen?.status === seenF));
             return (
               <div key={s.id} onDragOver={(e) => { e.preventDefault(); setDragOver(s.id); }} onDragLeave={() => setDragOver(null)} onDrop={(e) => drop(s.id, e)}
                 className={cn("flex w-[300px] shrink-0 flex-col rounded-2xl border transition", dragOver === s.id ? "border-accent/60 bg-accent/5" : "border-line bg-panel/70")}>
@@ -573,7 +590,7 @@ export default function Page() {
                     <div className="relative mt-2 flex items-center justify-between text-xs"><span className="opacity-85">Valor da etapa</span><b>{brl(cards.reduce((t, c) => t + (Number(c.dealValue) || 0), 0))}</b></div>
                     <div className="relative mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-white" style={{ width: `${board.contacts.length ? Math.max(4, (cards.length / board.contacts.length) * 100) : 0}%` }} /></div>
                   </div>
-                  <div className="mt-1.5 px-1 text-[11px] text-muted">{cards.length} {cards.length === 1 ? "lead" : "leads"}{cards.filter((c) => c.unread > 0).length ? ` · ${cards.filter((c) => c.unread > 0).length} não lidas` : ""}</div>
+                  <div className="mt-1.5 px-1 text-[11px] text-muted">{cards.length} {cards.length === 1 ? "lead" : "leads"}{cards.filter((c) => c.unread > 0).length ? ` · ${cards.filter((c) => c.unread > 0).length} não lidas` : ""}{cards.filter((c) => ["lida", "ouvida"].includes(c.seen?.status ?? "")).length ? ` · 👁️ ${cards.filter((c) => ["lida", "ouvida"].includes(c.seen?.status ?? "")).length} visualizaram` : ""}</div>
                 </div>
                 <div className="flex max-h-[68vh] min-h-24 flex-col gap-2 overflow-y-auto p-2">
                   {cards.map((c) => (

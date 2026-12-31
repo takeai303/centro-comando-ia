@@ -40,5 +40,12 @@ export const GET = api(async (req) => {
     const ia = (c.channel === "whatsapp" && c.waConnection ? agentName(conns.find((x) => x.id === c.waConnection)?.agentId) : "") || mainName;
     return { ...c, attendant: c.aiPaused ? "Atendente humano" : `IA${ia ? ` · ${ia}` : ""}` };
   });
-  return { stages, contacts: withWho, tags };
+  // Quem visualizou: a última mensagem enviada a cada contato (entregue / lida / ouvida)
+  const digits = (c: { phone: string; externalId: string }) => (c.phone || "").replace(/\D/g, "") || (c.externalId.endsWith("@s.whatsapp.net") ? c.externalId.split("@")[0] : "");
+  const phones = [...new Set(withWho.map(digits).filter(Boolean))];
+  const recs = phones.length ? await prisma.waReceipt.findMany({ where: { organizationId, phone: { in: phones }, sentAt: { gte: new Date(Date.now() - 60 * 86_400_000) } }, orderBy: { sentAt: "desc" }, select: { phone: true, status: true, sentAt: true, deliveredAt: true, readAt: true, playedAt: true } }).catch(() => []) : [];
+  const last = new Map<string, (typeof recs)[number]>();
+  for (const r of recs) if (!last.has(r.phone)) last.set(r.phone, r);
+  const withSeen = withWho.map((c) => ({ ...c, seen: last.get(digits(c)) ?? null }));
+  return { stages, contacts: withSeen, tags };
 }, { module: "crm" });
