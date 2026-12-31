@@ -6,6 +6,7 @@ import { Rocket, Check, Loader2, AlertTriangle, ExternalLink, Trash2, RotateCcw,
 import { AdCard, ProductRefCard } from "@/components/AdCard";
 import { PageHeader } from "@/components/PageHeader";
 import { AgentFace } from "@/components/AgentFace";
+import { IgPostModal } from "@/components/IgPostModal";
 import { apiFetch, Button, Card, Textarea } from "@/components/ui";
 import { cn } from "@/lib/format";
 
@@ -121,6 +122,8 @@ export default function Page() {
   const [own, setOwn] = useState<any>({ productId: "", nome: "", preco: "", descricao: "", link: "", checkout: "" });
   useEffect(() => { apiFetch<any>("/api/products").then((r) => setProds(Array.isArray(r) ? r : r.products ?? r.list ?? [])).catch(() => {}); }, []);
   const [goal, setGoal] = useState(""); const [ck, setCk] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const [igItem, setIgItem] = useState<{ imageId: string; image: string; brief: string } | null>(null); const [okMsg, setOkMsg] = useState("");
+  const igToast = (t: string, tone?: "ok" | "bad") => { if (tone === "bad") { setErr(t); setOkMsg(""); } else { setOkMsg(t); setErr(""); } };
   const load = () => apiFetch<any>("/api/missions").then((r) => { setSteps(r.steps); setList(r.missions); setSel((s) => s || r.missions[0]?.id || ""); }).catch((e) => setErr(e.message));
   useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, []);
   const m = list.find((x) => x.id === sel);
@@ -154,6 +157,8 @@ export default function Page() {
         </>)}
         <div className="mt-3 flex items-center gap-3"><Button onClick={start} loading={busy} disabled={goal.trim().length < 8 || !ficha}><Rocket className="h-4 w-4" /> Começar a missão</Button><span className="text-xs text-muted">Cada etapa leva alguns minutos. O time te manda tudo no WhatsApp: você escolhe (1, 2 ou 3), aprova (SIM), pede ajuste (AJUSTE: ...) e liga a campanha (LIGAR) por lá mesmo.</span></div>
         {err && <p className="mt-2 text-sm text-bad">{err}</p>}
+        {okMsg && <p className="mt-2 text-sm text-ok">{okMsg}</p>}
+        <IgPostModal item={igItem} onClose={() => setIgItem(null)} toast={igToast} />
       </Card>
 
       {list.length > 0 && (
@@ -212,7 +217,14 @@ export default function Page() {
                       {s.key === "radar" && o?.text && !m.data?.opps?.length && <p className="mt-2 whitespace-pre-wrap text-xs text-muted">{o.text}</p>}
                       {o?.motivo && <p className="mt-1 text-xs text-muted">🧭 {o.motivo}</p>}
                       {o?.preview && <Preview url={o.preview} />}
-                      {o?.images?.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{o.images.map((u: string) => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="" className="h-28 w-28 rounded-xl object-cover" /></a>)}</div>}
+                      {o?.images?.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{o.images.map((u: string, ix: number) => (
+                        <div key={u} className="flex flex-col items-center gap-1">
+                          <a href={u} target="_blank" rel="noreferrer"><img src={u} alt="" className="h-28 w-28 rounded-xl object-cover" /></a>
+                          {/* criativos: as imagens vêm em pares (feed 4:5, story 9:16); o feed pode ir direto para o Instagram */}
+                          {s.key === "criativos" && ix % 2 === 0 && <button onClick={() => { const ad = m.data?.ads?.[ix / 2]; setIgItem({ imageId: u.split("/").pop()!, image: u, brief: ad ? `${ad.titulo}\n${ad.texto}` : (m.goal || "") }); }} className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-fuchsia-500 to-orange-400 px-2 py-1 text-[11px] font-bold text-white">📸 Postar no Instagram</button>}
+                          {s.key === "criativos" && ix % 2 === 1 && <span className="text-[10px] text-muted">Stories</span>}
+                        </div>
+                      ))}</div>}
                       {o?.video && <div className="mt-3"><div className="mb-1 text-xs font-semibold text-slate-500">🎬 Anúncio em vídeo (Reels/Stories)</div><video src={o.video} controls playsInline preload="metadata" className="h-[420px] w-auto max-w-full rounded-xl bg-black" /><a href={o.video} download className="mt-1 block text-xs text-violet-600 underline">Baixar o vídeo</a></div>}
                       <div className="mt-2 flex flex-wrap gap-2">
                         {o?.link && <a href={o.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1 text-xs font-bold text-white"><ExternalLink className="h-3.5 w-3.5" /> Abrir</a>}
