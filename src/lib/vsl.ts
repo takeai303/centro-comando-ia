@@ -9,7 +9,7 @@ import { withOrg, withSystem } from "./context";
 
 const VERSION = "v8";
 // troca quando só o vídeo muda (remonta sem gravar a voz de novo)
-const CUT = "d";
+const CUT = "e";
 const DIR = path.join(process.cwd(), "assets", "vsl");
 const run = (cmd: string, args: string[]) => new Promise<string>((res, rej) => {
   const p = spawn(cmd, args); let out = "", err = "";
@@ -76,7 +76,7 @@ async function setSetting(org: string, key: string, value: string) {
 // Em duas etapas, para a fala sair contínua (sem pausas e sem acelerar/atrasar a voz):
 // 1) com assets/vsl/script-V.json, grava a narração de cada cena e publica a duração de cada fala;
 // 2) o vídeo é feito em cima dessas durações e, com assets/vsl/vsl-V.mp4, o servidor junta voz e vídeo.
-type Narr = { voice: string; items: { media: string; dur: number }[] };
+type Narr = { voice: string; items: { media: string; dur: number; fix?: string }[] };
 async function readMedia(id: string) {
   const ch = await prisma.mediaChunk.findMany({ where: { mediaId: id }, orderBy: { idx: "asc" }, select: { data: true } });
   return Buffer.concat(ch.map((c) => Buffer.from(c.data, "base64")));
@@ -90,7 +90,7 @@ async function storeMedia(org: string, productId: string, name: string, mime: st
 }
 export async function composeVsl() {
   if (busy) return { skipped: "rodando" };
-  let script: { voice: string; scenes: { id: string; text: string }[] };
+  let script: { voice: string; scenes: { id: string; text: string; fix?: string; fitDur?: number }[] };
   try { script = JSON.parse(await readFile(path.join(DIR, `script-${VERSION}.json`), "utf8")); } catch { return { skipped: "sem roteiro" }; }
   const org = await masterId();
   return withOrg(org, async () => {
@@ -105,6 +105,31 @@ export async function composeVsl() {
     busy = true;
     const tmp = await mkdtemp(path.join(tmpdir(), "vsl-"));
     try {
+      // Correção de uma fala só (ex.: cena do Vitor sem o Google Maps): regrava apenas as cenas marcadas com "fix"
+      // e ajusta a duração para "fitDur", para casar com a legenda que já está no vídeo
+      if (narr) {
+        const fixes = script.scenes.map((x, i) => ({ x, i })).filter(({ x, i }) => x.fix && narr!.items[i] && narr!.items[i].fix !== x.fix);
+        if (fixes.length) {
+          await setSetting(org, "VSL_NOVA_STATUS", `${VERSION}:corrigindo`);
+          const { getConfig } = await import("./settings");
+          const { key, voice } = await narrator(await getConfig(), script.voice);
+          const sc = script.scenes;
+          for (const { x, i } of fixes) {
+            const mp3 = path.join(tmp, `f${i}.mp3`), clean = path.join(tmp, `f${i}c.mp3`), fit = path.join(tmp, `f${i}f.mp3`);
+            await writeFile(mp3, await tts(key, voice, x.text, sc.slice(Math.max(0, i - 2), i).map((y) => y.text).join(" "), sc[i + 1]?.text ?? ""));
+            await run("ffmpeg", ["-y", "-loglevel", "error", "-i", mp3, "-af", "highpass=f=70,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.08,areverse", "-b:a", "160k", clean]);
+            let file = clean;
+            let dur = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", clean])).trim()) || 1;
+            if (x.fitDur) {
+              const k = Math.min(1.18, Math.max(0.85, dur / x.fitDur));
+              await run("ffmpeg", ["-y", "-loglevel", "error", "-i", clean, "-af", `atempo=${k.toFixed(4)}`, "-b:a", "160k", fit]);
+              file = fit; dur = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", fit])).trim()) || dur;
+            }
+            narr.items[i] = { media: await storeMedia(org, `vsl-audio:${VERSION}`, `${i}-${x.fix}.mp3`, "audio/mpeg", await readFile(file)), dur: Math.round(dur * 1000) / 1000, fix: x.fix };
+          }
+          await setSetting(org, audKey, JSON.stringify(narr));
+        }
+      }
       if (!narr) {
         await setSetting(org, "VSL_NOVA_STATUS", `${VERSION}:gravando`);
         const { getConfig } = await import("./settings");
