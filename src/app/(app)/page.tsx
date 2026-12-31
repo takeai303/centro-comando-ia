@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Wallet, KanbanSquare, CalendarDays, Mail, Activity, RefreshCw, Globe } from "lucide-react";
+import { Wallet, KanbanSquare, CalendarDays, Mail, Activity, RefreshCw } from "lucide-react";
 import { Card, Loading, ErrorBox, Empty, BarChart, useApi, Button } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
 import { startPanelTour } from "@/components/PanelTour";
@@ -118,21 +118,6 @@ function CrmWidget({ q }: { q: ReturnType<typeof useApi<any>> }) {
   );
 }
 
-function SitesWidget({ q }: { q: ReturnType<typeof useApi<any[]>> }) {
-  const { data, loading, error } = q;
-  const n = (st: string) => (data ?? []).filter((s) => s.status === st).length;
-  const mrr = (data ?? []).filter((s) => s.status === "active").reduce((t, s) => t + (Number(s.price) || 0), 0);
-  return (
-    <Card title="Clientes de Sites (Asaas)" icon={<Globe className="h-4 w-4" />} actions={open("/sites")}>
-      {loading ? <Loading /> : error ? <ErrorBox error={error} /> : (
-        <div className="grid grid-cols-2 gap-2">
-          <Tile label="Receita mensal" value={<Money value={mrr} />} sub={`${n("active")} ativos`} />
-          <Tile label="Prévias no ar" value={n("preview")} sub={`${n("pending")} aguardando · ${n("overdue")} inadimplentes`} />
-        </div>
-      )}
-    </Card>
-  );
-}
 
 function ActivityWidget() {
   const { data, loading } = useApi<any[]>("/api/activity");
@@ -158,14 +143,11 @@ export default function Dashboard() {
   // Cada fonte é consultada uma vez e alimenta os cartões do topo e os painéis
   const crm = useApi<any>(has("crm") ? "/api/crm/board" : null);
   const fin = useApi<any>(has("financeiro") ? "/api/finance/summary" : null);
-  const sites = useApi<any[]>(has("sites") ? "/api/sites" : null);
   const agenda = useApi<any[]>(has("agenda") ? "/api/calendar/events" : null);
   const week = Date.now() - 7 * 86400_000;
-  const mrr = (sites.data ?? []).filter((s) => s.status === "active").reduce((t, s) => t + (Number(s.price) || 0), 0);
   const tiles: ReactNode[] = [];
   if (has("crm")) tiles.push(<Tile key="l" big label="Leads no funil" value={crm.data ? crm.data.contacts.length : crm.error ? "—" : "…"} sub={crm.data ? `${crm.data.contacts.filter((c: any) => new Date(c.createdAt).getTime() > week).length} novos nos últimos 7 dias` : " "} />);
   if (has("financeiro")) tiles.push(<Tile key="r" big label="Recebido no mês" value={fin.data ? <Money value={fin.data.receivedMonth} /> : fin.error ? "—" : "…"} sub={fin.data ? `${fin.data.receivedCount} pagamentos` : " "} />);
-  if (has("sites")) tiles.push(<Tile key="s" big label="Receita recorrente (sites)" value={sites.data ? <Money value={mrr} /> : sites.error ? "—" : "…"} sub={sites.data ? `${sites.data.filter((s) => s.status === "active").length} clientes ativos` : " "} />);
   if (has("agenda")) tiles.push(<Tile key="a" big label="Compromissos (7 dias)" value={agenda.data ? agenda.data.length : agenda.error ? "—" : "…"} sub="Google Agenda" />);
   if (has("crm") && tiles.length < 4) tiles.push(<Tile key="h" big label="Atendimento" value={crm.data ? `${crm.data.contacts.filter((c: any) => !c.aiPaused).length} IA` : "…"} sub={crm.data ? `${crm.data.contacts.filter((c: any) => c.aiPaused).length} com atendente humano` : " "} />);
 
@@ -184,7 +166,6 @@ export default function Dashboard() {
           {has("financeiro") && <FinanceWidget q={fin} />}
         </div>
         <div className="space-y-4">
-          {has("sites") && <SitesWidget q={sites} />}
           {has("agenda") && <AgendaWidget q={agenda} />}
         </div>
         <div className="space-y-4">

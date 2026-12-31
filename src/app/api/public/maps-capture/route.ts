@@ -29,7 +29,8 @@ export async function POST(req: Request) {
     const items = (Array.isArray(b.items) ? b.items : []).slice(0, 20);
     const query = String(b.query ?? "").trim();
     const city = (query.match(/\s(?:em|no|na)\s+(.+)$/i)?.[1] ?? "").replace(/\s+[A-Z]{2}$/, "").trim().slice(0, 80);
-    const canSites = Boolean(b.createSites) && (org.isMaster || mods.includes("sites"));
+    const canSites = false; // criação de site pelo Google desligada
+    void mods; void b.createSites;
     const batch = `Maps · ${query || "captura"} · ${new Date().toLocaleDateString("pt-BR")}`;
     const organizationId = currentOrgId();
     let leads = 0, sites = 0;

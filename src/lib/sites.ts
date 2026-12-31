@@ -84,6 +84,8 @@ export async function resolveWhatsappMany(groups: (string | null | undefined)[][
 }
 
 export async function createSiteFromPlace(p: PlaceResult, city = "", opts: { niche?: string; batch?: string; contactName?: string; owners?: string[]; funnel?: string; verified?: boolean } = {}) {
+  // Desligado: site agora só é feito pelos especialistas, quando o cliente pede ou pelo plano dele
+  if ((await getConfig()).SITES_FROM_GOOGLE !== "on") throw new Error("A criação automática de site pelo Google foi desligada. Os sites agora são feitos pelos especialistas (Camila e Pedro), quando o cliente pede.");
   const organizationId = currentOrgId();
   // Só cria o site se a empresa tiver WhatsApp de verdade (senão a prévia nunca chega ao dono)
   if (!opts.verified) {

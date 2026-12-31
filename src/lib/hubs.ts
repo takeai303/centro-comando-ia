@@ -15,7 +15,6 @@ const OFFICE: { title: string; home: string; items: HubItem[] } = {
     { section: "Marketing e Prospecção", href: "/prospeccao?canal=sms", label: "Disparo SMS", icon: "sms", module: "sms", desc: "Campanhas de SMS" },
     { section: "Marketing e Prospecção", href: "/email-marketing", label: "E-mail Marketing", icon: "mail", module: "marketing", desc: "Campanhas e sequências de e-mail" },
     { section: "Marketing e Prospecção", href: "/trafego", label: "Tráfego Pago", icon: "ads", module: "trafego", desc: "Anúncios na Meta" },
-    { section: "Marketing e Prospecção", href: "/prospeccao?captar=google", label: "Prospecção Google", icon: "map", module: "prospeccao", desc: "Empresas do Google Maps pela extensão" },
     { section: "Marketing e Prospecção", href: "/prospeccao?captar=cnae", label: "Prospecção CNAE", icon: "cnae", module: "prospeccao", desc: "Empresas por CNPJ e CNAE" },
     { section: "Marketing e Prospecção", href: "/prospeccao?captar=file", label: "Importar Leads", icon: "upload", anyModule: ["disparo", "prospeccao"], desc: "Planilha ou números colados" },
     { section: "Marketing e Prospecção", href: "/funis", label: "Funis de Vendas", icon: "funnel", module: "funis", desc: "Páginas e checkout com recuperação" },
