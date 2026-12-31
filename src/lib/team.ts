@@ -51,7 +51,7 @@ export async function teamMembers() {
     ? conns.map((c) => { const a = agents.find((x) => x.id === c.agentId); return { id: `ai:wa:${c.id}`, conn: c.id, name: short(a?.name || defName), label: c.name || `WhatsApp ${c.slot}`, avatar: a?.avatarUrl || "" }; }).map((b) => { bot(b.id, b.name, `Vendedor IA · ${b.label}`, "comercial", b.avatar); return b; })
     : [(() => { bot("ai:wa:main", short(defName), "Vendedor IA · WhatsApp", "comercial"); return { id: "ai:wa:main", conn: "", name: defName }; })()];
   for (const a of agents.filter((x) => x.type === "rh")) bot(`ai:${a.id}`, short(a.name), "Recrutadora IA", "reuniao", a.avatarUrl);
-  for (const sp of SPECIALISTS) bot(`sp:${sp.id}`, sp.person, sp.name, ["juridico", "contabil"].includes(sp.id) ? "contabilidade" : ["estrategista"].includes(sp.id) ? "ceo" : ["trafego", "socialmedia", "webdesigner", "copywriter", "dev"].includes(sp.id) ? "lounge" : "lazer", `face:${sp.face}`, "comercial", `/api/public/face/spec-${sp.id}`);
+  for (const sp of SPECIALISTS) bot(`sp:${sp.id}`, sp.person, sp.name, ["juridico", "contabil"].includes(sp.id) ? "contabilidade" : ["estrategista"].includes(sp.id) ? "ceo" : ["trafego", "socialmedia", "webdesigner", "copywriter", "dev", "video"].includes(sp.id) ? "lounge" : "lazer", `face:${sp.face}`, "comercial", `/api/public/face/spec-${sp.id}`);
   bot("ai:alfred", "Alfred", "Assistente IA", "diretoria", "face:0", "diretoria");
   bot("ai:financeiro", "Fernanda", "Financeiro IA (Asaas)", "contabilidade", "face:11", "contabilidade");
   bot("ai:treino", "Carla", "Treinamento IA", "reuniao", "face:9");

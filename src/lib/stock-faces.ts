@@ -26,7 +26,7 @@ export const STOCK_FACE_COUNT = PEOPLE.length;
 const prompt = (i: number) => `Professional corporate headshot photograph of ${PEOPLE[i]}, wearing a modern call-center headset with microphone and a smart casual shirt, warm genuine smile, looking at the camera, shoulders up, centered, soft studio lighting, clean light neutral background, photorealistic, sharp focus, high detail, natural skin texture. No text, no logos.`;
 
 // Especialistas: rosto realista de acordo com a profissão (sem headset — headset é só do Time de Vendas)
-const SPEC: Record<string, [number, string]> = {
+const SPEC: Record<string, [number, string, string?]> = {
   copywriter: [6, "wearing a smart casual button-up shirt, holding a pen and notebook, in a bright creative agency office"],
   trafego: [2, "wearing a smart polo shirt, in a modern marketing office with blurred analytics dashboards on screens behind him"],
   webdesigner: [3, "wearing a stylish casual top, in a bright creative design studio with a blurred large monitor behind her"],
@@ -36,9 +36,10 @@ const SPEC: Record<string, [number, string]> = {
   vendas: [7, "wearing an elegant blazer, confident friendly business consultant, in a modern bright office meeting room"],
   dev: [0, "wearing a casual dark t-shirt, in a modern software studio with blurred code on large monitors behind him"],
   estrategista: [4, "wearing a modern blazer over a crew neck t-shirt, in a contemporary office with a blurred whiteboard behind him"],
+  video: [8, "wearing a black hoodie, with a cinema camera on his shoulder, in a creative video studio with blurred softbox lights behind him", "a Brazilian man in his late 20s, medium brown skin, short black hair with a fade, light stubble"],
 };
 export const SPEC_FACE_IDS = Object.keys(SPEC);
-const specPrompt = (id: string) => `Professional corporate headshot photograph of ${PEOPLE[SPEC[id][0]]}, ${SPEC[id][1]}, warm genuine smile, looking at the camera, shoulders up, centered, soft natural lighting, photorealistic, sharp focus, high detail, natural skin texture. No headset, no headphones, no microphone. No text, no logos.`;
+const specPrompt = (id: string) => `Professional corporate headshot photograph of ${SPEC[id][2] ?? PEOPLE[SPEC[id][0]]}, ${SPEC[id][1]}, warm genuine smile, looking at the camera, shoulders up, centered, soft natural lighting, photorealistic, sharp focus, high detail, natural skin texture. No headset, no headphones, no microphone. No text, no logos.`;
 
 async function faces(): Promise<Record<string, string>> {
   const c = await withOrg(MASTER_ORG_ID, () => getConfig());

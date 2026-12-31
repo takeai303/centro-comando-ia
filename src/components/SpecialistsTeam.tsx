@@ -1,5 +1,6 @@
 "use client";
 import { AgentFace } from "@/components/AgentFace";
+import { VideoStudio } from "@/components/VideoStudio";
 // Time de Especialistas (fica no Escritório Virtual): escolha o especialista e converse. Social Media também gera as imagens dos criativos.
 import { useEffect, useRef, useState } from "react";
 import { Send, ImageIcon, Copy, Check, Trash2, Download, Instagram, ExternalLink, MessageCircle, Film, Award } from "lucide-react";
@@ -51,7 +52,7 @@ export function SpecialistsTeam({ embedded = false, ids, title, subtitle, autopi
   const [copied, setCopied] = useState(-1);
   const [okMsg, alertOk] = useState("");
   const end = useRef<HTMLDivElement>(null);
-  const [tab, setTab] = useState<"chat" | "claude" | "notas" | "sites">("chat");
+  const [tab, setTab] = useState<"chat" | "claude" | "notas" | "sites" | "estudio">("chat");
   const [reviews, setReviews] = useState<{ media: number | null; rows: any[] } | null>(null);
   const [jobs, setJobs] = useState<any[]>([]);
   const [igItem, setIgItem] = useState<{ imageId: string; image: string; brief: string } | null>(null);
@@ -61,11 +62,12 @@ export function SpecialistsTeam({ embedded = false, ids, title, subtitle, autopi
     apiFetch<{ specialists: any[] }>("/api/specialists/chat").then((r) => setList(ids ? r.specialists.filter((s) => ids.includes(s.id)) : r.specialists)).catch((e) => setErr(e.message));
     try { setChats(JSON.parse(localStorage.getItem("scala_specialists") || "{}")); } catch { /* sem armazenamento */ }
     const e = new URLSearchParams(window.location.search).get("e");
-    if (e && (!ids || ids.includes(e))) { setSel(e); if (e !== "dev") setTab("claude"); }
+    if (e && (!ids || ids.includes(e))) { setSel(e); if (e === "video") setTab("estudio"); else if (e !== "dev") setTab("claude"); }
   }, []);
   // Pedidos que o Claude fez a este especialista
   useEffect(() => { apiFetch<any[]>(`/api/specialists/jobs?id=${sel}`).then(setJobs).catch(() => setJobs([])); }, [sel, tab]);
   useEffect(() => { if (tab === "notas") apiFetch<any>(`/api/specialists/reviews?id=${sel}`).then(setReviews).catch(() => setReviews(null)); }, [sel, tab]);
+  useEffect(() => { if (tab === "estudio" && sel !== "video") setTab("chat"); }, [sel, tab]);
   useEffect(() => { if (tab === "sites" && sel !== "dev") setTab("chat"); if (tab === "sites" && sel === "dev") setTimeout(() => document.getElementById("sites-clientes")?.scrollIntoView({ behavior: "smooth" }), 300); }, [sel, tab]);
   useEffect(() => { try { localStorage.setItem("scala_specialists", JSON.stringify(Object.fromEntries(Object.entries(chats).map(([k, v]) => [k, v.map((m) => ({ ...m, image: undefined })).slice(-30)])))); } catch { /* cheio */ } }, [chats]);
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [chats, sel, busy]);
@@ -106,7 +108,7 @@ export function SpecialistsTeam({ embedded = false, ids, title, subtitle, autopi
         <div className={cn("grid gap-4", list.length > 1 && "lg:grid-cols-[300px_1fr]")}>
           <div className={cn("space-y-2", list.length <= 1 && "hidden")}>
             {list.map((s) => (
-              <button key={s.id} onClick={() => setSel(s.id)} className={cn("flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition", sel === s.id ? "border-accent bg-accent/10 shadow" : "border-line bg-panel hover:border-accent/40")}>
+              <button key={s.id} onClick={() => { setSel(s.id); if (s.id === "video") setTab("estudio"); }} className={cn("flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition", sel === s.id ? "border-accent bg-accent/10 shadow" : "border-line bg-panel hover:border-accent/40")}>
                 <AgentFace name={s.person} avatarUrl={`face:${s.face}`} realSrc={`/api/public/face/spec-${s.id}`} size={46} badge={false} />
                 <span className="min-w-0"><b className="block text-sm">{s.person}</b><span className="text-xs text-muted">{s.name} · {s.role}</span></span>
               </button>
@@ -114,6 +116,7 @@ export function SpecialistsTeam({ embedded = false, ids, title, subtitle, autopi
           </div>
           <Card title={sp ? `${sp.person} · ${sp.name}` : ""} actions={
             <div className="flex flex-wrap items-center gap-1">
+              {sel === "video" && <button onClick={() => setTab("estudio")} className={cn("rounded-lg border px-2.5 py-1 text-xs font-semibold", tab === "estudio" ? "border-accent bg-accent text-white" : "border-line")}>🎬 Estúdio</button>}
               <button onClick={() => setTab("chat")} className={cn("rounded-lg border px-2.5 py-1 text-xs font-semibold", tab === "chat" ? "border-accent bg-accent text-white" : "border-line")}>Conversa</button>
               <button onClick={() => setTab("claude")} className={cn("rounded-lg border px-2.5 py-1 text-xs font-semibold", tab === "claude" ? "border-accent bg-accent text-white" : "border-line")}>Feito pelo Claude{jobs.length ? ` (${jobs.length})` : ""}</button>
               {sel !== "estrategista" && <button onClick={() => setTab("notas")} className={cn("rounded-lg border px-2.5 py-1 text-xs font-semibold", tab === "notas" ? "border-accent bg-accent text-white" : "border-line")}>Notas do Thiago</button>}
@@ -121,7 +124,9 @@ export function SpecialistsTeam({ embedded = false, ids, title, subtitle, autopi
               {sel === "socialmedia" && <Link href="/bia" className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-xs font-semibold"><Film className="h-3.5 w-3.5" /> Reels e Stories</Link>}
               {tab === "chat" && msgs.length > 0 && <Button variant="ghost" size="sm" onClick={() => setChats((c) => ({ ...c, [sel]: [] }))}><Trash2 className="h-3.5 w-3.5" /> Nova conversa</Button>}
             </div>}>
-            {tab === "notas" ? (
+            {tab === "estudio" && sel === "video" ? (
+              <VideoStudio embedded />
+            ) : tab === "notas" ? (
               <div className="h-[62vh] space-y-3 overflow-y-auto pr-1">
                 <div className="flex items-center gap-3 rounded-2xl bg-panel-2 p-4"><Award className="h-8 w-8 text-accent" /><div><p className="text-sm">Toda entrega de {sp?.person} passa pelo <b>Thiago (Estrategista Digital)</b>: nota de 0 a 10. Abaixo de 7, ele manda refazer até melhorar.</p>{reviews?.media != null && <p className="mt-1 text-lg font-bold">Média: {reviews.media.toFixed(1)}/10 · {reviews.rows.length} entregas</p>}</div></div>
                 {!reviews?.rows.length ? <p className="text-sm text-muted">Nenhuma entrega revisada ainda.</p> : reviews.rows.map((r: any) => (
