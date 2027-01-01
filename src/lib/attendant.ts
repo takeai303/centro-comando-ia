@@ -400,6 +400,7 @@ export async function handoffToHuman(contactId: string, cfg: Config, channel: Ch
     if (cfg.HANDOFF_INCLUDE_SUMMARY !== "off") {
       const msgs = await prisma.chatMessage.findMany({ where: { contactId }, orderBy: { createdAt: "desc" }, take: 15 });
       summary = await generateText({
+    cheap: true,
         system: "Resuma em até 3 linhas, em português, o que o cliente quer e o contexto, para um atendente humano assumir.",
         prompt: msgs.reverse().map((m) => `${m.author}: ${m.text}`).join("\n"),
         temperature: 0.2,
@@ -485,6 +486,7 @@ export async function handleGroupMention(groupJid: string, text: string, from: s
   const cfg = await getConfig();
   if (cfg.AGENT_ENABLED === "off") return;
   const reply = await generateText({
+    cheap: true,
     system: `${cfg.AGENT_PROMPT || DEFAULT_PROMPT}\n\nVocê está respondendo dentro de um GRUPO de WhatsApp porque foi mencionada. Seja breve (até 3 frases), sem markdown.`,
     prompt: `${from} escreveu no grupo: "${text}"`,
     provider: (cfg.AGENT_MODEL as Provider) || undefined,

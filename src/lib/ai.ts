@@ -3,7 +3,7 @@ import { getConfig, type Config } from "./settings";
 
 export type Provider = "openai" | "gemini";
 
-type TextOpts = { system?: string; prompt: string; json?: boolean; provider?: Provider; temperature?: number; pro?: boolean; noBusiness?: boolean };
+type TextOpts = { system?: string; prompt: string; json?: boolean; provider?: Provider; temperature?: number; pro?: boolean; noBusiness?: boolean; cheap?: boolean };
 
 async function fetchJSON(url: string, init: RequestInit, label: string) {
   const res = await fetch(url, init);
@@ -56,6 +56,10 @@ async function openaiText(cfg: Config, o: TextOpts) {
     if (best && best !== (cfg.OPENAI_TEXT_MODEL || "gpt-4o")) {
       try { return await openaiChat(cfg, o, best, false); } catch (e) { console.warn("[ai] modelo avançado falhou, usando o padrão:", (e as Error).message.slice(0, 200)); }
     }
+  }
+  // WhatsApp (follow-ups, resumos): modelo econômico; se falhar, volta ao padrão
+  if (o.cheap) {
+    try { return await openaiChat(cfg, o, cfg.WHATSAPP_MODEL?.trim() || "gpt-4o-mini", false); } catch (e) { console.warn("[ai] modelo econômico falhou, usando o padrão:", (e as Error).message.slice(0, 200)); }
   }
   return openaiChat(cfg, o, cfg.OPENAI_TEXT_MODEL || "gpt-4o", true);
 }

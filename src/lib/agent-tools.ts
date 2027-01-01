@@ -411,7 +411,7 @@ ${nfOn ? "NOTA FISCAL: toda compra paga gera a nota fiscal automaticamente, que 
 Responda em português do Brasil, sem markdown (sem **, #, listas com -).`;
 
   const messages: any[] = [{ role: "system", content: system }, ...c.history];
-  const model = cfg.OPENAI_TEXT_MODEL || "gpt-4o";
+  const model = cfg.WHATSAPP_MODEL?.trim() || "gpt-4o-mini"; // atendimento no WhatsApp: modelo econômico (respostas curtas)
   for (let step = 0; step < 5; step++) {
     const res = await fetch(`${process.env.DRB_TEST_OPENAI_URL || "https://api.openai.com"}/v1/chat/completions`, {
       method: "POST",

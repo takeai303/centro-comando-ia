@@ -64,6 +64,7 @@ async function runFollowupsForOrg(cfg: Config) {
     if (cfg.FOLLOWUP_AI !== "off") {
       const hist = await prisma.chatMessage.findMany({ where: { contactId: c.id }, orderBy: { createdAt: "desc" }, take: 15 });
       text = await generateText({
+    cheap: true,
         system: `${await agentPromptFor(cfg, c)}\n\n${cfg.FOLLOWUP_PROMPT?.trim() || DEFAULT_FOLLOWUP_PROMPT}\nEsta é a tentativa ${n} de ${total}. Escreva só a mensagem, sem aspas.`,
         prompt: `Paciente: ${c.name || "sem nome"} | procedimento: ${c.procedure || "—"}\nConversa:\n${hist.reverse().map((m) => `${m.author === "patient" ? "Paciente" : "Clínica"}: ${m.text}`).join("\n")}`,
         provider: (cfg.AGENT_MODEL as Provider) || undefined,
@@ -107,6 +108,7 @@ async function sdrMessage(cfg: Config, c: { id: string; name: string; callbackNo
     ? `O lead mandou a ÚLTIMA mensagem da conversa e ela ficou SEM RESPOSTA (houve uma falha técnica do nosso lado). Responda agora a última mensagem dele de forma natural, como se estivesse respondendo normalmente (sem pedir desculpas pela demora de forma exagerada, no máximo um "desculpa a demora"), e continue a conversa seguindo o seu roteiro, terminando com uma pergunta.`
     : `O lead parou de responder. Esta é a retomada ${n} de ${SDR_MAX}. Escreva UMA mensagem curta (1 ou 2 frases) que retome de onde a conversa parou, com um ângulo novo (benefício, curiosidade ou pergunta simples), terminando com uma pergunta fácil de responder. ${n === SDR_MAX ? "É a última tentativa: deixe a porta aberta com leveza, sem pressão." : "Nunca diga que vai encerrar."}`;
   const text = await generateText({
+    cheap: true,
     system: `${await agentPromptFor(cfg, c)}\n\nVocê está em uma conversa pelo WhatsApp. ${goal} Mensagem curta, humana, no máximo 1 emoji, sem aspas. Não repita mensagens anteriores. Nunca diga que é mensagem automática.`,
     prompt: `Lead: ${c.name || "sem nome"}\nConversa (mais antiga primeiro):\n${hist.reverse().map((m) => `${m.direction === "in" ? "Lead" : "Nós"}: ${m.text}`).join("\n")}`,
     provider: (cfg.AGENT_MODEL as Provider) || undefined,

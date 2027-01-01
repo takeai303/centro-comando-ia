@@ -83,6 +83,7 @@ export const SETTINGS: SettingDef[] = [
   { key: "OPENAI_TEXT_MODEL", label: "Modelo de texto OpenAI", group: "ai", default: "gpt-4o" , advanced: true },
   { key: "SPECIALIST_MODEL", label: "Modelo do Time de Especialistas (vazio = o mais avançado da sua conta)", group: "ai", default: "", advanced: true },
   { key: "OPENAI_IMAGE_MODEL", label: "Modelo de imagem OpenAI", group: "ai", default: "gpt-image-1" , advanced: true },
+  { key: "WHATSAPP_MODEL", label: "Modelo do atendimento no WhatsApp (econômico)", group: "ai", default: "gpt-4o-mini", advanced: true },
   { key: "OPENAI_IMAGE_ECONOMY", label: "Imagens no modo econômico (1 = sim, 0 = usar o modelo mais caro)", group: "ai", default: "1", advanced: true },
   { key: "GEMINI_TEXT_MODEL", label: "Modelo de texto Gemini", group: "ai", default: "gemini-2.5-flash", help: "Ex.: gemini-2.5-pro, gemini-2.5-flash, gemini-2.0-flash" , advanced: true },
   { key: "GEMINI_IMAGE_MODEL", label: "Modelo de imagem Gemini (Imagen)", group: "ai", default: "imagen-4.0-generate-001" , advanced: true },
