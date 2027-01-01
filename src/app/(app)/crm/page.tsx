@@ -16,7 +16,7 @@ type Contact = {
   id: string; name: string; phone: string; email?: string; channel: "whatsapp" | "instagram" | "facebook" | "manual"; dealValue?: number; waConnection?: string; stageId: string | null; procedure: string;
   appointmentAt: string | null; tags: string[]; aiPaused: boolean; origin: string; notes: string; unread: number; lastMessageAt: string | null; lastMessagePreview: string; createdAt: string; attendant?: string; seen?: Seen | null;
 };
-type Board = { stages: Stage[]; contacts: Contact[]; tags: Tag[] };
+type Board = { stages: Stage[]; contacts: Contact[]; tags: Tag[]; aiModel?: string | null; aiModelAt?: string | null };
 type Toast = (t: string, tone?: "ok" | "bad") => void;
 
 function ChannelIcon({ c, size = "h-3.5 w-3.5" }: { c: Contact["channel"]; size?: string }) {
@@ -417,7 +417,7 @@ function KpiRow({ board }: { board: Board }) {
       <div className="kpi-vivid kpi-green"><div className="text-sm font-medium opacity-90">Leads no funil</div><div className="mt-1 text-3xl font-extrabold">{board.contacts.length}</div><div className="text-xs font-semibold opacity-90">{novos} novos nos últimos 7 dias</div></div>
       <div className="kpi-vivid kpi-blue"><div className="text-sm font-medium opacity-90">Valor em negociação</div><div className="mt-1 text-3xl font-extrabold">{brl(valor)}</div><div className="text-xs font-semibold opacity-90">{comValor} leads com valor</div></div>
       <div className="kpi-vivid kpi-purple"><div className="text-sm font-medium opacity-90">Reuniões agendadas</div><div className="mt-1 text-3xl font-extrabold">{agendados}</div><div className="text-xs font-semibold opacity-90">com Google Meet</div></div>
-      <div className="kpi-vivid kpi-lime"><div className="text-sm font-medium opacity-90">Atendimento</div><div className="mt-1 text-3xl font-extrabold">{board.contacts.length - humano} IA</div><div className="text-xs font-semibold opacity-90">{humano} com atendente humano</div></div>
+      <div className="kpi-vivid kpi-lime"><div className="text-sm font-medium opacity-90">Atendimento</div><div className="mt-1 text-3xl font-extrabold">{board.contacts.length - humano} IA</div><div className="text-xs font-semibold opacity-90">{humano} com atendente humano</div>{board.aiModel && <div className="mt-1 text-[11px] font-semibold opacity-90" title={board.aiModelAt ? `Última resposta da IA: ${new Date(board.aiModelAt).toLocaleString("pt-BR")}` : ""}>🤖 IA respondendo com: {board.aiModel}</div>}</div>
     </div>
   );
 }

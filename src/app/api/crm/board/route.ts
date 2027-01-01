@@ -47,5 +47,7 @@ export const GET = api(async (req) => {
   const last = new Map<string, (typeof recs)[number]>();
   for (const r of recs) if (!last.has(r.phone)) last.set(r.phone, r);
   const withSeen = withWho.map((c) => ({ ...c, seen: last.get(digits(c)) ?? null }));
-  return { stages, contacts: withSeen, tags };
+  const lastModel = await prisma.setting.findUnique({ where: { organizationId_key: { organizationId, key: "WHATSAPP_MODEL_LAST" } } }).catch(() => null);
+  const [aiModel, aiModelAt] = (lastModel?.value ?? "").split("|");
+  return { stages, contacts: withSeen, tags, aiModel: aiModel || null, aiModelAt: aiModelAt || null };
 }, { module: "crm" });

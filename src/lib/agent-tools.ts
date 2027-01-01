@@ -424,6 +424,8 @@ Responda em português do Brasil, sem markdown (sem **, #, listas com -).`;
     if (!msg) throw new Error("OpenAI: resposta vazia.");
     if (!msg.tool_calls?.length) {
       out.reply = String(msg.content ?? "").replace(/\*\*/g, "").trim();
+      // guarda o modelo que a OpenAI realmente usou (aparece no CRM, para conferir)
+      if (data.model) { const org = currentOrgId(); const value = `${data.model}|${new Date().toISOString()}`; await prisma.setting.upsert({ where: { organizationId_key: { organizationId: org, key: "WHATSAPP_MODEL_LAST" } }, create: { organizationId: org, key: "WHATSAPP_MODEL_LAST", value }, update: { value } }).catch(() => {}); }
       break;
     }
     messages.push(msg);
