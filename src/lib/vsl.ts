@@ -9,7 +9,7 @@ import { withOrg, withSystem } from "./context";
 
 const VERSION = "v8";
 // troca quando só o vídeo muda (remonta sem gravar a voz de novo)
-const CUT = "e";
+const CUT = "f";
 const DIR = path.join(process.cwd(), "assets", "vsl");
 const run = (cmd: string, args: string[]) => new Promise<string>((res, rej) => {
   const p = spawn(cmd, args); let out = "", err = "";
@@ -108,7 +108,7 @@ export async function composeVsl() {
       // Correção de uma fala só (ex.: cena do Vitor sem o Google Maps): regrava apenas as cenas marcadas com "fix"
       // e ajusta a duração para "fitDur", para casar com a legenda que já está no vídeo
       if (narr) {
-        const fixes = script.scenes.map((x, i) => ({ x, i })).filter(({ x, i }) => x.fix && narr!.items[i] && narr!.items[i].fix !== x.fix);
+        const fixes = script.scenes.map((x, i) => ({ x, i })).filter(({ x, i }) => x.fix && (!narr!.items[i] || narr!.items[i].fix !== x.fix));
         if (fixes.length) {
           await setSetting(org, "VSL_NOVA_STATUS", `${VERSION}:corrigindo`);
           const { getConfig } = await import("./settings");
@@ -116,7 +116,11 @@ export async function composeVsl() {
           const sc = script.scenes;
           for (const { x, i } of fixes) {
             const mp3 = path.join(tmp, `f${i}.mp3`), clean = path.join(tmp, `f${i}c.mp3`), fit = path.join(tmp, `f${i}f.mp3`);
-            await writeFile(mp3, await tts(key, voice, x.text, sc.slice(Math.max(0, i - 2), i).map((y) => y.text).join(" "), sc[i + 1]?.text ?? ""));
+            // cena nova encaixada no meio (ex.: "c28b" depois da "c28"): o contexto da voz vem das cenas vizinhas no vídeo
+            const base = /b$/.test(x.id) ? sc.findIndex((y) => y.id === x.id.replace(/b$/, "")) : -1;
+            const prevTxt = base >= 0 ? sc.slice(Math.max(0, base - 1), base + 1).map((y) => y.text).join(" ") : sc.slice(Math.max(0, i - 2), i).map((y) => y.text).join(" ");
+            const nextTxt = base >= 0 ? sc[base + 1]?.text ?? "" : sc[i + 1]?.text ?? "";
+            await writeFile(mp3, await tts(key, voice, x.text, prevTxt, nextTxt));
             await run("ffmpeg", ["-y", "-loglevel", "error", "-i", mp3, "-af", "highpass=f=70,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.08,areverse", "-b:a", "160k", clean]);
             let file = clean;
             let dur = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", clean])).trim()) || 1;
